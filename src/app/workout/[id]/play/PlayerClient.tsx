@@ -96,6 +96,10 @@ type Step = {
   amrap?: boolean; countUp?: boolean; exerciseId?: string; side?: 'L' | 'R'; perSide?: boolean; sideMode?: string | null; weighted?: boolean; difficulty?: number | null; planWeight?: number | null; secPerRep?: number | null; planSec?: number | null; targetReps?: number | null;
   // Какой это подход упражнения и сколько их всего: «ПОДХОД 2/5» на экране
   setNo?: number; setsTotal?: number;
+  // ЧТО СТОЯЛО В ТРЕНИРОВКЕ ИЗНАЧАЛЬНО. `reps` правится на ходу, а это число — нет.
+  // По нему отличаем одинаковые подходы от лесенки 10/20/30, когда переносим
+  // исправленное число на следующие круги.
+  planReps?: number;
 };
 
 // Иконки вместо эмодзи — тот же стиль, что и остальные SVG в плеере (stroke, currentColor)
@@ -205,6 +209,24 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     return () => { clearInterval(id); clear(); };
   }, [phase]);
   const [isPaused, setIsPaused] = useState(false);
+  // ВРЕМЯ НА ПАУЗЕ НЕ ИДЁТ — ни на экране, ни в истории, ни в расходе.
+  // Раньше общее время считалось просто «сейчас минус старт»: нажал паузу, ушёл
+  // на десять минут — и эти десять минут оседали в тренировке как работа.
+  // Теперь копим, сколько в сумме простояли, и вычитаем.
+  const pausedMsRef = useRef(0);
+  const pauseStartedAtRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (isPaused) { pauseStartedAtRef.current = Date.now(); return; }
+    if (pauseStartedAtRef.current != null) {
+      pausedMsRef.current += Date.now() - pauseStartedAtRef.current;
+      pauseStartedAtRef.current = null;
+    }
+  }, [isPaused]);
+  /** Сколько тренировка идёт ПО ДЕЛУ: от старта, минус всё время на паузе. */
+  const runningMs = useCallback((from: number) => {
+    const onPauseNow = pauseStartedAtRef.current != null ? Date.now() - pauseStartedAtRef.current : 0;
+    return Math.max(0, Date.now() - from - pausedMsRef.current - onPauseNow);
+  }, []);
   // Отсчёт по реальным часам — чтобы не застывал, когда приложение в фоне
   const deadlineRef = useRef(0);
   // Сервер ответил «не твой» (вход слетел) — больше не стучимся туда каждые пару секунд.
@@ -461,7 +483,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     // всё равно уходит в историю с тем, что успел сделать. Раньше час работы пропадал
     // бесследно: засчитанные подходы жили только в памяти страницы.
     if (saveResults && !savedRef.current && doneRef.current > 0 && startTimeRef.current) {
-      const dur = Math.floor((Date.now() - startTimeRef.current) / 1000);
+      const dur = Math.floor(runningMs(startTimeRef.current) / 1000);
       const payload: any = {
         ...(saveAsRoutine ? { isRoutine: true, name: workout.nameRu } : { workoutId: workout.id }),
         durationSec: dur,
@@ -717,10 +739,12 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   // Реальный отдых текущего упражнения — показываем его вместо непонятного «как есть»
   // Обычный отдых — у упражнения ВНУТРИ круга (не последнего). У последнего стоит
   // большая межкруговая пауза, и раньше именно она ошибочно показывалась как «между упражнениями».
+  // Ноль — это честный ноль: в тренировке отдыха нет. Раньше здесь подставлялось 45,
+  // и настройки показывали отдых там, где его не было ни секунды.
   const currentRestSec = restOverride ?? (() => {
     const inner = localSteps.find((st, k) => st.phase === 'MAIN' && st.restSec > 0
       && !(localSteps[k + 1]?.phase === 'MAIN' && localSteps[k + 1].setIndex > st.setIndex));
-    return inner?.restSec || 45;
+    return inner ? inner.restSec : 0;
   })();
   // Сколько сейчас заложено между кругами: берём последнее упражнение круга
   const cycleRestSecNow = (() => {
@@ -747,6 +771,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     return {
       id: `${ex.id || Math.random()}-c${c}`, name: d.nameRu, type: inferred,
       duration: ex.durationSec || d.defaultDurationSec || 30, reps: ex.reps || d.defaultReps || 10,
+      planReps: ex.reps || d.defaultReps || 10,
       restSec, phase, setIndex: c, totalSets, musclePrimary: d.muscleGroupPrimary || 'FULL_BODY',
       muscleSecondary: d.muscleGroupsSecondary || [], imageUrl: d.animationUrl || null, images: d.imageUrls || [], difficulty: d.difficulty ?? null,
       description: d.descriptionRu || null, tips: d.tipsRu || null,
@@ -1189,12 +1214,12 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   useEffect(() => { isMaxRepsRef.current = isMaxReps; }, [isMaxReps]);
   const windowSec = Math.max(60, ((workout as any).durationMinutes || 20) * 60);
   const [elapsed, setElapsed] = useState(0); // секундомер вверх // поле ввода накопительного формата
-  // ОБЩЕЕ ВРЕМЯ ТРЕНИРОВКИ — от старта, паузы входят: ровно так же оно пишется в итог.
+  // ОБЩЕЕ ВРЕМЯ ТРЕНИРОВКИ — от старта, БЕЗ пауз: ровно так же оно пишется в итог.
   // Раньше во время тренировки его не было видно нигде (считалось только на финише).
   const [totalSec, setTotalSec] = useState(0);
   useEffect(() => {
     if (!startTime || phase === 'completed') return;
-    const upd = () => setTotalSec(Math.max(0, Math.floor((Date.now() - startTime) / 1000)));
+    const upd = () => setTotalSec(Math.floor(runningMs(startTime) / 1000));
     upd();
     const id = setInterval(upd, 1000);
     return () => clearInterval(id);
@@ -1306,7 +1331,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     if (!isForTime && !isAmrapWorkout) return;
     if (!startTime || isPaused) return;
     if (phase !== 'exercise' && phase !== 'rest') return;
-    const id = setInterval(() => setElapsed(Math.floor((Date.now() - startTime) / 1000)), 500);
+    const id = setInterval(() => setElapsed(Math.floor(runningMs(startTime) / 1000)), 500);
     return () => clearInterval(id);
   }, [isForTime, isAmrapWorkout, startTime, isPaused, phase]);
   // РАСХОД СЧИТАЕТСЯ ПО ФАКТИЧЕСКОМУ ВРЕМЕНИ, КАЖДУЮ СЕКУНДУ.
@@ -1707,7 +1732,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
 
   const saveWorkout = useCallback(async (done: number, skip: number) => {
     if (isSaving || savedSuccess) return;
-    const duration = startTime ? Math.floor((Date.now() - startTime) / 1000) : 0;
+    const duration = startTime ? Math.floor(runningMs(startTime) / 1000) : 0;
     setWorkoutDurationSec(duration); // считаем всегда — чтобы на финише практики показывалось время
     if (!saveResults) { setSavedSuccess(true); return; } // разминка/заминка/дыхание/вокал — в историю не пишем
     // Ничего не сделано — не засоряем историю пустой записью. Зашёл проверить и вышел —
@@ -1893,10 +1918,16 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     const isCycleRest = !!(next && cur.phase === 'MAIN' && next.phase === 'MAIN' && next.setIndex > cur.setIndex);
     const cyc = cycleRestRef.current;
     // У межкруговой паузы своя настройка, у обычной — своя. Обе перебивают исходное значение.
+    // ОБЩИЙ ОТДЫХ ИЗ НАСТРОЕК — ГЛАВНЕЕ ВСЕГО В ОСНОВНОЙ ЧАСТИ.
+    // Раньше здесь стояло «ovr != null && baseRest > 0»: общий отдых применялся только
+    // туда, где отдых УЖЕ был. В круговых, где в источнике отдыха нет вовсе, настройка
+    // «30 секунд» не делала ничего — на экране 30, в тренировке ноль, и починить это
+    // можно было только вручную в каждом упражнении. То же делал и restFixed.
+    // Теперь: выставил общий отдых — он стоит у всех упражнений основной части.
+    // Разминки и заминки это не касается: они текут подряд, как и текли.
     let restSec = isCycleRest
       ? (cyc != null ? cyc : baseRest)
-      // Отдых, выставленный именно этому упражнению, важнее общего «отдыха у всех»
-      : ((cur as any)?.restFixed ? baseRest : (ovr != null && baseRest > 0 ? ovr : baseRest));
+      : (cur.phase === 'MAIN' && ovr != null ? ovr : baseRest);
     // EMOM: отдыхаем не заложенные секунды, а остаток текущей минуты
     if (isEmom && cur.phase === 'MAIN' && spentSec != null) restSec = Math.max(0, 60 - (spentSec % 60));
     // Табата: отдых всегда ровно 10 секунд
@@ -1967,10 +1998,14 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
         // в 10 / 10 / 10. Теперь число переносится только на подходы, где стояло
         // РОВНО ТО ЖЕ задание (обычные одинаковые подходы) или где его нет вовсе
         // («на максимум»). Подход со своим числом остаётся со своим.
-        const planned = cur.reps;
+        // СРАВНИВАЕМ ПО ПЛАНУ, А НЕ ПО ТЕКУЩЕМУ ЧИСЛУ. Раньше здесь стояло `cur.reps` —
+        // а оно к этому моменту могло быть уже исправлено (правка на отдыхе, правка в
+        // плане). Тогда план второго круга (30) не совпадал с «30, исправленными на 20»,
+        // и второй круг снова предлагал 30, хотя в первом ты поставил 20.
+        const planned = cur.planReps ?? cur.reps;
         setLocalSteps((prev) => prev.map((s, i) => (
           i > currentStepIdx && s.exerciseId === exId && s.type === 'REPS'
-            && (s.amrap || !s.reps || s.reps === planned)
+            && (s.amrap || !s.reps || (s.planReps ?? s.reps) === planned)
         ) ? { ...s, reps: v } : s));
       }
       // РАБОТА ЗА ПОДХОД БОЛЬШЕ НЕ НАЧИСЛЯЕТСЯ.
@@ -2081,9 +2116,20 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       if (!st || st.type !== 'REPS') return prev;
       const nv = Math.max(0, (st.reps || 0) + d);
       if (st.exerciseId) enteredRepsRef.current[st.exerciseId] = nv;
-      // У «сначала одна сторона, потом другая» — правая сторона того же подхода получает то же число
-      return prev.map((s, i) => (i === ni || (i === ni + 1 && st.side === 'L' && s.side === 'R' && s.exerciseId === st.exerciseId && s.setIndex === st.setIndex))
-        ? { ...s, reps: nv } : s);
+      // ПРАВКА НА ОТДЫХЕ ДЕЙСТВУЕТ И НА СЛЕДУЮЩИЕ КРУГИ — так же, как правка на самом
+      // упражнении. Раньше она меняла ровно один шаг, и во втором круге снова всплывало
+      // исходное число. Лесенку не трогаем: переносим только туда, где по плану стояло
+      // ровно то же задание.
+      const plan = st.planReps ?? st.reps;
+      return prev.map((s, i) => {
+        if (i < ni) return s;
+        // У «сначала одна сторона, потом другая» — правая сторона того же подхода получает то же число
+        const samePair = i === ni + 1 && st.side === 'L' && s.side === 'R'
+          && s.exerciseId === st.exerciseId && s.setIndex === st.setIndex;
+        const sameLater = s.exerciseId === st.exerciseId && s.type === 'REPS'
+          && (s.planReps ?? s.reps) === plan;
+        return (i === ni || samePair || sameLater) ? { ...s, reps: nv } : s;
+      });
     });
   };
 
@@ -2263,7 +2309,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
         paused: isPaused,
         round: roundStep.setIndex || 1,
         totalRounds: roundStep.totalSets || 1,
-        elapsed: startTime ? Math.max(0, Math.floor((Date.now() - startTime) / 1000)) : 0,
+        elapsed: startTime ? Math.floor(runningMs(startTime) / 1000) : 0,
         // Момент старта: по нему часы сами ведут общее время каждую секунду
         startedAt: startTime || 0,
       });
@@ -2301,7 +2347,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
           totalRounds: roundStep.totalSets || 1,
           weightKg: phase === 'exercise' ? weightKgRef.current : 0,
           weightStep: phase === 'exercise' && (!!st.weighted || weightKgRef.current > 0),
-          elapsed: startTime ? Math.max(0, Math.floor((Date.now() - startTime) / 1000)) : 0,
+          elapsed: startTime ? Math.floor(runningMs(startTime) / 1000) : 0,
           startedAt: startTime || 0,
           // Сам план — при изменении и раз в минуту. По нему часы проходят тренировку
           // сами, пока телефон заморожен в кармане.
@@ -3858,7 +3904,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                     <span style={{ color: 'var(--text-primary)', fontSize: '0.92rem', fontWeight: 600 }}>{__tx("Отдых между упражнениями")}</span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                      <button onClick={() => setRestOverride((r) => Math.max(0, (r ?? 45) - 5))} style={{ width: 32, height: 32, borderRadius: '50%', border: '1.5px solid var(--border-color)', background: 'transparent', color: 'var(--text-primary)', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', lineHeight: 1 }}>−</button>
+                      <button onClick={() => setRestOverride((r) => Math.max(0, (r ?? currentRestSec) - 5))} style={{ width: 32, height: 32, borderRadius: '50%', border: '1.5px solid var(--border-color)', background: 'transparent', color: 'var(--text-primary)', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', lineHeight: 1 }}>−</button>
                       {editingRest ? (
                         <input
                           autoFocus inputMode="numeric" value={restDraft}
@@ -3873,7 +3919,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                           style={{ minWidth: 66, textAlign: 'center', fontWeight: 800, fontSize: '1rem', background: 'none', border: 'none', cursor: 'pointer', padding: '4px 6px', borderRadius: 8, color: restOverride == null ? 'var(--text-primary)' : '#2ed573', textDecoration: 'underline', textUnderlineOffset: 3 }}>
                           {__tx(restOverride ?? currentRestSec)} {__tx(" с ")}</button>
                       )}
-                      <button onClick={() => setRestOverride((r) => Math.min(300, (r ?? 45) + 5))} style={{ width: 32, height: 32, borderRadius: '50%', border: '1.5px solid var(--border-color)', background: 'transparent', color: 'var(--text-primary)', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', lineHeight: 1 }}>+</button>
+                      <button onClick={() => setRestOverride((r) => Math.min(300, (r ?? currentRestSec) + 5))} style={{ width: 32, height: 32, borderRadius: '50%', border: '1.5px solid var(--border-color)', background: 'transparent', color: 'var(--text-primary)', fontSize: '1.1rem', fontWeight: 800, cursor: 'pointer', lineHeight: 1 }}>+</button>
                     </span>
                   </div>
                   {restOverride != null && (

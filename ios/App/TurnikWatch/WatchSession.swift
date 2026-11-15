@@ -176,6 +176,19 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         // не откатываем тренировку назад
         let sentAt = d["at"] as? Double ?? Date().timeIntervalSince1970
         if localAt > 0 && sentAt < localAt - 0.5 { return }
+        // ВПЕРЁД ПРОШЛИ — НАЗАД НЕ ПРЫГАЕМ.
+        // Часы ведут тренировку сами, пока телефон заморожен в кармане, и могут уйти
+        // на несколько шагов вперёд. Проснувшись, телефон присылает своё, ещё не
+        // догнавшее состояние — со свежей отметкой времени, так что проверка выше его
+        // пропускает, — и часы откатывались на уже сделанное упражнение.
+        // Кнопку «назад» это не задевает: она двигает ровно на один шаг, а здесь
+        // отбрасывается только прыжок на два и больше. Телефону сразу говорим, где мы.
+        if localAt > 0, Date().timeIntervalSince1970 - localAt < 120,
+           let cur = live, cur.totalSteps > 0,
+           let got = d["stepIndex"] as? Int, got <= cur.stepIndex - 2 {
+            sendToPhone(["action": "next", "step": cur.stepIndex])
+            return
+        }
         liveAt = Date()
         phoneAt = Date()
         var l = Live(

@@ -49,5 +49,14 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   const userId = watchUserId(req);
   if (!userId) return NextResponse.json({ live: null });
-  return NextResponse.json({ live: getLive(userId) });
+  const l = getLive(userId);
+  if (!l) return NextResponse.json({ live: null });
+  // `at` — В СЕКУНДАХ, КАК ЕГО КЛАДЁТ ПРЯМАЯ СВЯЗЬ (WatchBridge: timeIntervalSince1970).
+  // Внутри состояние держит миллисекунды. Отсюда оно уходило тоже в миллисекундах —
+  // и на часах защита «не откатывай тренировку назад» (sentAt < localAt) не срабатывала
+  // НИКОГДА: полтора триллиона всегда больше полутора миллиардов. Часы, которые сами
+  // ушли вперёд, пока телефон спал в кармане, получали с сервера его старое состояние
+  // и прыгали на уже пройденное упражнение. Это и выглядело как «часы клинит и
+  // показывают старые упражнения».
+  return NextResponse.json({ live: { ...l, at: l.at / 1000 } });
 }
