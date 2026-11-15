@@ -1,0 +1,101 @@
+/* Общая обёртка для юридических/справочных страниц: /privacy, /support.
+   Плотный читаемый текст, никакого декора — это документ, а не витрина. */
+
+.wrap {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--space-md) var(--space-md) var(--space-xl);
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 8px 0;
+}
+
+.title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin: 4px 0 6px;
+}
+
+.updated {
+  font-size: 0.8rem;
+  color: var(--text-tertiary);
+  margin-bottom: 20px;
+}
+
+.body {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  line-height: 1.6;
+}
+
+.body h2 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 26px 0 8px;
+  color: var(--text-primary);
+}
+
+.body h3 {
+  font-size: 0.95rem;
+  font-weight: 700;
+  margin: 18px 0 6px;
+  color: var(--text-primary);
+}
+
+.body p {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+}
+
+.body ul {
+  margin: 0 0 12px;
+  padding-left: 20px;
+  color: var(--text-secondary);
+}
+
+.body li {
+  margin-bottom: 6px;
+}
+
+.body strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.body a {
+  color: var(--accent-primary);
+  text-decoration: none;
+}
+
+.card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color-light);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin: 0 0 12px;
+}
+
+.card p:last-child { margin-bottom: 0; }
+
+.contact {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--accent-primary-light);
+  color: var(--accent-primary);
+  border-radius: 14px;
+  padding: 14px 16px;
+  font-weight: 700;
+  font-size: 0.95rem;
+  text-decoration: none;
+  margin-bottom: 10px;
+}

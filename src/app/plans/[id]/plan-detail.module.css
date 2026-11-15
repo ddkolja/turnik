@@ -1,0 +1,388 @@
+.pageWrap {
+  background-color: var(--bg-primary);
+  min-height: 100vh;
+  color: var(--text-primary);
+  padding-bottom: 50px;
+}
+
+/* Hero — фото с тёмным градиентом, текст на нём остаётся светлым */
+.hero {
+  position: relative;
+  height: 260px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 20px 24px 20px;
+  overflow: hidden;
+}
+
+.heroBg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 1;
+}
+
+.heroGradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.9) 100%);
+  z-index: 2;
+}
+
+.navHeader {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.backBtn {
+  background-color: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.backBtn:active {
+  background-color: rgba(255, 255, 255, 0.25);
+}
+
+.navTitle {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+.heroContent {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.badges {
+  display: flex;
+  gap: 8px;
+}
+
+.badge {
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  padding: 4px 10px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.title {
+  font-size: 1.8rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: #ffffff;
+}
+
+.weeksCount {
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 500;
+}
+
+/* Content */
+.content {
+  padding: 24px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionTitle {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.description {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+/* CTA Section */
+.ctaSection {
+  margin-top: 4px;
+}
+
+.startBtn {
+  width: 100%;
+  padding: 16px;
+  background-color: #ff4757;
+  color: #ffffff;
+  border: none;
+  border-radius: 16px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(255, 71, 87, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.startBtn:active {
+  transform: scale(0.97);
+}
+
+.activePlanBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 16px 20px;
+}
+
+.activePlanInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.activePlanTitle {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #2ed573;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.activePlanProgress {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.leaveBtn {
+  background-color: transparent;
+  border: 1px solid #ff4757;
+  color: #ff4757;
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.leaveBtn:active {
+  background-color: rgba(255, 71, 87, 0.1);
+}
+
+/* Weeks Section */
+.weeksSection {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.weeksTabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+}
+
+.weeksTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.weekTab {
+  flex-shrink: 0;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.weekTabActive {
+  background-color: #ff4757;
+  border-color: #ff4757;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 71, 87, 0.2);
+}
+
+/* Days Timeline */
+.daysTimeline {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+}
+
+.timelineItem {
+  display: flex;
+  gap: 16px;
+}
+
+.timelineLeft {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 28px;
+}
+
+.dayIndicator {
+  width: 28px;
+  height: 28px;
+  border-radius: 14px;
+  background-color: var(--bg-tertiary);
+  border: 2px solid var(--border-color);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  flex-shrink: 0;
+}
+
+.dayCurrent {
+  border-color: #ff4757;
+  color: #ff4757;
+  box-shadow: 0 0 8px rgba(255, 71, 87, 0.3);
+}
+
+.dayPast {
+  background-color: #2ed573;
+  border-color: #2ed573;
+  color: #ffffff;
+}
+
+.timelineLine {
+  width: 2px;
+  flex: 1;
+  background-color: var(--border-color);
+  margin: 4px 0;
+  min-height: 40px;
+}
+
+.timelineItem:last-child .timelineLine {
+  display: none;
+}
+
+.timelineRight {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 24px;
+}
+
+.dayLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.restDayCard {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 12px 16px;
+}
+
+.restIcon {
+  font-size: 1.1rem;
+}
+
+.restText {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.workoutCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 14px 18px;
+  text-decoration: none;
+  color: var(--text-primary);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.workoutCard:active {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
+}
+
+.timelineItemCurrent .workoutCard {
+  border-color: rgba(255, 71, 87, 0.3);
+}
+
+.workoutInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workoutName {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.workoutMeta {
+  display: flex;
+  gap: 12px;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.workoutArrow {
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+}
+
+.timelineItemCurrent .workoutArrow {
+  color: #ff4757;
+}

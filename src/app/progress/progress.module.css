@@ -1,0 +1,292 @@
+.container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 var(--space-md);
+}
+
+.header {
+  padding: var(--space-lg) 0 var(--space-md);
+}
+
+.title { font-size: 1.25rem; font-weight: 900; letter-spacing: -0.02em; }
+.subtitle { font-size: var(--text-sm); color: var(--text-secondary); margin-top: 2px; }
+
+.statsRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-sm);
+  margin-bottom: var(--space-xl);
+}
+
+.statCard {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md) var(--space-sm);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.statSvg { margin-bottom: 2px; }
+.statVal { font-size: var(--text-xl); font-weight: 800; }
+.statLbl { font-size: 11px; color: var(--text-tertiary); font-weight: 500; }
+
+.section { margin-bottom: var(--space-xl); }
+.sectionTitle { font-size: var(--text-lg); font-weight: 700; margin-bottom: var(--space-md); }
+
+/* Heatmap */
+.heatmapCard {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+}
+
+.heatmapWrap {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.heatmapDays {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  padding-top: 0;
+}
+
+.heatmapDays span {
+  height: 12px;
+  display: flex;
+  align-items: center;
+}
+
+.heatmapGrid {
+  display: flex;
+  gap: 3px;
+  flex: 1;
+  overflow-x: auto;
+}
+
+.heatmapCol {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.heatmapCell {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+.level0 { background: var(--bg-tertiary); }
+.level1 { background: #9be9a8; }
+.level2 { background: #40c463; }
+.level3 { background: #30a14e; }
+
+[data-theme="dark"] .level1 { background: #0e4429; }
+[data-theme="dark"] .level2 { background: #006d32; }
+[data-theme="dark"] .level3 { background: #26a641; }
+
+.heatmapLegend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  justify-content: flex-end;
+  margin-top: var(--space-sm);
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+/* Streak */
+.streakCard {
+  background: linear-gradient(135deg, #ff6b35, #ff8c42);
+  border-radius: var(--radius-xl);
+  padding: var(--space-lg);
+  color: white;
+}
+
+.streakMain {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.streakNum { font-size: 3rem; font-weight: 900; line-height: 1; }
+.streakText { font-size: var(--text-lg); font-weight: 600; opacity: 0.9; }
+
+.streakDetails {
+  display: flex;
+  gap: var(--space-xl);
+  margin-bottom: var(--space-md);
+  font-size: var(--text-sm);
+  opacity: 0.85;
+}
+
+.streakDetailVal { font-weight: 800; }
+
+.streakBar { }
+.streakBarLabel {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+  opacity: 0.85;
+}
+
+.streakBarTrack {
+  height: 8px;
+  background: rgba(255,255,255,0.25);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.streakBarFill {
+  height: 100%;
+  background: white;
+  border-radius: var(--radius-full);
+  transition: width 0.5s;
+}
+
+/* Records */
+.recordsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--space-sm);
+}
+
+.recordCard {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+}
+
+.recordVal { font-size: var(--text-xl); font-weight: 800; margin-top: 6px; }
+.recordUnit { font-size: var(--text-sm); font-weight: 500; color: var(--text-tertiary); }
+.recordLabel { font-size: var(--text-sm); font-weight: 600; margin-top: 2px; }
+.recordDate { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+
+/* Level */
+.levelCard {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+}
+
+.levelHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  margin-bottom: var(--space-md);
+}
+
+.levelBadge {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, #6c5ce7, #7c3aed);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900;
+  font-size: var(--text-lg);
+  box-shadow: 0 2px 10px rgba(108, 92, 231, 0.3);
+}
+
+.levelTitle { font-weight: 700; }
+.levelSub { font-size: var(--text-sm); color: var(--text-tertiary); margin-top: 2px; }
+
+.levelBar {
+  height: 10px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.levelFill {
+  height: 100%;
+  background: linear-gradient(90deg, #6c5ce7, #a78bfa);
+  border-radius: var(--radius-full);
+}
+
+/* ===== Кольцо дневной цели + календарь месяца ===== */
+.heroGrid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 16px; }
+@media (min-width: 620px) { .heroGrid { grid-template-columns: 260px 1fr; } }
+
+.heroCard {
+  background: var(--bg-secondary, #14161b);
+  border: 1px solid var(--border-color);
+  border-radius: 18px; padding: 18px 18px 16px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+}
+.heroLabel {
+  font-size: 0.7rem; font-weight: 800; letter-spacing: 1px; text-transform: uppercase;
+  color: var(--text-secondary, #8a8d93); margin-bottom: 12px;
+}
+.ringWrap { position: relative; display: flex; align-items: center; justify-content: center; }
+.ringInner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ringVal {
+  font-size: 2.1rem; font-weight: 900; letter-spacing: -0.03em; line-height: 1;
+  color: var(--text-primary, #fff); font-variant-numeric: tabular-nums;
+}
+.ringUnit { font-size: 0.72rem; font-weight: 700; color: var(--text-secondary, #8a8d93); margin-left: 3px; }
+.ringGoal { font-size: 0.72rem; font-weight: 600; color: var(--text-secondary, #8a8d93); margin-top: 5px; }
+
+.calGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.calDow {
+  font-size: 0.62rem; font-weight: 700; text-transform: uppercase; text-align: center;
+  color: var(--text-secondary, #8a8d93); padding-bottom: 4px;
+}
+.calDay {
+  position: relative;
+  aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border-radius: 18px; font-size: 0.78rem; font-weight: 600;
+  color: var(--text-secondary, #8a8d93); background: transparent;
+  font-variant-numeric: tabular-nums;
+}
+/* Кольцо шагов вокруг числа — как кольца активности на часах */
+.calRing { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.calDayNum { position: relative; z-index: 1; }
+.calDayOn {
+  background: linear-gradient(135deg, #ff8a3d, #ff4757);
+  color: #fff; font-weight: 800;
+}
+.calDayToday { box-shadow: inset 0 0 0 1.5px var(--accent-primary, #ff4757); }
+.calFoot {
+  display: flex; justify-content: space-between; gap: 8px; margin-top: 14px;
+  padding-top: 12px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.08));
+  font-size: 0.72rem; color: var(--text-secondary, #8a8d93);
+}
+.calFoot b { color: var(--text-primary, #fff); font-size: 0.95rem; font-weight: 800; margin-right: 3px; }
+
+/* Шаги и активные калории за сегодня — под кольцом дневной цели */
+.todayActivity {
+  display: flex; justify-content: center; gap: 14px; margin-top: 10px;
+  font-size: 0.72rem; color: var(--text-secondary, #8a8d93);
+}
+.todayActivity b { color: var(--text-primary, #fff); font-size: 0.92rem; font-weight: 800; margin-right: 3px; }
+
+
+/* ===== Единые правила из «Тренировок»: тот же язык карточек ===== */
+.title {
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.statCard, .heroCard, .weightCard {
+  border-radius: 18px;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.statCard:active, .heroCard:active {
+  transform: scale(0.97);
+}

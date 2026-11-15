@@ -1,0 +1,102 @@
+.nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  /* Подписи прижимались к самому низу и уходили под полоску «домой»:
+     снизу всегда есть запас, даже если система не сообщает безопасную зону */
+  height: calc(var(--bottom-nav-height) + max(var(--safe-area-bottom), 12px));
+  padding-bottom: max(var(--safe-area-bottom), 12px);
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-color-light);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: var(--z-sticky);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* Шесть кнопок на узком экране: каждая берёт равную долю ширины, подпись не обрезается */
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 8px 2px;
+  font-size: 9.5px;
+  font-weight: 500;
+  color: var(--text-tertiary);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+  position: relative;
+}
+
+.tab:hover {
+  color: var(--text-secondary);
+}
+
+.active {
+  color: var(--accent-primary);
+}
+
+.active::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 3px;
+  background: var(--accent-primary);
+  border-radius: 0 0 var(--radius-full) var(--radius-full);
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+}
+
+.label {
+  line-height: 1;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: -0.1px;
+}
+
+/* Шесть вкладок на экране 320px дают по 49px на подпись, а «Упражнения» просит 58 —
+   слово обрезалось многоточием. Чуть мельче шрифт и уже отступы: всё помещается целиком. */
+@media (max-width: 374px) {
+  .tab {
+    padding: 8px 1px;
+    font-size: 8.4px;
+  }
+
+  .label {
+    letter-spacing: -0.2px;
+  }
+
+  .icon {
+    width: 23px;
+    height: 23px;
+  }
+}
+
+@media (min-width: 768px) {
+  .nav {
+    max-width: var(--max-width);
+    left: 50%;
+    transform: translateX(-50%);
+    border-radius: var(--radius-2xl) var(--radius-2xl) 0 0;
+    border: 1px solid var(--border-color-light);
+    border-bottom: none;
+  }
+}

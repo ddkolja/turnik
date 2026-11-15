@@ -1,0 +1,123 @@
+.container {
+  margin-top: 1.5rem;
+  padding: 0 1rem;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: #a0a0a0;
+  letter-spacing: 1px;
+}
+
+.card, .cardEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: #1a1a1a;
+  border-radius: 16px;
+  padding: 1.25rem;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  transition: all 0.2s ease;
+}
+
+.card:active, .cardEmpty:active {
+  transform: scale(0.98);
+  background-color: #222;
+}
+
+.info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.planName {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.progress {
+  font-size: 0.85rem;
+  color: #888;
+}
+
+.todayTask {
+  margin-top: 0.5rem;
+  font-size: 0.9rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.todayLabel {
+  color: #a0a0a0;
+}
+
+.todayValue {
+  color: #00e5ff;
+  font-weight: 600;
+}
+
+.arrow {
+  color: #666;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.loadingCard {
+  margin: 1.5rem 1rem 0;
+  padding: 1.25rem;
+  background-color: #1a1a1a;
+  border-radius: 16px;
+  color: #666;
+  font-size: 0.9rem;
+  text-align: center;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.cardEmpty {
+  justify-content: flex-start;
+  gap: 16px;
+  border: 1px dashed rgba(255, 255, 255, 0.15);
+  background-color: transparent;
+}
+
+.emptyIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: #888;
+}
+
+.emptyInfo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.emptyTitle {
+  font-size: 1rem;
+  font-weight: 600;
+  color: #ddd;
+}
+
+.emptyDesc {
+  font-size: 0.8rem;
+  color: #777;
+}

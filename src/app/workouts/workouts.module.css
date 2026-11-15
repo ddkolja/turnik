@@ -1,0 +1,493 @@
+.container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 16px 140px 16px; /* Extra bottom padding for BottomNav + Floating Action Pill */
+  min-height: 100vh;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+/* Header */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Шапка поднята под строку состояния и закрыта фоном во всю ширину экрана.
+     Раньше она прилипала ниже часов, а фильтры и карточки проезжали в просвете
+     над ней — на скриншотах и на телефоне это выглядело как наложенный текст. */
+  padding: calc(env(safe-area-inset-top, 0px) + 20px) 0 12px 0;
+  margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.header::before {
+  content: '';
+  position: absolute;
+  /* На ширину полей страницы в обе стороны: фон должен доходить до краёв экрана */
+  inset: 0 calc(-1 * var(--space-md));
+  background-color: var(--bg-primary);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  z-index: -1;
+}
+
+.hamburgerBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.hamburgerBtn:active {
+  color: var(--text-primary);
+  background-color: var(--bg-tertiary);
+}
+
+.headerTitle {
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  color: var(--text-primary);
+  text-transform: uppercase;
+}
+
+/* Search Bar */
+.searchBar {
+  position: relative;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  animation: slideDown 0.2s ease-out;
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.searchInput {
+  width: 100%;
+  padding: 14px 44px 14px 16px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 500;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.searchInput:focus {
+  border-color: #ff4757;
+}
+
+.searchClearBtn {
+  position: absolute;
+  right: 14px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+/* Categories Scroll */
+.categoryScroll {
+  display: flex;
+  gap: 8px;
+  /* Раньше разделы уезжали за правый край и человек их просто не находил:
+     «где фильтр уличных тренировок?». Теперь все видны сразу, в две строки. */
+  flex-wrap: wrap;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+
+.categoryScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.catTab {
+  flex-shrink: 0;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 8px 16px;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.catTabActive {
+  background-color: #ff4757;
+  border-color: #ff4757;
+  color: #ffffff;
+  box-shadow: 0 4px 12px rgba(255, 71, 87, 0.2);
+}
+
+/* Grid of Workouts */
+.workoutsGrid {
+  display: grid;
+  /* Две колонки на телефоне, больше — на планшете и развёрнутом складном:
+     карточка не растягивается в полосу, а сетка заполняет ширину. */
+  grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+  gap: 12px;
+}
+
+/* Workout cards are photo tiles with a dark gradient + white text — kept dark in both themes */
+.workoutCard {
+  position: relative;
+  height: 240px;
+  border-radius: 18px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 14px;
+  text-decoration: none;
+  border: 1px solid var(--border-color);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.workoutCard:active {
+  transform: scale(0.97);
+}
+
+.cardBg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  z-index: 1;
+  transition: transform 0.3s ease;
+}
+
+.workoutCard:hover .cardBg {
+  transform: scale(1.04);
+}
+
+.cardGradient {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.9) 100%);
+  z-index: 2;
+}
+
+/* Сердечко — в правом НИЖНЕМ углу. Наверху уже тесно: слева метка формата
+   («КРУГОВАЯ»), справа время. Раньше сердечко стояло под меткой формата, и та его
+   накрывала — по каталогу нельзя было понять, что в избранном, а что нет. */
+.heartBtn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 4;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background-color: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: all 0.2s ease;
+}
+
+/* Избранное видно с одного взгляда: залитый красный кружок, а не красный контур
+   на тёмном — на светлых картинках такой контур терялся. */
+.heartBtnActive {
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.35);
+  background-color: #ff4757;
+}
+
+.cardBadge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  white-space: nowrap;
+  background-color: rgba(0, 0, 0, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+}
+
+.cardContent {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  /* Место под сердечко в правом нижнем углу, чтобы текст не лез под него */
+  padding-right: 36px;
+}
+
+.difficulty {
+  display: flex;
+  gap: 3px;
+}
+
+.diffDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.diffDotActive {
+  background-color: #ff4757;
+  box-shadow: 0 0 6px rgba(255, 71, 87, 0.6);
+}
+
+.cardTitle {
+  font-size: 0.95rem;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.2;
+  letter-spacing: 0.3px;
+}
+
+.cardInfo {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 500;
+}
+
+/* Empty State */
+.emptyWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  text-align: center;
+  gap: 16px;
+}
+
+.emptyText {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.resetFiltersBtn {
+  background-color: transparent;
+  border: 1px solid #ff4757;
+  color: #ff4757;
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.resetFiltersBtn:active {
+  background-color: rgba(255, 71, 87, 0.1);
+}
+
+/* Floating Action Pill */
+.floatingActionPill {
+  position: fixed;
+  bottom: 86px; /* Above BottomNav */
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 90;
+  height: 52px;
+  border-radius: 26px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+}
+
+.actionBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.actionBtnActive {
+  color: #ff4757;
+  background-color: rgba(255, 71, 87, 0.1);
+}
+
+.pillDivider {
+  width: 1px;
+  height: 20px;
+  background-color: var(--border-color);
+}
+
+/* Filters Modal overlay */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(8px);
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modalContent {
+  width: 100%;
+  max-width: 400px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 24px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+}
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px;
+}
+
+.modalHeader h3 {
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.closeBtn {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 4px;
+}
+
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.filterGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filterLabel {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.pillGroup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.filterPill {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.filterPillActive {
+  background-color: rgba(255, 71, 87, 0.15);
+  border-color: #ff4757;
+  color: #ff4757;
+}
+
+.modalFooter {
+  display: flex;
+  gap: 12px;
+  border-top: 1px solid var(--border-color);
+  padding-top: 16px;
+  margin-top: 4px;
+}
+
+.resetFiltersBtnInline {
+  flex: 1;
+  padding: 12px;
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.resetFiltersBtnInline:active {
+  background-color: var(--bg-tertiary);
+}
+
+.applyBtn {
+  flex: 2;
+  padding: 12px;
+  background-color: #ff4757;
+  border: none;
+  color: #ffffff;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 15px rgba(255, 71, 87, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.applyBtn:active {
+  transform: scale(0.97);
+}

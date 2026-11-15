@@ -1,0 +1,267 @@
+.container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 16px 80px 16px;
+}
+
+.header {
+  padding: 24px 0 16px;
+}
+
+.title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.subtitle {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-top: 4px;
+}
+
+.guestBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+}
+
+.guestBtn {
+  padding: 10px 24px;
+  font-weight: 700;
+  color: white;
+  background: var(--accent-primary);
+  border-radius: var(--radius-lg);
+  text-decoration: none;
+}
+
+.composer {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  margin-bottom: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.composerInput {
+  width: 100%;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+
+.composerInput::placeholder {
+  color: var(--text-tertiary);
+}
+
+.composerBtn {
+  align-self: flex-end;
+  padding: 8px 20px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: white;
+  background: var(--accent-primary);
+  border: none;
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+
+.composerBtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.feed {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.post {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  /* Фото и ролик идут во всю ширину карточки — их края не должны торчать наружу */
+  overflow: hidden;
+}
+
+.postHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+/* Имя может быть длинным — пусть обрезается оно, а не выдавливает «⋯» за край. */
+.headText {
+  min-width: 0;
+  flex: 1;
+}
+
+.headText .author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menuWrap {
+  position: relative;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.menuBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.menuBtn:hover,
+.menuBtn[aria-expanded='true'] {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* Позиция приходит из кода: меню живёт поверх страницы, а не внутри карточки
+   с overflow: hidden, иначе на короткой записи его обрезает. */
+.menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 190px;
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border-color);
+  background: var(--bg-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+}
+
+.menuItem {
+  padding: 11px 12px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--bg-secondary);
+}
+
+.menuItem:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.menuItemDanger {
+  color: #e5484d;
+}
+
+.avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accent-primary);
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.author {
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.time {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.postContent {
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 12px;
+}
+
+.postActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.likeBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.9rem;
+  padding: 4px;
+}
+
+.likeBtnActive {
+  color: #ff4757;
+}
+
+.likeBtn:disabled {
+  cursor: default;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 48px 24px;
+  text-align: center;
+}
+
+.emptyIcon {
+  font-size: 44px;
+}
+
+.muted {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  text-align: center;
+}

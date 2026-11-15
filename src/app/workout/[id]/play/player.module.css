@@ -1,0 +1,714 @@
+.playerContainer {
+  position: fixed;
+  inset: 0;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: 'Inter', -apple-system, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+}
+
+.bgMediaContainer {
+  /* Фоновая фотография отключена: случайные стоковые снимки не относятся к упражнению
+     и делали текст нечитаемым. Настоящие фото/видео упражнений подключим отдельно. */
+  display: none;
+}
+
+.playerForeground {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.segmentsRow {
+  display: flex;
+  gap: 4px;
+  padding: 16px 16px 4px 16px;
+  width: 100%;
+}
+
+.segmentTrack {
+  height: 3px;
+  flex: 1;
+  background-color: var(--border-color);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.segmentFill {
+  height: 100%;
+  background-color: var(--accent-primary);
+  width: 0%;
+  transition: width 0.1s linear;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  /* Ниже строки состояния: плеер занимает весь экран, и без этого крестик,
+     таймер и шестерёнка оказывались прямо под часами телефона. */
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px 12px;
+}
+
+.closeBtn, .infoBtn {
+  background: transparent;
+  border: none;
+  color: #7f7f8f;
+  cursor: pointer;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  transition: color 0.2s ease, background-color 0.2s ease;
+}
+
+.closeBtn:active, .infoBtn:active {
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+}
+
+.workoutTitle {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #7f7f8f;
+  letter-spacing: 1.5px;
+  text-align: center;
+  max-width: 60%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mainArea {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* safe center: пока всё помещается — по центру, а когда содержимое выше экрана,
+     оно прижимается к началу и не наползает на плашки сверху («КРУГ» на «ккал»). */
+  justify-content: safe center;
+  padding: 10px 18px;
+  /* Экран телефона бывает короче содержимого: тогда прокручиваем, а не обрезаем
+     кнопки. Раньше нижние кнопки уезжали за край и не нажимались вовсе. */
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.getReady, .restArea, .exerciseArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+  width: 100%;
+}
+
+.phaseLabel {
+  font-size: 0.85rem;
+  font-weight: 900;
+  color: var(--accent-primary);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.countdownValue {
+  font-size: 9rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  line-height: 1;
+  letter-spacing: -3px;
+  animation: pulseCount 1s infinite;
+}
+
+@keyframes pulseCount {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+.getReadyNextBox, .nextPreviewCard {
+  background-color: var(--bg-secondary);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 16px 24px;
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.nextTextLabel {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #7f7f8f;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.nextTextValue {
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.giantController {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.giantVal {
+  /* Крупно, но не во весь экран: под картинкой должны помещаться вес и описание */
+  font-size: clamp(3.2rem, 13vw, 5.4rem);
+  font-weight: 900;
+  line-height: 0.9;
+  color: var(--text-primary);
+  letter-spacing: -3px;
+}
+
+.giantLabel {
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #7f7f8f;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+
+.giantPlayerFooter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  padding: 24px;
+  padding-bottom: max(24px, env(safe-area-inset-bottom));
+}
+
+.checkmarkBtn, .chevronSkipBtn {
+  width: 86px;
+  height: 86px;
+  border-radius: 43px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 8px 30px rgba(255, 107, 53, 0.28);
+  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.checkmarkBtn {
+  background-color: #2ed573;
+  color: var(--text-primary);
+  box-shadow: 0 8px 30px rgba(46, 213, 115, 0.25);
+}
+
+.chevronSkipBtn {
+  background-color: var(--accent-primary);
+  color: var(--text-primary);
+}
+
+.checkmarkBtn:active, .chevronSkipBtn:active {
+  transform: scale(0.9);
+}
+
+.audioUnlockBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+}
+
+.audioUnlockTitle {
+  font-size: 2rem;
+  font-weight: 800;
+  margin-bottom: 16px;
+}
+
+.audioUnlockDesc {
+  font-size: 1rem;
+  color: #7f7f8f;
+  margin-bottom: 32px;
+}
+
+.audioUnlockBtn {
+  background-color: var(--accent-primary);
+  color: white;
+  border: none;
+  padding: 16px 32px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  border-radius: 100px;
+  cursor: pointer;
+}
+
+.completedScreen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 24px;
+  text-align: center;
+  background-color: var(--bg-primary);
+}
+
+@keyframes turnikPop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes turnikRing {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+@keyframes turnikRise {
+  0% { transform: translateY(14px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+.completedPop { animation: turnikPop 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.completedRing { animation: turnikRing 1.8s ease-out infinite; }
+.completedRise { animation: turnikRise 0.5s ease-out both; }
+
+.successIcon {
+  font-size: 5rem;
+  margin-bottom: 24px;
+}
+
+.completedTitle {
+  font-size: 2.5rem;
+  font-weight: 900;
+  margin-bottom: 8px;
+}
+
+.completedSub {
+  font-size: 1.1rem;
+  color: #7f7f8f;
+  margin-bottom: 32px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 400px;
+  margin-bottom: 32px;
+}
+
+.statCard {
+  background-color: var(--bg-secondary);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.statVal {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.statLbl {
+  font-size: 0.8rem;
+  color: #7f7f8f;
+  text-transform: uppercase;
+}
+
+.finishBtn {
+  background-color: var(--accent-primary);
+  color: white;
+  border: none;
+  padding: 16px 48px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  border-radius: 100px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  z-index: 2000;
+}
+
+.modalContent {
+  width: 100%;
+  max-width: var(--max-width, 480px);
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-color);
+  border-radius: 24px 24px 0 0;
+  padding: 24px 24px 0 24px;
+  display: flex;
+  flex-direction: column;
+  /* Без ограничения по высоте длинные настройки уезжали за край экрана вместе
+     с кнопкой «Готово», и закрыть окно было нечем. */
+  max-height: 88dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modalTitle {
+  font-size: 1.5rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+}
+
+.modalText {
+  font-size: 0.95rem;
+  color: var(--text-secondary);
+  line-height: 1.45;
+  margin-bottom: 22px;
+}
+
+.modalActions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  /* Кнопки упирались в самый край экрана и уезжали под полоску «домой» */
+  padding-bottom: max(22px, env(safe-area-inset-bottom));
+}
+
+.modalBtnSec {
+  min-height: 52px;
+  padding: 14px 12px;
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  border-radius: 14px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.modalBtnPri {
+  min-height: 52px;
+  padding: 14px 12px;
+  background-color: var(--accent-primary);
+  border: none;
+  color: #ffffff;
+  border-radius: 14px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.techniqueBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.techniqueBlock h4 {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #7f7f8f;
+  margin: 0;
+}
+
+.techniqueBlock p {
+  font-size: 0.9rem;
+  color: #a0a0ab;
+  line-height: 1.5;
+  margin: 0 0 16px 0;
+}
+
+.modalBodyText {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+
+.phaseIndicator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  min-height: 30px;
+}
+
+.exerciseName {
+  font-size: clamp(1.15rem, 5.4vw, 1.7rem);
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.pulse {
+  animation: pulseCount 1s infinite;
+}
+
+.dbSavedText {
+  color: #2ed573;
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
+
+.dbSavingText {
+  color: var(--accent-primary);
+  font-size: 0.85rem;
+  margin-top: 8px;
+}
+
+.exHeaderDetails {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  /* Плашка круга наезжала на «ккал», когда экран сжимался: блок ужимался
+     по высоте, а содержимое оставалось на месте. Теперь он не сжимается. */
+  flex: 0 0 auto;
+}
+
+.modalActionsSingle {
+  display: flex;
+  /* Кнопка прилипает к низу: до неё не нужно долистывать длинный список настроек */
+  position: sticky;
+  bottom: 0;
+  margin-top: 14px;
+  padding: 12px 0 max(20px, env(safe-area-inset-bottom));
+  background: var(--bg-primary);
+  box-shadow: 0 -10px 16px -8px var(--bg-primary);
+}
+
+.modalBtnPriSingle {
+  width: 100%;
+  padding: 14px;
+  background-color: var(--accent-primary);
+  border: none;
+  color: #ffffff;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.nextName {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+.nextDetails {
+  font-size: 1rem;
+  color: #7f7f8f;
+}
+
+.slideUp {
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.giantCounter {
+  position: relative;
+  width: 280px;
+  height: 280px;
+  margin: 0 auto;
+}
+
+/* ===== Новый дизайн плеера ===== */
+
+/* Экран обратного отсчёта фазы (градиент + крупная цифра) */
+.introScreen {
+  position: fixed; inset: 0; z-index: 1000;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  color: #ffffff; text-align: center; font-family: 'Inter', -apple-system, sans-serif;
+}
+.introClose {
+  position: absolute; top: calc(20px + env(safe-area-inset-top, 0px)); right: 20px;
+  background: rgba(255,255,255,0.18); border: none; color: #ffffff;
+  width: 40px; height: 40px; border-radius: 50%; font-size: 1rem; cursor: pointer;
+}
+.introNumber {
+  font-size: 11rem; font-weight: 900; line-height: 1; letter-spacing: -4px;
+  animation: pulseCount 1s infinite;
+}
+.introPhaseName { font-size: 2.4rem; font-weight: 900; margin-top: 24px; }
+.introSub { font-size: 1.3rem; font-weight: 600; opacity: 0.9; margin-top: 4px; }
+.introPaused { margin-top: 12px; font-weight: 800; letter-spacing: 1px; opacity: 0.95; }
+.introSkip {
+  position: absolute; bottom: 48px; background: rgba(255,255,255,0.2); border: none; color: #ffffff;
+  padding: 12px 24px; border-radius: 100px; font-weight: 700; cursor: pointer;
+}
+
+/* Таймер по центру шапки */
+.topTimer { font-size: 1.4rem; font-weight: 900; color: var(--text-primary); letter-spacing: 1px; }
+
+/* Громкость */
+.volumePanel {
+  display: flex; align-items: center; gap: 12px; margin: 0 16px;
+  padding: 12px 16px; background: var(--bg-secondary); border-radius: 14px; color: var(--text-primary); font-size: 0.85rem;
+}
+.volumeSlider { flex: 1; accent-color: var(--accent-primary); }
+
+/* Дуга отдыха (полукруг) */
+.restArcWrap { position: relative; width: 240px; height: 150px; }
+.restArc { width: 100%; height: 100%; }
+.restArcVal { position: absolute; bottom: 4px; left: 0; right: 0; text-align: center; font-size: 4rem; font-weight: 900; color: var(--text-primary); }
+.nextDoneChip { border: 1px dashed rgba(255,255,255,0.3); color: #b8b8c0; padding: 8px 16px; border-radius: 100px; font-size: 0.9rem; }
+.restAdjustControls { display: flex; gap: 14px; margin-top: 10px; }
+/* «−15с / +15с» были залиты белым с прозрачностью 10% — на светлой теме это
+   невидимая кнопка: человек посреди отдыха не мог найти, чем добавить времени.
+   Теперь обводка и заливка видны на любом фоне. */
+.adjustRestBtn {
+  background: var(--bg-secondary);
+  border: 2px solid var(--accent-primary);
+  color: var(--accent-primary);
+  padding: 12px 24px;
+  border-radius: 100px;
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.adjustRestBtn:active { background: var(--accent-primary); color: #fff; }
+
+/* NEXT */
+/* Картинка движения и план на ближайшее — в один ряд: слева кадр, справа список.
+   Раньше список лежал внизу поверх описания и читался как каша. */
+.exMedia {
+  margin-top: 8px;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 12px;
+  padding: 0 16px;
+}
+.upNext {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  max-width: 44vw;
+  padding-top: 2px;
+  text-align: left;
+}
+/* Картинки у упражнения нет — список не жмётся в правую половину,
+   а становится по центру во всю ширину: иначе слева зияет пустота. */
+.exMediaNoImage .upNext {
+  max-width: min(78vw, 340px);
+  align-items: flex-start;
+}
+.upNextTitle {
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  color: var(--text-tertiary, #9a9aa5);
+  margin-bottom: 1px;
+}
+.upNextItem {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 0.72rem;
+  line-height: 1.25;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+/* Ближайшее — заметнее остальных: именно к нему готовишься */
+.upNextFirst { color: var(--text-primary); font-weight: 800; }
+.upNextName {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.upNextCount {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  color: var(--accent-primary);
+}
+
+.nextLine { text-align: center; color: var(--text-secondary); font-size: 0.85rem; font-weight: 600; padding: 0 16px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Кнопки управления */
+.controlsRow { display: flex; align-items: center; justify-content: center; gap: 30px; padding: 6px 24px 10px; }
+.sideCtrlBtn {
+  width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.1);
+  border: none; color: var(--text-primary); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.sideCtrlBtn:disabled { opacity: 0.3; }
+.mainCheckBtn, .mainSkipBtn {
+  width: 86px; height: 86px; border-radius: 50%; border: none; color: var(--text-primary);
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.mainCheckBtn { background: #2ed573; box-shadow: 0 8px 30px rgba(46,213,115,0.25); }
+.mainSkipBtn { background: var(--accent-primary); box-shadow: 0 8px 30px rgba(255,107,53,0.28); }
+.mainCheckBtn:active, .mainSkipBtn:active, .sideCtrlBtn:active { transform: scale(0.92); }
+
+/* Сегменты прогресса — снизу */
+.bottomSegments { display: flex; gap: 3px; padding: 8px 16px max(16px, env(safe-area-inset-bottom)); }
+
+/* Крупная кнопка звука вкл/выкл */
+.muteBtn {
+  background: rgba(255,255,255,0.14); border: none; color: var(--text-primary);
+  width: 44px; height: 44px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: background 0.2s;
+}
+.muteBtn:active { transform: scale(0.92); }
+.muteBtnOff { background: var(--accent-primary); }
+
+/* ===== Читаемость поверх чистого фото =====
+   Вуаль теперь только по краям, поэтому текст в центре получает собственную тень,
+   иначе он терялся бы на светлых участках снимка. */
+
+
+
+
+
+
+
+/* ЧТО ЕЩЁ ВПЕРЕДИ — колонка справа на экране отдыха, мелко.
+   Стоит от верха зоны отдыха у правого края, выше того уровня, где дуга подходит к краю.
+   На узких экранах прячется — места рядом с дугой там нет. */
+.restArea { position: relative; }
+.laterList {
+  position: absolute; top: 0; right: -14px; width: 94px;
+  display: flex; flex-direction: column; gap: 8px;
+  text-align: right; pointer-events: none;
+}
+.laterItem { font-size: 0.7rem; line-height: 1.25; font-weight: 600; color: var(--text-secondary); }
+@media (max-width: 370px) { .laterList { display: none; } }
+
+/* Что ещё впереди — строкой под «ДАЛЕЕ», прямо во время упражнения */
+.upcomingRow {
+  display: flex; gap: 12px; justify-content: flex-start; flex-wrap: nowrap;
+  padding: 0 16px 4px; overflow-x: auto; scrollbar-width: none;
+}
+.upcomingRow::-webkit-scrollbar { display: none; }
+.upcomingItem {
+  font-size: 0.68rem; line-height: 1.2; font-weight: 600; color: var(--text-secondary);
+  white-space: nowrap; flex: 0 0 auto;
+}

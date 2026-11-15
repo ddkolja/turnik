@@ -1,0 +1,658 @@
+{
+  "_note": "Madbarz workouts extracted from screenshots in 'Exercise full/'. rest defaults 30s between exercises, 90s between rounds unless noted. reps = number; sec = hold seconds. Source img listed per workout.",
+  "workouts": [
+    {
+      "name": "Push Up Routine", "rounds": 3, "img": "IMG_1284",
+      "status": "exists-fixed",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Push Up Hold", "sec": 45},
+        {"name": "Clap Push Ups", "reps": 8},
+        {"name": "Decline Push Ups", "reps": 12},
+        {"name": "Diamond Push Ups", "reps": 12},
+        {"name": "Incline Push Ups", "reps": 20}
+      ]
+    },
+    {
+      "name": "Chest Pump", "rounds": 4, "img": "IMG_1286",
+      "status": "new",
+      "exercises": [
+        {"name": "Incline Push Ups", "reps": 20},
+        {"name": "Narrow Push Ups", "reps": 15, "alias": "Close-Grip Push Ups"},
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Wide Push Ups", "reps": 15},
+        {"name": "Push Up Hold", "sec": 25}
+      ]
+    },
+    {
+      "name": "Fat Removal", "rounds": 4, "img": "IMG_1288",
+      "exercises": [
+        {"name": "Burpees", "reps": 15},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "High Knees", "sec": 30},
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "Plank", "sec": 45}
+      ]
+    },
+    {
+      "name": "Can't Walk", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1290+1291",
+      "exercises": [
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Squats", "reps": 20},
+        {"name": "Alternating Bulgarian Split Squats", "reps": 10},
+        {"name": "Squat Jumps", "reps": 15},
+        {"name": "Wall Sit", "sec": 40}
+      ]
+    },
+    {
+      "name": "Core Slicer", "rounds": 3, "img": "IMG_1292",
+      "exercises": [
+        {"name": "Plank", "sec": 60},
+        {"name": "Side Plank Right Side", "sec": 45},
+        {"name": "Side Plank Left Side", "sec": 45},
+        {"name": "Lying Leg Raises", "reps": 15},
+        {"name": "Half Burpees", "reps": 20}
+      ]
+    },
+    {
+      "name": "Quickie - Six Pack", "rounds": 3, "img": "IMG_1294",
+      "exercises": [
+        {"name": "High Knees", "sec": 30},
+        {"name": "Crunches", "reps": 40},
+        {"name": "Flutter Crunches", "sec": 30},
+        {"name": "Plank", "sec": 60},
+        {"name": "Mountain Climbers", "sec": 30}
+      ]
+    },
+    {
+      "name": "Millionaire Squats", "rounds": 3, "img": "IMG_1296",
+      "exercises": [
+        {"name": "Squats", "reps": 20},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Squats", "reps": 20},
+        {"name": "Wall Sit", "sec": 60}
+      ]
+    },
+    {
+      "name": "Full Body Money Maker", "rounds": 4, "img": "IMG_1298",
+      "exercises": [
+        {"name": "Squats", "reps": 20},
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Plank", "sec": 45},
+        {"name": "Pike Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Fine Cut", "rounds": 4, "img": "IMG_1300",
+      "exercises": [
+        {"name": "Crunches", "reps": 40},
+        {"name": "Flutter Crunches", "sec": 30},
+        {"name": "Toe Touch Crunches", "reps": 10},
+        {"name": "V Hold", "sec": 15}
+      ]
+    },
+    {
+      "name": "Mission Fit", "rounds": 3, "img": "IMG_1302",
+      "exercises": [
+        {"name": "Push Ups", "reps": 20},
+        {"name": "Crunches", "reps": 50},
+        {"name": "Squats", "reps": 20},
+        {"name": "Side Plank Right Side", "sec": 45},
+        {"name": "Side Plank Left Side", "sec": 45}
+      ]
+    },
+    {
+      "name": "Hangover Fix", "rounds": 3, "img": "IMG_1304",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Chair Dips", "reps": 15}
+      ]
+    },
+    {
+      "name": "Tough Core", "rounds": 4, "img": "IMG_1306+1307",
+      "exercises": [
+        {"name": "Half Burpees", "reps": 15},
+        {"name": "Flutter Crunches", "sec": 30},
+        {"name": "Toe Touch Crunches", "reps": 15},
+        {"name": "Crunches", "reps": 30},
+        {"name": "Crunches", "reps": 45},
+        {"name": "Side Plank Left Side", "sec": 30},
+        {"name": "Side Plank Right Side", "sec": 45},
+        {"name": "Lying Leg Raises", "reps": 15},
+        {"name": "V Hold", "sec": 15}
+      ]
+    },
+    {
+      "name": "One HIIT Wonder", "rounds": 1, "restEx": 5, "restRound": 5, "img": "IMG_1309+1310+1311",
+      "exercises": [
+        {"name": "High Knees", "sec": 30},
+        {"name": "Burpees", "reps": 15},
+        {"name": "High Knees", "sec": 30},
+        {"name": "Burpees", "reps": 15},
+        {"name": "Squats", "reps": 20},
+        {"name": "Plank", "sec": 60},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Push Ups", "reps": 15}
+      ]
+    },
+    {
+      "name": "Body Shock", "rounds": 1, "restEx": 20, "restRound": 5, "img": "IMG_1312+1313+1314+1315",
+      "exercises": [
+        {"name": "Flutter Kicks", "sec": 30},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Vertical Jumps", "reps": 8},
+        {"name": "Plank", "sec": 45},
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "Glute Bridge", "reps": 20},
+        {"name": "High Knees", "sec": 30},
+        {"name": "T Rotation Plank", "reps": 15},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Side Plank Left Side", "sec": 45},
+        {"name": "Burpees", "reps": 15},
+        {"name": "Side Plank Right Side", "sec": 45},
+        {"name": "Good Mornings", "reps": 15},
+        {"name": "Pike Push Ups", "reps": 10},
+        {"name": "Plank", "sec": 45},
+        {"name": "Diamond Push Ups", "reps": 15},
+        {"name": "Toe Touch Crunches", "reps": 10}
+      ]
+    },
+    {
+      "name": "Push Dose", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1316",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Pike Push Ups", "reps": 10},
+        {"name": "Diamond Push Ups", "reps": 10},
+        {"name": "Clap Push Ups", "reps": 5},
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Incline Push Ups", "reps": 20}
+      ]
+    },
+    {
+      "name": "Rebel Push", "rounds": 3, "restEx": 30, "restRound": 90, "img": "IMG_1318",
+      "exercises": [
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Incline Push Ups", "reps": 25},
+        {"name": "Pike Push Ups", "reps": 10},
+        {"name": "Wide Push Ups", "reps": 15}
+      ]
+    },
+    {
+      "name": "Devil's Mix", "rounds": 3, "restEx": 30, "restRound": 90, "img": "IMG_1320",
+      "exercises": [
+        {"name": "Wide Pull Ups", "reps": 10},
+        {"name": "Close Grip Chin Ups", "reps": 15},
+        {"name": "Chin Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Quick Push", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1322",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Chair Dips", "reps": 15},
+        {"name": "Pike Push Ups", "reps": 10},
+        {"name": "Diamond Push Ups", "reps": 15}
+      ]
+    },
+    {
+      "name": "Shoulder Control", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1324",
+      "exercises": [
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Pike Push Ups", "reps": 10},
+        {"name": "Hindu Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Back And Biceps Hazard", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1326",
+      "exercises": [
+        {"name": "Pull Ups", "reps": 10},
+        {"name": "Negative Chin Ups", "reps": 10},
+        {"name": "Inclined Chin Ups", "reps": 15},
+        {"name": "Wide Pull Ups", "reps": 8},
+        {"name": "Shoulder Width Chin Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Body Killer", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1328",
+      "exercises": [
+        {"name": "Pull Ups", "reps": 10},
+        {"name": "Dips", "reps": 10},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Hanging Knee Raises", "reps": 15},
+        {"name": "Squat Jumps", "reps": 15}
+      ]
+    },
+    {
+      "name": "Full Body Hype", "rounds": 3, "restEx": 30, "restRound": 90, "img": "IMG_1330+1331",
+      "exercises": [
+        {"name": "Pull Ups", "reps": 10},
+        {"name": "Toe Touch Crunches", "reps": 12},
+        {"name": "Squats", "reps": 20},
+        {"name": "Chin Ups", "reps": 12},
+        {"name": "Side Plank Right Side", "sec": 45},
+        {"name": "Side Plank Left Side", "sec": 45},
+        {"name": "Decline Push Ups", "reps": 15}
+      ]
+    },
+    {
+      "name": "Big Arms", "rounds": 6, "restEx": 30, "restRound": 90, "img": "IMG_1332",
+      "exercises": [
+        {"name": "Chin Ups", "reps": 10},
+        {"name": "Dips", "reps": 10},
+        {"name": "Negative Chin Ups", "reps": 10},
+        {"name": "Skull Crushers", "reps": 10},
+        {"name": "Narrow Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Steel Chest", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1334",
+      "exercises": [
+        {"name": "High Decline Push Ups", "reps": 10},
+        {"name": "Push Up Hold", "sec": 30},
+        {"name": "Explosive Incline Push Ups", "reps": 15},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Push Up Hold", "sec": 30},
+        {"name": "Diamond Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Core Rush", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1336",
+      "exercises": [
+        {"name": "Lying Leg Raises", "reps": 15},
+        {"name": "Sit Ups", "reps": 15},
+        {"name": "Half Burpees", "reps": 20},
+        {"name": "Flutter Kicks", "sec": 30},
+        {"name": "T Rotation Plank", "reps": 15},
+        {"name": "Heel Touch Crunches", "reps": 20}
+      ]
+    },
+    {
+      "name": "Upper Body Nightmare", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1338",
+      "exercises": [
+        {"name": "Chin Ups", "reps": 12},
+        {"name": "Chair Dips", "reps": 20},
+        {"name": "Push Ups", "reps": 20},
+        {"name": "Pull Ups", "reps": 10},
+        {"name": "Decline Push Ups", "reps": 15}
+      ]
+    },
+    {
+      "name": "Diamond Back", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1340",
+      "exercises": [
+        {"name": "Pull Ups", "reps": 10},
+        {"name": "Negative Chin Ups", "reps": 5},
+        {"name": "Diamond Push Ups", "reps": 10},
+        {"name": "Close Grip Chin Ups", "reps": 8},
+        {"name": "Wide Pull Ups", "reps": 15},
+        {"name": "Wide Chin Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Upper Body Texas", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1342+1343",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Pull Ups", "reps": 10},
+        {"name": "Wide Pull Ups", "reps": 10},
+        {"name": "Wide Push Ups", "reps": 15},
+        {"name": "Close Grip Pull Ups", "reps": 10},
+        {"name": "Diamond Push Ups", "reps": 10},
+        {"name": "Chin Ups", "reps": 10},
+        {"name": "Explosive Incline Push Ups", "reps": 15}
+      ]
+    },
+    {
+      "name": "Office Workout", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1344",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Squats", "reps": 20},
+        {"name": "Chair Dips", "reps": 15},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Diamond Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Chest Burner", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1346",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Push Up Hold", "sec": 30},
+        {"name": "Wide Push Ups", "reps": 10},
+        {"name": "Clap Push Ups", "reps": 5},
+        {"name": "Narrow Push Ups", "reps": 15},
+        {"name": "Hindu Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Upper Body Pump", "rounds": 6, "restEx": 30, "restRound": 90, "img": "IMG_1348",
+      "exercises": [
+        {"name": "Chin Up Hold", "sec": 30},
+        {"name": "Chair Dips", "reps": 15},
+        {"name": "Chin Ups", "reps": 10},
+        {"name": "Diamond Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Body Attack", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1350",
+      "exercises": [
+        {"name": "Close Grip Chin Ups", "reps": 12},
+        {"name": "Plank", "sec": 60},
+        {"name": "Dips", "reps": 12},
+        {"name": "Hand Release Push Ups", "reps": 15},
+        {"name": "Hanging Knee Raises", "reps": 15},
+        {"name": "Alternating Bulgarian Split Squats", "reps": 15}
+      ]
+    },
+    {
+      "name": "Push Up Hell", "rounds": 6, "restEx": 30, "restRound": 90, "img": "IMG_1352",
+      "exercises": [
+        {"name": "Wide Push Ups", "reps": 10},
+        {"name": "Narrow Push Ups", "reps": 10},
+        {"name": "Incline Push Ups", "reps": 20},
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Push Up Hold", "sec": 30}
+      ]
+    },
+    {
+      "name": "Full Body Beast Mode", "rounds": 7, "restEx": 30, "restRound": 90, "img": "IMG_1354",
+      "exercises": [
+        {"name": "Alternating Bulgarian Split Squats", "reps": 10},
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Lying Leg Raises", "reps": 15},
+        {"name": "Chair Dips", "reps": 15},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Plank", "sec": 45}
+      ]
+    },
+    {
+      "name": "Full Body Jackpot", "rounds": 3, "restEx": 30, "restRound": 90, "img": "IMG_1356",
+      "exercises": [
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Squats", "reps": 20},
+        {"name": "Crunches", "reps": 50}
+      ]
+    },
+    {
+      "name": "Dip And Push", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1358",
+      "exercises": [
+        {"name": "Single Bar Dips", "reps": 5},
+        {"name": "Narrow Push Ups", "reps": 15},
+        {"name": "Dips", "reps": 10},
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Incline Push Ups", "reps": 20},
+        {"name": "Push Up Hold", "sec": 30}
+      ]
+    },
+    {
+      "name": "Abs In The Park", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1360",
+      "exercises": [
+        {"name": "Hanging Knee Raises", "reps": 15},
+        {"name": "Hanging Leg Raises", "reps": 10},
+        {"name": "Parallel Bar Leg Raises", "reps": 15},
+        {"name": "Alternating Hanging Side Knee Raises", "reps": 15}
+      ]
+    },
+    {
+      "name": "Quad Boost", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1362",
+      "exercises": [
+        {"name": "Squats", "reps": 20},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Squat Jumps", "reps": 15},
+        {"name": "Wall Sit", "sec": 40}
+      ]
+    },
+    {
+      "name": "Biceps Triceps", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1364+1365",
+      "exercises": [
+        {"name": "Diamond Push Ups", "reps": 15},
+        {"name": "Chin Ups", "reps": 10},
+        {"name": "Korean Dips", "reps": 5},
+        {"name": "Inclined Chin Ups", "reps": 15},
+        {"name": "Single Bar Dips", "reps": 5},
+        {"name": "Negative Chin Ups", "reps": 10},
+        {"name": "Dips", "reps": 10}
+      ]
+    },
+    {
+      "name": "Chest With Cardio", "rounds": 1, "restEx": 30, "restRound": 5, "img": "IMG_1366+1367+1368+1369",
+      "exercises": [
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Wall Sit", "sec": 40},
+        {"name": "Diamond Push Ups", "reps": 15},
+        {"name": "High Knees", "sec": 30},
+        {"name": "Push Up Hold", "sec": 30},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Explosive Incline Push Ups", "reps": 15},
+        {"name": "Burpees", "reps": 15},
+        {"name": "Diamond Push Ups", "reps": 10},
+        {"name": "Squat Jumps", "reps": 15},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "Half Burpees", "reps": 15},
+        {"name": "Wide Push Ups", "reps": 15},
+        {"name": "Burpees High Jumps", "reps": 10},
+        {"name": "Push Ups", "reps": 15}
+      ]
+    },
+    {
+      "name": "Energy Booster", "rounds": 6, "restEx": 30, "restRound": 90, "img": "IMG_1370",
+      "exercises": [
+        {"name": "Chin Ups", "reps": 8},
+        {"name": "Negative Chin Ups", "reps": 8},
+        {"name": "Wide Pull Ups", "reps": 8},
+        {"name": "Back Plank", "sec": 30},
+        {"name": "Plank", "sec": 60}
+      ]
+    },
+    {
+      "name": "Core Shaper", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1372",
+      "exercises": [
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "Side Plank Right Side", "sec": 45},
+        {"name": "Side Plank Left Side", "sec": 45},
+        {"name": "V Ups", "reps": 10},
+        {"name": "Plank", "sec": 45},
+        {"name": "Flutter Kicks", "sec": 30}
+      ]
+    },
+    {
+      "name": "Upper Body Day", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1374",
+      "exercises": [
+        {"name": "Push Up Hold", "sec": 30},
+        {"name": "Pull Ups", "reps": 10},
+        {"name": "T Rotation Plank", "reps": 15},
+        {"name": "Decline Pike Push Ups", "reps": 10},
+        {"name": "Pull Up Hold", "sec": 30}
+      ]
+    },
+    {
+      "name": "Full Body Kick", "rounds": 6, "restEx": 30, "restRound": 90, "img": "IMG_1376",
+      "exercises": [
+        {"name": "Burpees", "reps": 10},
+        {"name": "Push Ups", "reps": 15},
+        {"name": "180 Jump Squats", "reps": 10},
+        {"name": "Crunches", "reps": 30},
+        {"name": "Jumping Jacks", "sec": 60}
+      ]
+    },
+    {
+      "name": "Heart Attack", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1378",
+      "exercises": [
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Squat Jumps", "reps": 15},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Burpees", "reps": 15},
+        {"name": "180 Jump Squats", "reps": 15}
+      ]
+    },
+    {
+      "name": "Wake Up Cardio", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1380",
+      "exercises": [
+        {"name": "Squat Jumps", "reps": 20},
+        {"name": "High Knees", "sec": 30},
+        {"name": "Flutter Crunches", "sec": 30}
+      ]
+    },
+    {
+      "name": "Triceps Limit", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1382",
+      "exercises": [
+        {"name": "Dips", "reps": 15},
+        {"name": "Incline Push Ups", "reps": 20},
+        {"name": "Push Up Hold", "sec": 30},
+        {"name": "Dip Hold", "sec": 30},
+        {"name": "Diamond Push Ups", "reps": 10}
+      ]
+    },
+    {
+      "name": "Hawaii Fat Burn", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1384",
+      "exercises": [
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Plank", "sec": 60},
+        {"name": "Burpees", "reps": 15}
+      ]
+    },
+    {
+      "name": "Insane Cardio", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1386",
+      "exercises": [
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "Squat Jumps", "reps": 15},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Burpees", "reps": 15},
+        {"name": "Rope Jump", "sec": 60}
+      ]
+    },
+    {
+      "name": "Full Body Service", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1388",
+      "exercises": [
+        {"name": "Wall Sit", "sec": 40},
+        {"name": "Chair Dips", "reps": 15},
+        {"name": "Squats", "reps": 20},
+        {"name": "Wide Push Ups", "reps": 12},
+        {"name": "Diamond Push Ups", "reps": 30},
+        {"name": "Mountain Climbers", "sec": 10}
+      ]
+    },
+    {
+      "name": "HIIT Burner", "rounds": 8, "restEx": 10, "restRound": 30, "img": "IMG_1390+1391",
+      "exercises": [
+        {"name": "High Knees", "sec": 20},
+        {"name": "180 Jump Squats", "reps": 10},
+        {"name": "Half Burpees", "reps": 15},
+        {"name": "Diamond Push Ups", "reps": 10},
+        {"name": "Mountain Climbers", "sec": 20}
+      ]
+    },
+    {
+      "name": "Body Booster", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1392",
+      "exercises": [
+        {"name": "Burpees", "reps": 15},
+        {"name": "Plank", "sec": 60},
+        {"name": "180 Jump Squats", "reps": 15},
+        {"name": "Alternating Lunges", "reps": 15},
+        {"name": "Squats", "reps": 20}
+      ]
+    },
+    {
+      "name": "Quad Fly", "rounds": 6, "restEx": 30, "restRound": 90, "img": "IMG_1394",
+      "exercises": [
+        {"name": "Squats", "reps": 20},
+        {"name": "Wall Sit", "sec": 60},
+        {"name": "Vertical Jumps", "reps": 15},
+        {"name": "Alternating Lunges", "reps": 15}
+      ]
+    },
+    {
+      "name": "Core Impact", "rounds": 6, "restEx": 30, "restRound": 90, "img": "IMG_1396",
+      "exercises": [
+        {"name": "Hanging Leg Raises", "reps": 10},
+        {"name": "Parallel Bar L Sit Hold", "sec": 15},
+        {"name": "V Hold", "sec": 15},
+        {"name": "Plank", "sec": 60}
+      ]
+    },
+    {
+      "name": "Legs & Abs Day", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1398",
+      "exercises": [
+        {"name": "Squats", "reps": 25},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Wall Sit", "sec": 45},
+        {"name": "Mountain Climbers", "sec": 30},
+        {"name": "High Knees", "sec": 30}
+      ]
+    },
+    {
+      "name": "Iron Shoulders", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1400",
+      "exercises": [
+        {"name": "Dips", "reps": 10},
+        {"name": "Negative Pull Ups", "reps": 12},
+        {"name": "Decline Push Ups", "reps": 10},
+        {"name": "Inclined Pull Ups", "reps": 20},
+        {"name": "Parallel Bar L Sit Hold", "sec": 15}
+      ]
+    },
+    {
+      "name": "Pump Up", "rounds": 3, "restEx": 15, "restRound": 45, "img": "IMG_1402+1403",
+      "exercises": [
+        {"name": "Half Burpees", "reps": 20},
+        {"name": "Chin Up Hold", "sec": 10},
+        {"name": "Explosive Incline Push Ups", "reps": 15},
+        {"name": "Hanging Leg Raises", "reps": 10},
+        {"name": "Rope Jump", "sec": 60},
+        {"name": "Decline Pike Push Ups", "reps": 10},
+        {"name": "Jumping Jacks", "sec": 60}
+      ]
+    },
+    {
+      "name": "Thor's Upper Body", "rounds": 5, "restEx": 30, "restRound": 90, "img": "IMG_1404+1405",
+      "exercises": [
+        {"name": "Narrow Push Ups", "reps": 15},
+        {"name": "Wide Pull Ups", "reps": 8},
+        {"name": "Wide Pull Ups", "reps": 8},
+        {"name": "Explosive Dips", "reps": 8},
+        {"name": "Parallel Bar Leg Raises", "reps": 15},
+        {"name": "Inclined Pull Ups", "reps": 20},
+        {"name": "Dips", "reps": 10}
+      ]
+    },
+    {
+      "name": "Ab Endurance", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1406",
+      "exercises": [
+        {"name": "Crunches", "reps": 30},
+        {"name": "T Rotation Plank", "reps": 15},
+        {"name": "High Knees", "sec": 30},
+        {"name": "Jumping Jacks", "sec": 60},
+        {"name": "Mountain Climbers", "sec": 30}
+      ]
+    },
+    {
+      "name": "Avenger's Full Body", "rounds": 3, "restEx": 30, "restRound": 90, "img": "IMG_1408",
+      "exercises": [
+        {"name": "Wide Pull Ups", "reps": 10},
+        {"name": "Dips", "reps": 10},
+        {"name": "Alternating Pistol Squats", "reps": 5},
+        {"name": "Clap Push Ups", "reps": 5},
+        {"name": "L Sit Chin Ups", "reps": 10},
+        {"name": "Alternating Calf Raises", "reps": 15}
+      ]
+    },
+    {
+      "name": "Soldier's Body", "rounds": 4, "restEx": 30, "restRound": 90, "img": "IMG_1410",
+      "exercises": [
+        {"name": "Explosive Dips", "reps": 8},
+        {"name": "Burpees", "reps": 15},
+        {"name": "Hanging Leg Raises", "reps": 10},
+        {"name": "Squat Jumps", "reps": 20},
+        {"name": "Parallel Bar Push Ups", "reps": 15}
+      ]
+    }
+  ]
+}

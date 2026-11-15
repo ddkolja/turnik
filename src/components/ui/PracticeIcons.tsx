@@ -1,0 +1,12 @@
+// Иконки практик вместо эмодзи — простые обводные SVG, цвет через currentColor (наследуется от родителя)
+type P = { size?: number };
+export const PracticeIcon = {
+  morning: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="12" cy="12" r="4.5" /><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" /></svg>,
+  breathing: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3v11" /><path d="M12 8c-2-2-6-1-6 3s3 6 6 3" /><path d="M12 8c2-2 6-1 6 3s-3 6-6 3" /></svg>,
+  vocal: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="2" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0" /><path d="M12 18v4M8 22h8" /></svg>,
+  warmup: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="4" r="2" /><path d="M12 6v7M12 13l-5 7M12 13l5 7M12 9l-6-3M12 9l6-3" /></svg>,
+  cooldown: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="5" r="2" /><path d="M7 20c0-3 2-5 5-5s5 2 5 5" /><path d="M9 15v-3l3-2 3 2v3" /></svg>,
+  stretch: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="15" cy="4" r="2" /><path d="M15 6v6M15 12l-5 1M15 12l4 3M10 7l4 12" /></svg>,
+  antistress: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M8 10h.01M16 10h.01M8 15c1.5 1.3 6.5 1.3 8 0" /></svg>,
+  eyes: ({ size = 30 }: P = {}) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z" /><circle cx="12" cy="12" r="3" /></svg>,
+};

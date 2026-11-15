@@ -1,0 +1,111 @@
+.header {
+  padding: var(--space-xl) var(--space-lg);
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+}
+
+.backBtn {
+  color: var(--text-primary);
+  background: none;
+  border: none;
+  padding: var(--space-xs);
+  cursor: pointer;
+}
+
+.title {
+  font-size: var(--text-lg);
+  font-weight: 800;
+}
+
+.content {
+  padding: var(--space-lg);
+  padding-bottom: 100px;
+}
+
+.sectionTitle {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  margin-bottom: var(--space-md);
+  margin-top: var(--space-lg);
+}
+
+.exerciseItem {
+  background: var(--bg-secondary);
+  border-radius: var(--radius-lg);
+  padding: var(--space-md);
+  margin-bottom: var(--space-sm);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.exInfo {
+  flex: 1;
+}
+
+.exName {
+  font-weight: 700;
+  margin-bottom: var(--space-xs);
+}
+
+.exControls {
+  display: flex;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+.controlGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.controlLbl {
+  font-size: 10px;
+  color: var(--text-secondary);
+}
+
+.controlInput {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-primary);
+  padding: 4px 8px;
+  border-radius: var(--radius-md);
+  width: 50px;
+  text-align: center;
+  font-weight: 700;
+}
+
+.footer {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: var(--space-lg);
+  background: var(--bg-primary);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.startBtn {
+  width: 100%;
+  background: var(--accent-primary);
+  color: #fff;
+  border: none;
+  padding: var(--space-md);
+  border-radius: var(--radius-full);
+  font-weight: 800;
+  font-size: var(--text-md);
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.startBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

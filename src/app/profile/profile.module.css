@@ -1,0 +1,214 @@
+.container {
+  max-width: var(--max-width);
+  margin: 0 auto;
+  padding: 0 var(--space-md);
+}
+
+/* Profile Header */
+.profileHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--space-xl) 0 var(--space-lg);
+}
+
+.avatar {
+  width: 72px;
+  height: 72px;
+  border-radius: var(--radius-full);
+  background: linear-gradient(135deg, var(--accent-primary), var(--accent-secondary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 900;
+  font-size: var(--text-xl);
+  margin-bottom: var(--space-md);
+  box-shadow: 0 4px 16px rgba(255, 107, 53, 0.3);
+}
+
+.name { font-size: var(--text-2xl); font-weight: 800; }
+.email { font-size: var(--text-sm); color: var(--text-tertiary); margin-top: 2px; }
+
+.profileStats {
+  display: flex;
+  align-items: center;
+  gap: var(--space-lg);
+  margin-top: var(--space-lg);
+  padding: var(--space-md) var(--space-lg);
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xl);
+  width: 100%;
+}
+
+.profileStat {
+  flex: 1;
+  text-align: center;
+}
+
+.profileStatVal { font-size: var(--text-xl); font-weight: 800; }
+.profileStatLbl { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+
+.profileStatDivider {
+  width: 1px;
+  height: 32px;
+  background: var(--border-color);
+}
+
+/* Settings */
+.settingsGroup {
+  margin-bottom: var(--space-lg);
+}
+
+.settingsLabel {
+  /* Было 11px серым — не читалось. Заголовок раздела должен быть виден сразу. */
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+  text-transform: none;
+  margin-bottom: 10px;
+  padding-left: 2px;
+}
+
+.settingsCard {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.settingsItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  padding: 14px var(--space-md);
+  width: 100%;
+  text-align: left;
+  transition: background var(--transition-fast);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.settingsItem:hover {
+  background: var(--bg-card-hover);
+}
+
+.settingsText {
+  flex: 1;
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.settingsValue {
+  font-size: var(--text-sm);
+  color: var(--text-tertiary);
+}
+
+.settingsBadge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-tertiary);
+  color: var(--text-tertiary);
+}
+
+.settingsDivider {
+  height: 1px;
+  background: var(--border-color);
+  margin-left: 52px;
+}
+
+/* Theme Toggle */
+.themeToggle {
+  display: flex;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-md);
+  padding: 2px;
+  gap: 2px;
+}
+
+.themeBtn {
+  padding: 6px 10px;
+  border-radius: calc(var(--radius-md) - 2px);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.themeBtnActive {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+/* Footer */
+.footer {
+  text-align: center;
+  padding: var(--space-xl) 0 var(--space-lg);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+
+/* ДНЕВНИК: строка тренировки — как в Strava.
+   Слева цветная метка формата, крупное название, под ним настоящие цифры:
+   время, калории, упражнения. Дата справа, корзина — тихая, не кричит красным. */
+.diaryRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 14px;
+}
+
+.diaryBar {
+  width: 4px;
+  align-self: stretch;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+.diaryMain { flex: 1; min-width: 0; }
+
+.diaryName {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.diaryMeta {
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.diaryDate {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.diaryDel {
+  flex-shrink: 0;
+  background: none;
+  border: none;
+  padding: 6px;
+  cursor: pointer;
+  color: var(--text-tertiary);
+  display: flex;
+  opacity: 0.5;
+}
+.diaryDel:active { opacity: 1; color: #ff3b30; }

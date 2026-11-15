@@ -1,0 +1,1057 @@
+// Turnik Fitness App - Prisma Schema
+// PostgreSQL database for calisthenics/bodyweight training app
+
+generator client {
+  provider = "prisma-client-js"
+  engineType = "library"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum UserGoal {
+  LOSE_FAT
+  GAIN_MUSCLE
+  MAINTAIN
+  STRENGTH
+  ENDURANCE
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum ActivityLevel {
+  SEDENTARY
+  LIGHT
+  MODERATE
+  ACTIVE
+  VERY_ACTIVE
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum PreferredLocation {
+  HOME
+  OUTDOOR_GYM
+  STADIUM
+  GYM
+  PARK
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
+
+enum EquipmentCategory {
+  OUTDOOR
+  HOME
+  PORTABLE
+  GYM
+}
+
+enum ExerciseCategory {
+  STRENGTH
+  CARDIO
+  FLEXIBILITY
+  BALANCE
+  WARMUP
+  COOLDOWN
+  // Не силовые практики: в общий список упражнений и в подбор для тренировки не идут
+  BREATHING // дыхательные (бодифлекс, Стрельникова, 4-7-8)
+  VOCAL     // вокал и распевки
+  EYES      // гимнастика для глаз
+}
+
+enum MuscleGroup {
+  CHEST
+  BACK
+  SHOULDERS
+  ARMS
+  LEGS
+  CORE
+  FULL_BODY
+  CARDIO_GROUP
+}
+
+enum ExerciseType {
+  REPS
+  TIME
+  DISTANCE
+}
+
+enum WorkoutType {
+  CIRCUIT
+  SETS_REPS
+  AMRAP
+  EMOM
+  TABATA
+  FOR_TIME
+  // Круговая на максимум: сколько повторов делать — не задано. У всех упражнений нули,
+  // после подхода сам вписываешь, сколько вышло.
+  MAX_REPS
+  // Цель на сумму: «1000 отжиманий». Ни кругов, ни заданного отдыха — вбиваешь подходы,
+  // пока не наберёшь цель. Круги и отдых считаются сами.
+  VOLUME
+}
+
+enum WorkoutVisibility {
+  PRIVATE
+  PUBLIC
+  CATALOG
+}
+
+enum WorkoutLocation {
+  HOME
+  STREET
+  GYM
+}
+
+enum RoutineType {
+  WARMUP
+  COOLDOWN
+  BREATHING
+  VOCAL
+  STRETCH
+  ANTISTRESS
+  EYES
+  MORNING
+}
+
+// Набор разминки/заминки — упорядоченный список упражнений с таймингами.
+model Routine {
+  id       String      @id @default(cuid())
+  slug     String      @unique
+  type     RoutineType
+  nameRu   String
+  nameEn   String
+  totalSec Int         @default(0)
+  isDefault Boolean    @default(false) // системный дефолт для своего типа
+  sortOrder Int        @default(0)
+  subgroup  String?    // подгруппа: для VOCAL — тип голоса (soprano-lyric, bass...), для BREATHING — метод
+  goal      String?    // цель набора: warmup | breath | range | agility | diction
+  createdByUserId String? // null = системный, иначе — пользовательский набор
+  // Архив («карантин»): скрыто от пользователей, видно админу, можно вернуть
+  isArchived     Boolean @default(false)
+  archivedReason String?
+  items    RoutineItem[]
+
+  @@map("routines")
+}
+
+model RoutineItem {
+  id          String @id @default(cuid())
+  routineId   String
+  exerciseId  String
+  orderIndex  Int
+  durationSec Int
+
+  routine  Routine  @relation(fields: [routineId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@map("routine_items")
+}
+
+enum WorkoutPhase {
+  WARMUP
+  MAIN
+  COOLDOWN
+}
+
+enum WorkoutCreator {
+  SYSTEM
+  USER
+}
+
+enum ProgramStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ABANDONED
+}
+
+enum DifficultyFelt {
+  EASY
+  MODERATE
+  HARD
+  BRUTAL
+}
+
+enum AchievementCategory {
+  STREAK
+  STRENGTH
+  CONSISTENCY
+  SOCIAL
+  MILESTONE
+  CHALLENGE
+}
+
+enum PostType {
+  WORKOUT_COMPLETED
+  ACHIEVEMENT
+  STREAK_MILESTONE
+  CHALLENGE_COMPLETED
+  PHOTO
+  TEXT
+}
+
+// ─────────────────────────────────────────────
+// USER & PROFILE
+// ─────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String?  @unique
+  passwordHash String?
+  name         String
+  avatarUrl    String?
+
+  // Telegram Auth
+  telegramId       String? @unique
+  telegramUsername String?
+
+  // Sign in with Apple: стабильный идентификатор пользователя от Apple (claim `sub`).
+  // Почта может быть скрытой (privaterelay.appleid.com) или вовсе не прийти при повторном входе.
+  appleSub         String? @unique
+  // Когда человек подключил «Здоровье». Хранится в аккаунте, а не в телефоне:
+  // после переустановки приложения подключение не слетает, и вес подтягивается сам.
+  healthLinkedAt   DateTime?
+
+  // Fitness profile
+  goal              UserGoal?
+  goals             UserGoal[]  @default([]) // несколько целей одновременно
+  gender            Gender?
+  age               Int?
+  birthDate         DateTime?   // дата рождения (необязательно) — точнее возраста
+  height            Float?
+  currentWeight     Float?
+  targetWeight      Float?
+  activityLevel     ActivityLevel?
+  experienceLevel   ExperienceLevel?
+  preferredLocation PreferredLocation?
+
+  // Gamification
+  xp               Int @default(0)
+  level            Int @default(1)
+  isAdmin          Boolean @default(false)
+  currentStreak    Int @default(0)
+  longestStreak    Int @default(0)
+  streakFreezeCount Int @default(1)
+  lastWorkoutDate  DateTime?
+
+  // Settings
+  locale              String  @default("ru")
+  theme               Theme   @default(SYSTEM)
+  terminologyMode     String  @default("workout") // workout | fitness
+  onboardingCompleted Boolean @default(false)
+  defaultWarmupId     String?
+  defaultCooldownId   String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  sessions          WorkoutSession[]
+  programs          UserProgram[]
+  challenges        UserChallenge[]
+  measurements      BodyMeasurement[]
+  achievementUnlocks AchievementUnlock[]
+  posts             SocialPost[]
+  following         UserFollow[]        @relation("UserFollowing")
+  followers         UserFollow[]        @relation("UserFollowers")
+  equipment         UserEquipment[]
+  postLikes         PostLike[]
+  postComments      PostComment[]
+  createdWorkouts   Workout[]           @relation("UserCreatedWorkouts")
+  createdExercises  Exercise[]          @relation("UserCreatedExercises")
+  /// Сколько тренировок в неделю считается полной неделей. По умолчанию ШЕСТЬ:
+  /// седьмой день — отдых, и он не должен рвать серию. Спорт не язык и не музыка,
+  /// каждый день тяжело заниматься нельзя.
+  weeklyGoal        Int     @default(6)
+  /// Сколько шагов в день считается полным кольцом. Десять тысяч — общепринятая цель.
+  stepGoal          Int     @default(10000)
+  favoriteWorkouts  UserFavoriteWorkout[]
+  workoutVersions   UserWorkoutVersion[]
+  dailyActivity     DailyActivity[]
+  gyms              UserGym[]
+  favoriteExercises UserFavoriteExercise[]
+  favoritePrograms  UserFavoriteProgram[]
+
+  @@map("users")
+}
+
+/// ДЕНЬ АКТИВНОСТИ ИЗ «ЗДОРОВЬЯ»: шаги и активные калории.
+/// Телефон читает их из HealthKit (Apple Watch, iPhone, умные весы и шагомеры
+/// пишут туда же) и присылает сюда. Нужны кольцам в календаре: видно не только
+/// тренировки, но и обычные дни, когда человек просто много ходил.
+model DailyActivity {
+  id        String   @id @default(cuid())
+  userId    String
+  date      DateTime @db.Date
+  steps     Int      @default(0)
+  calories  Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@map("daily_activity")
+}
+
+model UserEquipment {
+  id          String   @id @default(cuid())
+  userId      String
+  equipmentId String
+  createdAt   DateTime @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, equipmentId])
+  @@map("user_equipment")
+}
+
+// ─────────────────────────────────────────────
+// EQUIPMENT
+// ─────────────────────────────────────────────
+
+model Equipment {
+  id       String            @id @default(cuid())
+  slug     String            @unique
+  nameRu   String
+  nameEn   String
+  iconUrl  String?
+  category EquipmentCategory
+
+  exercises      ExerciseEquipment[]
+  userEquipments UserEquipment[]
+
+  @@map("equipment")
+}
+
+// ─────────────────────────────────────────────
+// EXERCISES
+// ─────────────────────────────────────────────
+
+model Exercise {
+  id   String @id @default(cuid())
+  slug String @unique
+
+  nameRu String
+  nameEn String
+  // Альт-названия для фитнес-терминологии (канон = стритворкаут). null = совпадает с основным.
+  nameRuAlt String?
+  nameEnAlt String?
+  perSide   Boolean @default(false) // упражнение на каждую сторону (лево/право, каждая нога)
+  /// Как идут стороны у упражнения на повторы:
+  /// ALTERNATE — чередуются в каждом повторе (выпады): одно общее число «30 (15/15)»;
+  /// EACH — сначала одна сторона целиком, потом другая (болгарские, пистолеты): два шага «левая · 10», «правая · 10».
+  sideMode  String?
+
+  category           ExerciseCategory
+  muscleGroupPrimary MuscleGroup
+  muscleGroupsSecondary String[]
+
+  difficulty   Int // 1-5
+  exerciseType ExerciseType
+
+  defaultReps        Int?
+  defaultSets        Int?
+  defaultDurationSec Int?
+
+  animationUrl  String?
+  // Фотографии движения: начало и конец. Лежат в /public/exercises/<slug>/
+  imageUrls     String[]
+  // Ролик с показом: ссылка на Instagram/YouTube. Видео смотрится прямо в приложении,
+  // для YouTube можно задать кусок ролика (с какой по какую секунду).
+  videoUrl      String?
+  videoStartSec Int?
+  videoEndSec   Int?
+  descriptionRu String
+  descriptionEn String?
+  tipsRu        String?
+  tipsEn        String?
+
+  // Взаимозаменяемые варианты на ОДНИ И ТЕ ЖЕ мышцы: одинаковый variantGroup = альтернативы
+  // друг другу. Человек выбирает по обстановке (стоя / на полу / с опорой / полегче).
+  variantGroup String?
+  variantLabel String? // как показывать вариант: «стоя», «на полу», «с опорой», «полегче»
+
+  caloriesPerRepEstimate Float?
+  estSecPerRep           Float?  // сколько секунд закладывать на 1 повтор (по сложности/амплитуде/типу движения)
+  isActive               Boolean @default(true)
+  isWeighted             Boolean @default(false) // упражнение с внешним весом (гантели/штанга) — спрашиваем кг
+
+  createdByUserId String?
+
+  // Relations
+  equipment         ExerciseEquipment[]
+  inUserGyms        UserGymItem[]
+  workoutExercises  WorkoutExercise[]
+  progressionFrom   ExerciseProgression[] @relation("ProgressionFrom")
+  progressionTo     ExerciseProgression[] @relation("ProgressionTo")
+  sessionExercises  SessionExercise[]     @relation("SessionExercise")
+  substitutedFor    SessionExercise[]     @relation("OriginalExercise")
+  challenges        Challenge[]
+  createdByUser     User?                 @relation("UserCreatedExercises", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  favoritedByUsers  UserFavoriteExercise[]
+  routineItems      RoutineItem[]
+
+  @@map("exercises")
+}
+
+model ExerciseEquipment {
+  id          String @id @default(cuid())
+  exerciseId  String
+  equipmentId String
+
+  exercise  Exercise  @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+  equipment Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+
+  @@unique([exerciseId, equipmentId])
+  @@map("exercise_equipment")
+}
+
+model ExerciseProgression {
+  id             String @id @default(cuid())
+  fromExerciseId String // easier exercise
+  toExerciseId   String // harder exercise
+
+  fromExercise Exercise @relation("ProgressionFrom", fields: [fromExerciseId], references: [id], onDelete: Cascade)
+  toExercise   Exercise @relation("ProgressionTo", fields: [toExerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([fromExerciseId, toExerciseId])
+  @@map("exercise_progressions")
+}
+
+// ─────────────────────────────────────────────
+// WORKOUT CATEGORIES & WORKOUTS
+// ─────────────────────────────────────────────
+
+model WorkoutCategory {
+  id        String @id @default(cuid())
+  slug      String @unique
+  nameRu    String
+  nameEn    String
+  iconEmoji String
+  sortOrder Int
+
+  workouts Workout[]
+
+  @@map("workout_categories")
+}
+
+model Workout {
+  id   String @id @default(cuid())
+  slug String @unique
+
+  nameRu String
+  nameEn String
+
+  // Короткое пояснение под названием: из заголовка не всегда понятно, что внутри
+  descriptionRu String?
+  descriptionEn String?
+
+  categoryId      String
+  difficulty      Int // 1-5
+  durationMinutes Int
+  cycles          Int @default(1)
+  cycleRestSec    Int @default(90)
+  restBetweenExerciseSec Int @default(15)
+  workoutType     WorkoutType
+  targetMuscles   String[]
+  locations       WorkoutLocation[]
+  equipmentIds    String[]
+
+  estimatedCalories Int?
+  isLight           Boolean @default(false)
+  isFeatured        Boolean @default(false)
+  xpReward          Int     @default(25)
+  imageUrl          String?
+
+  createdBy       WorkoutCreator @default(SYSTEM)
+  createdByUserId String?
+
+  /// Кому видна пользовательская тренировка.
+  /// PRIVATE — только автору (так создаётся любая своя тренировка).
+  /// PUBLIC  — видна в разделе «Тренировки пользователей» и у автора в профиле,
+  ///           но в общий каталог НЕ попадает.
+  /// CATALOG — стоит в общем каталоге наравне с готовыми. Так публикуются только
+  ///           тренировки владельца приложения либо одобренные им чужие.
+  /// У системных тренировок поле не используется — они в каталоге по определению.
+  visibility  WorkoutVisibility @default(PRIVATE)
+  publishedAt DateTime?
+
+  /// Из какой тренировки её переделали. Нужна, чтобы честно показывать
+  /// «переделано из такой-то», а не выдавать чужую работу за свою.
+  basedOnWorkoutId String?
+
+  // Архив («карантин»): скрыто от пользователей, видно админу, можно вернуть
+  isArchived     Boolean @default(false)
+  archivedReason String?
+
+  // Relations
+  category     WorkoutCategory   @relation(fields: [categoryId], references: [id])
+  exercises    WorkoutExercise[]
+  sessions     WorkoutSession[]
+  programDays  ProgramDay[]
+  createdByUser User?            @relation("UserCreatedWorkouts", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  basedOn       Workout?         @relation("WorkoutDerivedFrom", fields: [basedOnWorkoutId], references: [id], onDelete: SetNull)
+  derived       Workout[]        @relation("WorkoutDerivedFrom")
+  favoritedBy  UserFavoriteWorkout[]
+  userVersions UserWorkoutVersion[]
+
+  @@map("workouts")
+}
+
+/// МОЙ ЗАЛ. Название зала и тренажёры, которые в нём есть. Нужен для фильтра
+/// при подборе упражнений: показать только то, чем в этом зале можно заниматься.
+/// Это именно фильтр — в свою тренировку по-прежнему берётся любое упражнение.
+model UserGym {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  /// GYM — зал с тренажёрами, STREET — площадка с турниками и брусьями
+  kind      String   @default("GYM")
+  /// Место, по которому сейчас фильтруются упражнения
+  isActive  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items UserGymItem[]
+
+  @@index([userId])
+  @@map("user_gyms")
+}
+
+model UserGymItem {
+  id         String @id @default(cuid())
+  gymId      String
+  exerciseId String
+
+  gym      UserGym  @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([gymId, exerciseId])
+  @@map("user_gym_items")
+}
+
+/// ТВОЯ ВЕРСИЯ ТРЕНИРОВКИ. Круги, повторы, порядок, замены — как ты её переделал под себя.
+/// Лежит на сервере, а не в одном телефоне: иначе часы показывают каталожные круги,
+/// а на другом устройстве твоих правок нет вовсе.
+model UserWorkoutVersion {
+  id        String   @id @default(cuid())
+  userId    String
+  workoutId String
+  data      Json
+  updatedAt DateTime @default(now()) @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workoutId])
+  @@map("user_workout_versions")
+}
+
+model UserFavoriteWorkout {
+  id        String   @id @default(cuid())
+  userId    String
+  workoutId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout Workout @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workoutId])
+  @@map("user_favorite_workouts")
+}
+
+model UserFavoriteExercise {
+  id         String   @id @default(cuid())
+  userId     String
+  exerciseId String
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, exerciseId])
+  @@map("user_favorite_exercises")
+}
+
+model UserFavoriteProgram {
+  id        String   @id @default(cuid())
+  userId    String
+  programId String
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, programId])
+  @@map("user_favorite_programs")
+}
+
+model WorkoutExercise {
+  id         String @id @default(cuid())
+  workoutId  String
+  exerciseId String
+
+  orderIndex  Int
+  sets        Int?
+  reps        Int?
+  durationSec Int?
+  restSec     Int?
+  // Отдых выставлен вручную: тогда restSec — ровно столько, и 0 значит «без отдыха».
+  // Без отметки 0 и пусто означают «общий отдых тренировки», как было всегда.
+  restFixed   Boolean @default(false)
+  amrap       Boolean @default(false) // true = на максимум (записать факт)
+  // Вес отягощения по плану (кг) для упражнений с isWeighted: плеер подставляет его сам.
+  weightKg    Float?
+  // Накопительный формат: цель по СУММЕ повторов («1000 отжиманий»).
+  // Подходов сколько угодно: сделал — вписал — прибавилось, плеер показывает остаток.
+  targetReps  Int?
+  // Разные круги: номер круга, к которому относится упражнение. Когда он задан, круги
+  // могут отличаться друг от друга — первый один набор, второй другой.
+  roundNo     Int?
+
+  phase WorkoutPhase
+  notes String?
+
+  workout  Workout  @relation(fields: [workoutId], references: [id], onDelete: Cascade)
+  exercise Exercise @relation(fields: [exerciseId], references: [id], onDelete: Cascade)
+
+  @@map("workout_exercises")
+}
+
+// ─────────────────────────────────────────────
+// PROGRAMS
+// ─────────────────────────────────────────────
+
+model Program {
+  id   String @id @default(cuid())
+  slug String @unique
+
+  nameRu        String
+  nameEn        String
+  descriptionRu String
+  descriptionEn String?
+
+  difficulty    Int // 1-5
+  durationWeeks Int
+  goal          UserGoal?
+  imageUrl      String?
+  isActive      Boolean @default(true)
+
+  weeks      ProgramWeek[]
+  userPrograms UserProgram[]
+  favoritedByUsers UserFavoriteProgram[]
+
+  @@map("programs")
+}
+
+model ProgramWeek {
+  id         String @id @default(cuid())
+  programId  String
+  weekNumber Int
+
+  program Program      @relation(fields: [programId], references: [id], onDelete: Cascade)
+  days    ProgramDay[]
+
+  @@unique([programId, weekNumber])
+  @@map("program_weeks")
+}
+
+model ProgramDay {
+  id        String  @id @default(cuid())
+  weekId    String
+  dayNumber Int
+  workoutId String?
+  isRestDay Boolean @default(false)
+
+  week    ProgramWeek @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  workout Workout?    @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+
+  @@unique([weekId, dayNumber])
+  @@map("program_days")
+}
+
+model UserProgram {
+  id          String   @id @default(cuid())
+  userId      String
+  programId   String
+  startedAt   DateTime @default(now())
+  currentWeek Int      @default(1)
+  currentDay  Int      @default(1)
+  completedAt DateTime?
+  status      ProgramStatus @default(ACTIVE)
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  program Program @relation(fields: [programId], references: [id], onDelete: Cascade)
+
+  @@map("user_programs")
+}
+
+// ─────────────────────────────────────────────
+// CHALLENGES
+// ─────────────────────────────────────────────
+
+model Challenge {
+  id   String @id @default(cuid())
+  slug String @unique
+
+  nameRu        String
+  nameEn        String
+  descriptionRu String
+  descriptionEn String?
+
+  imageUrl      String?
+  targetValue   Int       // e.g., 1000
+  targetMetric  String    // e.g., "reps", "workouts", "seconds"
+  exerciseId    String?   // if the challenge is tied to a specific exercise
+  durationDays  Int?      // e.g., 30 for a 30-day challenge
+
+  xpReward      Int
+  isActive      Boolean @default(true)
+
+  startDate     DateTime? // If it's a global time-limited challenge
+  endDate       DateTime?
+
+  participants  UserChallenge[]
+
+  exercise      Exercise? @relation(fields: [exerciseId], references: [id])
+
+  @@map("challenges")
+}
+
+model UserChallenge {
+  id          String   @id @default(cuid())
+  userId      String
+  challengeId String
+  
+  progress    Int      @default(0) // Current progress towards targetValue
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  status      ProgramStatus @default(ACTIVE)
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge   Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+  @@map("user_challenges")
+}
+
+// ─────────────────────────────────────────────
+// WORKOUT SESSIONS (Tracking)
+// ─────────────────────────────────────────────
+
+model WorkoutSession {
+  id        String   @id @default(cuid())
+  userId    String
+  workoutId String?
+
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+  durationSec Int       @default(0)
+
+  totalXpEarned  Int @default(0)
+  caloriesBurned Int?
+
+  // ПУЛЬС за тренировку — с часов (как в MapMyRide): средний, максимум, минимум
+  // и ряд замеров [[секунда от старта, удары в минуту], …] для графика и зон
+  hrAvg    Int?
+  hrMax    Int?
+  hrMin    Int?
+  hrSeries Json?
+
+  moodBefore    Int? // 1-5
+  moodAfter     Int? // 1-5
+  difficultyFelt DifficultyFelt?
+
+  exercisesCompleted   Int @default(0)
+  exercisesSkipped     Int @default(0)
+  exercisesSubstituted Int @default(0)
+
+  syncedToHealthKit  Boolean @default(false)
+  syncedToGoogleFit  Boolean @default(false)
+  notes              String?
+
+  user     User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workout  Workout?          @relation(fields: [workoutId], references: [id], onDelete: SetNull)
+  exercises SessionExercise[]
+  socialPosts SocialPost[]
+
+  @@map("workout_sessions")
+}
+
+/// Факт запуска тренировки. Сессия создаётся только при завершении, поэтому без
+/// этой записи невозможно понять, сколько людей начали и бросили. Нужна для
+/// доходимости: начатых против доведённых до конца.
+model WorkoutStart {
+  id        String   @id @default(cuid())
+  userId    String?
+  workoutId String
+  startedAt DateTime @default(now())
+
+  @@index([workoutId])
+  @@index([startedAt])
+  @@map("workout_starts")
+}
+
+model SessionExercise {
+  id        String @id @default(cuid())
+  sessionId String
+  exerciseId String
+
+  orderIndex     Int
+  setsCompleted  Int     @default(0)
+  repsCompleted  Int[]
+  weights        Float[] // вес (кг) по кругам для упражнений с отягощением, параллельно repsCompleted
+  durationSec    Int?
+
+  wasSubstituted     Boolean @default(false)
+  originalExerciseId String?
+  skipped            Boolean @default(false)
+
+  session          WorkoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  exercise         Exercise       @relation("SessionExercise", fields: [exerciseId], references: [id], onDelete: Cascade)
+  originalExercise Exercise?      @relation("OriginalExercise", fields: [originalExerciseId], references: [id], onDelete: SetNull)
+
+  @@map("session_exercises")
+}
+
+// ─────────────────────────────────────────────
+// ACHIEVEMENTS
+// ─────────────────────────────────────────────
+
+model Achievement {
+  id   String @id @default(cuid())
+  slug String @unique
+
+  nameRu        String
+  nameEn        String
+  descriptionRu String
+  descriptionEn String?
+
+  iconEmoji String
+  xpReward  Int
+
+  category       AchievementCategory
+  conditionType  String
+  conditionValue Int
+
+  unlocks AchievementUnlock[]
+
+  @@map("achievements")
+}
+
+model AchievementUnlock {
+  id            String   @id @default(cuid())
+  userId        String
+  achievementId String
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@map("achievement_unlocks")
+}
+
+// ─────────────────────────────────────────────
+// BODY MEASUREMENTS
+// ─────────────────────────────────────────────
+
+model BodyMeasurement {
+  id     String   @id @default(cuid())
+  userId String
+  date   DateTime @default(now())
+
+  weight     Float?
+  chest      Float?
+  waist      Float?
+  hips       Float?
+  bicepLeft  Float?
+  bicepRight Float?
+  thighLeft  Float?
+  thighRight Float?
+
+  photoUrl String?
+  notes    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("body_measurements")
+}
+
+// ─────────────────────────────────────────────
+// SOCIAL FEATURES
+// ─────────────────────────────────────────────
+
+model SocialPost {
+  id       String   @id @default(cuid())
+  userId   String
+  postType PostType
+
+  content          String?
+  workoutSessionId String?
+  achievementId    String?
+
+  /// Фото с тренировки (лежит на сервере) и ссылка на ролик (Instagram/YouTube)
+  imageUrl String?
+  /// Размер фото после обработки — чтобы лента не прыгала, пока картинка грузится
+  imageW   Int?
+  imageH   Int?
+  videoUrl String?
+  /// Кто видит пост: PUBLIC — все, FRIENDS — только взаимные подписки
+  visibility String @default("PUBLIC")
+
+  likesCount    Int @default(0)
+  commentsCount Int @default(0)
+  /// Сколько человек посмотрело пост (считаем по одному разу на человека)
+  viewsCount    Int @default(0)
+
+  // Модерация. App Store требует, чтобы у ленты с пользовательскими постами были
+  // средства фильтрации, жалобы и блокировки (правило 1.2), иначе приложение отклоняют.
+  isHidden     Boolean @default(false)
+  hiddenReason String?
+
+  createdAt DateTime @default(now())
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutSession WorkoutSession? @relation(fields: [workoutSessionId], references: [id], onDelete: SetNull)
+  likes          PostLike[]
+  views          PostView[]
+  media          PostMedia[]
+  comments       PostComment[]
+  reports        PostReport[]
+
+  @@map("social_posts")
+}
+
+/// Жалоба на пост. Три независимые жалобы прячут пост автоматически,
+/// дальше решение принимает админ.
+model PostReport {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  reason    String
+  createdAt DateTime @default(now())
+
+  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("post_reports")
+}
+
+/// Блокировка пользователя: заблокированных не видно в ленте у того, кто заблокировал.
+model UserBlock {
+  id        String   @id @default(cuid())
+  userId    String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  @@unique([userId, blockedId])
+  @@map("user_blocks")
+}
+
+/// Фото и видео поста: в одном посте их может быть много (карусель).
+model PostMedia {
+  id          String   @id @default(cuid())
+  postId      String
+  kind        String   @default("PHOTO") // PHOTO или VIDEO
+  url         String
+  posterUrl   String?
+  width       Int?
+  height      Int?
+  durationSec Int?
+  bytes       Int?
+  orderIndex  Int      @default(0)
+  createdAt   DateTime @default(now())
+
+  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([postId, orderIndex])
+  @@map("post_media")
+}
+
+/// Кто уже видел пост — чтобы просмотры не накручивались при каждом открытии ленты.
+model PostView {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("post_views")
+}
+
+model PostLike {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  createdAt DateTime @default(now())
+
+  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+  @@map("post_likes")
+}
+
+model PostComment {
+  id        String   @id @default(cuid())
+  postId    String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+
+  post SocialPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("post_comments")
+}
+
+model UserFollow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+  @@map("user_follows")
+}
+
+/// Комплекс упражнений роликом: в одном видео показан целый набор движений.
+model VideoComplex {
+  id        String   @id @default(cuid())
+  title     String
+  videoUrl  String
+  note      String?
+  /// COMPLEX — комплекс упражнений, WORKOUT — тренировка видео-форматом
+  kind      String   @default("COMPLEX")
+  sortOrder Int      @default(100)
+  createdAt DateTime @default(now())
+
+  @@map("video_complexes")
+}

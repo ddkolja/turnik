@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+ios
+android
+capacitor.config.ts
+Madbarz
+Street workout app
+program reference
+A. Команды (16)
+.DS_Store
+npm-debug.log
+*.log

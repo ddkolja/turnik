@@ -1,0 +1,752 @@
+.pageWrap {
+  background-color: var(--bg-primary);
+  min-height: 100vh;
+  color: var(--text-primary);
+  padding-bottom: 120px; /* Space for sticky start button */
+  /* Общая ширина страницы: на планшете и развёрнутом складном она шире,
+     и тренировка больше не висит узкой колонкой посреди экрана. */
+  max-width: var(--max-width, 480px);
+  margin: 0 auto;
+  position: relative;
+  box-shadow: 0 0 40px rgba(0,0,0,0.2);
+  font-family: 'Inter', -apple-system, sans-serif;
+}
+
+/* Hero — фото с тёмным градиентом, остаётся тёмным в любой теме */
+.hero {
+  position: relative;
+  /* Картинка уходит под строку состояния — так и задумано, а кнопки и название
+     опускаются ниже часов: раньше «назад» и сердечко оказывались прямо под ними. */
+  height: calc(240px + env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: calc(24px + env(safe-area-inset-top, 0px)) 24px 24px;
+}
+
+.heroBg {
+  position: absolute;
+  inset: 0;
+  background: url('https://images.unsplash.com/photo-1517838277536-f5f99be501cd?w=800&auto=format&fit=crop&q=80') center/cover no-repeat;
+  filter: grayscale(80%) brightness(0.4) contrast(1.1);
+  z-index: 0;
+}
+.heroBg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(0,0,0,0.7) 60%, rgba(0,0,0,1) 100%);
+}
+
+.nav, .heroContent {
+  position: relative;
+  z-index: 1;
+}
+
+.backBtn {
+  color: #ffffff;
+  background: rgba(255,255,255,0.08);
+  border: 1px solid rgba(255,255,255,0.12);
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  backdrop-filter: blur(10px);
+  transition: background-color 0.2s;
+  cursor: pointer;
+}
+.backBtn:active {
+  background: rgba(255,255,255,0.2);
+}
+
+.heroContent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.heroTitle {
+  font-size: 1.8rem;
+  font-weight: 950;
+  letter-spacing: 0.5px;
+  margin: 0;
+  line-height: 1.1;
+  color: #ffffff;
+  text-transform: uppercase;
+  /* Длинные русские слова («ЖИРОСЖИГАТЕЛЬ») шире узкого экрана и выталкивали
+     всю страницу вбок — разрешаем перенос внутри слова. */
+  overflow-wrap: break-word;
+}
+
+.heroBadges {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.heroBadge {
+  background: rgba(255, 71, 87, 0.12);
+  border: 1px solid rgba(255, 71, 87, 0.2);
+  color: #ff4757;
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Tabs selectors */
+.tabsRow {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  position: sticky;
+  top: 0;
+  z-index: 50;
+}
+
+.tabBtn {
+  flex: 1;
+  padding: 16px;
+  background-color: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 1.5px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.tabBtnActive {
+  color: #ff4757;
+  border-bottom-color: #ff4757;
+}
+
+/* Content */
+.content {
+  padding: 24px;
+}
+
+/* На узком экране (320–374: iPhone SE и «Дуо» в сложенном виде) боковые отступы
+   вместе с лентой слева съедали больше трети ширины, и названию упражнения
+   оставалось 60px — текст вылезал за карточку. */
+@media (max-width: 374px) {
+  .content {
+    padding: 18px 12px;
+  }
+
+  .timelineItem {
+    gap: 8px;
+  }
+
+  .timelineLeft,
+  .timelineDot {
+    width: 26px;
+  }
+
+  .timelineDot {
+    height: 26px;
+  }
+
+  .exerciseCard {
+    padding: 12px 8px 12px 10px;
+  }
+}
+
+.workoutTimeline {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.timelineGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.groupDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 5px;
+  box-shadow: 0 0 8px currentColor;
+}
+
+.groupTitle {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.mainTitleRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+}
+
+.cyclesEditor {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  padding: 4px 10px;
+  border-radius: 10px;
+}
+
+.cyclesEditor button {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(255, 71, 87, 0.1);
+  color: #ff4757;
+  border: none;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cyclesVal {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  min-width: 28px;
+  text-align: center;
+}
+
+.timelineList {
+  display: flex;
+  flex-direction: column;
+  padding-left: 4px;
+}
+
+.timelineItem {
+  display: flex;
+  gap: 12px;
+  /* Строка не шире экрана: без этого кнопки у карточки выталкивали её за правый край */
+  min-width: 0;
+  max-width: 100%;
+}
+
+.timelineLeft {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 32px;
+  flex-shrink: 0;
+}
+
+.timelineDot {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  color: #ff4757;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+  flex-shrink: 0;
+  transition: border-color 0.2s ease;
+}
+
+.timelineDot:active {
+  border-color: #ff4757;
+}
+
+.dotRemoved {
+  color: var(--text-tertiary);
+  background-color: var(--bg-tertiary);
+}
+
+.timelineDottedLine {
+  width: 2px;
+  flex: 1;
+  border-left: 2px dotted var(--border-color);
+  margin: 6px 0;
+  min-height: 40px;
+}
+
+.timelineItem:last-child .timelineDottedLine {
+  display: none;
+}
+
+.timelineRight {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 16px;
+}
+
+.exerciseCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 12px 10px 12px 12px;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.exerciseCard:active {
+  background-color: var(--bg-tertiary);
+  border-color: var(--border-color);
+}
+
+.exInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  /* Названию нужна вся свободная ширина, иначе оно ломается на три строки */
+  flex: 1;
+  min-width: 0;
+}
+
+.exName {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+  /* То же для названий упражнений: «подниманием» длиннее колонки на 320px. */
+  overflow-wrap: break-word;
+}
+
+/* Кнопки в строке: убрать и заменить — одинаковые, серые, не спорят с названием */
+.rowBtn {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.exMeta {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  column-gap: 6px;
+  row-gap: 1px;
+  /* На узком экране цифры переносятся на вторую строку, а не обрезаются и не выталкивают карточку */
+  flex-wrap: wrap;
+}
+
+.exDivider {
+  color: var(--text-tertiary);
+}
+
+.removedExerciseBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background-color: var(--bg-tertiary);
+  border: 1px dashed var(--border-color);
+  border-radius: 16px;
+  padding: 10px 16px;
+}
+
+.removedLabel {
+  font-size: 0.85rem;
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 70%;
+}
+
+.restoreBtn {
+  background-color: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.restoreBtn:active {
+  opacity: 0.8;
+}
+
+/* Stats Tab */
+.statsTab {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.statsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionTitle {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.muscleMapWrapper {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  padding: 20px;
+  display: flex;
+  justify-content: center;
+}
+
+/* Load Balance Rings */
+.loadRingsBox {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 20px;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.ringsVisual {
+  width: 96px;
+  height: 96px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.ringsSvg {
+  width: 100%;
+  height: 100%;
+}
+
+.ringsCenterText {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.ringsLoadVal {
+  font-size: 1.1rem;
+  font-weight: 900;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.ringsLoadLbl {
+  font-size: 8px;
+  color: var(--text-secondary);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+
+.ringsLabels {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+}
+
+.ringLabelItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.colorIndicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  margin-top: 4px;
+}
+
+.ringLabelInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ringLabelTitle {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.ringLabelPercent {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+/* Records Grid */
+.recordsGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.recordCard {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.recordLabel {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.recordValue {
+  font-size: 1.15rem;
+  font-weight: 850;
+  color: #ff4757;
+}
+
+.recordDate {
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
+  font-weight: 500;
+}
+
+/* Footer / Button */
+.footer {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  padding: 24px;
+  background: linear-gradient(to top, var(--bg-primary) 55%, transparent);
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.footerInner {
+  width: 100%;
+  max-width: var(--max-width, 480px);
+  pointer-events: auto;
+  display: flex;
+  justify-content: center;
+}
+
+.startBtn {
+  width: 100%;
+  padding: 18px;
+  background: #ff4757;
+  color: #ffffff;
+  font-weight: 900;
+  font-size: 0.95rem;
+  letter-spacing: 1px;
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(255, 71, 87, 0.3);
+  transition: transform 0.2s, box-shadow 0.2s;
+  text-transform: uppercase;
+}
+.startBtn:active {
+  transform: scale(0.97);
+}
+.startBtn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Modal Overlay */
+.modalOverlay {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  z-index: 200;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+
+.modalContent {
+  background: var(--bg-secondary);
+  width: 100%; max-width: 480px;
+  border-radius: 24px 24px 0 0;
+  border-top: 1px solid var(--border-color);
+  overflow: hidden;
+  animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+.modalHeader {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 20px 24px 12px;
+}
+.modalHeader h3 {
+  margin: 0; font-size: 1.15rem; color: var(--text-primary); font-weight: 800;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.closeBtn {
+  color: var(--text-secondary); font-size: 20px; background: none; border: none; cursor: pointer;
+}
+
+.modalBody {
+  padding: 0 24px 20px;
+}
+
+/* Drum Picker Component inside Modal */
+.pickerRow {
+  display: flex;
+  gap: 20px;
+  justify-content: center;
+}
+
+.pickerCol {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.pickerLabel {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.drumWrapper {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-color);
+}
+
+.drumHighlight {
+  position: absolute;
+  top: 50%;
+  left: 0; right: 0;
+  height: 44px;
+  transform: translateY(-50%);
+  background: rgba(255, 71, 87, 0.08);
+  border-top: 1px solid rgba(255, 71, 87, 0.2);
+  border-bottom: 1px solid rgba(255, 71, 87, 0.2);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.drumScroll {
+  overflow-y: scroll;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.drumScroll::-webkit-scrollbar {
+  display: none;
+}
+
+.drumItem {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-tertiary);
+  scroll-snap-align: center;
+  cursor: pointer;
+  transition: color 0.15s, font-size 0.15s;
+  user-select: none;
+}
+
+.drumItemActive {
+  color: #ff4757;
+  font-weight: 900;
+  font-size: 22px;
+}
+
+/* Modal Footer */
+.modalFooter {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.removeBtn {
+  width: 100%;
+  padding: 16px;
+  background: transparent;
+  color: #ff4757;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.removeBtn:active {
+  background: rgba(255, 71, 87, 0.08);
+}
+
+.saveBtn {
+  width: 100%;
+  padding: 18px;
+  background: #ff4757;
+  color: #ffffff;
+  font-weight: 900;
+  border: none;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.saveBtn:active {
+  background: #b32a36;
+}

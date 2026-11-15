@@ -1,0 +1,39 @@
+
+.container{max-width:var(--max-width);color:#fff;background-color:#000;min-height:100vh;margin:0 auto;padding:0 16px 80px}
+.header{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);z-index:100;background-color:#000000d9;justify-content:space-between;align-items:center;padding:20px 0 16px;display:flex;position:sticky;top:0}
+.hamburgerBtn,.settingsBtn{color:#7f7f8f;cursor:pointer;background:0 0;border:none;border-radius:8px;justify-content:center;align-items:center;padding:8px;transition:color .2s,background-color .2s;display:flex}
+.hamburgerBtn:active,.settingsBtn:active{color:#fff;background-color:#ffffff14}
+.headerTitle{letter-spacing:.5px;color:#fff;text-transform:uppercase;font-size:1.25rem;font-weight:800}
+.statsRow{grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px;display:grid}
+.statCard{text-align:center;background:#121214;border:1px solid #202026;border-radius:16px;flex-direction:column;align-items:center;gap:6px;padding:16px 12px;display:flex}
+.statIcon{border-radius:12px;justify-content:center;align-items:center;width:42px;height:42px;display:flex}
+.statValue{color:#fff;font-size:1.4rem;font-weight:800}
+.statLabel{color:#7f7f8f;text-transform:uppercase;letter-spacing:.3px;font-size:10px;font-weight:600}
+.section{margin-bottom:24px}
+.sectionHeader{justify-content:space-between;align-items:center;margin-bottom:12px;display:flex}
+.sectionTitle{color:#7f7f8f;text-transform:uppercase;letter-spacing:1px;font-size:.85rem;font-weight:700}
+.sectionPremiumBadge{color:#fff;letter-spacing:.5px;background-color:#ff4757;border-radius:4px;padding:2px 6px;font-size:9px;font-weight:700}
+.muscleActivationCard{background-color:#121214;border:1px solid #202026;border-radius:20px;height:200px;position:relative;overflow:hidden}
+.muscleMapBlur{filter:blur(6px);opacity:.45;width:100%;height:100%;transform:scale(1.05)}
+.muscleMapOverlay{z-index:10;text-align:center;background:#0006;flex-direction:column;justify-content:center;align-items:center;gap:12px;padding:20px;display:flex;position:absolute;inset:0}
+.lockIcon{color:#ff4757;filter:drop-shadow(0 0 8px #ff475780)}
+.lockText{color:#fff;font-size:.95rem;font-weight:700}
+.unlockBtn{color:#fff;cursor:pointer;background-color:#ff4757;border:none;border-radius:12px;padding:10px 24px;font-size:.85rem;font-weight:700;transition:transform .2s;box-shadow:0 4px 15px #ff47574d}
+.unlockBtn:active{transform:scale(.96)}
+.reminderCard{background-color:#121214;border:1px solid #202026;border-radius:16px;justify-content:space-between;align-items:center;padding:16px 20px;display:flex}
+.reminderInfo{flex-direction:column;gap:4px;display:flex}
+.reminderTitle{color:#fff;font-size:.95rem;font-weight:700}
+.reminderTime{color:#7f7f8f;font-size:.8rem}
+.reminderBtn{color:#fff;cursor:pointer;background-color:#ffffff0f;border:1px solid #282830;border-radius:10px;padding:8px 16px;font-size:.8rem;font-weight:600;transition:background-color .2s}
+.reminderBtn:active{background-color:#ffffff1f}
+.caloriesCard{background-color:#121214;border:1px solid #202026;border-radius:20px;align-items:flex-end;height:160px;padding:24px;display:flex;position:relative}
+.caloriesOverlay{z-index:10;background:#0006;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:20px;display:flex;position:absolute;inset:0}
+.lockTextMini{color:#7f7f8f;font-size:.85rem;font-weight:600}
+.chartPlaceholder{justify-content:space-between;align-items:flex-end;gap:12px;width:100%;height:100%;display:flex}
+.chartBar{background:linear-gradient(#ff4757 0%,#ff47571a 100%);border-radius:4px 4px 0 0;flex:1}
+.boostBanner{background:linear-gradient(135deg,#ff4757 0%,#b32a36 100%);border-radius:20px;flex-direction:column;gap:16px;margin-top:12px;padding:20px;display:flex;box-shadow:0 8px 25px #ff475740}
+.boostContent{flex-direction:column;gap:6px;display:flex}
+.boostTitle{color:#fff;font-size:1.15rem;font-weight:800}
+.boostDesc{color:#fffc;font-size:.85rem;line-height:1.4}
+.boostBtn{color:#b32a36;cursor:pointer;background-color:#fff;border:none;border-radius:12px;padding:12px;font-size:.9rem;font-weight:800;transition:transform .2s;box-shadow:0 4px 15px #00000026}
+.boostBtn:active{transform:scale(.97)}

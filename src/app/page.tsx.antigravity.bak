@@ -1,0 +1,101 @@
+'use client';
+
+import Link from 'next/link';
+import BottomNav from '@/components/ui/BottomNav';
+import ActivePlanWidget from '@/components/ui/ActivePlanWidget';
+import styles from './dashboard.module.css';
+
+// Mock data
+const WEEK_DAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+const completedDays = [true, true, false, true, true, false, false];
+const todayIdx = new Date().getDay() === 0 ? 6 : new Date().getDay() - 1;
+
+const achievements = [
+  { icon: '🏆', title: 'Первая тренировка', desc: 'Завершите первую тренировку', progress: 0, total: 1 },
+  { icon: '🔥', title: 'Огонь 7 дней', desc: '7 дней подряд', progress: 5, total: 7 },
+  { icon: '💯', title: '100 отжиманий', desc: 'Суммарно 100 отжиманий', progress: 42, total: 100 },
+];
+
+export default function DashboardPage() {
+  const xpCurrent = 250;
+  const xpNext = 500;
+  const level = 3;
+
+  return (
+    <div className="page">
+      <div className={styles.container}>
+        <header className={styles.header}>
+          <div className={styles.userInfo}>
+            <div className={styles.avatar}>Я</div>
+            <div className={styles.greeting}>
+              <h2>Привет, Атлет!</h2>
+              <p>Готов к тренировке?</p>
+            </div>
+          </div>
+          <Link href="/profile" className={styles.profileBtn}>
+            ⚙️
+          </Link>
+        </header>
+
+        {/* Streak */}
+        <section className={styles.section}>
+          <div className={styles.streakCard}>
+            <div className={styles.streakHeader}>
+              <span className={styles.streakIcon}>🔥</span>
+              <div className={styles.streakText}>
+                <h3>5 дней подряд</h3>
+                <p>Отличный темп!</p>
+              </div>
+            </div>
+            <div className={styles.weekDays}>
+              {WEEK_DAYS.map((day, idx) => (
+                <div key={day} className={`${styles.dayCircle} ${completedDays[idx] ? styles.dayCompleted : ''} ${idx === todayIdx ? styles.dayToday : ''}`}>
+                  {day}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* Active Workout Plan */}
+        <ActivePlanWidget />
+
+        {/* XP Progress */}
+        <section className={styles.section}>
+          <div className={styles.sectionHeader}>
+            <h3 className={styles.sectionTitle}>Уровень {level}</h3>
+            <span className={styles.sectionMeta}>{xpCurrent} / {xpNext} XP</span>
+          </div>
+          <div className={styles.xpBar}>
+            <div className={styles.xpFill} style={{ width: `${(xpCurrent / xpNext) * 100}%` }} />
+          </div>
+        </section>
+
+        {/* Achievements */}
+        <section className={styles.section}>
+          <div className={styles.sectionHeader}>
+            <h3 className={styles.sectionTitle}>Достижения</h3>
+            <Link href="/progress" className={styles.sectionLink}>Все →</Link>
+          </div>
+          <div className={styles.achievementsList}>
+            {achievements.map((a, i) => (
+              <div key={i} className={styles.achievementCard}>
+                <div className={styles.achievementIcon}>{a.icon}</div>
+                <div className={styles.achievementInfo}>
+                  <div className={styles.achievementTitle}>{a.title}</div>
+                  <div className={styles.achievementDesc}>{a.desc}</div>
+                  <div className={styles.achievementBar}>
+                    <div className={styles.achievementFill} style={{ width: `${(a.progress / a.total) * 100}%` }} />
+                  </div>
+                </div>
+                <div className={styles.achievementCount}>{a.progress}/{a.total}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+
+      <BottomNav />
+    </div>
+  );
+}
