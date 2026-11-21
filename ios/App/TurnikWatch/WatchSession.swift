@@ -16,6 +16,16 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     @Published var live: Live?
     /// Телефон уже спрашивали и он не ответил — только тогда предлагаем вход вручную.
     @Published var phoneAsked = false
+    /// ТРЕНИРОВКА ЗАКОНЧЕНА — итоговый экран. Раньше по окончании часы просто возвращались
+    /// к списку, а если телефон спал и последнее «сделано» было нажато на часах — зависали
+    /// на последнем упражнении: вести дальше нечем, а финиш «записывает телефон».
+    @Published var finished: Finished?
+
+    struct Finished {
+        var seconds: Int
+        var kcal: Int
+        var avgBpm: Int
+    }
 
     struct Live {
         var workoutName: String
@@ -50,8 +60,19 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         var weightStep: Bool = false
         /// Сколько уже идёт тренировка, сек — запасной вариант для старого телефона
         var elapsed: Int = 0
-        /// Когда тренировку начали на телефоне (мс) — по нему часы сами ведут общее время
+        /// Когда тренировку начали на телефоне (мс)
         var startedAt: Double = 0
+        /// В какой момент (мс) было верно число `elapsed`.
+        var elapsedAt: Double = 0
+
+        /// ВРЕМЯ ТРЕНИРОВКИ БЕЗ ПАУЗ. Раньше считали «сейчас минус старт» — и на паузе оно
+        /// продолжало идти: забытая на ночь пауза набегала сутками. Теперь опора — число,
+        /// которое считает телефон (паузы в нём не учтены), и идём вперёд от него только
+        /// пока тренировка не на паузе.
+        func elapsedNow(_ now: Date = Date()) -> Int {
+            if paused || elapsedAt <= 0 { return max(0, elapsed) }
+            return max(0, elapsed + Int((now.timeIntervalSince1970 * 1000 - elapsedAt) / 1000))
+        }
 
         /// Сколько осталось прямо сейчас
         var left: Int {
@@ -102,6 +123,28 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     /// и закрываем сеанс тренировки на часах. Раньше сеанс не закрывался никогда —
     /// приложение не уходило с экрана, а общее время тикало часами (2:35), пока его
     /// не закрыли принудительно.
+    /// Итог тренировки: время, калории с часов, средний пульс. Снимаем цифры ДО закрытия
+    /// сеанса — после него калории и пульс обнуляются.
+    func showFinished(seconds: Int) {
+        let go: @MainActor () -> Void = {
+            let hk = WorkoutSessionManager.shared
+            let bpm = hk.hrSamples.compactMap { $0.count > 1 && $0[1] > 0 ? $0[1] : nil }
+            let avg = bpm.isEmpty ? 0 : Int((bpm.reduce(0, +) / Double(bpm.count)).rounded())
+            self.finished = Finished(seconds: max(0, seconds), kcal: hk.calories, avgBpm: avg)
+            // Запоздавшие сообщения о только что законченной тренировке не должны её оживить
+            self.localAt = Date().timeIntervalSince1970
+            self.pausedSince = nil
+            self.endLive()
+            WKInterfaceDevice.current().play(.success)
+        }
+        if Thread.isMainThread { MainActor.assumeIsolated(go) }
+        else { DispatchQueue.main.async { MainActor.assumeIsolated(go) } }
+    }
+
+    func dismissFinished() {
+        DispatchQueue.main.async { self.finished = nil }
+    }
+
     func endLive() {
         NSLog("[watch] endLive")
         DispatchQueue.main.async {
@@ -126,8 +169,19 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         guard let l = live else { return }
         let silent = Date().timeIntervalSince(liveAt)
         let placeholder = l.totalSteps == 0
-        let tooLong = l.startedAt > 0 && Date().timeIntervalSince1970 * 1000 - l.startedAt > 3 * 3600 * 1000
-        if silent > (placeholder ? 8 : 900) || tooLong {
+        // Дольше четырёх часов ЧИСТОГО времени (паузы не в счёт) — это уже не тренировка
+        let tooLong = l.elapsedNow() > 4 * 3600
+        // ЗАБЫТАЯ ПАУЗА. Телефон стоит на паузе и продолжает слать «пауза», часы честно держат
+        // экран — и так двое суток. Пауза дольше сорока пяти минут — отпускаем: сеанс на руке
+        // не нужно держать включённым, а когда тренировку продолжат, телефон пришлёт состояние
+        // снова, и экран вернётся.
+        var pausedTooLong = false
+        if l.paused {
+            if pausedSince == nil { pausedSince = Date() }
+            pausedTooLong = Date().timeIntervalSince(pausedSince ?? Date()) > 45 * 60
+        } else { pausedSince = nil }
+        if silent > (placeholder ? 8 : 900) || tooLong || pausedTooLong {
+            pausedSince = nil
             endLive()
         }
     }
@@ -158,6 +212,8 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     /// не прислал «закончено» (сел, вышел из приложения), часы навсегда показывали
     /// чужую тренировку вместо своих экранов.
     fileprivate var liveAt = Date.distantPast
+    /// С какого момента тренировка стоит на паузе (nil — не на паузе)
+    private var pausedSince: Date?
 
     /// Телефон прислал, что идёт сейчас.
     private func applyLive(_ d: [String: Any]) {
@@ -169,7 +225,13 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         }
         if d["finished"] as? Bool == true {
             liveAt = Date()
-            endLive()
+            // Тренировку ДОВЕЛИ ДО КОНЦА (телефон так и говорит) — показываем итог.
+            // Выход без сохранения приходит без этой отметки и просто закрывает экран.
+            if d["phase"] as? String == "completed" {
+                showFinished(seconds: d["elapsed"] as? Int ?? live?.elapsedNow() ?? 0)
+            } else {
+                endLive()
+            }
             return
         }
         // Сообщение старше того, что часы уже сделали сами (пришло из очереди, пока телефон спал), —
@@ -231,6 +293,11 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             if let got = d["weightKg"] as? Double, abs(got - own) < 0.01 { ownWeight = nil } else { l.weightKg = own }
         }
         l.elapsed = d["elapsed"] as? Int ?? 0
+        // Число верно на момент отправки: так не набегает задержка очереди. Часы телефона и
+        // часы на руке синхронны, но на всякий случай слишком странную отметку не берём.
+        let nowMsApply = Date().timeIntervalSince1970 * 1000
+        let sentMs = sentAt * 1000
+        l.elapsedAt = abs(nowMsApply - sentMs) < 120_000 ? sentMs : nowMsApply
         l.startedAt = d["startedAt"] as? Double ?? 0
         l.intro = d["intro"] as? Bool ?? false
         DispatchQueue.main.async {
@@ -487,7 +554,10 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             if l.paused {
                 l.paused = false
                 l.endsAt = nowMs + Double(l.seconds) * 1000
+                l.elapsedAt = nowMs                       // время снова идёт — с того, на чём встало
             } else {
+                l.elapsed = l.elapsedNow()                // замораживаем время тренировки
+                l.elapsedAt = nowMs
                 l.seconds = l.left
                 l.paused = true
             }
@@ -516,7 +586,10 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
 
     /// Упражнение i закончено в момент t: отдых после него или сразу следующий шаг
     private func finishLocal(_ i: Int, at t: Double) {
-        guard i + 1 < plan.count else { return } // последнее — финиш записывает телефон
+        // Последнее упражнение. Раньше здесь был просто выход — «финиш записывает телефон»,
+        // а телефон в кармане спит: часы зависали на последнем упражнении навсегда.
+        // Теперь часы сами показывают итог, а телефону сигнал уже ушёл (очередь доставки).
+        guard i + 1 < plan.count else { showFinished(seconds: live?.elapsedNow() ?? 0); return }
         let rest = plan[i].rest
         if rest > 0 { setLocal(i, .rest, start: t, length: rest) } else { enterStep(i + 1, at: t) }
     }
@@ -555,7 +628,8 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         let upcoming = seg == .intro ? st : next
         l.nextReps = seg == .exercise ? -1 : (upcoming?.t == "R" ? (upcoming?.r ?? 0) : -1)
         l.repsStep = seg == .exercise && st.t == "R"
-        l.elapsed = base.elapsed
+        l.elapsed = base.elapsedNow()
+        l.elapsedAt = Date().timeIntervalSince1970 * 1000
         l.startedAt = base.startedAt
         l.intro = seg == .intro
         // Телефон заснул в кармане — вес отягощения всё равно остаётся с человеком,

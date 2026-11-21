@@ -87,6 +87,15 @@ export default function LostWorkouts({ names = NO_NAMES }: { names?: Record<stri
     setBusy(null);
   };
 
+  // УДАЛИТЬ: незаконченную тренировку можно не только записать, но и выбросить —
+  // зашёл случайно, бросил на середине, записывать нечего. Спрашиваем один раз:
+  // назад это не вернуть.
+  const discard = (l: Lost) => {
+    if (!window.confirm(__tx('Удалить эту тренировку? Записать её в историю будет уже нельзя.'))) return;
+    try { localStorage.removeItem(l.key); } catch {}
+    setLost((p) => p.filter((x) => x.key !== l.key));
+  };
+
   if (!lost.length) return null;
 
   return (
@@ -104,6 +113,10 @@ export default function LostWorkouts({ names = NO_NAMES }: { names?: Record<stri
           <button onClick={() => save(l)} disabled={busy === l.key}
             style={{ width: '100%', padding: 12, borderRadius: 12, border: 'none', background: 'var(--accent-primary)', color: '#fff', fontSize: '0.92rem', fontWeight: 800, cursor: 'pointer' }}>
             {__tx(busy === l.key ? 'Записываю…' : 'Записать в историю')}
+          </button>
+          <button onClick={() => discard(l)} disabled={busy === l.key}
+            style={{ width: '100%', marginTop: 8, padding: 11, borderRadius: 12, border: '1px solid var(--border-color)', background: 'transparent', color: 'var(--text-secondary)', fontSize: '0.86rem', fontWeight: 700, cursor: 'pointer' }}>
+            {__tx("Удалить")}
           </button>
         </div>
       ))}

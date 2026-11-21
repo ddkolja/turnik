@@ -18,7 +18,9 @@ struct LiveView: View {
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
-        if let s = link.live {
+        if let f = link.finished {
+            WorkoutFinishedView(info: f) { link.dismissFinished() }
+        } else if let s = link.live {
             let left = s.paused ? s.seconds : s.left
             // Упражнение на повторы: телефон говорит прямо; старый телефон — судим по числу
             let isReps = !s.resting && (s.repsStep ?? (s.reps > 0))
@@ -40,10 +42,9 @@ struct LiveView: View {
                     stepNo: s.stepIndex + 1, totalSteps: s.totalSteps,
                     // Заставка этапа — заголовок «ОСНОВНАЯ ЧАСТЬ» и т. п., а не «ОТДЫХ»
                     restTitle: s.intro ? s.workoutName : "ОТДЫХ",
-                    // Общее время считаем сами каждую секунду — от момента старта на телефоне
-                    elapsed: s.startedAt > 0
-                        ? max(0, Int((now.timeIntervalSince1970 * 1000 - s.startedAt) / 1000))
-                        : s.elapsed,
+                    // Общее время — без пауз: на паузе замирает (раньше считалось от старта и
+                    // шло дальше, пока тренировка стояла)
+                    elapsed: s.elapsedNow(now),
                     // Время упражнения вышло — главная кнопка становится зелёным «сделано»
                     timeDone: !isReps && !s.resting && !s.intro && s.endsAt > 0 && left <= 0,
                     weightKg: s.weightKg,
@@ -64,8 +65,10 @@ struct LiveView: View {
                 // Телефон недоступен — «завершить» ему не передать; закрываемся на часах сами
                 onFinish: {
                     let reachable = link.phoneReachable
+                    let secs = s.elapsedNow()
                     link.sendToPhone(["action": "finish"])
-                    if !reachable { link.endLive() }
+                    // Телефона нет рядом — итог показываем сами, а не просто закрываем экран
+                    if !reachable { link.showFinished(seconds: secs) }
                 },
                 // «Выйти без сохранения» закрывает экран на часах сразу, что бы ни было с телефоном
                 onExit: { link.sendToPhone(["action": "exit"]); link.endLive() }
@@ -98,5 +101,51 @@ struct LiveView: View {
         } else {
             WorkoutListView()
         }
+    }
+}
+
+
+/// Итог законченной тренировки: видно, что всё закончено, и есть чем закрыть экран.
+struct WorkoutFinishedView: View {
+    let info: WatchSession.Finished
+    let onDone: () -> Void
+
+    private func clock(_ s: Int) -> String {
+        s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+                  : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundStyle(T.good)
+                Text("ТРЕНИРОВКА\nЗАКОНЧЕНА")
+                    .font(.system(size: 15, weight: .black)).multilineTextAlignment(.center)
+                HStack(spacing: 6) {
+                    cell(clock(info.seconds), "время")
+                    if info.kcal > 0 { cell("\(info.kcal)", "ккал") }
+                }
+                if info.avgBpm > 0 { cell("\(info.avgBpm)", "пульс средний") }
+                Button { onDone() } label: {
+                    Text("ГОТОВО").font(.system(size: 15, weight: .heavy))
+                        .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        .background(T.accent, in: RoundedRectangle(cornerRadius: 12))
+                }
+                .buttonStyle(.borderless)
+            }
+            .padding(.horizontal, 6)
+        }
+    }
+
+    private func cell(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 0) {
+            Text(value).font(.system(size: 19, weight: .heavy, design: .rounded)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(label).font(.system(size: 9, weight: .bold)).tracking(0.5).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity).padding(.vertical, 8)
+        .background(T.card, in: RoundedRectangle(cornerRadius: 11))
     }
 }
