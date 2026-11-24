@@ -71,6 +71,25 @@ struct LiveView: View {
                 // «Выйти без сохранения» закрывает экран на часах сразу, что бы ни было с телефоном
                 onExit: { link.sendToPhone(["action": "exit"]); link.endLive() }
             )
+            .overlay(alignment: .top) {
+                // ПУЛЬС НЕ ПИШЕТСЯ — ВИДНО СРАЗУ, КАК ПОДНЯЛ РУКУ, И ЕСТЬ ЧТО НАЖАТЬ.
+                // Удар по руке уже был: эта полоса для того мгновения, когда человек
+                // всё-таки посмотрел на часы.
+                if link.pulseLost {
+                    Button { link.revivePulse() } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "heart.slash.fill").font(.system(size: 11, weight: .bold))
+                            Text("НЕТ ПУЛЬСА · ВКЛЮЧИТЬ")
+                                .font(.system(size: 10, weight: .heavy)).lineLimit(1).minimumScaleFactor(0.7)
+                        }
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Color.red.opacity(0.92), in: Capsule())
+                    }
+                    .buttonStyle(.borderless)
+                    .padding(.top, 2)
+                }
+            }
             .onReceive(tick) { t in
                 now = t
                 let hr = WorkoutSessionManager.shared.heartRate

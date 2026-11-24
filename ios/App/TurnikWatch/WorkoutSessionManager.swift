@@ -85,6 +85,20 @@ final class WorkoutSessionManager: NSObject, ObservableObject {
         }
     }
 
+    /// Когда последний раз пришёл замер пульса. По нему видно, что датчик молчит.
+    var lastSampleAt: Date? {
+        guard let t = hrSamples.last?.first else { return nil }
+        return Date(timeIntervalSince1970: t / 1000)
+    }
+
+    /// ПОДНЯТЬ СЕАНС ЗАНОВО. Кнопка «включить» на часах, когда пульс перестал писаться.
+    /// Закрываем старый сеанс без записи в «Здоровье» (тренировку пишет телефон)
+    /// и сразу открываем новый — датчик снова начинает мерить часто.
+    func restart() {
+        end(save: false)
+        start()
+    }
+
     func pause() { session?.pause() }
     func resume() { session?.resume() }
 

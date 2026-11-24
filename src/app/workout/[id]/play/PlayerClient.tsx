@@ -28,6 +28,7 @@ import { canCountKcal, kcalMissing, kcalMissingBody, kcalMissingText, kcalMissin
 import HeartRateCard from '@/components/HeartRateCard';
 import { markTrainedToday } from '@/lib/reminders';
 import { queuePendingSession, dropPendingSession } from '@/lib/pendingSessions';
+import { logLive, liveRows, onLiveLog, logTime } from '@/lib/liveLog';
 import { saveVersion } from '@/lib/workoutVersion';
 import { muscleUpFirst } from '@/lib/exerciseOrder';
 import ExercisePicker from '@/components/ExercisePicker';
@@ -405,6 +406,12 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   // Когда с часов последний раз СРАБОТАЛ переход (момент нажатия, не получения).
   // По нему отсекается второе нажатие подряд — см. withTapTime.
   const lastWatchMoveRef = useRef(0);
+  // Часы сообщили, что пульс не пишется: показываем это в шапке плеера
+  const [pulseLost, setPulseLost] = useState(false);
+  // Журнал тренировки: открывается на паузе
+  const [showLog, setShowLog] = useState(false);
+  const [logRows, setLogRows] = useState<{ at: number; what: string }[]>([]);
+  useEffect(() => onLiveLog(() => setLogRows(liveRows())), []);
 
   // ПРОВЕРКА ЧАСОВ ПЕРЕД СТАРТОМ.
   // 23.11.2026 человек отзанимался 51 минуту на морозе, а пульс не записался — и узнал он
@@ -488,6 +495,8 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       const h: any = watchActionRef.current;
       // Журнал: доходит ли нажатие с часов, пока страница скрыта (телефон в кармане), и с какой задержкой
       if (a && a !== 'needState') {
+        // И в местный журнал: его видно прямо на тренировке, он работает без интернета
+        logLive(`часы: ${a}${Number(msg?.step) >= 0 ? ` (шаг ${msg.step})` : ''}`);
         fetch('/api/watch/diag', { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
           body: JSON.stringify({ event: 'watchAction', action: a, hidden: document.visibilityState !== 'visible',
             delayMs: Number(msg?.at) > 0 ? Date.now() - Number(msg.at) : null }) }).catch(() => {});
@@ -499,6 +508,8 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
 
   // ПУЛЬС С ЧАСОВ — виден в шапке во время тренировки, в конце уходит в историю с графиком
   const [hrNow, setHrNow] = useState<{ bpm: number; at: number } | null>(null);
+  // Пришёл свежий пульс — значит починилось, предупреждение убираем
+  useEffect(() => { if (hrNow && Date.now() - hrNow.at < 60000) setPulseLost(false); }, [hrNow]);
   const hrLastRef = useRef<{ bpm: number; at: number } | null>(null);
   const hrLiveRef = useRef<number[][]>([]);
   const [hrSummary, setHrSummary] = useState<HrSummary | null>(null);
@@ -2378,6 +2389,23 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
         setAmrapValue(enteredRepsRef.current[localSteps[i].exerciseId || ''] ?? (localSteps[i].reps || 0));
       }
     };
+    // ПУЛЬС ПЕРЕСТАЛ ПИСАТЬСЯ — ГОВОРИМ ГОЛОСОМ В НАУШНИК.
+    // Часы уже ударили по руке. Голос нужен, потому что человек на тренировке в экран
+    // не смотрит, а узнать о поломке дома, по пустой истории, — поздно.
+    // Записанного файла с этой фразой нет, поэтому произносим синтезом: он есть
+    // в телефоне и работает без интернета.
+    r.pulseLost = () => {
+      setPulseLost(true);
+      logLive('пульс перестал писаться');
+      try {
+        const sp = (window as any).speechSynthesis;
+        if (sp && !sp.speaking) {
+          const u = new SpeechSynthesisUtterance('Пульс не пишется');
+          u.lang = 'ru-RU';
+          sp.speak(u);
+        }
+      } catch {}
+    };
     r.pause = () => setIsPaused((p) => !p);
     // ±: на упражнении по 10 секунд, на отдыхе по 15 — как кнопки на экране телефона
     r.minus = () => { if (phase === 'exercise') adjustExerciseTime(-10); else if (phase === 'rest') adjustRest(-15); };
@@ -3822,6 +3850,13 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
             В шапке они стояли вплотную одного размера и читались как одно число «11962». */}
         {startTime && (
           <div style={{ display: 'flex', justifyContent: 'center', gap: 10, padding: '0 16px 6px' }}>
+            {pulseLost && (
+              <span aria-label={__tx('Пульс не пишется')}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999,
+                  background: 'rgba(255,71,87,0.95)', color: '#fff', fontWeight: 900, fontSize: '0.78rem' }}>
+                {__tx('ПУЛЬС НЕ ПИШЕТСЯ')}
+              </span>
+            )}
             {hrNow && Date.now() - hrNow.at < 120000 && (
               <span aria-label={__tx(`Пульс ${hrNow.bpm}`)}
                 style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999,
@@ -4933,12 +4968,49 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                   <IconClose size={14} /> {__tx(" Выйти без сохранения ")}</button>
                 <span style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', fontWeight: 500, textAlign: 'center', lineHeight: 1.4 }}>
                   {__tx("Ничего не запишется в историю и профиль. ")}</span>
+                {/* ЖУРНАЛ ПРЯМО ЗДЕСЬ. Чтобы понять на месте, что пошло не так,
+                    починить и продолжить, а не разбираться дома по пустой истории. */}
+                <button
+                  onClick={(e) => { e.stopPropagation(); setLogRows(liveRows()); setShowLog(true); }}
+                  style={{ width: '100%', padding: '11px 20px', borderRadius: 14, border: '1px dashed var(--border-color)', background: 'transparent', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer', marginTop: 10 }}
+                >
+                  {__tx("Журнал тренировки")}
+                </button>
               </div>
             </div>
           </div>
         )}
 
         {showExit && <ExitModal onCancel={() => setShowExit(false)} onExit={() => { try { localStorage.removeItem(PROG_KEY); } catch {} window.location.assign(backHref); }} />}
+
+        {/* ЖУРНАЛ ПРЯМО НА ТРЕНИРОВКЕ. Видно, что делали часы и что пошло не так,
+            не дожидаясь дома. Открывается только на паузе, чтобы не мешать занятию,
+            и живёт в памяти страницы — работает без интернета. */}
+        {isPaused && showLog && (
+          <div className={styles.modalOverlay} onClick={() => setShowLog(false)}>
+            <div onClick={(e) => e.stopPropagation()}
+              style={{ maxHeight: '70vh', overflowY: 'auto', width: 'min(92vw, 420px)',
+                background: 'var(--bg-primary)', color: 'var(--text-primary)',
+                border: '1px solid var(--border-color)', borderRadius: 18, padding: '16px 18px' }}>
+              <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: 1, textTransform: 'uppercase',
+                color: 'var(--text-secondary)', marginBottom: 10 }}>{__tx('Журнал тренировки')}</div>
+              {logRows.length === 0 ? (
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>{__tx('Пока ничего не происходило')}</div>
+              ) : logRows.map((r, i) => (
+                <div key={i} style={{ display: 'flex', gap: 10, padding: '6px 0',
+                  borderTop: i ? '1px solid var(--border-color)' : 'none', fontSize: '0.8rem' }}>
+                  <span style={{ color: 'var(--text-secondary)', fontVariantNumeric: 'tabular-nums' }}>{logTime(r.at)}</span>
+                  <span style={{ flex: 1, wordBreak: 'break-word' }}>{r.what}</span>
+                </div>
+              ))}
+              <button onClick={() => setShowLog(false)}
+                style={{ marginTop: 14, width: '100%', padding: '11px', borderRadius: 12, border: 'none',
+                  background: 'var(--text-primary)', color: 'var(--bg-primary)', fontWeight: 800, cursor: 'pointer' }}>
+                {__tx('Закрыть')}
+              </button>
+            </div>
+          </div>
+        )}
 
         {showInfo && currentStep && (
           <div className={styles.modalOverlay} onClick={() => { setIsPaused(false); setShowInfo(false); }}>

@@ -20,6 +20,10 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     /// к списку, а если телефон спал и последнее «сделано» было нажато на часах — зависали
     /// на последнем упражнении: вести дальше нечем, а финиш «записывает телефон».
     @Published var finished: Finished?
+    /// ПУЛЬС НЕ ПИШЕТСЯ. Видно на экране, слышно рукой, чинится одной кнопкой.
+    /// 23.11.2026 человек отзанимался 52 минуты, а записалось четыре замера — и узнал
+    /// он об этом только дома, по пустой истории. Приложение обязано сказать на месте.
+    @Published var pulseLost = false
 
     struct Finished {
         var seconds: Int
@@ -531,6 +535,10 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     /// Отрезок, на смене которого последний раз ударили по руке, и секунда последнего щелчка
     private var buzzKey = ""
     private var buzzLeft = -1
+    /// Когда последний раз били по руке из-за пропавшего пульса
+    private var pulseWarnedAt: Date?
+    /// С какого момента идёт тренировка на часах — чтобы не ругаться в первую минуту
+    private var liveSince: Date?
 
     /// УДАР ПО РУКЕ — ИЗ ТАЙМЕРА, А НЕ ИЗ ЭКРАНА.
     ///
@@ -544,7 +552,12 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     /// погашенным экраном приложению даёт сеанс тренировки — его теперь открываем всегда,
     /// см. ensureSession().
     private func buzzTick() {
-        guard let l = live, l.totalSteps > 0 else { buzzKey = ""; buzzLeft = -1; return }
+        guard let l = live, l.totalSteps > 0 else {
+            buzzKey = ""; buzzLeft = -1; liveSince = nil
+            if pulseLost { pulseLost = false }
+            return
+        }
+        pulseTick(l)
         let key = "\(l.stepIndex)|\(l.resting)|\(l.intro)"
         if key != buzzKey {
             // При первом появлении экрана не бьём — только на настоящей смене отрезка.
@@ -565,6 +578,40 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             buzzLeft = left
             WKInterfaceDevice.current().play(.click)
         }
+    }
+
+    /// ПУЛЬС ПИШЕТСЯ? ПРОВЕРЯЕМ САМИ, КАЖДУЮ СЕКУНДУ.
+    ///
+    /// Человек на тренировке в экран не смотрит — значит сказать можно только рукой.
+    /// Минуту нет ни одного замера — бьём и зажигаем предупреждение; повторяем раз
+    /// в две минуты, пока не починится. Первую минуту занятия молчим: датчику нужно
+    /// время, чтобы выдать первый замер.
+    private func pulseTick(_ l: Live) {
+        if liveSince == nil { liveSince = Date() }
+        guard !l.paused, let since = liveSince, Date().timeIntervalSince(since) > 60 else { return }
+
+        let last = MainActor.assumeIsolated { WorkoutSessionManager.shared.lastSampleAt }
+        let quiet = last == nil || Date().timeIntervalSince(last!) > 60
+        if quiet != pulseLost { pulseLost = quiet }
+        guard quiet else { pulseWarnedAt = nil; return }
+
+        let was = pulseWarnedAt
+        if was == nil || Date().timeIntervalSince(was!) > 120 {
+            pulseWarnedAt = Date()
+            // Удар, непохожий на «отдых кончился»: два резких подряд
+            WKInterfaceDevice.current().play(.failure)
+            // И телефону — чтобы сказал голосом в наушник
+            sendToPhone(["action": "pulseLost"])
+        }
+    }
+
+    /// Кнопка «ВКЛЮЧИТЬ»: поднимаем сеанс заново, датчик снова мерит часто
+    @MainActor
+    func revivePulse() {
+        WorkoutSessionManager.shared.restart()
+        pulseWarnedAt = nil
+        pulseLost = false
+        WKInterfaceDevice.current().play(.start)
     }
 
     /// СЕАНС «ЗДОРОВЬЯ» НУЖЕН НЕ ТОЛЬКО ДЛЯ КАЛОРИЙ И ПУЛЬСА.
