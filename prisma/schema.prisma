@@ -762,6 +762,8 @@ model UserChallenge {
 
 model WorkoutSession {
   id        String   @id @default(cuid())
+  /// Ключ занятия с телефона: повторная отправка той же тренировки не создаёт вторую запись
+  clientKey String?  @unique
   userId    String
   workoutId String?
 

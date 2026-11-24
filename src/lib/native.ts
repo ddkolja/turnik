@@ -223,6 +223,45 @@ export async function nativeStartWatchWorkout(): Promise<boolean> {
   }
 }
 
+/** Умеет ли УСТАНОВЛЕННОЕ приложение читать «Здоровье».
+ *  Сайт обновляется сразу, а приложение на телефоне — только новой сборкой.
+ *  Без этой проверки кнопка «взять пульс» показывалась бы на старой сборке и врала,
+ *  будто «Здоровье» не дало доступ, хотя доступ не при чём. */
+export function hasHealthRead(): boolean {
+  return !!(cap() as any)?.Plugins?.HealthWrite?.vitals;
+}
+
+/** Спросить у «Здоровья» разрешение ЧИТАТЬ пульс и активные калории.
+ *  Нужно, чтобы вернуть расход за тренировку, с которой пульс не дошёл до телефона. */
+export async function nativeHealthRequestRead(): Promise<boolean> {
+  const W = (cap() as any)?.Plugins?.HealthWrite;
+  if (!W?.requestRead) return false;
+  try {
+    const r = await W.requestRead();
+    return !!r?.granted;
+  } catch {
+    return false;
+  }
+}
+
+/** Пульс и активные калории за промежуток — измерения часов из «Здоровья».
+ *  Это не расчёт: watchOS пишет их сама, пока идёт тренировочный сеанс. */
+export async function nativeHealthVitals(fromMs: number, toMs: number):
+  Promise<{ hrSeries: number[][]; activeKcal: number } | null> {
+  const W = (cap() as any)?.Plugins?.HealthWrite;
+  if (!W?.vitals) return null;
+  try {
+    const r = await W.vitals({
+      startDate: new Date(fromMs).toISOString(),
+      endDate: new Date(toMs).toISOString(),
+    });
+    const s = Array.isArray(r?.hrSeries) ? r.hrSeries : [];
+    return { hrSeries: s, activeKcal: Number(r?.activeKcal) || 0 };
+  } catch {
+    return null;
+  }
+}
+
 /** ПРОСЬБА ОЦЕНИТЬ ПРИЛОЖЕНИЕ — системным окном Apple, без своих плашек.
  *  Зовём ровно один раз, после десятой пройденной тренировки. В браузере ничего не делает. */
 export async function nativeRequestReview(): Promise<boolean> {

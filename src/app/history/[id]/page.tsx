@@ -94,6 +94,7 @@ export default async function SessionDetailPage({
         workoutName={name}
         dateISO={(session.completedAt || session.startedAt).toISOString()}
         minutes={Math.max(1, Math.round((session.durationSec || 0) / 60))}
+        durationSec={session.durationSec || 0}
         exercises={session.exercisesCompleted || doneMap.size}
         kcal={session.caloriesBurned}
         xp={session.totalXpEarned || 0}

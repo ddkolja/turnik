@@ -46,10 +46,22 @@ export async function POST(req: Request) {
       ? { hrAvg: hrInt(data.hrAvg), hrMax: hrInt(data.hrMax), hrMin: hrInt(data.hrMin), ...(hrSeries.length ? { hrSeries } : {}) }
       : {};
 
-    // ОДНА ТРЕНИРОВКА — ОДНА ЗАПИСЬ. Телефон может отправить повторно: очередь
-    // отложенных, уход со страницы, нажатие «завершить» дважды. Если такая же
-    // тренировка уже записана минуту назад, возвращаем её, а не плодим дубли
-    // (10.10.2026 одно занятие записалось в историю шесть раз).
+    // ОДНА ТРЕНИРОВКА — ОДНА ЗАПИСЬ.
+    //
+    // ПО КЛЮЧУ ЗАНЯТИЯ — надёжно. Телефон отправляет тренировку с ключом, одним на всё
+    // занятие. Пришло второй раз с тем же ключом — отдаём уже записанную.
+    // Проверка «такая же минуту назад» ниже остаётся для старых сборок, но она ненадёжна:
+    // 21.11.2026 пять отправок пришли одновременно, каждая увидела пустоту, и в истории
+    // появилось пять одинаковых тренировок. Ключ эту гонку исключает.
+    const clientKey = typeof data.clientKey === 'string' && data.clientKey.length > 3
+      ? data.clientKey.slice(0, 200) : null;
+    if (clientKey) {
+      const same = await prisma.workoutSession.findFirst({
+        where: { userId, clientKey }, select: { id: true },
+      });
+      if (same) return NextResponse.json({ ok: true, session: { id: same.id }, duplicate: true });
+    }
+
     const twinSince = new Date(Date.now() - 3 * 60 * 1000);
     const twin = await prisma.workoutSession.findFirst({
       where: {
@@ -68,6 +80,7 @@ export async function POST(req: Request) {
       data: {
         userId,
         workoutId: workoutId || null,
+        clientKey,
         durationSec: durationSec || 0,
         totalXpEarned: xpEarned || 0,
         // НЕТ ЧИСЛА — ПРОЧЕРК, А НЕ НОЛЬ. Плеер присылает caloriesBurned только

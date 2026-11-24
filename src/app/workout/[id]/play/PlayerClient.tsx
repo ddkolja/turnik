@@ -278,15 +278,15 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       return {
         href: '/profile/body',
         text: ru
-          ? `Не указан ${kcalMissingNom(kcalBodyLack, 'ru')}. Расход считается по пульсу, и без этих данных формула даёт чужие цифры. Укажите — минута.`
-          : `Missing: ${kcalMissingNom(kcalBodyLack, 'en')}. Calories are computed from heart rate, and without this the formula returns somebody else’s numbers. One minute to fill in.`,
+          ? `Расход будет приблизительным: не указан ${kcalMissingNom(kcalBodyLack, 'ru')}. Укажите — минута, и число станет вашим, а не усреднённым.`
+          : `Calories will be rough: missing ${kcalMissingNom(kcalBodyLack, 'en')}. One minute to fill in, and the number becomes yours instead of an average.`,
       };
     }
     return {
       href: '/profile',
       text: ru
-        ? 'Расход считается только по пульсу. Наденьте часы или браслет — и число появится. Без пульса мы его выдумывать не станем.'
-        : 'Calories are computed from heart rate only. Put on a watch or a band and the number appears. Without a pulse we will not invent it.',
+        ? 'Расход будет приблизительным: он считается по тяжести упражнений, а не по вашему пульсу. Наденьте часы — и число станет измеренным.'
+        : 'Calories will be rough: computed from exercise effort, not from your heart rate. Put on a watch and the number becomes measured.',
     };
   })();
   const caloriesRef = useRef(0);
@@ -309,6 +309,23 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   }, [bodyWeightKg]);
   // Автосохранение незавершённой тренировки (переживает перезагрузку и новую вкладку)
   const PROG_KEY = `turnik_prog_${workout.id}`;
+  // КЛЮЧ ЭТОГО ЗАНЯТИЯ. Один на всю тренировку, живёт рядом с её ходом.
+  // Телефон может отправить тренировку не один раз: очередь отложенных, повторная
+  // отправка, уход со страницы. 21.11.2026 так записалось пять одинаковых занятий.
+  // По этому ключу сервер понимает, что это та же самая тренировка, а не новая.
+  const RUN_KEY = `turnik_run_${workout.id}`;
+  const runKeyRef = useRef<string>('');
+  if (!runKeyRef.current && typeof window !== 'undefined') {
+    try {
+      runKeyRef.current = localStorage.getItem(RUN_KEY) || '';
+      if (!runKeyRef.current) {
+        runKeyRef.current = `${workout.id}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem(RUN_KEY, runKeyRef.current);
+      }
+    } catch {
+      runKeyRef.current = `${workout.id}-${Date.now()}`;
+    }
+  }
   const resumeRef = useRef<any>(null);
 
   const [showExit, setShowExit] = useState(false);
@@ -385,6 +402,79 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   // а кнопки «Сделал» и «Пропустить» с запястья двигают её здесь.
   // Это и есть «вести одну тренировку с двух устройств».
   const watchActionRef = useRef<Record<string, ((msg?: any) => void) | undefined>>({});
+  // Когда с часов последний раз СРАБОТАЛ переход (момент нажатия, не получения).
+  // По нему отсекается второе нажатие подряд — см. withTapTime.
+  const lastWatchMoveRef = useRef(0);
+
+  // ПРОВЕРКА ЧАСОВ ПЕРЕД СТАРТОМ.
+  // 23.11.2026 человек отзанимался 51 минуту на морозе, а пульс не записался — и узнал он
+  // об этом только дома, по пустой истории. Так быть не должно: тренировка не начинается,
+  // пока не ясно, что часы на связи и пульс идёт. Начать без часов можно, но это
+  // осознанное нажатие, а не молчаливый провал.
+  const [watchChk, setWatchChk] = useState<{
+    stage: 'idle' | 'run' | 'ok' | 'fail';
+    paired: boolean; app: boolean; link: boolean; bpm: number; why: string;
+  }>({ stage: 'idle', paired: false, app: false, link: false, bpm: 0, why: '' });
+  // Человек сам решил заниматься без часов — больше не спрашиваем
+  const [watchSkipped, setWatchSkipped] = useState(false);
+
+  const runWatchCheck = useCallback(async () => {
+    setWatchChk({ stage: 'run', paired: false, app: false, link: false, bpm: 0, why: '' });
+    const WB = (window as any).Capacitor?.Plugins?.WatchBridge;
+    // СО СРОКОМ. Если мост молчит, проверка не имеет права висеть вечно:
+    // человек останется с серой кнопкой «Старт» и без тренировки.
+    const st = await Promise.race([
+      (WB?.state ? WB.state() : Promise.resolve(null)).catch(() => null),
+      new Promise((r) => setTimeout(() => r('timeout'), 4000)),
+    ]) as any;
+    if (st === 'timeout' || !WB?.state) {
+      setWatchChk({ stage: 'fail', paired: false, app: false, link: false, bpm: 0,
+        why: 'Приложение не смогло спросить часы. Закройте его полностью и откройте снова' });
+      return;
+    }
+    if (!st || !st.supported) {
+      setWatchChk({ stage: 'fail', paired: false, app: false, link: false, bpm: 0,
+        why: 'Этот телефон не умеет работать с часами' });
+      return;
+    }
+    if (!st.paired) {
+      setWatchChk({ stage: 'fail', paired: false, app: false, link: false, bpm: 0,
+        why: 'Часы не в паре с телефоном. Откройте «Watch» на телефоне и подключите их' });
+      return;
+    }
+    if (!st.appInstalled) {
+      setWatchChk({ stage: 'fail', paired: true, app: false, link: false, bpm: 0,
+        why: 'На часах нет нашего приложения. Поставьте его из «Watch» → Доступные приложения' });
+      return;
+    }
+    setWatchChk((p) => ({ ...p, paired: true, app: true }));
+    // Поднимаем приложение на часах: телефон открывает тренировочный сеанс, и система
+    // выводит наши часы на экран. Другого способа Apple не даёт. Сеанс же включает
+    // датчик пульса — без него проверять нечего.
+    await Promise.race([
+      nativeStartWatchWorkout().catch(() => false),
+      new Promise((r) => setTimeout(() => r(false), 6000)),
+    ]);
+    // Ждём первый замер пульса. Пятнадцать секунд: часам нужно проснуться,
+    // поднять приложение и успеть измерить.
+    const since = Date.now() - 60_000;
+    for (let i = 0; i < 15; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const s = await nativeHeartRateSince(since).catch(() => [] as number[][]);
+      const last = s.length ? s[s.length - 1] : null;
+      const bpm = last && last.length > 1 ? Math.round(last[1]) : 0;
+      if (bpm > 0) { setWatchChk({ stage: 'ok', paired: true, app: true, link: true, bpm, why: '' }); return; }
+    }
+    setWatchChk({ stage: 'fail', paired: true, app: true, link: true, bpm: 0,
+      why: 'Часы на связи, но пульс с них не идёт. Проверьте, что часы надеты плотно и приложение на них открыто' });
+  }, []);
+
+  // Проверяем один раз, когда показался экран старта. В браузере проверять нечего.
+  useEffect(() => {
+    if (phase !== 'unlock' || !isNativeApp() || watchSkipped) return;
+    if (watchChk.stage !== 'idle') return;
+    runWatchCheck();
+  }, [phase, watchSkipped, watchChk.stage, runWatchCheck]);
   // Версия плана тренировки, уже отправленная часам — чтобы не гонять план каждую секунду
   const lastPlanVersionRef = useRef(0);
   // ПЛАН НА СЕРВЕР — отдельно от прямой связи. Часы, поднятые посреди тренировки,
@@ -490,10 +580,12 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
         ...(saveAsRoutine ? { isRoutine: true, name: workout.nameRu } : { workoutId: workout.id }),
         durationSec: dur,
         xpEarned: Math.round((workout.xpReward || 50) * 0.8),
-        // Нечем считать — ничего и не пишем: пусть в истории будет прочерк, а не выдумка
-        ...(kcalReady ? { caloriesBurned: Math.max(1, Math.round(caloriesRef.current)) } : {}),
+        // Расход пишем всегда (приказ 24.11.2026). Точность видна на экране: точное
+        // число обычным видом, приблизительное — со знаком «≈» и другим цветом.
+        caloriesBurned: Math.max(1, Math.round(caloriesRef.current)),
         exercisesCompleted: doneRef.current, exercisesSkipped: skipRef.current,
         logs: logsRef.current,
+        clientKey: runKeyRef.current,
       };
       // keepalive — чтобы запрос дожил после закрытия страницы; не дошёл, так очередь
       queuePendingSession(payload, workout.nameRu);
@@ -1343,7 +1435,9 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   // (сложность, тип, отягощение) и весу тела. Пауза не считается вовсе.
   useEffect(() => {
     if (!startTime || isPaused) return;
-    if (!kcalReady) return;   // нечем считать — и не считаем
+    // СЧИТАЕМ ВСЕГДА (приказ 24.11.2026). Раньше здесь стояло «нечем считать — и не
+    // считаем», и человек видел прочерк. Теперь число есть всегда, а рядом честно
+    // написано, насколько оно точное и что добавить, чтобы стало настоящим.
     if (phase !== 'exercise' && phase !== 'rest') return;
     const st = localSteps[currentStepIdx];
     // СЧИТАЕМ ПО ЧАСАМ НА СТЕНЕ, А НЕ ПО ЧИСЛУ ТИКОВ.
@@ -1362,13 +1456,23 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       if (dt <= 0) return;
       const hr = hrLastRef.current;
       const fresh = hr && now - hr.at < 60000 ? hr.bpm : 0;
-      // НЕТ СВЕЖЕГО ПУЛЬСА — НЕ СЧИТАЕМ НИЧЕГО. Раньше здесь был запасной путь по
-      // таблице MET: «подтягивание 8.0, приседание 5.0». Это средняя тяжесть движения
-      // у среднего человека, а не то, как работал ЭТОТ человек. Такое число выдумано,
-      // и его больше нет. Замер старше минуты тоже не годится: пульс успел измениться.
-      if (!fresh) return;
-      if (phase === 'exercise') hrUsedStepRef.current[currentStepIdx] = true;
-      const perSec = kcalPerSecondHr(fresh, bodyWeightKg as number, userAge, userGender);
+      // ЕСТЬ СВЕЖИЙ ПУЛЬС — СЧИТАЕМ ПО НЕМУ, ЭТО ИЗМЕРЕНИЕ.
+      // Нет — считаем по тяжести самого упражнения и весу тела. Это уже не измерение,
+      // а оценка, и она помечается на экране как приблизительная. Замер старше минуты
+      // за пульс не считаем: он успел измениться.
+      let perSec: number;
+      if (fresh) {
+        if (phase === 'exercise') hrUsedStepRef.current[currentStepIdx] = true;
+        perSec = kcalPerSecondHr(fresh, bodyWeightKg as number, userAge, userGender);
+      } else {
+        // Вес тела неизвестен — берём 70 кг. Это и делает число приблизительным.
+        const kg = (bodyWeightKg && bodyWeightKg > 25) ? bodyWeightKg : 70;
+        const met = phase === 'rest' || !st ? BASE_MET : metOf({
+          phase: st.phase, type: st.type, difficulty: st.difficulty,
+          weightKg: weightKg || 0, bodyKg: kg, name: st.name, resting: false, paused: false,
+        });
+        perSec = kcalPerSecondMet(met, kg);
+      }
       caloriesRef.current += perSec * dt;
       setLiveKcal(Math.round(Math.max(caloriesRef.current, healthKcalRef.current)));
     };
@@ -1759,10 +1863,12 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     const payload = {
       // Практика — сессия без workout (в историю пишем, в стрик нет); обычная тренировка — по workoutId
       ...(saveAsRoutine ? { isRoutine: true, name: workout.nameRu } : { workoutId: workout.id }),
+      // Ключ занятия: по нему сервер отличает повторную отправку той же тренировки от новой
+      clientKey: runKeyRef.current,
       durationSec: duration,
       xpEarned: Math.round((workout.xpReward || 50) * (earlyEndRef.current ?? 1)),
       // Измеренное Здоровьем важнее расчёта: расчёт — оценка, часы — факт.
-      ...(kcalReady ? { caloriesBurned: Math.max(1, Math.round(Math.max(caloriesRef.current, healthKcalRef.current, hrKcal || 0))) } : {}),
+      caloriesBurned: Math.max(1, Math.round(Math.max(caloriesRef.current, healthKcalRef.current, hrKcal || 0))),
       exercisesCompleted: done, exercisesSkipped: skip,
       ...(hr ? { hrAvg: hr.avg, hrMax: hr.max, hrMin: hr.min, hrSeries: hr.series } : {}),
       logs: logsRef.current,
@@ -1821,7 +1927,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
               endISO: new Date().toISOString(),
               // В «Здоровье» тоже не выдумываем: нечем считать — не заявляем расход
               // (нативная часть при нуле просто не пишет образец активной энергии).
-              calories: kcalReady ? Math.max(1, Math.round(Math.max(caloriesRef.current, healthKcalRef.current))) : 0,
+              calories: Math.max(1, Math.round(Math.max(caloriesRef.current, healthKcalRef.current))),
               name: workout.nameRu,
             });
           } catch {}
@@ -1848,12 +1954,19 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     if (st.type === 'TIME') return st.duration || 0;
     // Ручная установка времени (с экрана тренировки) имеет приоритет над расчётом
     if (st.planSec && st.planSec > 0) return st.planSec;
-    // Адаптивно подстроенное время по прошлому кругу (если режим включён)
-    if (st.exerciseId && adaptiveSecRef.current[st.exerciseId]) return adaptiveSecRef.current[st.exerciseId];
-    const spr = (st.secPerRep && st.secPerRep > 0) ? st.secPerRep : 3;
     // НИЖНЯЯ ГРАНИЦА ПО ТЯЖЕСТИ УПРАЖНЕНИЯ. На пять выходов силой десяти секунд не бывает:
     // к перекладине ещё подойти, повиснуть, отдышаться между повторами.
     const floor = (st.difficulty ?? 3) >= 5 ? 40 : (st.difficulty ?? 3) >= 4 ? 25 : 10;
+    // Адаптивно подстроенное время по прошлому кругу (если режим включён).
+    // ГРАНИЦА ПО ТЯЖЕСТИ ДЕЙСТВУЕТ И ЗДЕСЬ. Раньше эта строка возвращала подстроенное
+    // число НАПРЯМУЮ, минуя границу, а у самого подстроенного числа был свой пол — 8 секунд.
+    // Достаточно было один раз пройти круг быстро (или нажать «сделал» сразу после того,
+    // как часы вернули на сделанное упражнение), и корейские отжимания получали 8 секунд
+    // вместо сорока: человек начинает подход, а таймер уже пиликает, что пора заканчивать.
+    if (st.exerciseId && adaptiveSecRef.current[st.exerciseId]) {
+      return Math.max(floor, adaptiveSecRef.current[st.exerciseId]);
+    }
+    const spr = (st.secPerRep && st.secPerRep > 0) ? st.secPerRep : 3;
     return Math.max(floor, Math.round((st.reps || 0) * spr * wDiffFactor));
   }, [wDiffFactor]);
 
@@ -1985,8 +2098,18 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       // Замер честен только если упражнение шло непрерывно: пауза и возврат «назад» его портят.
       // Потолок — 2,5× от расчётного времени: иначе одна заминка записывалась как «нужно 6 минут».
       const took = Math.ceil((Date.now() - exerciseStartTsRef.current) / 1000) + 2;
-      const plan = Math.max(10, Math.round((cur.reps || 0) * ((cur.secPerRep && cur.secPerRep > 0) ? cur.secPerRep : 3) * wDiffFactor));
-      adaptiveSecRef.current[cur.exerciseId] = Math.max(8, Math.min(Math.round(plan * 2.5), took));
+      const floor = (cur.difficulty ?? 3) >= 5 ? 40 : (cur.difficulty ?? 3) >= 4 ? 25 : 10;
+      const plan = Math.max(floor, Math.round((cur.reps || 0) * ((cur.secPerRep && cur.secPerRep > 0) ? cur.secPerRep : 3) * wDiffFactor));
+      // НЕ УЧИМСЯ НА НЕВОЗМОЖНОМ ЗАМЕРЕ.
+      // «Сколько ушло» — это время от начала упражнения до нажатия. Если часы вернули
+      // на уже сделанное упражнение и человек нажал сразу, замер выходит в несколько
+      // секунд — и приложение запоминало его как «столько и надо». Пятнадцать подтягиваний
+      // за пять секунд не делаются: быстрее, чем 0,7 секунды на повтор, замер не бывает
+      // честным, и такому мы не верим.
+      const possible = Math.round((cur.reps || 0) * 0.7);
+      if (took >= possible) {
+        adaptiveSecRef.current[cur.exerciseId] = Math.max(floor, Math.min(Math.round(plan * 2.5), took));
+      }
     }
     // Калории — только за реально выполненное; для повторов берём фактически введённое число
     if (!skipped || partial) {
@@ -2167,7 +2290,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     const r = watchActionRef.current;
     // Нажатие с часов могло прийти с опозданием (телефон спал в кармане, часы вели сами).
     // Переход считаем от момента НАЖАТИЯ — тогда телефон приходит ровно туда же, где часы.
-    const withTapTime = (msg: any, fn: () => void) => {
+    const withTapTime = (msg: any, fn: () => void, move = false) => {
       // ШАГ, НА КОТОРОМ НАЖАЛИ НА ЧАСАХ. Нажатие могло пролежать в очереди, пока телефон
       // спал в кармане. Если телефон уже ушёл дальше, применять его нельзя: упражнение
       // перепрыгивалось, и счёт кругов на часах и на телефоне расходился.
@@ -2180,11 +2303,24 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       const step = Number(msg?.step);
       if (Number.isFinite(step) && step >= 0 && step !== mine) return;
       const at = Number(msg?.at);
+      const tap = Number.isFinite(at) && at > 0 ? Math.min(at, Date.now()) : Date.now();
+      // ДВА НАЖАТИЯ ПОДРЯД С ЧАСОВ — ЭТО ОДНО НАЖАТИЕ.
+      // Экран на часах гаснет, вибрации в это время нет — человек не видит и не чувствует,
+      // что первое нажатие сработало, и жмёт второй раз. А второе нажатие на отдыхе
+      // означает «⏩ пропустить отдых»: отдых съедался, и тренировка «перекидывалась»
+      // на упражнение вперёд. В журнале такие пары видны подряд: 10:25:45 и 10:25:46,
+      // 10:40:50 и 10:40:56, 10:28:30 и 10:28:31.
+      // Переход, пришедший в первые две секунды после предыдущего, не выполняем:
+      // быстрее двух секунд упражнение не делается.
+      if (move) {
+        if (tap - lastWatchMoveRef.current < 2000) return;
+        lastWatchMoveRef.current = tap;
+      }
       autoBaseRef.current = Number.isFinite(at) && at > 0 ? Math.min(at, Date.now()) : null;
       try { fn(); } finally { autoBaseRef.current = null; }
     };
-    r.done = (msg) => withTapTime(msg, () => finishExercise(false));
-    r.skip = (msg) => withTapTime(msg, () => finishExercise(true));
+    r.done = (msg) => withTapTime(msg, () => finishExercise(false), true);
+    r.skip = (msg) => withTapTime(msg, () => finishExercise(true), true);
     // Большая оранжевая ⏩: на отдыхе — к следующему упражнению, на упражнении — пропустить
     // Большая кнопка — как на телефоне: на отдыхе ⏩ к следующему; на упражнении на ПОВТОРЫ
     // это галочка «сделал», на упражнении на время — ⏩ «пропустить». Раньше с часов на
@@ -2195,10 +2331,53 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       if (phase === 'rest') { goToStep(currentStepIdx + 1); return; }
       const cur = localSteps[currentStepIdx];
       finishExercise(!(cur && cur.type === 'REPS'));
-    });
+    }, true);
     // ⏪ — тот же goBack, что у кнопки телефона: на отдыхе возвращает к только что сделанному.
     // Раньше часы уводили на шаг раньше него.
-    r.back = (msg) => withTapTime(msg, () => { if (phase !== 'rest' && currentStepIdx === 0) return; goBack(); });
+    r.back = (msg) => withTapTime(msg, () => { if (phase !== 'rest' && currentStepIdx === 0) return; goBack(); }, true);
+    // «Я ВОТ ЗДЕСЬ» — ЧАСЫ СООБЩАЮТ СВОЁ ПОЛОЖЕНИЕ, ТЕЛЕФОН ПОДЧИНЯЕТСЯ.
+    //
+    // Это лечит главную поломку: часы уходили вперёд одни (телефон не ответил за 1,2 с),
+    // телефон продолжал слать своё отставшее состояние, и часы откатывались на только что
+    // сделанное упражнение. Поправиться было нечем: часы пытались сказать телефону, где они,
+    // обычным нажатием, а проверка шага (withTapTime) выбрасывала именно это сообщение —
+    // ровно потому, что номера не совпали. Круг замыкался, и до конца тренировки они жили врозь.
+    //
+    // Поэтому «at» идёт МИМО проверки шага: несогласие о номере — это и есть смысл сообщения.
+    // Прав тот, на кого человек смотрит, а смотрит он на часы.
+    // Это только перестановка на место: ничего не завершается и в историю не пишется.
+    r.at = (msg) => {
+      const i = Number(msg?.step);
+      const seg = String(msg?.seg || '');
+      if (!Number.isFinite(i) || i < 0 || i >= localSteps.length) return;
+      // Залежавшееся в очереди сообщение не имеет права дёргать тренировку назад
+      const sent = Number(msg?.at);
+      if (Number.isFinite(sent) && sent > 0 && Date.now() - sent > 10_000) return;
+      const mineIdx = phase === 'intro' ? nextIdx : currentStepIdx;
+      const mineSeg = phase === 'intro' ? 'intro' : phase === 'rest' ? 'rest' : 'exercise';
+      if (i === mineIdx && seg === mineSeg) return; // уже там
+      if (seg === 'intro') {
+        setNextIdx(i);
+        setIntroPhase(localSteps[i].phase);
+        setPhase('intro');
+        setCountdown(localSteps[i].phase === 'MAIN' ? 15 : localSteps[i].phase === 'COOLDOWN' ? 10 : 5);
+        return;
+      }
+      if (seg === 'rest') {
+        setCurrentStepIdx(i);
+        setFrozen(false);
+        setPhase('rest');
+        setCountdown(restSecAfter(i, null));
+        return;
+      }
+      setCurrentStepIdx(i);
+      setFrozen(false);
+      setPhase('exercise');
+      setCountdown(planSeconds(localSteps[i]));
+      if (localSteps[i].type === 'REPS') {
+        setAmrapValue(enteredRepsRef.current[localSteps[i].exerciseId || ''] ?? (localSteps[i].reps || 0));
+      }
+    };
     r.pause = () => setIsPaused((p) => !p);
     // ±: на упражнении по 10 секунд, на отдыхе по 15 — как кнопки на экране телефона
     r.minus = () => { if (phase === 'exercise') adjustExerciseTime(-10); else if (phase === 'rest') adjustRest(-15); };
@@ -3192,7 +3371,8 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
         sub: isForTime || isAmrapWorkout ? '' : 'мин',
         lbl: isForTime ? 'РЕЗУЛЬТАТ' : t('pl.time') },
       { icon: <IconDumbbell size={14} />, val: `${exercisesCompleted}`, sub: '', lbl: t('pl.exercises') },
-      { icon: <IconFlame size={14} />, val: kcalReady ? `${kcal}` : '—', sub: '', lbl: t('pl.kcal') },
+      // Расход виден всегда; приблизительное число — со знаком «≈» (приказ 24.11.2026)
+      { icon: <IconFlame size={14} />, val: kcalReady ? `${kcal}` : `≈${kcal}`, sub: '', lbl: t('pl.kcal') },
       { icon: <IconBolt size={14} />, val: `+${workout.xpReward || 50}`, sub: '', lbl: 'XP' },
     ];
     // Свод по упражнениям: одинаковые названия схлопываем в строку «3 подхода · 36 повторов»,
@@ -3206,7 +3386,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       doneMap.set(l.name, cur);
     });
     const doneList = Array.from(doneMap.entries());
-    const shareText = `${workout.nameRu} — готово! ${mins} мин · ${exercisesCompleted} упражнений${kcalReady ? ` · ${kcal} ккал` : ''}. Тренируюсь в TURNIK 💪`;
+    const shareText = `${workout.nameRu} — готово! ${mins} мин · ${exercisesCompleted} упражнений${kcal > 0 ? ` · ${kcalReady ? '' : '≈'}${kcal} ккал` : ''}. Тренируюсь в TURNIK 💪`;
     const doShare = async () => {
       try {
         if (navigator.share) { await navigator.share({ text: shareText }); return; }
@@ -3365,6 +3545,56 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   if (phase === 'unlock') {
     const resuming = !!resumeRef.current;
     const rStep = resuming ? localSteps[resumeRef.current.currentStepIdx || 0] : null;
+    // ТРЕНИРОВКА НЕ НАЧИНАЕТСЯ, ПОКА ЧАСЫ НЕ ПРОВЕРЕНЫ. Снять этот запор можно
+    // только осознанно — кнопкой «Тренироваться без часов».
+    const watchGate = isNativeApp() && !watchSkipped && watchChk.stage !== 'ok';
+    const chkRow = (ok: boolean, text: string) => (
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.8rem', lineHeight: 1.5 }}>
+        <span style={{ width: 16, textAlign: 'center', color: ok ? 'var(--color-success, #34c759)' : 'rgba(255,255,255,0.45)' }}>
+          {ok ? '✓' : '·'}
+        </span>
+        <span style={{ color: ok ? 'rgba(255,255,255,0.92)' : 'rgba(255,255,255,0.55)' }}>{__tx(text)}</span>
+      </div>
+    );
+    const watchPanel = !isNativeApp() || watchSkipped ? null : (
+      <div style={{ marginTop: 16, maxWidth: 340, width: '100%', padding: '14px 16px', borderRadius: 14,
+        border: `1px solid ${watchChk.stage === 'ok' ? 'rgba(52,199,89,0.45)' : 'rgba(255,255,255,0.25)'}`,
+        background: 'rgba(0,0,0,0.22)', textAlign: 'left' }}>
+        <div style={{ fontSize: '0.72rem', fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase',
+          color: 'rgba(255,255,255,0.6)', marginBottom: 8 }}>{__tx("Часы")}</div>
+        {chkRow(watchChk.paired, 'Часы в паре с телефоном')}
+        {chkRow(watchChk.app, 'Приложение на часах')}
+        {chkRow(watchChk.stage === 'ok', watchChk.bpm > 0 ? `Пульс идёт — ${watchChk.bpm}` : 'Пульс с часов')}
+        {watchChk.stage === 'run' && (
+          <div style={{ marginTop: 10, fontSize: '0.78rem', color: 'rgba(255,255,255,0.7)' }}>
+            {__tx("Проверяю часы и жду первый замер пульса…")}
+          </div>
+        )}
+        {watchChk.stage === 'fail' && (
+          <div style={{ marginTop: 10, fontSize: '0.8rem', lineHeight: 1.5, color: '#ffb4b4' }}>{__tx(watchChk.why)}</div>
+        )}
+        {/* КНОПКИ ВИДНЫ ВСЕГДА, ПОКА ЗАПОР СТОИТ, а не только при ошибке.
+            Иначе, если мост с часами молчит, «Старт» остаётся серым, выхода нет
+            и тренировка не начинается вовсе. Запор не имеет права запирать человека. */}
+        {watchChk.stage !== 'ok' && (
+          <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+            <button disabled={watchChk.stage === 'run'}
+              onClick={() => setWatchChk({ stage: 'idle', paired: false, app: false, link: false, bpm: 0, why: '' })}
+              style={{ flex: '1 1 130px', padding: '10px 12px', borderRadius: 11, border: 'none',
+                cursor: watchChk.stage === 'run' ? 'default' : 'pointer', opacity: watchChk.stage === 'run' ? 0.45 : 1,
+                background: 'var(--text-primary)', color: 'var(--bg-primary)', fontWeight: 800, fontSize: '0.82rem' }}>
+              {__tx("Проверить снова")}
+            </button>
+            <button onClick={() => setWatchSkipped(true)}
+              style={{ flex: '1 1 130px', padding: '10px 12px', borderRadius: 11, cursor: 'pointer',
+                border: '1px solid rgba(255,255,255,0.3)', background: 'transparent',
+                color: 'rgba(255,255,255,0.85)', fontWeight: 700, fontSize: '0.82rem' }}>
+              {__tx("Без часов")}
+            </button>
+          </div>
+        )}
+      </div>
+    );
     const unlockAudio = () => {
       // Держим экран включённым — запрос из жеста «Старт» (на iOS только так и работает)
       ensureWakeLock();
@@ -3477,16 +3707,21 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                 <b style={{ color: 'var(--text-primary)' }}>{__tx(rStep ? dispName(rStep) : '')}</b>
                 <span style={{ opacity: 0.6 }}> · {__tx((resumeRef.current.currentStepIdx || 0) + 1)}/{__tx(localSteps.length)}</span>
               </p>
-              <button className={styles.audioUnlockBtn} onClick={() => { unlockAudio(); setIsPaused(false); resumeTo(); }}><span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><IconPlay size={18} /> {t('pl.resume_continue')}</span></button>
+              <button className={styles.audioUnlockBtn} disabled={watchGate}
+                style={watchGate ? { opacity: 0.45 } : undefined}
+                onClick={() => { unlockAudio(); setIsPaused(false); resumeTo(); }}><span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><IconPlay size={18} /> {t('pl.resume_continue')}</span></button>
               <button onClick={() => { try { localStorage.removeItem(PROG_KEY); } catch {} resumeRef.current = null; unlockAudio(); setExercisesCompleted(0); setExercisesSkipped(0); logsRef.current = []; setLogVersion((v) => v + 1); caloriesRef.current = 0; setStartTime(null); setIsPaused(false); goToStep(0); }}
                 style={{ marginTop: 16, background: 'none', border: 'none', color: 'var(--text-secondary)', fontSize: '0.85rem', textDecoration: 'underline', cursor: 'pointer' }}>{t('pl.resume_restart')}</button>
             </>
           ) : (
             <>
               <p className={styles.audioUnlockDesc}>{t('pl.unlock_hint')}</p>
-              <button className={styles.audioUnlockBtn} onClick={() => { unlockAudio(); setIsPaused(false); goToStep(0); }}><span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><IconPlay size={18} /> {__tx(" СТАРТ")}</span></button>
+              <button className={styles.audioUnlockBtn} disabled={watchGate}
+                style={watchGate ? { opacity: 0.45 } : undefined}
+                onClick={() => { unlockAudio(); setIsPaused(false); goToStep(0); }}><span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}><IconPlay size={18} /> {__tx(" СТАРТ")}</span></button>
             </>
           )}
+          {watchPanel}
 
           {/* ЧЕСТНОЕ ПРЕДУПРЕЖДЕНИЕ ПЕРЕД СТАРТОМ. Человек должен знать ДО тренировки,
               что расход не посчитается и почему — а не обнаружить прочерк в итоге.
@@ -3495,7 +3730,7 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
             <a href={kcalWhy.href} style={{ display: 'block', marginTop: 18, maxWidth: 340, textAlign: 'center',
               padding: '12px 16px', borderRadius: 14, border: '1px dashed rgba(255,255,255,0.35)',
               color: 'rgba(255,255,255,0.92)', textDecoration: 'none', fontSize: '0.8rem', lineHeight: 1.5 }}>
-              <b>{__tx("Калории не будут посчитаны")}</b><br />
+              <b>{__tx("Калории будут приблизительными")}</b><br />
               {kcalWhy.text}
             </a>
           )}
@@ -3596,9 +3831,11 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                 <span style={{ fontSize: '0.62rem', fontWeight: 800, opacity: 0.8 }}>{__tx("УД/МИН")}</span>
               </span>
             )}
-            {/* РАСХОД ПОКАЗЫВАЕМ, ТОЛЬКО ЕСЛИ ЕГО ЕСТЬ ИЗ ЧЕГО СЧИТАТЬ.
-                Нет веса, даты рождения или пола — вместо числа прямая ссылка их указать.
-                Выдуманного числа на экране не будет. */}
+            {/* РАСХОД ВИДЕН ВСЕГДА (приказ 24.11.2026).
+                Точное число — обычным оранжевым. Приблизительное — серым, со знаком «≈»
+                и пунктирной каёмкой, и по нажатию ведёт туда, где можно дописать данные.
+                Так человек не остаётся без цифры и при этом не принимает оценку
+                за измерение. */}
             {kcalReady ? (
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999,
                 background: 'var(--accent-primary-light, rgba(255,107,53,0.12))', color: 'var(--accent-primary)', fontWeight: 900, fontSize: '1rem', fontVariantNumeric: 'tabular-nums' }}>
@@ -3606,9 +3843,13 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                 <span style={{ fontSize: '0.62rem', fontWeight: 800, opacity: 0.8 }}>{__tx("ККАЛ")}</span>
               </span>
             ) : (
-              <a href={kcalWhy.href} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999,
-                background: 'var(--bg-secondary)', color: 'var(--text-secondary)', fontWeight: 700, fontSize: '0.72rem', textDecoration: 'none', border: '1px dashed var(--border-color)' }}>
-                {__tx("ккал не считаем: нет ")}{kcalMissingText(kcalLack, uiLocale === 'en' ? 'en' : 'ru')}
+              <a href={kcalWhy.href} aria-label={__tx(`Примерно ${liveKcal} ккал, не хватает: ${kcalMissingText(kcalLack, 'ru')}`)}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 5, padding: '5px 12px', borderRadius: 999,
+                background: 'var(--bg-secondary)', color: 'var(--text-secondary)', fontWeight: 900, fontSize: '1rem',
+                fontVariantNumeric: 'tabular-nums', textDecoration: 'none', border: '1px dashed var(--border-color)' }}>
+                <span style={{ fontSize: '0.85rem', opacity: 0.75 }}>≈</span>
+                {__tx(liveKcal)}
+                <span style={{ fontSize: '0.62rem', fontWeight: 800, opacity: 0.8 }}>{__tx("ККАЛ")}</span>
               </a>
             )}
           </div>

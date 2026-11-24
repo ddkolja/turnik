@@ -42,6 +42,52 @@ export function canCountKcal(p: KcalProfile): boolean {
   return kcalMissing(p).length === 0;
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// ПРИКАЗ 24.11.2026 — ОТМЕНЯЕТ ПРОЧЕРК.
+//
+// «Будем считать калории всегда, в любом случае. Единственный момент — всегда нужно
+// людям отмечать, что это не точно». Пустота вместо числа читается как «приложение
+// ничего не умеет». Поэтому число есть всегда, но рядом с ним честно сказано,
+// насколько ему можно верить и что добавить, чтобы стало точнее.
+//
+// Точность растёт по мере данных: возраст → вес → свежесть веса → пульс.
+// ─────────────────────────────────────────────────────────────────────────────
+
+/** 'measured' — пульс и все данные тела известны, число настоящее.
+ *  'rough'    — чего-то не хватает, число приблизительное и помечается. */
+export type KcalAccuracy = 'measured' | 'rough';
+
+export type KcalQuality = {
+  level: KcalAccuracy;
+  /** Чего не хватает до точного числа */
+  missing: KcalLack[];
+  /** Что из этого человек может заполнить сам, не покупая часы */
+  fixable: KcalLack[];
+};
+
+export function kcalQuality(p: KcalProfile): KcalQuality {
+  const missing = kcalMissing(p);
+  return {
+    level: missing.length === 0 ? 'measured' : 'rough',
+    missing,
+    fixable: missing.filter((m) => m !== 'pulse'),
+  };
+}
+
+/** Подпись под приблизительным числом: что добавить, чтобы стало точным. */
+export function kcalRoughHint(q: KcalQuality, locale: 'ru' | 'en' = 'ru'): string {
+  if (q.level === 'measured') return '';
+  const onlyPulse = q.missing.length === 1 && q.missing[0] === 'pulse';
+  if (locale === 'en') {
+    return onlyPulse
+      ? 'Rough estimate. Wear a watch — with heart rate the number becomes real.'
+      : `Rough estimate. Add ${kcalMissingNom(q.fixable, 'en')} — and wear a watch for heart rate.`;
+  }
+  return onlyPulse
+    ? 'Приблизительно. Наденьте часы — с пульсом число станет настоящим.'
+    : `Приблизительно. Укажите ${kcalMissingNom(q.fixable, 'ru')} — и наденьте часы для пульса.`;
+}
+
 /** Чего не хватает, кроме пульса: это человек может заполнить сам, прямо сейчас. */
 export function kcalMissingBody(p: KcalProfile): KcalLack[] {
   return kcalMissing({ ...p, hasPulse: true });

@@ -13,8 +13,6 @@ struct LiveView: View {
     /// Сколько длится текущий отдых — чтобы дуга убывала, как на телефоне
     @State private var restTotal = 0
     @State private var restKey = ""
-    /// На какой секунде уже был лёгкий удар — чтобы не бить дважды за секунду
-    @State private var lastBuzz = -1
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
@@ -77,25 +75,16 @@ struct LiveView: View {
                 now = t
                 let hr = WorkoutSessionManager.shared.heartRate
                 if hr != bpm { bpm = hr }
-                // ВИБРАЦИЯ «ГОТОВЬСЯ». Последние три секунды отдыха и упражнения на время —
-                // три лёгких удара, по одному в секунду. Можно не смотреть на часы.
-                guard !s.paused, s.endsAt > 0, s.resting || !isReps else { return }
-                let l = s.left
-                if (1...3).contains(l), l != lastBuzz {
-                    lastBuzz = l
-                    WKInterfaceDevice.current().play(.click)
-                }
+                // УДАРОВ ПО РУКЕ ЗДЕСЬ БОЛЬШЕ НЕТ. Они были привязаны к этому таймеру —
+                // то есть к картинке. Экран гаснет, картинка не обновляется, и отдых
+                // «кончался» только когда на часы посмотришь. Теперь этим занимается
+                // WatchSession.buzzTick() — таймер, который от экрана не зависит.
             }
             .onChange(of: "\(s.stepIndex)|\(s.resting)", initial: true) { _, key in
                 // Запоминаем полную длину отдыха в его начале — дуга убывает от неё
                 if s.resting && key != restKey { restTotal = max(s.seconds, left) }
-                // Смена отрезка — отчётливый удар, другой по ощущению:
-                // «старт» — отдых кончился, пошло упражнение; «стоп» — начался отдых.
-                // При первом появлении экрана не бьём.
-                if !restKey.isEmpty && key != restKey {
-                    WKInterfaceDevice.current().play(s.resting ? .stop : .start)
-                    lastBuzz = -1
-                }
+                // Удар на смене отрезка тоже ушёл в WatchSession.buzzTick(): здесь он
+                // случался только при живой картинке, то есть при горящем экране.
                 restKey = key
             }
         } else {

@@ -134,15 +134,28 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             // Запоздавшие сообщения о только что законченной тренировке не должны её оживить
             self.localAt = Date().timeIntervalSince1970
             self.pausedSince = nil
-            self.endLive()
+            // ИЗМЕРЕНИЕ ПУЛЬСА НЕ ВЫКЛЮЧАЕМ ЗДЕСЬ.
+            // Раньше тут стоял endLive(), а он закрывает тренировочный сеанс — то самое,
+            // что заставляет часы мерить пульс каждые несколько секунд. Часы считают конец
+            // по СВОЕЙ копии плана; их счёт убегает вперёд телефона, и 23.11.2026 они
+            // объявили конец посреди занятия и выключили измерение. За 52 минуты осталось
+            // четыре замера вместо сотен.
+            // Теперь экран итога просто показывается, а измерение продолжается, пока
+            // человек не нажмёт «ГОТОВО» (dismissFinished) или телефон не скажет «конец».
+            self.live = nil
             WKInterfaceDevice.current().play(.success)
         }
         if Thread.isMainThread { MainActor.assumeIsolated(go) }
         else { DispatchQueue.main.async { MainActor.assumeIsolated(go) } }
     }
 
+    /// «ГОТОВО» на экране итога — вот теперь тренировка кончилась по-настоящему,
+    /// и только теперь закрывается сеанс. До этого момента пульс пишется.
     func dismissFinished() {
-        DispatchQueue.main.async { self.finished = nil }
+        DispatchQueue.main.async {
+            self.finished = nil
+            self.endLive()
+        }
     }
 
     func endLive() {
@@ -180,7 +193,15 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             if pausedSince == nil { pausedSince = Date() }
             pausedTooLong = Date().timeIntervalSince(pausedSince ?? Date()) > 45 * 60
         } else { pausedSince = nil }
-        if silent > (placeholder ? 8 : 900) || tooLong || pausedTooLong {
+        // МОЛЧАНИЕ ТЕЛЕФОНА — НЕ ПОВОД ОБОРВАТЬ ТРЕНИРОВКУ.
+        // Раньше 15 минут тишины закрывали экран и вместе с ним тренировочный сеанс,
+        // то есть измерение пульса. А телефон молчит по делу: он лежит в кармане, iOS
+        // замораживает страницу, и это обычное дело, а не поломка. Часы в это время
+        // ведут тренировку сами по плану.
+        // Остаются только два настоящих конца: дольше четырёх часов чистого времени
+        // и забытая пауза дольше сорока пяти минут. Плюс пустой экран «Подключаюсь…»,
+        // который и правда незачем держать.
+        if (placeholder && silent > 8) || tooLong || pausedTooLong {
             pausedSince = nil
             endLive()
         }
@@ -245,11 +266,26 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         // пропускает, — и часы откатывались на уже сделанное упражнение.
         // Кнопку «назад» это не задевает: она двигает ровно на один шаг, а здесь
         // отбрасывается только прыжок на два и больше. Телефону сразу говорим, где мы.
+        // СРАВНИВАЕМ ПОЛОЖЕНИЕ ЦЕЛИКОМ, А НЕ ОДИН НОМЕР ШАГА.
+        // Отдых после упражнения i — это ТОТ ЖЕ номер шага i, отличается только признак
+        // «отдых». Прежняя проверка смотрела только номер и отбрасывала лишь прыжки на два
+        // шага назад, поэтому откат «отдых → только что сделанное упражнение» проходил
+        // свободно. Это и была жалоба: нажал, пошёл отдых, и вернуло на предыдущее.
+        // Теперь у положения есть порядок: заставка(0) → упражнение(1) → отдых(2) внутри шага.
         if localAt > 0, Date().timeIntervalSince1970 - localAt < 120,
            let cur = live, cur.totalSteps > 0,
-           let got = d["stepIndex"] as? Int, got <= cur.stepIndex - 2 {
-            sendToPhone(["action": "next", "step": cur.stepIndex])
-            return
+           let got = d["stepIndex"] as? Int {
+            let gotIntro = d["intro"] as? Bool ?? false
+            let gotResting = d["resting"] as? Bool ?? false
+            let there = Self.rank(got, intro: gotIntro, resting: gotResting)
+            let here = Self.rank(cur.stepIndex, intro: cur.intro, resting: cur.resting)
+            if there < here {
+                // Назад не идём и сразу говорим телефону, где мы на самом деле.
+                // Это сообщение телефон обязан выполнить, не сверяя номера, — иначе
+                // расхождение не лечится никогда.
+                sendAt(cur)
+                return
+            }
         }
         liveAt = Date()
         phoneAt = Date()
@@ -301,8 +337,11 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         l.startedAt = d["startedAt"] as? Double ?? 0
         l.intro = d["intro"] as? Bool ?? false
         DispatchQueue.main.async {
-            // Вибрацию на смене отдыха и упражнения даёт экран повторения (LiveView):
-            // здесь раньше был ещё один щелчок, и удары накладывались друг на друга.
+            // Удары по руке даёт buzzTick() — секундный таймер, который не зависит от того,
+            // горит экран или нет. Здесь их нет нарочно: иначе они накладывались бы.
+            // Сеанс тренировки открываем здесь же: без него часы спят с погашенным экраном.
+            if l.totalSteps > 0 { MainActor.assumeIsolated { self.ensureSession() } }
+            // Телефон ответил и повёл тренировку дальше — значит конец ещё не наступил
             self.live = l
         }
     }
@@ -313,6 +352,8 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         "next", "done", "skip", "back", "pause", "minus", "plus",
         "repsMinus", "repsPlus", "nextMinus", "nextPlus", "finish", "exit",
         "weightMinus", "weightPlus",
+        // «я вот здесь» — важнее прочего: без него телефон и часы остаются врозь
+        "at",
     ]
 
     /// Отправить телефону действие с часов: «сделал», «пропустить», «начать».
@@ -459,7 +500,14 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
                 let moved = action == "pause"
                     ? now.paused != b.paused
                     : (now.stepIndex != b.stepIndex || now.resting != b.resting || now.intro != b.intro)
-                if !moved { self.applyLocal(action, at: tap.timeIntervalSince1970 * 1000) }
+                if !moved {
+                    self.applyLocal(action, at: tap.timeIntervalSince1970 * 1000)
+                    // ЧАСЫ ПОШЛИ ОДНИ — СРАЗУ ГОВОРИМ ТЕЛЕФОНУ, ГДЕ МЫ.
+                    // Вот отсюда и начиналось расхождение: часы уходили вперёд, телефон
+                    // оставался на месте и своим состоянием утягивал их назад. Теперь
+                    // телефон встаёт рядом с первого же такого случая.
+                    if let nl = self.live { self.sendAt(nl) }
+                }
             case "repsPlus", "repsMinus", "nextPlus", "nextMinus", "weightPlus", "weightMinus":
                 // НИЧЕГО. Число уже изменено выше, сразу при нажатии. Раньше сюда доходило
                 // второе такое же изменение, когда телефон молчал больше 1,2 с (он молчит
@@ -480,11 +528,100 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     // на телефон пачкой — там он виден в шапке, а в конце попадает в историю с графиком.
     private var hrSentCount = 0
     private var hrTick = 0
+    /// Отрезок, на смене которого последний раз ударили по руке, и секунда последнего щелчка
+    private var buzzKey = ""
+    private var buzzLeft = -1
+
+    /// УДАР ПО РУКЕ — ИЗ ТАЙМЕРА, А НЕ ИЗ ЭКРАНА.
+    ///
+    /// Раньше и отсчёт «3-2-1», и удар на смене отрезка жили в LiveView — то есть в таймере
+    /// внутри самой картинки. Экран на часах гаснет (часы показывают что-то только когда
+    /// поднимешь руку), картинка перестаёт обновляться — и отдых «кончался» ровно в тот
+    /// момент, когда на часы посмотришь, а не когда он правда кончился. Стоишь, ждёшь
+    /// шестьдесят секунд, чувствуешь, что прошло больше, смотришь — и только тогда сигнал.
+    ///
+    /// Этот таймер крутится на цикле выполнения и от картинки не зависит. Работать с
+    /// погашенным экраном приложению даёт сеанс тренировки — его теперь открываем всегда,
+    /// см. ensureSession().
+    private func buzzTick() {
+        guard let l = live, l.totalSteps > 0 else { buzzKey = ""; buzzLeft = -1; return }
+        let key = "\(l.stepIndex)|\(l.resting)|\(l.intro)"
+        if key != buzzKey {
+            // При первом появлении экрана не бьём — только на настоящей смене отрезка.
+            // Начался отдых — «стоп». Отдых кончился, пора работать — самый заметный удар:
+            // его надо почувствовать не глядя, в куртке и на морозе.
+            if !buzzKey.isEmpty { WKInterfaceDevice.current().play(l.resting ? .stop : .notification) }
+            buzzKey = key
+            buzzLeft = -1
+            return
+        }
+        guard !l.paused, l.endsAt > 0 else { return }
+        // Последние три секунды — по лёгкому щелчку в секунду. Только там, где идёт отсчёт:
+        // на отдыхе и на упражнении на время. Упражнение на повторы ждёт нажатия.
+        let isReps = !l.resting && (l.repsStep ?? (l.reps > 0))
+        guard l.resting || !isReps else { return }
+        let left = l.left
+        if (1...3).contains(left), left != buzzLeft {
+            buzzLeft = left
+            WKInterfaceDevice.current().play(.click)
+        }
+    }
+
+    /// СЕАНС «ЗДОРОВЬЯ» НУЖЕН НЕ ТОЛЬКО ДЛЯ КАЛОРИЙ И ПУЛЬСА.
+    ///
+    /// Пока он идёт, watchOS даёт приложению работать с погашенным экраном: секундный
+    /// таймер тикает, удар доходит до руки, переходы случаются вовремя. Без него система
+    /// приостанавливает приложение, едва экран погас, — и часы «засыпают»: поднял руку,
+    /// и только тогда они отрабатывают всё, что пропустили.
+    ///
+    /// Раньше сеанс открывался ТОЛЬКО когда тренировку на часах поднял сам телефон
+    /// (WatchDelegate.handle). Открыл приложение на часах руками — сеанса нет, и часы
+    /// спят всю тренировку. Теперь открываем его всегда, как только на часах появилась
+    /// идущая тренировка с телефона.
+    @MainActor
+    private func ensureSession() {
+        // Своя тренировка на часах заводит сеанс сама (PlayerView) — не мешаем ей
+        guard ActiveWorkout.shared.detail == nil else { return }
+        guard !WorkoutSessionManager.shared.running, !startingSession else { return }
+        startingSession = true
+        hkForLive = true
+        Task { @MainActor in
+            // Разрешение сначала: без него сеанс открывается, а датчики молчат —
+            // ни пульса, ни калорий. Если оно уже выдано, вызов возвращается сразу.
+            await WorkoutSessionManager.shared.requestAuthorization()
+            WorkoutSessionManager.shared.start()
+            self.startingSession = false
+        }
+    }
+
+    /// Сеанс уже открывается — не запускать его повторно каждую секунду
+    private var startingSession = false
+
+    /// Порядковый номер положения: заставка(0) → упражнение(1) → отдых(2) внутри шага.
+    /// По нему видно, что телефон отстал, даже когда номер шага у него тот же.
+    static func rank(_ step: Int, intro: Bool, resting: Bool) -> Int {
+        step * 3 + (intro ? 0 : (resting ? 2 : 1))
+    }
+
+    /// Сказать телефону, где находятся часы. Телефон выполняет это, не сверяя номера:
+    /// в том и смысл, что номера разошлись. Ничего не завершает и в историю не пишет.
+    private func sendAt(_ l: Live) {
+        let seg = l.intro ? "intro" : (l.resting ? "rest" : "exercise")
+        sendToPhone(["action": "at", "step": l.stepIndex, "seg": seg])
+    }
 
     private func sendHeartRateBatch() {
         guard live != nil else { return }
         let s = WCSession.default
-        guard s.activationState == .activated, s.isReachable else { return }
+        // ПУЛЬС ИДЁТ ДАЖЕ КОГДА ТЕЛЕФОН В КАРМАНЕ.
+        // Раньше здесь стояло `guard s.isReachable`, и пульс просто выбрасывался.
+        // А `isReachable` на часах истинно только когда приложение на телефоне на переднем
+        // плане — то есть когда телефон в руке и экран горит. Зимой, в мокрый снег, телефон
+        // лежит в кармане: ради этого часы и нужны. Итог — тренировка 23.11.2026 на 51 минуту
+        // без единого замера пульса и без калорий, хотя часы всё это время их собирали.
+        // Теперь, как у нажатий: связь жива — шлём сразу, нет — кладём в очередь доставки,
+        // телефон заберёт её, когда проснётся.
+        guard s.activationState == .activated else { return }
         MainActor.assumeIsolated {
             let all = WorkoutSessionManager.shared.hrSamples
             if hrSentCount > all.count { hrSentCount = 0 } // начался новый сеанс
@@ -492,16 +629,28 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             let from = hrSentCount
             let batch = Array(all[from...])
             hrSentCount = all.count
-            // Не дошло — отправим эти замеры в следующий раз
-            s.sendMessage(["hrBatch": batch], replyHandler: nil, errorHandler: { [weak self] _ in
-                DispatchQueue.main.async { if let self, self.hrSentCount > from { self.hrSentCount = from } }
-            })
+            let msg: [String: Any] = ["hrBatch": batch, "at": Date().timeIntervalSince1970 * 1000]
+            if s.isReachable {
+                // Телефон на переднем плане — отдаём напрямую. Не дошло — вернём эти
+                // замеры в следующую пачку, а не потеряем.
+                s.sendMessage(msg, replyHandler: nil, errorHandler: { [weak self] _ in
+                    DispatchQueue.main.async {
+                        guard let self else { return }
+                        if self.hrSentCount > from { self.hrSentCount = from }
+                    }
+                })
+            } else {
+                // Телефон в кармане — в очередь доставки. Она переживает и сон телефона,
+                // и выход приложения из памяти: замеры дойдут, когда телефон проснётся.
+                s.transferUserInfo(msg)
+            }
         }
     }
 
     /// Раз в секунду: отрезок закончился, а телефон молчит — переходим дальше сами.
     private func localTick() {
         hrTick += 1
+        buzzTick()
         if hrTick % 5 == 0 { sendHeartRateBatch() }
         // СПРАШИВАЕМ СЕРВЕР. Своя тренировка на часах важнее: её не перебиваем.
         // Два случая:
@@ -530,10 +679,15 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         guard i >= 0, i < plan.count else { return }
         // Часы переходят сами, пока телефон молчит, — и сразу говорят ему об этом.
         // Раньше он об этих переходах не знал: у часов шёл шестой круг, у телефона пятый.
-        let tell = { self.sendToPhone(["action": "next", "step": i]) }
-        if l.intro { setLocal(i, .exercise, start: l.endsAt); tell() }
-        else if l.resting { enterStep(i + 1, at: l.endsAt); tell() }
-        else if plan[i].t == "T" { finishLocal(i, at: l.endsAt); tell() }
+        // ПЕРЕСТАНОВКА — ОДНО, ЗАВЕРШЕНИЕ УПРАЖНЕНИЯ — ДРУГОЕ.
+        // Заставка кончилась и отдых кончился — это просто переход: говорим телефону
+        // «я вот здесь», и он встаёт рядом. А вот упражнение на время правда закончено,
+        // и его надо записать в историю — для этого по-прежнему идёт «next», которое
+        // телефон выполняет как настоящее завершение.
+        let here = { if let nl = self.live { self.sendAt(nl) } }
+        if l.intro { setLocal(i, .exercise, start: l.endsAt); here() }
+        else if l.resting { enterStep(i + 1, at: l.endsAt); here() }
+        else if plan[i].t == "T" { finishLocal(i, at: l.endsAt); sendToPhone(["action": "next", "step": i]) }
         // Упражнение на повторы ждёт нажатия «сделал»
     }
 
@@ -589,7 +743,14 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         // Последнее упражнение. Раньше здесь был просто выход — «финиш записывает телефон»,
         // а телефон в кармане спит: часы зависали на последнем упражнении навсегда.
         // Теперь часы сами показывают итог, а телефону сигнал уже ушёл (очередь доставки).
-        guard i + 1 < plan.count else { showFinished(seconds: live?.elapsedNow() ?? 0); return }
+        // Последний шаг плана — тренировка на часах закончена, показываем итог сразу.
+        // Здесь стояло ожидание подтверждения от телефона — снято: часы заканчивают
+        // верно, ждать им нечего.
+        guard i + 1 < plan.count else {
+            sendToPhone(["action": "next", "step": i])
+            showFinished(seconds: live?.elapsedNow() ?? 0)
+            return
+        }
         let rest = plan[i].rest
         if rest > 0 { setLocal(i, .rest, start: t, length: rest) } else { enterStep(i + 1, at: t) }
     }

@@ -17,6 +17,8 @@ public class HealthWritePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "requestWrite", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "saveWorkout", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "startWatchWorkout", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "requestRead", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "vitals", returnType: CAPPluginReturnPromise),
     ]
 
     private let store = HKHealthStore()
@@ -68,6 +70,69 @@ public class HealthWritePlugin: CAPPlugin, CAPBridgedPlugin {
         store.startWatchApp(with: cfg) { ok, err in
             call.resolve(["started": ok, "reason": err?.localizedDescription ?? ""])
         }
+    }
+
+    /// РАЗРЕШЕНИЕ НА ЧТЕНИЕ пульса и активных калорий.
+    ///
+    /// Раньше приложение просило у «Здоровья» только запись (`read: []`) и поэтому не могло
+    /// прочитать оттуда ничего. 23.11.2026 это стоило целой тренировки: пульс часы собрали,
+    /// до телефона он не дошёл, а взять его из «Здоровья» было нечем.
+    @objc func requestRead(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else {
+            call.resolve(["granted": false]); return
+        }
+        let read: Set<HKObjectType> = [
+            HKQuantityType(.heartRate),
+            HKQuantityType(.activeEnergyBurned),
+        ]
+        store.requestAuthorization(toShare: [], read: read) { ok, err in
+            call.resolve(["granted": ok, "error": err?.localizedDescription ?? ""])
+        }
+    }
+
+    /// ПУЛЬС И АКТИВНЫЕ КАЛОРИИ ЗА ПРОМЕЖУТОК ВРЕМЕНИ.
+    ///
+    /// Это измерения самих часов, а не расчёт: watchOS пишет их в «Здоровье», пока идёт
+    /// тренировочный сеанс, и они остаются там, даже если запись тренировки выброшена.
+    /// Отсюда можно вернуть расход за уже прошедшую тренировку — настоящий, не выдуманный.
+    /// startDate, endDate — ISO-строки.
+    @objc func vitals(_ call: CAPPluginCall) {
+        guard HKHealthStore.isHealthDataAvailable() else {
+            call.reject("Здоровье недоступно на этом устройстве"); return
+        }
+        guard let start = date(call.getString("startDate")),
+              let end = date(call.getString("endDate")), end > start else {
+            call.reject("Некорректный промежуток времени"); return
+        }
+        let period = HKQuery.predicateForSamples(withStart: start, end: end, options: [.strictStartDate])
+        let hrType = HKQuantityType(.heartRate)
+        let bpmUnit = HKUnit.count().unitDivided(by: .minute())
+
+        let hrQuery = HKSampleQuery(sampleType: hrType, predicate: period, limit: HKObjectQueryNoLimit,
+                                    sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { [weak self] _, samples, err in
+            guard let self else { return }
+            if let err {
+                call.reject(err.localizedDescription); return
+            }
+            var series: [[Double]] = []
+            for s in (samples as? [HKQuantitySample] ?? []) {
+                let bpm = s.quantity.doubleValue(for: bpmUnit)
+                guard bpm > 0 else { continue }
+                series.append([s.startDate.timeIntervalSince1970 * 1000, bpm.rounded()])
+            }
+            // Теперь активные калории за тот же промежуток — суммой
+            let kcalType = HKQuantityType(.activeEnergyBurned)
+            let sum = HKStatisticsQuery(quantityType: kcalType, quantitySamplePredicate: period,
+                                        options: .cumulativeSum) { _, stats, _ in
+                let kcal = stats?.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
+                call.resolve([
+                    "hrSeries": series,
+                    "activeKcal": Int(kcal.rounded()),
+                ])
+            }
+            self.store.execute(sum)
+        }
+        store.execute(hrQuery)
     }
 
     /// Записать пройденную тренировку.

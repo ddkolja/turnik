@@ -8,6 +8,8 @@ import { plural } from '@/lib/plural';
 import { IconCheck } from '@/components/ui/Icons';
 import styles from './play/player.module.css';
 import HeartRateCard from '@/components/HeartRateCard';
+import { isNativeApp } from '@/lib/native';
+import { healthAvailable, readCaloriesBetween, readHeartRateBetween, readWorkoutCaloriesBetween } from '@/lib/health';
 
 // ТОТ ЖЕ САМЫЙ ЭКРАН, ЧТО В КОНЦЕ ТРЕНИРОВКИ.
 // Разметка перенесена из плеера один в один: та же шапка с маркой и датой,
@@ -44,8 +46,10 @@ export type DoneRow = { name: string; sets: number; reps: number; sec: number; w
 
 export default function FinishScreen({
   workoutId, workoutName, dateISO, minutes, exercises, kcal, xp, done, backHref = '/workouts', sessionId,
-  hr = null, userAge = null, userBirthDate = null,
+  hr = null, userAge = null, userBirthDate = null, durationSec = 0,
 }: {
+  /** Точная длительность в секундах — по ней берётся промежуток для чтения «Здоровья» */
+  durationSec?: number;
   /** Пульс за тренировку (если были часы) */
   hr?: { avg: number; max: number; min: number; series: [number, number][] } | null;
   userAge?: number | null;
@@ -64,10 +68,79 @@ export default function FinishScreen({
 }) {
   const __tx = useUiText();
 
+  // ЧИСЛО ПРИБЛИЗИТЕЛЬНОЕ? Пульса нет вовсе — да. Пульс есть, но замеров меньше
+  // тридцати — тоже да: часы мерили в фоновом режиме, раз в несколько минут,
+  // и средний по таким замерам занижен. Тридцать — это примерно замер раз в минуту
+  // на получасовой тренировке, ниже этого доверять среднему нельзя.
+  const hrPoints = hr?.series?.length ?? 0;
+  const kcalRough = !hr || hrPoints < 30;
+
   const [isFav, setIsFav] = useState(false);
   const [favSource, setFavSource] = useState<'server' | 'local'>('local');
   const [shareCopied, setShareCopied] = useState(false);
   const [menu, setMenu] = useState(false);
+
+  // ВЗЯТЬ ПУЛЬС ИЗ «ЗДОРОВЬЯ» за время этой тренировки и дописать в запись.
+  const [pulling, setPulling] = useState(false);
+  const [pullMsg, setPullMsg] = useState('');
+  const [pullOk, setPullOk] = useState(false);
+  const [canPull, setCanPull] = useState(false);
+  const [needBuild, setNeedBuild] = useState(false);
+  useEffect(() => {
+    // Читаем через связку со «Здоровьем», которая работает в приложении давно, —
+    // ту же, что берёт шаги, вес и активную энергию. Новой сборки для этого не нужно.
+    healthAvailable().then((ok) => { setCanPull(ok); setNeedBuild(isNativeApp() && !ok); });
+  }, []);
+
+  const pullVitals = async () => {
+    if (!sessionId || pulling) return;
+    setPulling(true); setPullMsg(''); setPullOk(false);
+    try {
+      // Промежуток тренировки: конец — когда она записана, начало — минус её длительность.
+      // Минута запаса с обеих сторон: время записи и время последнего замера совпадают не секунда в секунду.
+      const endMs = new Date(dateISO).getTime() + 60_000;
+      const startMs = new Date(dateISO).getTime() - (durationSec || minutes * 60) * 1000 - 60_000;
+      const startISO = new Date(startMs).toISOString();
+      const endISO = new Date(endMs).toISOString();
+
+      // ЧИТАЕМ ТЕМ, ЧТО УЖЕ РАБОТАЕТ. Это та же связка со «Здоровьем», через которую
+      // приложение давно берёт шаги, вес и активную энергию, — новая сборка не нужна.
+      // Активная энергия считается строго внутри промежутка: запрос ограничен им самим.
+      const [kcalActive, hrSeries] = await Promise.all([
+        readCaloriesBetween(startISO, endISO),
+        readHeartRateBetween(startISO, endISO),
+      ]);
+      // Если активной энергии за промежуток нет — берём калории самих тренировок оттуда же
+      const wKcal = await readWorkoutCaloriesBetween(startISO, endISO);
+      const activeKcal = kcalActive || wKcal || 0;
+
+      // ЧТО ИМЕННО ОТВЕТИЛО «ЗДОРОВЬЕ» — в журнал сервера. Без этого, если данных
+      // не находится, причину не узнать: «Здоровье» живёт только на телефоне.
+      fetch('/api/watch/diag', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'healthPull', sessionId, startISO, endISO,
+          kcalActive: kcalActive ?? null, wKcal: wKcal ?? null, hrPoints: hrSeries.length,
+          hrFirst: hrSeries[0] || null, hrLast: hrSeries[hrSeries.length - 1] || null }) }).catch(() => {});
+
+      if (!hrSeries.length && !activeKcal) {
+        setPullMsg('В «Здоровье» нет замеров за это время');
+        return;
+      }
+      const r = await fetch(`/api/sessions/${sessionId}/vitals`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ hrSeries, activeKcal }),
+      }).then((x) => x.json());
+      if (!r?.ok) { setPullMsg(r?.reason || 'Не удалось записать'); return; }
+      setPullOk(true);
+      setPullMsg(`Записано: средний пульс ${r.hrAvg}, замеров ${r.points}${r.calories ? `, ${r.calories} ккал` : ''}`);
+      setTimeout(() => window.location.reload(), 1200);
+    } catch (e: any) {
+      setPullMsg(`Не удалось прочитать «Здоровье»: ${String(e?.message || e).slice(0, 120)}`);
+      fetch('/api/watch/diag', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ event: 'healthPullError', sessionId, err: String(e?.message || e) }) }).catch(() => {});
+    } finally {
+      setPulling(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -108,7 +181,11 @@ export default function FinishScreen({
     { icon: <IconClock size={14} />, val: `${minutes}`, sub: 'мин', lbl: 'ВРЕМЯ' },
     ...(rounds > 1 ? [{ icon: <IconRefresh size={14} />, val: `${rounds}`, sub: '', lbl: 'КРУГОВ' }] : []),
     { icon: <IconDumbbell size={14} />, val: `${exercises}`, sub: '', lbl: 'УПРАЖНЕНИЙ' },
-    { icon: <IconFlame size={14} />, val: kcal != null && kcal > 0 ? `${kcal}` : '—', sub: '', lbl: 'ККАЛ' },
+    // Число приблизительное, если пульса нет вовсе ИЛИ замеров слишком мало.
+    // Четыре замера за 52 минуты — это фоновые измерения часов, а не тренировочные:
+    // средний пульс по ним занижен, и выдавать такое за измерение нельзя.
+    { icon: <IconFlame size={14} />,
+      val: kcal != null && kcal > 0 ? `${kcalRough ? '≈' : ''}${kcal}` : '—', sub: '', lbl: 'ККАЛ' },
     { icon: <IconBolt size={14} />, val: `+${xp}`, sub: '', lbl: 'XP' },
   ];
 
@@ -198,6 +275,50 @@ export default function FinishScreen({
         {hr && (
           <HeartRateCard avg={hr.avg} max={hr.max} min={hr.min} series={hr.series}
             age={userAge} birthDate={userBirthDate} />
+        )}
+
+        {/* ЗАМЕРОВ МАЛО — ГОВОРИМ ОБ ЭТОМ ПРЯМО. Иначе человек смотрит на средний
+            пульс 101 и думает, что так он и работал, хотя часы просто не мерили. */}
+        {hr && kcalRough && (
+          <div style={{ marginTop: 10, padding: '11px 14px', borderRadius: 13,
+            border: '1px dashed var(--border-color)', background: 'var(--bg-secondary)',
+            fontSize: '0.78rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+            {__tx(`Замеров пульса всего ${hrPoints} за всю тренировку — часы мерили в обычном режиме, а не в тренировочном. Настоящий пульс был выше, а значит и расход больше. Число приблизительное.`)}
+          </div>
+        )}
+
+        {/* ПУЛЬС НЕ ДОШЁЛ — ВЗЯТЬ ЕГО ИЗ «ЗДОРОВЬЯ».
+            Часы пишут пульс и активные калории в «Здоровье» сами, пока идёт тренировочный
+            сеанс, и они остаются там, даже если до телефона не долетели. Это измерения,
+            а не расчёт: никаких выдуманных калорий здесь нет. */}
+        {!hr && needBuild && (
+          <div style={{ marginTop: 14, padding: '14px 16px', borderRadius: 16,
+            border: '1px dashed var(--border-color)', background: 'var(--bg-secondary)' }}>
+            <div style={{ fontSize: '0.85rem', fontWeight: 800, marginBottom: 4 }}>
+              {__tx("Пульс не записался")}</div>
+            <div style={{ fontSize: '0.78rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+              {__tx("Часы его измерили, он лежит в «Здоровье». Приложение научится его оттуда забирать в следующей сборке — эта ещё не умеет.")}</div>
+          </div>
+        )}
+
+        {!hr && sessionId && canPull && (
+          <div style={{ marginTop: 14, padding: '14px 16px', borderRadius: 16,
+            border: '1px dashed var(--border-color)', background: 'var(--bg-secondary)' }}>
+            <div style={{ fontSize: '0.85rem', fontWeight: 800, marginBottom: 4 }}>
+              {__tx("Пульс не записался")}</div>
+            <div style={{ fontSize: '0.78rem', lineHeight: 1.5, color: 'var(--text-secondary)' }}>
+              {__tx("Часы его измерили — можно взять из «Здоровья» и дописать сюда.")}</div>
+            {pullMsg && (
+              <div style={{ marginTop: 8, fontSize: '0.78rem', lineHeight: 1.5,
+                color: pullOk ? 'var(--color-success, #34c759)' : '#ff6b6b' }}>{__tx(pullMsg)}</div>
+            )}
+            <button onClick={pullVitals} disabled={pulling}
+              style={{ marginTop: 12, width: '100%', padding: '12px 14px', borderRadius: 12, border: 'none',
+                cursor: pulling ? 'default' : 'pointer', opacity: pulling ? 0.5 : 1,
+                background: 'var(--text-primary)', color: 'var(--bg-primary)', fontWeight: 800, fontSize: '0.88rem' }}>
+              {__tx(pulling ? "Читаю «Здоровье»…" : "Взять пульс из «Здоровья»")}
+            </button>
+          </div>
         )}
 
         {done.length > 0 && (

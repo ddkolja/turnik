@@ -107,6 +107,13 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// Нажатия с часов, сделанные, пока телефон был недоступен, приходят очередью — по порядку.
     /// Раньше их никто не принимал, и нажатие на часах просто пропадало.
     func session(_ s: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        // ПУЛЬС ИЗ ОЧЕРЕДИ. Пока телефон в кармане, часы кладут замеры сюда, а не шлют
+        // напрямую. Без этой ветки они долетали до телефона и молча выбрасывались
+        // проверкой ниже: у пачки пульса ключа "action" нет.
+        if let batch = userInfo["hrBatch"] as? [[Double]] {
+            addHeartRate(batch)
+            return
+        }
         guard userInfo["action"] is String else { return }
         if userInfo["action"] as? String == "trainedToday" {
             DispatchQueue.main.async { ReminderScheduler.shared.trainedToday() }

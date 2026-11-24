@@ -22,6 +22,11 @@ struct TurnikWatchApp: App {
 final class WatchDelegate: NSObject, WKApplicationDelegate {
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in
+            // СНАЧАЛА РАЗРЕШЕНИЕ, ПОТОМ СЕАНС.
+            // Раньше разрешение HealthKit спрашивал только экран своей тренировки на часах
+            // (PlayerView). Здесь, на пути «тренировку поднял телефон», его не спрашивали
+            // вовсе: сеанс открывался, экран жил, а датчики молчали — ни пульса, ни калорий.
+            await WorkoutSessionManager.shared.requestAuthorization()
             // Сеанс держит экран тренировки и даёт настоящие калории и пульс
             WorkoutSessionManager.shared.start()
             // Отмечаем, что сеанс — ради телефона: закроется вместе с его тренировкой

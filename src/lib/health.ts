@@ -126,6 +126,57 @@ export async function readDailyActivity(days = 30): Promise<{ date: string; step
   }));
 }
 
+/** ПУЛЬС ЗА ОТРЕЗОК ТРЕНИРОВКИ — замеры часов из «Здоровья».
+ *  Берём из тренировок, записанных в «Здоровье»: у каждой лежит свой ряд пульса.
+ *  Работает на уже установленной сборке: это тот самый плагин, что читает шаги и вес. */
+export async function readHeartRateBetween(startISO: string, endISO: string):
+  Promise<[number, number][]> {
+  const H = plugin();
+  if (!H?.queryWorkouts) return [];
+  try {
+    const res = await H.queryWorkouts({
+      startDate: startISO, endDate: endISO,
+      includeHeartRate: true, includeRoute: false, includeSteps: false,
+    });
+    const out: [number, number][] = [];
+    for (const w of (res?.workouts || [])) {
+      for (const s of (w?.heartRate || [])) {
+        // Метка времени приходит по-разному: строкой, миллисекундами или секундами —
+        // нативная часть кладёт туда Date, а мост превращает его как умеет.
+        const raw = s?.timestamp;
+        let t = NaN;
+        if (typeof raw === 'number') t = raw > 1e11 ? raw : raw * 1000;
+        else if (typeof raw === 'string') t = new Date(raw).getTime();
+        else if (raw instanceof Date) t = raw.getTime();
+        const bpm = Math.round(Number(s?.bpm));
+        if (!Number.isFinite(t) || t <= 0 || !(bpm >= 30 && bpm <= 240)) continue;
+        out.push([t, bpm]);
+      }
+    }
+    out.sort((a, b) => a[0] - b[0]);
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/** Калории тренировок, записанных в «Здоровье» за отрезок, — запасной путь,
+ *  если почасовая сумма активной энергии ничего не дала. */
+export async function readWorkoutCaloriesBetween(startISO: string, endISO: string): Promise<number | undefined> {
+  const H = plugin();
+  if (!H?.queryWorkouts) return undefined;
+  try {
+    const res = await H.queryWorkouts({
+      startDate: startISO, endDate: endISO,
+      includeHeartRate: false, includeRoute: false, includeSteps: false,
+    });
+    const sum = (res?.workouts || []).reduce((a: number, w: any) => a + (Number(w?.calories) > 0 ? Number(w.calories) : 0), 0);
+    return sum > 0 ? Math.round(sum) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Активные калории за отрезок тренировки. Это то, что реально измерили часы. */
 export async function readCaloriesBetween(startISO: string, endISO?: string): Promise<number | undefined> {
   const start = new Date(startISO);
