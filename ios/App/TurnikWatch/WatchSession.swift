@@ -651,6 +651,8 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
     private func localTick() {
         hrTick += 1
         buzzTick()
+        // Раз в минуту пробуем отдать тренировки, которые не ушли без связи
+        if hrTick % 60 == 0 { Task { await self.flushPending() } }
         if hrTick % 5 == 0 { sendHeartRateBatch() }
         // СПРАШИВАЕМ СЕРВЕР. Своя тренировка на часах важнее: её не перебиваем.
         // Два случая:
@@ -978,9 +980,36 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             body.removeValue(forKey: "workoutId")
         }
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        // ЗАКОНЧЕННОЕ ЗАНЯТИЕ НЕ ПРОПАДАЕТ НИ ПРИ КАКИХ ОБСТОЯТЕЛЬСТВАХ.
+        // Не ушло — ложится в очередь на часах и уйдёт, когда появится связь.
+        // Раньше тренировка, сделанная без интернета, просто исчезала.
         do {
             let (_, resp) = try await URLSession.shared.data(for: req)
-            return (resp as? HTTPURLResponse)?.statusCode == 200
-        } catch { return false }
+            if (resp as? HTTPURLResponse)?.statusCode == 200 { return true }
+            WatchStore.queue(body)
+            return false
+        } catch {
+            WatchStore.queue(body)
+            return false
+        }
+    }
+
+    /// Отправить то, что лежало в очереди. Зовётся сама, когда связь возвращается.
+    func flushPending() async {
+        guard let token else { return }
+        let all = WatchStore.pending()
+        guard !all.isEmpty else { return }
+        var left: [[String: Any]] = []
+        for body in all {
+            var req = URLRequest(url: URL(string: "\(Api.base)/api/watch/complete")!)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            let ok = (try? await URLSession.shared.data(for: req))
+                .map { ($0.1 as? HTTPURLResponse)?.statusCode == 200 } ?? false
+            if !ok { left.append(body) }
+        }
+        WatchStore.setPending(left)
     }
 }

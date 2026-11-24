@@ -86,8 +86,20 @@ enum Api {
         if let token = WatchSession.shared.token {
             r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        let (data, _) = try await URLSession.shared.data(for: r)
-        return try JSONDecoder().decode(WorkoutList.self, from: data)
+        // СВЯЗЬ ЕСТЬ — БЕРЁМ СВЕЖЕЕ И КЛАДЁМ В ЗАПАС. Нет — отдаём то, что лежит на часах.
+        // Иначе без интернета каталог на часах пуст и заниматься нечем.
+        let key = "catalog_" + (cat.isEmpty ? "all" : cat)
+        do {
+            let (data, _) = try await URLSession.shared.data(for: r)
+            let list = try JSONDecoder().decode(WorkoutList.self, from: data)
+            WatchStore.save(data, as: key)
+            return list
+        } catch {
+            if let d = WatchStore.load(key), let list = try? JSONDecoder().decode(WorkoutList.self, from: d) {
+                return list
+            }
+            throw error
+        }
     }
 
     static func workout(_ id: String, warmupId: String = "", cooldownId: String = "",
@@ -101,8 +113,19 @@ enum Api {
         if let token = WatchSession.shared.token {
             r.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
-        let (data, _) = try await URLSession.shared.data(for: r)
-        return try JSONDecoder().decode(WorkoutDetail.self, from: data)
+        // Та же работа и для самой тренировки: открытая хоть раз — остаётся на часах
+        let key = "workout_\(id)_\(warmupId)_\(cooldownId)_\(rounds ?? -1)_\(rest ?? -1)_\(format ?? "")"
+        do {
+            let (data, _) = try await URLSession.shared.data(for: r)
+            let detail = try JSONDecoder().decode(WorkoutDetail.self, from: data)
+            WatchStore.save(data, as: key)
+            return detail
+        } catch {
+            if let d = WatchStore.load(key), let detail = try? JSONDecoder().decode(WorkoutDetail.self, from: d) {
+                return detail
+            }
+            throw error
+        }
     }
 }
 

@@ -37,6 +37,7 @@
 		FB0000000000000000000031 /* ActiveWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000031 /* ActiveWorkout.swift */; };
 		AA0000000000000000000004 /* HealthWrite.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000014 /* HealthWrite.swift */; };
 		FB0000000000000000000032 /* WatchAudio.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000032 /* WatchAudio.swift */; };
+		AA00000000000000000000F3 /* WatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000F4 /* WatchStore.swift */; };
 		FB0000000000000000000033 /* SoundSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000033 /* SoundSettingsView.swift */; };
 		FB0000000000000000000034 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000034 /* Assets.xcassets */; };
 		AA0000000000000000000005 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* Reminders.swift */; };
@@ -113,6 +114,7 @@
 		FA0000000000000000000031 /* ActiveWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActiveWorkout.swift; sourceTree = "<group>"; };
 		AA0000000000000000000014 /* HealthWrite.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWrite.swift; sourceTree = "<group>"; };
 		FA0000000000000000000032 /* WatchAudio.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchAudio.swift; sourceTree = "<group>"; };
+		AA00000000000000000000F4 /* WatchStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchStore.swift; sourceTree = "<group>"; };
 		FA0000000000000000000033 /* SoundSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundSettingsView.swift; sourceTree = "<group>"; };
 		FA0000000000000000000034 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
@@ -206,6 +208,7 @@
 				FA0000000000000000000034 /* Assets.xcassets */,
 				FA0000000000000000000033 /* SoundSettingsView.swift */,
 				FA0000000000000000000032 /* WatchAudio.swift */,
+				AA00000000000000000000F4 /* WatchStore.swift */,
 				FA0000000000000000000005 /* Info.plist */,
 			);
 			path = TurnikWatch;
@@ -360,6 +363,7 @@
 				FB0000000000000000000036 /* DemoData.swift in Sources */,
 				FB0000000000000000000033 /* SoundSettingsView.swift in Sources */,
 				FB0000000000000000000032 /* WatchAudio.swift in Sources */,
+				AA00000000000000000000F3 /* WatchStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
