@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import Capacitor
 import UserNotifications
 
@@ -181,11 +182,42 @@ public class RemindersPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "trainedToday", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "scheduleSteps", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearSteps", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "quiet", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "openSettings", returnType: CAPPluginReturnPromise),
     ]
 
     private let center = UNUserNotificationCenter.current()
 
     /// granted / denied / notDetermined — чтобы показать честное состояние в профиле
+    /// НЕ БЕСПОКОИТЬ ВО ВРЕМЯ ТРЕНИРОВКИ.
+    ///
+    /// Снимаем ВСЕ наши уже назначенные уведомления, пока идёт занятие, и ставим их
+    /// обратно после. Чужие уведомления — звонки, мессенджеры — приложение в iOS
+    /// отключить не может: это умеет только «Фокус» самого телефона. Врать об этом
+    /// нельзя, поэтому рядом с кнопкой стоит переход в настройки.
+    @objc func quiet(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? true
+        let center = UNUserNotificationCenter.current()
+        if on {
+            center.removeAllPendingNotificationRequests()
+            call.resolve(["ok": true])
+        } else {
+            // Тренировка кончилась — возвращаем обычное расписание
+            ReminderScheduler.shared.migrateIfNeeded()
+            call.resolve(["ok": true])
+        }
+    }
+
+    /// Открыть настройки приложения: оттуда человек доходит до «Фокуса»
+    @objc func openSettings(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        }
+        call.resolve(["ok": true])
+    }
+
     @objc func status(_ call: CAPPluginCall) {
         center.getNotificationSettings { s in
             let v: String

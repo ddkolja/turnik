@@ -136,6 +136,12 @@ struct WorkoutFinishedView: View {
                     if info.kcal > 0 { cell("\(info.kcal)", "ккал") }
                 }
                 if info.avgBpm > 0 { cell("\(info.avgBpm)", "пульс средний") }
+                // Пробежал — показываем сколько. Меряли часы, а не считали по времени.
+                if info.meters > 0 {
+                    cell(info.meters >= 1000
+                         ? String(format: "%.2f км", Double(info.meters) / 1000)
+                         : "\(info.meters) м", "расстояние")
+                }
                 Button { onDone() } label: {
                     Text("ГОТОВО").font(.system(size: 15, weight: .heavy))
                         .foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 12)

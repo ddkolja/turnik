@@ -262,6 +262,28 @@ export async function nativeHealthVitals(fromMs: number, toMs: number):
   }
 }
 
+/** НЕ БЕСПОКОИТЬ ВО ВРЕМЯ ТРЕНИРОВКИ.
+ *  Снимает наши уведомления на время занятия и возвращает их после.
+ *  Чужие — звонки, мессенджеры — приложение отключить не может, это умеет
+ *  только «Фокус» телефона; на него ведёт nativeOpenSettings(). */
+export async function nativeQuiet(on: boolean): Promise<boolean> {
+  const p = nativePlugin('Reminders');
+  if (!p?.quiet) return false;
+  try { await p.quiet({ on }); return true; } catch { return false; }
+}
+
+/** Есть ли «не беспокоить» в установленной сборке */
+export function hasQuiet(): boolean {
+  return !!nativePlugin('Reminders')?.quiet;
+}
+
+/** Открыть настройки приложения — оттуда человек доходит до «Фокуса» */
+export async function nativeOpenSettings(): Promise<boolean> {
+  const p = nativePlugin('Reminders');
+  if (!p?.openSettings) return false;
+  try { await p.openSettings(); return true; } catch { return false; }
+}
+
 /** ПРОСЬБА ОЦЕНИТЬ ПРИЛОЖЕНИЕ — системным окном Apple, без своих плашек.
  *  Зовём ровно один раз, после десятой пройденной тренировки. В браузере ничего не делает. */
 export async function nativeRequestReview(): Promise<boolean> {

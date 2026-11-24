@@ -28,6 +28,7 @@ import { canCountKcal, kcalMissing, kcalMissingBody, kcalMissingText, kcalMissin
 import HeartRateCard from '@/components/HeartRateCard';
 import { markTrainedToday } from '@/lib/reminders';
 import { queuePendingSession, dropPendingSession } from '@/lib/pendingSessions';
+import { nativeQuiet, hasQuiet, nativeOpenSettings } from '@/lib/native';
 import { logLive, liveRows, onLiveLog, logTime } from '@/lib/liveLog';
 import { saveVersion } from '@/lib/workoutVersion';
 import { muscleUpFirst } from '@/lib/exerciseOrder';
@@ -357,6 +358,11 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   const [stepNotes, setStepNotes] = useState(false);
   const [signalsOn, setSignalsOn] = useState(true);   // отсчёт 3-2-1 и сигнал старта
   const [restVoiceOn, setRestVoiceOn] = useState(true); // голосовое «отдых»
+  // НЕ БЕСПОКОИТЬ ВО ВРЕМЯ ТРЕНИРОВКИ. Выбор запоминается и действует на все занятия.
+  const [quietOn, setQuietOn] = useState(false);
+  useEffect(() => {
+    try { setQuietOn(localStorage.getItem('turnik_quiet') === '1'); } catch {}
+  }, []);
   const [autoRest, setAutoRest] = useState(false); // авто-переход на отдых по истечении времени повторов (по умолчанию выкл)
   const [restOverride, setRestOverride] = useState<number | null>(null); // единый отдых между упражнениями (null = как в тренировке)
   const [cycleRestOverride, setCycleRestOverride] = useState<number | null>(null); // отдых МЕЖДУ КРУГАМИ
@@ -1848,6 +1854,8 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   const isPhaseStart = useCallback((i: number) => i === 0 || localSteps[i]?.phase !== localSteps[i - 1]?.phase, [localSteps]);
 
   const saveWorkout = useCallback(async (done: number, skip: number) => {
+    // Тренировка кончилась — возвращаем обычное расписание уведомлений
+    try { if (localStorage.getItem('turnik_quiet') === '1') nativeQuiet(false).catch(() => {}); } catch {}
     if (isSaving || savedSuccess) return;
     const duration = startTime ? Math.floor(runningMs(startTime) / 1000) : 0;
     setWorkoutDurationSec(duration); // считаем всегда — чтобы на финише практики показывалось время
@@ -3631,6 +3639,8 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       // глушил чужую музыку. Держатель нужен, чтобы приложение не заснуло при
       // погасшем экране: спящее приложение молчит и не двигает таймер.
       workoutRunningRef.current = true;
+      // Тишина на время занятия: наши уведомления снимаются и вернутся после
+      if (quietOn) nativeQuiet(true).catch(() => {});
       // ЧАСЫ ПОДНИМАЮТСЯ САМИ. Телефон открывает тренировочный сеанс, и система
       // выводит на часах наше приложение — как у MapMyRide. Дальше часы каждую
       // секунду получают, что именно идёт, и повторяют телефон.
@@ -4224,6 +4234,15 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                 ...(hasStepNotes() ? [['Упражнение в уведомлениях (очки, часы)', stepNotes, () => setStepNotes(v => !v)]] : []),
                 // В приложении этим распоряжается iOS, переключатель там ничего не меняет.
                 ...(hasNativeAudioSession() ? [] : [['Не трогать мою музыку и звонки', keepMusic, () => setKeepMusic(v => !v)]]),
+                // НЕ БЕСПОКОИТЬ: наши уведомления молчат, пока идёт занятие.
+                // Чужие — звонки и мессенджеры — приложению в iOS не подвластны,
+                // про это честно написано ниже.
+                ...(hasQuiet() ? [['Не беспокоить во время тренировки', quietOn, () => setQuietOn(v => {
+                  const n = !v;
+                  try { localStorage.setItem('turnik_quiet', n ? '1' : '0'); } catch {}
+                  nativeQuiet(n && workoutRunningRef.current).catch(() => {});
+                  return n;
+                })]] : []),
               ] as [string, boolean, () => void][]).map(([label, on, toggle]) => (
                 <div key={label} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 16 }}>
                   <span style={{ color: 'var(--text-primary)', fontSize: '0.92rem', fontWeight: 600 }}>{__tx(label)}</span>
@@ -4232,6 +4251,19 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
                   </button>
                 </div>
               ))}
+              {quietOn && hasQuiet() && (
+                <div style={{ marginTop: 10, padding: '11px 13px', borderRadius: 12,
+                  border: '1px dashed var(--border-color)', fontSize: '0.78rem', lineHeight: 1.5,
+                  color: 'var(--text-secondary)' }}>
+                  {__tx('Наши уведомления на время тренировки молчат. Звонки и сообщения других приложений приложение отключить не может — это умеет только «Фокус» телефона.')}
+                  <button onClick={() => nativeOpenSettings()}
+                    style={{ display: 'block', marginTop: 8, padding: '8px 12px', borderRadius: 10,
+                      border: '1px solid var(--border-color)', background: 'var(--bg-secondary)',
+                      color: 'var(--text-primary)', fontWeight: 700, fontSize: '0.78rem', cursor: 'pointer' }}>
+                    {__tx('Открыть настройки телефона')}
+                  </button>
+                </div>
+              )}
               {stepNotes && hasStepNotes() && (
                 <div style={{ color: 'var(--text-secondary)', fontSize: '0.72rem', marginTop: 10, lineHeight: 1.4 }}>
                   {__tx("На каждый шаг придёт короткое уведомление — «Отжимания · 30 раз». Его видно на умных очках и на часах, телефон доставать не надо. Тренировка кончилась — уведомления сразу снимаются, после неё ничего не приходит. ")}</div>

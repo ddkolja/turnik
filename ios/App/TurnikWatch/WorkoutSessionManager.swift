@@ -18,6 +18,10 @@ final class WorkoutSessionManager: NSObject, ObservableObject {
     /// Активные калории от самих часов, а не расчёт по времени.
     @Published var calories: Int = 0
     @Published var heartRate: Int = 0
+    /// СКОЛЬКО ПРОБЕЖАЛ/ПРОШЁЛ ЗА ТРЕНИРОВКУ, метры.
+    /// Заказано 24.11.2026: «нажал кнопку — пошёл отсчёт; пробежал две минуты —
+    /// показать, сколько пробежал». Меряют часы, а не расчёт по времени.
+    @Published var distanceM: Int = 0
     @Published var running = false
     /// Замеры пульса за текущий сеанс: [мс от 1970, удары в минуту] — для графика на телефоне и в истории.
     /// НЕ @Published нарочно: этот массив никто не рисует, а пополняется он по нескольку раз
@@ -33,6 +37,7 @@ final class WorkoutSessionManager: NSObject, ObservableObject {
         let read: Set = [
             HKQuantityType(.activeEnergyBurned),
             HKQuantityType(.heartRate),
+            HKQuantityType(.distanceWalkingRunning),
             HKObjectType.activitySummaryType(),
         ]
         try? await store.requestAuthorization(toShare: share, read: read)
@@ -41,6 +46,7 @@ final class WorkoutSessionManager: NSObject, ObservableObject {
     func start() {
         guard HKHealthStore.isHealthDataAvailable(), session == nil else { return }
         hrSamples = []
+        distanceM = 0
         let cfg = HKWorkoutConfiguration()
         // Работа на турнике и брусьях — это функциональная силовая
         cfg.activityType = .functionalStrengthTraining
@@ -49,7 +55,13 @@ final class WorkoutSessionManager: NSObject, ObservableObject {
         do {
             let s = try HKWorkoutSession(healthStore: store, configuration: cfg)
             let b = s.associatedWorkoutBuilder()
-            b.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: cfg)
+            let src = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: cfg)
+            // РАССТОЯНИЕ СОБИРАЕМ ОТДЕЛЬНО. Наш вид занятия — силовая, и сама по себе
+            // она расстояние не меряет. Но бег бывает и внутри тренировки, и отдельной
+            // тренировкой, поэтому просим датчик считать его всегда: лишним не будет,
+            // а без этой строки «сколько пробежал» взять неоткуда.
+            src.enableCollection(for: HKQuantityType(.distanceWalkingRunning), predicate: nil)
+            b.dataSource = src
             s.delegate = self
             b.delegate = self
             let now = Date()
@@ -129,7 +141,10 @@ extension WorkoutSessionManager: HKLiveWorkoutBuilderDelegate {
     nonisolated func workoutBuilder(_ b: HKLiveWorkoutBuilder, didCollectDataOf types: Set<HKSampleType>) {
         for t in types {
             guard let q = t as? HKQuantityType, let stat = b.statistics(for: q) else { continue }
-            if q == HKQuantityType(.activeEnergyBurned) {
+            if q == HKQuantityType(.distanceWalkingRunning) {
+                let v = stat.sumQuantity()?.doubleValue(for: .meter()) ?? 0
+                Task { @MainActor in self.distanceM = Int(v.rounded()) }
+            } else if q == HKQuantityType(.activeEnergyBurned) {
                 let v = stat.sumQuantity()?.doubleValue(for: .kilocalorie()) ?? 0
                 Task { @MainActor in self.calories = Int(v.rounded()) }
             } else if q == HKQuantityType(.heartRate) {

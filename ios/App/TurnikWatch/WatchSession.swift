@@ -29,6 +29,8 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
         var seconds: Int
         var kcal: Int
         var avgBpm: Int
+        /// Сколько пробежал/прошёл за тренировку, метры. 0 — не бегали.
+        var meters: Int = 0
     }
 
     struct Live {
@@ -134,7 +136,8 @@ final class WatchSession: NSObject, ObservableObject, WCSessionDelegate {
             let hk = WorkoutSessionManager.shared
             let bpm = hk.hrSamples.compactMap { $0.count > 1 && $0[1] > 0 ? $0[1] : nil }
             let avg = bpm.isEmpty ? 0 : Int((bpm.reduce(0, +) / Double(bpm.count)).rounded())
-            self.finished = Finished(seconds: max(0, seconds), kcal: hk.calories, avgBpm: avg)
+            self.finished = Finished(seconds: max(0, seconds), kcal: hk.calories, avgBpm: avg,
+                                     meters: hk.distanceM)
             // Запоздавшие сообщения о только что законченной тренировке не должны её оживить
             self.localAt = Date().timeIntervalSince1970
             self.pausedSince = nil
