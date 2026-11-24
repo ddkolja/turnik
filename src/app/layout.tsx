@@ -5,6 +5,7 @@ import Script from "next/script";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import TelegramAuthProvider from "@/components/auth/TelegramAuthProvider";
 import { LocaleProvider } from "@/components/LocaleProvider";
+import OfflineCache from "@/components/OfflineCache";
 import { getLocale } from "@/lib/i18n";
 
 import "./globals.css";
@@ -76,6 +77,7 @@ export default async function RootLayout({
         <ReminderSync />
         <WatchLink />
         <PendingSessionSync />
+        <OfflineCache />
         <ThemeProvider>
           <LocaleProvider locale={locale}>
             <TelegramAuthProvider>
