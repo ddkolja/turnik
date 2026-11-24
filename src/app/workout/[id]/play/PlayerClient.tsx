@@ -2161,10 +2161,17 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       // в движении взята из исследования на других людях. То есть число всё равно
       // получалось про среднего, а не про того, кто занимается. Приказ 14.11.2026:
       // расход только по пульсу. Нет пульса — расхода нет.
-      // Лог по каждому ОСНОВНОМУ упражнению — для сравнения с прошлым разом
-      // Подход с нулём повторов в журнал не идёт: ноль — это «ничего не сделал»,
-      // а не результат. Раньше такая пустая отметка оседала в списке сделанного.
-      if (cur.phase === 'MAIN' && cur.exerciseId && !(cur.type === 'REPS' && amrapValueEff <= 0)) {
+      // ЗАПИСЫВАЕМ ВСЁ, ЧТО ЧЕЛОВЕК СДЕЛАЛ, А НЕ ТОЛЬКО ОСНОВНУЮ ЧАСТЬ.
+      //
+      // Раньше здесь стояло «только MAIN»: разминка и заминка не попадали в историю
+      // никогда. Из-за этого 23.11.2026 экран показывал «70 упражнений», а в списке
+      // было шесть — счётчик считал все шаги, включая разминку из 16 движений
+      // и заминку из 11, а список показывал одну основную часть. Человек делал работу,
+      // которой в истории не существовало.
+      //
+      // Подход с нулём повторов по-прежнему не пишем: ноль — это «ничего не сделал»,
+      // а не результат. Пропущенные движения тоже не пишем (их отмечает другая ветка).
+      if (cur.exerciseId && !(cur.type === 'REPS' && amrapValueEff <= 0)) {
         const wt = weightKg > 0 ? weightKg : undefined;
         // БЕГ: в историю идут секунды, которые человек ПРОБЕЖАЛ, а не заложенные в тренировке.
         const ranSec = exerciseStartTsRef.current
@@ -3400,17 +3407,6 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     // в историю. Раньше здесь стояла ПЛАНОВАЯ оценка тренировки из каталога, поэтому экран
     // рисовал сотни калорий даже когда не сделано ни одного упражнения.
     const kcal = Math.round(Math.max(caloriesRef.current, healthKcalRef.current));
-    const stat = [
-      { icon: <IconClock size={14} />, val: isForTime || isAmrapWorkout
-          ? `${Math.floor(workoutDurationSec / 60)}:${String(workoutDurationSec % 60).padStart(2, '0')}`
-          : `${mins}`,
-        sub: isForTime || isAmrapWorkout ? '' : 'мин',
-        lbl: isForTime ? 'РЕЗУЛЬТАТ' : t('pl.time') },
-      { icon: <IconDumbbell size={14} />, val: `${exercisesCompleted}`, sub: '', lbl: t('pl.exercises') },
-      // Расход виден всегда; приблизительное число — со знаком «≈» (приказ 24.11.2026)
-      { icon: <IconFlame size={14} />, val: kcalReady ? `${kcal}` : `≈${kcal}`, sub: '', lbl: t('pl.kcal') },
-      { icon: <IconBolt size={14} />, val: `+${workout.xpReward || 50}`, sub: '', lbl: 'XP' },
-    ];
     // Свод по упражнениям: одинаковые названия схлопываем в строку «3 подхода · 36 повторов»,
     // иначе после четырёх кругов список превращается в простыню.
     const doneMap = new Map<string, { sets: number; reps: number; sec: number; weight?: number }>();
@@ -3421,8 +3417,23 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       if (l.weight) cur.weight = l.weight;
       doneMap.set(l.name, cur);
     });
+    const stat = [
+      { icon: <IconClock size={14} />, val: isForTime || isAmrapWorkout
+          ? `${Math.floor(workoutDurationSec / 60)}:${String(workoutDurationSec % 60).padStart(2, '0')}`
+          : `${mins}`,
+        sub: isForTime || isAmrapWorkout ? '' : 'мин',
+        lbl: isForTime ? 'РЕЗУЛЬТАТ' : t('pl.time') },
+      // ЧИСЛО ДОЛЖНО СОВПАДАТЬ СО СПИСКОМ НИЖЕ.
+      // Раньше здесь стояли ШАГИ: шесть упражнений по пять кругов плюс разминка
+      // и заминка давали «70 упражнений» рядом со списком из шести строк.
+      // Теперь — сколько разных упражнений сделано, ровно столько, сколько строк.
+      { icon: <IconDumbbell size={14} />, val: `${doneMap.size || exercisesCompleted}`, sub: '', lbl: t('pl.exercises') },
+      // Расход виден всегда; приблизительное число — со знаком «≈» (приказ 24.11.2026)
+      { icon: <IconFlame size={14} />, val: kcalReady ? `${kcal}` : `≈${kcal}`, sub: '', lbl: t('pl.kcal') },
+      { icon: <IconBolt size={14} />, val: `+${workout.xpReward || 50}`, sub: '', lbl: 'XP' },
+    ];
     const doneList = Array.from(doneMap.entries());
-    const shareText = `${workout.nameRu} — готово! ${mins} мин · ${exercisesCompleted} упражнений${kcal > 0 ? ` · ${kcalReady ? '' : '≈'}${kcal} ккал` : ''}. Тренируюсь в TURNIK 💪`;
+    const shareText = `${workout.nameRu} — готово! ${mins} мин · ${doneMap.size || exercisesCompleted} упражнений${kcal > 0 ? ` · ${kcalReady ? '' : '≈'}${kcal} ккал` : ''}. Тренируюсь в TURNIK 💪`;
     const doShare = async () => {
       try {
         if (navigator.share) { await navigator.share({ text: shareText }); return; }

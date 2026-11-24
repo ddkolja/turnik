@@ -95,7 +95,11 @@ export default async function SessionDetailPage({
         dateISO={(session.completedAt || session.startedAt).toISOString()}
         minutes={Math.max(1, Math.round((session.durationSec || 0) / 60))}
         durationSec={session.durationSec || 0}
-        exercises={session.exercisesCompleted || doneMap.size}
+        // Число упражнений — ровно столько, сколько строк в списке ниже.
+        // В базе лежит число ШАГОВ (подходов, включая разминку и заминку): для
+        // шести упражнений по пять кругов это 70, и рядом со списком из шести
+        // строк оно читалось как ошибка.
+        exercises={doneMap.size || session.exercisesCompleted}
         kcal={session.caloriesBurned}
         xp={session.totalXpEarned || 0}
         done={Array.from(doneMap.values())}
