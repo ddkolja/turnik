@@ -40,6 +40,7 @@
 		FB0000000000000000000033 /* SoundSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000033 /* SoundSettingsView.swift */; };
 		FB0000000000000000000034 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000034 /* Assets.xcassets */; };
 		AA0000000000000000000005 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000000000000000000015 /* Reminders.swift */; };
+		AA00000000000000000000F1 /* MirroredWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA00000000000000000000F2 /* MirroredWorkout.swift */; };
 		99ABE0A09ECA41F681DDAA83 /* Review.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C07D91BA39542E98296218F /* Review.swift */; };
 		FB0000000000000000000035 /* WorkoutScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000035 /* WorkoutScreen.swift */; };
 		FB0000000000000000000036 /* DemoData.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA0000000000000000000036 /* DemoData.swift */; };
@@ -115,6 +116,7 @@
 		FA0000000000000000000033 /* SoundSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundSettingsView.swift; sourceTree = "<group>"; };
 		FA0000000000000000000034 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		AA0000000000000000000015 /* Reminders.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
+		AA00000000000000000000F2 /* MirroredWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MirroredWorkout.swift; sourceTree = "<group>"; };
 		1C07D91BA39542E98296218F /* Review.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Review.swift; sourceTree = "<group>"; };
 		FA0000000000000000000035 /* WorkoutScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreen.swift; sourceTree = "<group>"; };
 		FA0000000000000000000036 /* DemoData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DemoData.swift; sourceTree = "<group>"; };
@@ -167,6 +169,7 @@
 				AA0000000000000000000013 /* WatchBridge.swift */,
 				AA0000000000000000000014 /* HealthWrite.swift */,
 				AA0000000000000000000015 /* Reminders.swift */,
+				AA00000000000000000000F2 /* MirroredWorkout.swift */,
 				1C07D91BA39542E98296218F /* Review.swift */,
 				AA0000000000000000000012 /* MainViewController.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -328,6 +331,7 @@
 				AA0000000000000000000003 /* WatchBridge.swift in Sources */,
 				AA0000000000000000000004 /* HealthWrite.swift in Sources */,
 				AA0000000000000000000005 /* Reminders.swift in Sources */,
+				AA00000000000000000000F1 /* MirroredWorkout.swift in Sources */,
 				99ABE0A09ECA41F681DDAA83 /* Review.swift in Sources */,
 				AA0000000000000000000002 /* MainViewController.swift in Sources */,
 			);

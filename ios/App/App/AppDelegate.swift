@@ -10,6 +10,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         // Аудио-сессия поднимается на старте приложения и дальше живёт сама,
         // переживая звонки, фон и сброс медиа-служб. См. AudioSession.swift.
         AudioSessionManager.shared.setup()
+        // ЗЕРКАЛЬНЫЙ СЕАНС С ЧАСОВ — СТАВИМ ПЕРВЫМ ДЕЛОМ.
+        // Система зовёт обработчик сразу, как часы начали тренировку, и поднимает
+        // ради этого приложение в фоне. Опоздавший обработчик = пропущенный сеанс,
+        // а вместе с ним замороженная в кармане страница. См. MirroredWorkout.swift.
+        MirroredWorkout.shared.install()
         // Напоминания: снять старое ежедневное и поставить по дням, пропуская день с тренировкой
         ReminderScheduler.shared.migrateIfNeeded()
         return true
