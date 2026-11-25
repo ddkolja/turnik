@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getCurrentUserId } from '@/lib/auth';
 import { watchUserId } from '@/lib/watchAuth';
-import { putLive, getLive, clearLive } from '@/lib/liveState';
+import { putLive, getLive, clearLive, getWatchFinished } from '@/lib/liveState';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +42,11 @@ export async function POST(req: Request) {
     // Приходит не с каждым обновлением; putLive держит прежний.
     ...(typeof b.plan === 'string' && b.plan.length > 2 ? { plan: b.plan } : {}),
   });
-  return NextResponse.json({ ok: true });
+
+  // Телефон узнаёт о финише часов в ответ своего же пуша. startedAt — граница:
+  // считается только финиш, случившийся после старта ЭТОЙ тренировки на телефоне.
+  const wf = getWatchFinished(userId, Number(b.startedAt) || 0);
+  return NextResponse.json({ ok: true, watchFinished: wf ? { sessionId: wf.sessionId } : null });
 }
 
 // Часы спрашивают, что идёт на телефоне.

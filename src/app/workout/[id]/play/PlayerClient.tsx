@@ -409,6 +409,12 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
   // а кнопки «Сделал» и «Пропустить» с запястья двигают её здесь.
   // Это и есть «вести одну тренировку с двух устройств».
   const watchActionRef = useRef<Record<string, ((msg?: any) => void) | undefined>>({});
+  // «ЧАСЫ ЗАКОНЧИЛИ» — приходит в ответе pushServer (см. ниже). Одноразовый триггер
+  // на страницу: повторные пуши после автостопа ничего не должны поджигать.
+  const watchFinishedRef = useRef(false);
+  const watchSessionIdRef = useRef<string | null>(null);
+  // pushServer объявлен выше по файлу, чем finishEarly — передаём его через ref.
+  const finishEarlyRef = useRef<(() => void) | undefined>(undefined);
   // Когда с часов последний раз СРАБОТАЛ переход (момент нажатия, не получения).
   // По нему отсекается второе нажатие подряд — см. withTapTime.
   const lastWatchMoveRef = useRef(0);
@@ -1897,6 +1903,8 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       ...(saveAsRoutine ? { isRoutine: true, name: workout.nameRu } : { workoutId: workout.id }),
       // Ключ занятия: по нему сервер отличает повторную отправку той же тренировки от новой
       clientKey: runKeyRef.current,
+      // Финиш пришёл с часов: своей записи не создаём — сервер досылает логи в запись часов.
+      ...(watchSessionIdRef.current ? { watchSessionId: watchSessionIdRef.current } : {}),
       durationSec: duration,
       xpEarned: Math.round((workout.xpReward || 50) * (earlyEndRef.current ?? 1)),
       // Измеренное Здоровьем важнее расчёта: расчёт — оценка, часы — факт.
@@ -2594,7 +2602,19 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
           ...(planForServer ? { plan: planJson } : {}),
         }),
         keepalive: true,
-      }).then((r) => { if (r.status === 401) liveOffRef.current = true; }).catch(() => {});
+      }).then((r) => {
+        if (r.status === 401) { liveOffRef.current = true; return null; }
+        // ЧАСЫ ГЛАВНЫЕ: если часы есть, тренировка заканчивается по их сигналу.
+        // 25.11.2026 часы закончили, а телефон тикал ещё 15-20 секунд.
+        return r.json().catch(() => null).then((d: any) => {
+          if (d?.watchFinished?.sessionId && !watchFinishedRef.current) {
+            watchFinishedRef.current = true;
+            watchSessionIdRef.current = d.watchFinished.sessionId;
+            finishEarlyRef.current?.();
+          }
+          return null;
+        });
+      }).catch(() => {});
     };
 
     push();
@@ -3135,6 +3155,8 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
     saveWorkout(exercisesCompleted, exercisesSkipped); // засчитываем сделанное
     finishAudio(); setPhase('completed');
   }, [localSteps, currentStepIdx, saveWorkout, exercisesCompleted, exercisesSkipped, isPractice, signalsOn, playSequence]);
+  // Живой переход: пуш-цикл (выше по файлу) видит finishEarly через ref.
+  useEffect(() => { finishEarlyRef.current = finishEarly; }, [finishEarly]);
 
   // Таймер
   useEffect(() => {

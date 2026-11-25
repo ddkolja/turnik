@@ -5,6 +5,29 @@ import jwt from 'jsonwebtoken';
 import { cookies } from 'next/headers';
 import { nextStreak } from '@/lib/streak';
 
+/** Логи по упражнениям: повторы по кругам в repsCompleted[], удержания (TIME) — в durationSec.
+ *  Нужны для экрана сравнения с прошлым разом. Общая для телефонной записи и досылки в запись часов. */
+async function writeSessionLogs(sessionId: string, logs: any) {
+  if (!Array.isArray(logs) || !logs.length) return;
+  const byEx = new Map<string, { reps: number[]; seconds: number; weights: number[]; skipped: boolean }>();
+  for (const l of logs) {
+    if (!l?.exerciseId) continue;
+    const cur = byEx.get(l.exerciseId) || { reps: [], seconds: 0, weights: [], skipped: false };
+    // Пропуск в разминке/заминке пишем отдельной пометкой — чтобы видеть, что бросают
+    if (l.skipped) { cur.skipped = true; byEx.set(l.exerciseId, cur); continue; }
+    if (l.reps != null) cur.reps.push(Math.max(0, parseInt(l.reps, 10) || 0));
+    if (l.seconds != null) cur.seconds += Math.max(0, parseInt(l.seconds, 10) || 0);
+    if (l.weight != null) { const w = parseFloat(l.weight); if (isFinite(w) && w > 0) cur.weights.push(w); }
+    byEx.set(l.exerciseId, cur);
+  }
+  let oi = 0;
+  for (const [exerciseId, v] of byEx) {
+    await prisma.sessionExercise.create({
+      data: { sessionId, exerciseId, orderIndex: oi++, setsCompleted: v.reps.length, repsCompleted: v.reps, weights: v.weights, durationSec: v.seconds || null, skipped: v.skipped },
+    }).catch((e) => console.error('log exercise', e));
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const cookieStore = await cookies();
@@ -62,6 +85,25 @@ export async function POST(req: Request) {
       if (same) return NextResponse.json({ ok: true, session: { id: same.id }, duplicate: true });
     }
 
+    // ФИНИШ С ЧАСОВ. Часы уже записали тренировку (/api/watch/complete) — свою вторую
+    // запись НЕ создаём, иначе в истории появляется дубль с другим durationSec,
+    // который «twin»-проверка ниже не ловит. Логи телефона досылаем в запись часов.
+    const watchSessionId = typeof data.watchSessionId === 'string' && data.watchSessionId.length > 10
+      ? data.watchSessionId.slice(0, 64) : null;
+    if (watchSessionId) {
+      const w = await prisma.workoutSession.findFirst({ where: { id: watchSessionId, userId }, select: { id: true } });
+      if (w) {
+        // Числа часов — главные («всё читается по часам»): свои логи досылаем только
+        // если у часов своих не оказалось.
+        const existingLogs = await prisma.sessionExercise.count({ where: { sessionId: w.id } });
+        if (existingLogs === 0) await writeSessionLogs(w.id, data.logs);
+        // Стрик и XP часы уже начислили — здесь только отдаём id записи.
+        return NextResponse.json({ ok: true, session: { id: w.id }, mergedIntoWatch: true });
+      }
+      // запись часов не нашлась (перезапуск сервера стёр факт финиша) — падаем ниже,
+      // тренировка запишется как обычная телефонная
+    }
+
     const twinSince = new Date(Date.now() - 3 * 60 * 1000);
     const twin = await prisma.workoutSession.findFirst({
       where: {
@@ -95,28 +137,8 @@ export async function POST(req: Request) {
       }
     });
 
-    // Логи по упражнениям: повторы по кругам в repsCompleted[], удержания (TIME) — в durationSec.
-    // Нужны для экрана сравнения с прошлым разом.
-    const logs = data.logs;
-    if (Array.isArray(logs) && logs.length) {
-      const byEx = new Map<string, { reps: number[]; seconds: number; weights: number[]; skipped: boolean }>();
-      for (const l of logs) {
-        if (!l?.exerciseId) continue;
-        const cur = byEx.get(l.exerciseId) || { reps: [], seconds: 0, weights: [], skipped: false };
-        // Пропуск в разминке/заминке пишем отдельной пометкой — чтобы видеть, что бросают
-        if (l.skipped) { cur.skipped = true; byEx.set(l.exerciseId, cur); continue; }
-        if (l.reps != null) cur.reps.push(Math.max(0, parseInt(l.reps, 10) || 0));
-        if (l.seconds != null) cur.seconds += Math.max(0, parseInt(l.seconds, 10) || 0);
-        if (l.weight != null) { const w = parseFloat(l.weight); if (isFinite(w) && w > 0) cur.weights.push(w); }
-        byEx.set(l.exerciseId, cur);
-      }
-      let oi = 0;
-      for (const [exerciseId, v] of byEx) {
-        await prisma.sessionExercise.create({
-          data: { sessionId: session.id, exerciseId, orderIndex: oi++, setsCompleted: v.reps.length, repsCompleted: v.reps, weights: v.weights, durationSec: v.seconds || null, skipped: v.skipped },
-        }).catch((e) => console.error('log exercise', e));
-      }
-    }
+    // Логи по упражнениям — общим хелпером (он же досылает логи в запись часов).
+    await writeSessionLogs(session.id, data.logs);
 
     // Add XP to user and update streak
     const user = await prisma.user.findUnique({ where: { id: userId } });

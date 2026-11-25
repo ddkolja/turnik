@@ -4,6 +4,7 @@ import prisma from '@/lib/prisma';
 import { getJwtSecret } from '@/lib/jwtSecret';
 import { nextStreak } from '@/lib/streak';
 import { summarizeHeartRate } from '@/lib/heartRate';
+import { markWatchFinished } from '@/lib/liveState';
 
 export const dynamic = 'force-dynamic';
 
@@ -62,6 +63,9 @@ export async function POST(req: Request) {
       completedAt: new Date(),
     },
   });
+
+  // Финиш зафиксирован — телефон остановится сам (узнает через /api/watch/live).
+  markWatchFinished(userId, session.id);
 
   // Логи по упражнениям — как с телефона: повторы по кругам одной строкой на упражнение.
   const logs: any[] = Array.isArray(b?.logs) ? b.logs : [];

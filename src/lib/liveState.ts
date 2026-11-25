@@ -75,3 +75,23 @@ export function getLive(userId: string): Live | null {
 export function clearLive(userId: string) {
   store.delete(userId);
 }
+
+// ФИНИШ ЗАФИКСИРОВАН НА ЧАСАХ. Часы закончили тренировку и записали её
+// (/api/watch/complete) — телефон узнаёт об этом в ответ своего обычного
+// 5-секундного пуша и останавливается сам. 25.11.2026 часы закончили,
+// а телефон тикал ещё 15-20 секунд, пока человек не нажал его вручную.
+const watchFinishedStore = new Map<string, { at: number; sessionId: string }>();
+
+export function markWatchFinished(userId: string, sessionId: string) {
+  watchFinishedStore.set(userId, { at: Date.now(), sessionId });
+}
+
+/** Финиш часов, случившийся ПОСЛЕ startedAt (мс) старта телефонной тренировки.
+ *  Привязка к startedAt не даёт прежнему финишу убить СЛЕДУЮЩУЮ тренировку,
+ *  начатую через пару минут. null — финиша не было. */
+export function getWatchFinished(userId: string, sinceMs: number): { at: number; sessionId: string } | null {
+  const f = watchFinishedStore.get(userId);
+  if (!f) return null;
+  if (Date.now() - f.at > 10 * 60_000) { watchFinishedStore.delete(userId); return null; }
+  return f.at >= sinceMs ? f : null;
+}
