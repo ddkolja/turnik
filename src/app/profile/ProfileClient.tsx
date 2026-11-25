@@ -311,19 +311,6 @@ export default function ProfileClient({ user, sessions, customWorkouts, favorite
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" /></svg>
             {t('profile.edit')}
           </button>
-          {/* ЧТО ОСТАЛОСЬ В ТЕЛЕФОНЕ — НА ВИДНОМ МЕСТЕ И ВСЕГДА.
-              Память приложения и память Safari — разные. Тренировку, пропавшую
-              в приложении, в браузере не увидеть, а набрать адрес внутри приложения
-              нельзя. Значит вход должен быть здесь, и его нельзя прятать в условия. */}
-          <Link href="/recover"
-            style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-              gap: 10, marginTop: 14, padding: '13px 16px', borderRadius: 14,
-              border: '1px solid var(--border-color)', background: 'var(--bg-secondary)',
-              color: 'var(--text-primary)', textDecoration: 'none', fontWeight: 700,
-              fontSize: '0.9rem' }}>
-            <span>{__tx("Что осталось в телефоне")}</span>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-          </Link>
 
           <div className={styles.profileStats}>
             <Link href="/history" className={styles.profileStat} style={{ textDecoration: 'none', color: 'inherit' }}>
