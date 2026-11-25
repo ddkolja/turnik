@@ -49,3 +49,6 @@ DerivedData/
 *.xcuserstate
 *.ipa
 *.xcarchive
+
+# планы/кэш Hermes
+.hermes/
