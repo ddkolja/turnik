@@ -27,9 +27,13 @@ sleep 5
 
 fail=0
 
+# Первое окно — каталог: «/» отдаёт 307 на /workouts, сам каталог должен быть 200.
 code=$(curl -s -o /dev/null -w "%{http_code}" https://turnik.dieza.net/)
-echo "  главная:          HTTP $code"
-[ "$code" = "200" ] || fail=1
+echo "  главная:          HTTP $code (редирект на /workouts)"
+[ "$code" = "307" ] || fail=1
+cat=$(curl -s -o /dev/null -w "%{http_code}" https://turnik.dieza.net/workouts)
+echo "  каталог:          HTTP $cat"
+[ "$cat" = "200" ] || fail=1
 
 # Вход через Telegram: без токена бота ручка отдаёт 500 и вход молча ломается.
 tg=$(curl -s https://turnik.dieza.net/api/auth/telegram-config)
