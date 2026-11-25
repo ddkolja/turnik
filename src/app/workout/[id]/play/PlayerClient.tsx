@@ -1065,6 +1065,14 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
           caloriesRef.current = snap.calories || 0;
           if (snap.warmupId) setWarmupId(snap.warmupId);
           if (snap.cooldownId) setCooldownId(snap.cooldownId);
+          // НАКОПЛЕННОЕ — ИЗ СНИМКА. Запись в снимок уже есть (accum/setsDone ниже по файлу),
+          // а восстановление их молча выбрасывало: после перезапуска «сумма» обнулялась,
+          // хотя числа лежали и в телефоне, и на сервере. Экран читает accumRef/setsDoneRef
+          // напрямую (строки «Сделано N из goal»), state-копии не нужны.
+          if (snap.accum && typeof snap.accum === 'object') {
+            accumRef.current = { ...snap.accum };
+            if (snap.setsDone && typeof snap.setsDone === 'object') setsDoneRef.current = { ...snap.setsDone };
+          }
           // конфиг для возможной смены наборов в плеере (если ещё есть в этой вкладке)
           const sc = sessionStorage.getItem(`custom_workout_${workout.id}`);
           if (sc) { const d = JSON.parse(sc); loadRef.current = { main: d.main || [], cycles: d.cycles, cycleRestSec: d.cycleRestSec, includeWarmup: d.includeWarmup, includeCooldown: d.includeCooldown }; if (d.format) setPickedFormat(d.format); }
@@ -1120,6 +1128,11 @@ export default function PlayerClient({ variants = [], workout, steps, warmupRout
       if (phase === 'exercise' || phase === 'rest' || phase === 'intro') {
         const snap = { v: 1, localSteps, currentStepIdx, phase: phase === 'intro' ? 'exercise' : phase,
           exercisesCompleted, exercisesSkipped, startTime, logs: logsRef.current, warmupId, cooldownId, calories: caloriesRef.current, ts: Date.now(),
+          // НАКОПЛЕННОЕ — В СНИМОК. В накопительном формате («1000 отжиманий»: вписал 40,
+          // осталось 960) сумма жила ТОЛЬКО в памяти открытой страницы и нигде не
+          // сохранялась. 25.11.2026 приложение перезапустилось пять раз, и каждый раз
+          // счёт обнулялся: человек потерял всю тренировку, восстановить было нечем.
+          accum: accumRef.current, setsDone: setsDoneRef.current,
           // когда кончается отдых — чтобы, свернув тренировку, вернуться на правильную секунду
           restEndsAt: phase === 'rest' ? Date.now() + timer * 1000 : null };
         localStorage.setItem(PROG_KEY, JSON.stringify(snap));
