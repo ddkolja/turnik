@@ -333,7 +333,17 @@ export default function WorkoutsClient({
             </div>
           </div>
 
-          <span style={{ width: 40, flexShrink: 0 }} />
+          {/* ПРОФИЛЬ — правый верхний угол, как решено 25.11.2026. «Профиль» в этом
+              приложении — /me (вкладка nav.profile); /profile — это «Настройки». */}
+          <Link href="/me" aria-label="Профиль" style={{ width: 40, height: 40, flexShrink: 0,
+            display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 12,
+            color: 'var(--text-primary)' }}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+              <circle cx="12" cy="7" r="4" />
+            </svg>
+          </Link>
         </header>
 
         {/* Тренировка, которую не довели до кнопки «Завершить»: её ход сохранён
