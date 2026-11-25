@@ -1,48 +1,40 @@
-/* ПРИЛОЖЕНИЕ ДОЛЖНО ОТКРЫВАТЬСЯ БЕЗ ИНТЕРНЕТА.
+/* МЕСТНЫЙ ЗАПАС. ВТОРАЯ ПОПЫТКА, ПОСЛЕ ПОЛОМКИ 25.11.2026.
  *
- * Приказ 24.11.2026. Приложение на телефоне — это окно браузера на сайт, и без сети
- * оно не открывалось вовсе: приехал в другую страну без симки — заниматься нечем.
+ * ЧТО СЛУЧИЛОСЬ. Первая версия клала в запас сами СТРАНИЦЫ и отдавала их, когда сеть
+ * подводила. За день сайт выкладывался семь раз, и в запасе осели страницы старых
+ * сборок. На следующий день телефон жил на них: сервер уже новый, страница старая.
+ * В журнале сервера — «Failed to find Server Action: запрос от более старой или новой
+ * выкладки», приложение перезапускалось пять раз подряд, слетел вход, а начатая
+ * тренировка пропала вместе со страницей, на которой жила.
  *
- * Этот работник хранит у себя на устройстве всё, что уже открывали: страницы,
- * картинки упражнений, озвучку, стили. Пропала сеть — отдаёт из своего запаса.
+ * ВЫВОД. Страницы и код приложения в запас класть нельзя: они стареют молча и ломают
+ * всё разом. Сломанная страница хуже отсутствующей.
  *
- * Правила по видам запросов:
- *   • страницы      — сначала из сети (чтобы данные были свежие), не вышло — из запаса;
- *   • статика       — сначала из запаса (она неизменна и помечена отпечатком сборки);
- *   • картинки,
- *     озвучка       — сначала из запаса, иначе качаем и кладём в запас;
- *   • запросы к API — только из сети. Чужие данные из вчерашнего дня хуже, чем их
- *                     отсутствие; сохранение тренировки и так переживает обрыв через
- *                     очередь отложенных (src/lib/pendingSessions.ts).
+ * ЧТО ХРАНИМ ТЕПЕРЬ. Только то, что не умеет устареть опасно:
+ *   • картинки упражнений и озвучку — это файлы, а не код;
+ *   • тренировки одним куском (/api/offline/...) — это данные, а не код.
+ * Страницы, стили и скрипты берём из сети всегда. Нет сети — приложение честно
+ * не откроется, но и не превратится в сломанное.
+ *
+ * Старые запасы с «v1» удаляются при первом же заходе.
  */
 
-const VERSION = 'turnik-v1';
-const PAGES = `${VERSION}-pages`;
-const DATA = `${VERSION}-data`;   // тренировки одним куском, для занятий без сети
-const ASSETS = `${VERSION}-assets`;
+const VERSION = 'turnik-v2';
+const MEDIA = `${VERSION}-media`;
+const DATA = `${VERSION}-data`;
 
-self.addEventListener('install', (e) => {
-  // Новый работник вступает в дело сразу, не дожидаясь закрытия всех вкладок
-  self.skipWaiting();
-});
+self.addEventListener('install', () => { self.skipWaiting(); });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    // Запасы от прежних версий убираем, чтобы не копить мусор
+    // Чистим всё старое, и прежде всего запас страниц v1 — он и сломал приложение
     const names = await caches.keys();
     await Promise.all(names.filter((n) => !n.startsWith(VERSION)).map((n) => caches.delete(n)));
     await self.clients.claim();
   })());
 });
 
-/** Неизменная статика: у неё в имени отпечаток сборки, старое не помешает */
-function isAsset(url) {
-  return url.pathname.startsWith('/_next/static/')
-    || url.pathname.startsWith('/fonts/')
-    || /\.(css|js|woff2?|ttf)$/.test(url.pathname);
-}
-
-/** Картинки упражнений и озвучка — самое тяжёлое и самое нужное на тренировке */
+/** Картинки упражнений и озвучка: тяжёлые, нужные на тренировке, устареть не могут */
 function isMedia(url) {
   return url.pathname.startsWith('/voice/')
     || url.pathname.startsWith('/piano/')
@@ -51,8 +43,13 @@ function isMedia(url) {
     || /\.(png|jpe?g|webp|gif|svg|mp3|m4a|wav)$/.test(url.pathname);
 }
 
-async function fromCacheFirst(req, cacheName) {
-  const cache = await caches.open(cacheName);
+/** Тренировки одним куском — данные для занятия без сети */
+function isOfflineData(url) {
+  return url.pathname.startsWith('/api/offline/');
+}
+
+async function cacheFirst(req, name) {
+  const cache = await caches.open(name);
   const hit = await cache.match(req, { ignoreVary: true });
   if (hit) return hit;
   const res = await fetch(req);
@@ -60,8 +57,8 @@ async function fromCacheFirst(req, cacheName) {
   return res;
 }
 
-async function fromNetworkFirst(req) {
-  const cache = await caches.open(PAGES);
+async function networkThenCache(req, name) {
+  const cache = await caches.open(name);
   try {
     const res = await fetch(req);
     if (res && res.ok) cache.put(req, res.clone());
@@ -69,40 +66,17 @@ async function fromNetworkFirst(req) {
   } catch (err) {
     const hit = await cache.match(req, { ignoreVary: true });
     if (hit) return hit;
-    // Этой страницы в запасе нет — отдаём любую сохранённую, чтобы не было белого экрана
-    const any = await cache.match('/', { ignoreVary: true });
-    if (any) return any;
-    throw err;
-  }
-}
-
-/** Нет сети и страницы занятия нет в запасе — уводим на экран занятия из запаса.
- *  Он соберёт тренировку из куска, который мы положили заранее. */
-async function handleNavigation(req, url) {
-  try {
-    return await fromNetworkFirst(req);
-  } catch (err) {
-    const m = url.pathname.match(/^\/workout\/([^/]+)\/play\/?$/);
-    if (m) {
-      const cache = await caches.open(PAGES);
-      const shell = await cache.match('/offline/play', { ignoreVary: true });
-      if (shell) return shell;
-    }
     throw err;
   }
 }
 
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET') return;                 // сохранение идёт своей очередью
+  if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;  // чужие домены не трогаем
-  if (url.pathname.startsWith('/api/')) return;     // данные — только живые
+  if (url.origin !== self.location.origin) return;
 
-  if (isAsset(url)) { e.respondWith(fromCacheFirst(req, ASSETS)); return; }
-  if (isMedia(url)) { e.respondWith(fromCacheFirst(req, ASSETS)); return; }
-  if (req.mode === 'navigate' || req.destination === 'document'
-      || url.searchParams.has('_rsc')) {
-    e.respondWith(handleNavigation(req, url));
-  }
+  if (isOfflineData(url)) { e.respondWith(networkThenCache(req, DATA)); return; }
+  if (isMedia(url)) { e.respondWith(cacheFirst(req, MEDIA)); return; }
+  // Страницы, стили и скрипты — всегда из сети. Их запас и сломал приложение 25.11.
 });

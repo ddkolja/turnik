@@ -49,24 +49,14 @@ export default function OfflineCache() {
         const urls: string[] = Array.isArray(j.urls) ? j.urls : [];
         if (!Array.isArray(urls) || !urls.length) return;
 
-        const cache = await caches.open('turnik-v1-pages');
-        // Страницы, которыми человек пользуется, и пустой экран занятия без сети
-        for (const u of [...urls, '/offline/play']) {
-          if (stop || !navigator.onLine) return;
-          try {
-            const have = await cache.match(u, { ignoreVary: true });
-            if (have) continue;
-            const res = await fetch(u, { credentials: 'same-origin' });
-            if (res.ok) await cache.put(u, res.clone());
-          } catch {}
-          await new Promise((s) => setTimeout(s, 300));
-        }
+        // СТРАНИЦЫ В ЗАПАС БОЛЬШЕ НЕ КЛАДЁМ.
+        // 25.11.2026 именно это сломало приложение: за день сайт выкладывался семь раз,
+        // в запасе осели страницы старых сборок, и на следующий день телефон жил на них.
+        // Сервер новый, страница старая — приложение падало, перезапускалось, слетел
+        // вход, пропала начатая тренировка. Сломанная страница хуже отсутствующей.
+        // Кладём только данные: они устареть опасно не могут.
 
-        // ВЕСЬ КАТАЛОГ ОДНИМ КУСКОМ НА ТРЕНИРОВКУ.
-        // Общие наборы разминки и заминки берём один раз: они одни на все 418 тренировок
-        // и весят 376 КБ. Сама тренировка — 36 КБ. Так весь каталог умещается
-        // примерно в пятнадцать мегабайт, и заниматься можно любой тренировкой без сети.
-        const data = await caches.open('turnik-v1-data');
+        const data = await caches.open('turnik-v2-data');
         try {
           if (!(await data.match('/api/offline/shared', { ignoreVary: true }))) {
             const sh = await fetch('/api/offline/shared', { credentials: 'same-origin' });

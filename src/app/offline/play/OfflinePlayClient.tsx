@@ -24,7 +24,7 @@ export default function OfflinePlayClient() {
       const id = new URLSearchParams(location.search).get('w') || (byPath ? byPath[1] : '');
       if (!id) { setErr('Не указано, какую тренировку открыть'); return; }
       try {
-        const cache = await caches.open('turnik-v1-data');
+        const cache = await caches.open('turnik-v2-data');
         const [wRes, sRes] = await Promise.all([
           cache.match(`/api/offline/workout/${id}?core=1`, { ignoreVary: true }),
           cache.match('/api/offline/shared', { ignoreVary: true }),
