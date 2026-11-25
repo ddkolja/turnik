@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import ExercisePicker from '@/components/ExercisePicker';
 import ExerciseFrames from '@/components/ExerciseFrames';
+import { queuePendingSession } from '@/lib/pendingSessions';
 
 // ФОРМАТ «СУММА»: «1000 отжиманий».
 // Ни кругов, ни заданного отдыха, ни разминки с заминкой. Выбрал упражнение,
@@ -33,6 +34,34 @@ export default function VolumeClient({ pool }: { pool: Ex[] }) {
   const [saved, setSaved] = useState(false);
   const startedAt = useRef<number>(0);
 
+  // СНИМОК СУММЫ В ТЕЛЕФОНЕ. Раньше подходы жили только в памяти страницы, а на сервер
+  // уходили одним запросом по кнопке «Закончить и записать». Перезапуск страницы — и всё
+  // набранное пропадало бесследно (25.11.2026 так пропала вся «сумма»: ни старта, ни
+  // прогресса на сервере, восстановить нечего). Теперь каждый подход пишется в телефон
+  // и переживает что угодно; при сбое сети или входа тренировка уходит в очередь,
+  // которая сама отправит её при следующем запуске.
+  const DRAFT_KEY = 'turnik_volume_draft';
+  const persist = (nextSets: Set_[]) => {
+    try {
+      if (!ex || !nextSets.length) { localStorage.removeItem(DRAFT_KEY); return; }
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ v: 1, goal, ex, sets: nextSets, startedAt: startedAt.current }));
+    } catch {}
+  };
+
+  // Восстановление: открыл страницу — а там вчерашняя незаконченная сумма с набранным.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d?.v === 1 && d?.ex && Array.isArray(d.sets) && d.sets.length) {
+        setEx(d.ex); setGoal(d.goal || 1000); setSets(d.sets);
+        startedAt.current = d.startedAt || Date.now();
+        setStarted(true);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -48,28 +77,42 @@ export default function VolumeClient({ pool }: { pool: Ex[] }) {
   const add = () => {
     const n = parseInt(draft, 10);
     if (!isFinite(n) || n <= 0) return;
-    setSets((p) => [...p, { reps: n, at: Date.now(), restSec: sinceLast }]);
+    setSets((p) => { const next = [...p, { reps: n, at: Date.now(), restSec: sinceLast }]; persist(next); return next; });
     setDraft('');
   };
 
   const save = async () => {
     if (!ex || !sets.length) return;
     setSaving(true);
+    const payload = {
+      isRoutine: true,
+      name: `${goal} ${ex.nameRu.toLowerCase()}`,
+      durationSec: totalSec,
+      xpEarned: Math.min(200, 20 + Math.round(done / 20)),
+      exercisesCompleted: sets.length,
+      logs: sets.map((s) => ({ exerciseId: ex.id, name: ex.nameRu, reps: s.reps })),
+    };
     try {
       const res = await fetch('/api/workouts/complete', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          isRoutine: true,
-          name: `${goal} ${ex.nameRu.toLowerCase()}`,
-          durationSec: totalSec,
-          xpEarned: Math.min(200, 20 + Math.round(done / 20)),
-          exercisesCompleted: sets.length,
-          logs: sets.map((s) => ({ exerciseId: ex.id, name: ex.nameRu, reps: s.reps })),
-        }),
+        body: JSON.stringify(payload),
       });
-      if (res.status === 401) { window.location.assign('/login'); return; }
-      setSaved(res.ok);
-    } catch {}
+      if (res.status === 401) {
+        // Вход слетел — тренировка в очереди, уедет сама сразу после входа.
+        queuePendingSession(payload, payload.name);
+        window.location.assign('/login'); return;
+      }
+      if (res.ok) {
+        setSaved(true);
+        // Записалось — снимок в телефоне больше не нужен.
+        try { localStorage.removeItem(DRAFT_KEY); } catch {}
+      } else {
+        queuePendingSession(payload, payload.name);
+      }
+    } catch {
+      // Связи нет — тренировка всё равно уедет: очередь отправит её при связи.
+      queuePendingSession(payload, payload.name);
+    }
     setSaving(false);
   };
 
@@ -198,7 +241,7 @@ export default function VolumeClient({ pool }: { pool: Ex[] }) {
               <span style={{ color: 'var(--text-primary)', fontSize: '0.9rem', fontWeight: 700 }}>{__tx("Подход ")}{__tx(i + 1)} — {__tx(s.reps)}</span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ color: 'var(--text-secondary)', fontSize: '0.78rem' }}>{__tx("отдых ")}{__tx(fmt(s.restSec))}</span>
-                <button onClick={() => setSets((p) => p.filter((_, k) => k !== i))}
+                <button onClick={() => setSets((p) => { const next = p.filter((_, k) => k !== i); persist(next); return next; })}
                   style={{ background: 'none', border: 'none', color: '#ff6b6b', cursor: 'pointer', fontSize: '0.95rem' }}>✕</button>
               </span>
             </div>
