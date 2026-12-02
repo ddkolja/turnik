@@ -1,0 +1,135 @@
+//go:build integration
+
+package account_test
+
+import (
+	"context"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ddkolja/turnik-next/internal/account"
+	"github.com/ddkolja/turnik-next/internal/store"
+)
+
+func newService(t *testing.T) *account.Service {
+	t.Helper()
+	svc, _ := newServiceAndPool(t)
+	return svc
+}
+
+func newServiceAndPool(t *testing.T) (*account.Service, *pgxpool.Pool) {
+	t.Helper()
+	dsn := os.Getenv("TURNIK_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TURNIK_TEST_DATABASE_URL не задан")
+	}
+	pool, err := pgxpool.New(context.Background(), dsn)
+	if err != nil {
+		t.Fatalf("подключение: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	if _, err := pool.Exec(context.Background(), "TRUNCATE users CASCADE"); err != nil {
+		t.Fatalf("очистка: %v", err)
+	}
+	return account.NewService(store.New(pool)), pool
+}
+
+func TestRegister_SameIdentityTwiceReturnsSameUser(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	in := account.RegisterInput{DisplayName: "Иван", Provider: "telegram", Subject: "tg-42"}
+
+	first, err := svc.Register(ctx, in)
+	if err != nil {
+		t.Fatalf("первая регистрация: %v", err)
+	}
+	second, err := svc.Register(ctx, in)
+	if err != nil {
+		t.Fatalf("повторный вход: %v", err)
+	}
+	if first.ID != second.ID {
+		t.Fatalf("повторный вход создал вторую учётку: %v и %v", first.ID, second.ID)
+	}
+}
+
+func TestRegister_VerifiedEmailTakenByAnotherProviderIsRejected(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+
+	_, err := svc.Register(ctx, account.RegisterInput{
+		DisplayName: "Иван", Provider: "email", Subject: "ivan@example.com",
+		Email: "Ivan@Example.com", EmailVerified: true,
+	})
+	if err != nil {
+		t.Fatalf("первая учётка: %v", err)
+	}
+	_, err = svc.Register(ctx, account.RegisterInput{
+		DisplayName: "Иван", Provider: "apple", Subject: "apple-sub-1",
+		Email: "ivan@example.com", EmailVerified: true,
+	})
+	if !errors.Is(err, account.ErrEmailTaken) {
+		t.Fatalf("ожидали ErrEmailTaken, получили %v", err)
+	}
+}
+
+func TestRegister_PrivateRelayEmailDoesNotBlockAnotherAccount(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	for _, sub := range []string{"apple-a", "apple-b"} {
+		_, err := svc.Register(ctx, account.RegisterInput{
+			DisplayName: "Аноним", Provider: "apple", Subject: sub,
+			Email: sub + "@privaterelay.appleid.com", EmailVerified: false,
+		})
+		if err != nil {
+			t.Fatalf("%s: %v", sub, err)
+		}
+	}
+}
+
+// Гонка: первая транзакция ещё не закоммичена, вторая входит тем же способом и
+// упирается в уникальный индекс. Без повтора вторая получила бы ошибку вместо учётки.
+func TestRegister_RaceOnSameIdentityReturnsOneUser(t *testing.T) {
+	svc, pool := newServiceAndPool(t)
+	ctx := context.Background()
+
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // после Commit откат безвреден
+	var firstID [16]byte
+	if err := tx.QueryRow(ctx, `INSERT INTO users (display_name) VALUES ('Иван') RETURNING id`).Scan(&firstID); err != nil {
+		t.Fatalf("первая учётка: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO user_identities (user_id, provider, subject)
+		SELECT id, 'telegram', 'tg-race' FROM users WHERE display_name = 'Иван'`); err != nil {
+		t.Fatalf("первая идентичность: %v", err)
+	}
+
+	type result struct {
+		id  [16]byte
+		err error
+	}
+	done := make(chan result, 1)
+	go func() {
+		u, err := svc.Register(ctx, account.RegisterInput{DisplayName: "Иван", Provider: "telegram", Subject: "tg-race"})
+		done <- result{u.ID.Bytes, err}
+	}()
+
+	time.Sleep(300 * time.Millisecond) // вторая упёрлась в индекс и ждёт
+	if err := tx.Commit(ctx); err != nil {
+		t.Fatalf("commit: %v", err)
+	}
+
+	r := <-done
+	if r.err != nil {
+		t.Fatalf("вход во время гонки вернул ошибку: %v", r.err)
+	}
+	if r.id != firstID {
+		t.Fatalf("создана вторая учётка: %x вместо %x", r.id, firstID)
+	}
+}
