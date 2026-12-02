@@ -34,8 +34,8 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             state.status = .running
             if let p = pausedAt { state.pausedTotal += e.at.timeIntervalSince(p) }
             pausedAt = nil
-        case (.stepCompleted, .running):
-            if tl.completeManually(at: active(e.at)) { state.completedSteps += 1 }
+        case (.stepCompleted(let reps), .running):
+            if tl.completeManually(at: active(e.at), reps: reps) { state.completedSteps += 1 }
         case (.finished, .running), (.finished, .paused):
             state.status = .finished
             endAt = e.at
@@ -57,6 +57,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         if state.status == .paused, let p = pausedAt { state.activeElapsed = max(0, p.timeIntervalSince(s) - state.pausedTotal) }
     }
 
+    state.targetDone = plan.indices.contains(tl.step) ? (tl.accum[plan[tl.step].id] ?? 0) : 0
     switch state.status {
     case .running:
         tl.advance(to: active(now))

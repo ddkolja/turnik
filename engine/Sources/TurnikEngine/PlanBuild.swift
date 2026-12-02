@@ -53,6 +53,7 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
                      phase: phase, setIndex: c, totalSets: totalSets)
     if phase == .warmup, isSkinTheCat(d) { s.type = .time; s.duration = skinTheCatSeconds }
     s.amrap = ex.amrap ?? false
+    s.targetReps = (ex.targetReps ?? 0) > 0 ? ex.targetReps : nil
     s.countUp = runUntilStop.contains(d.id)
     s.perSide = d.perSide ?? false
     s.exerciseId = d.id

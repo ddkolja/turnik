@@ -12,6 +12,12 @@ struct Timeline {
     var step = 0
     var phaseStart: TimeInterval = 0
     var duration: TimeInterval?
+    /// Подстроенное время по упражнению (адаптивный режим).
+    var adaptive: [String: Int] = [:]
+    /// Накопленные повторы по шагам с целью.
+    var accum: [String: Int] = [:]
+    /// Следующий вход в упражнение — повтор того же шага: без вступления.
+    var repeating = false
 
     init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options }
 
@@ -22,13 +28,21 @@ struct Timeline {
     func isPhaseStart(_ i: Int) -> Bool { i == 0 || plan[i].phase != plan[i - 1].phase }
 
     /// Время на упражнение: «на время» — заданное; повторы — выставленное руками или расчёт по сложности.
+    func floorSeconds(_ s: PlanStep) -> Int {
+        let d = s.difficulty ?? 3
+        return d >= 5 ? 40 : d >= 4 ? 25 : 10
+    }
+
+    func calculatedSeconds(_ s: PlanStep) -> Int {
+        let spr = (s.secPerRep ?? 0) > 0 ? s.secPerRep! : 3
+        return max(floorSeconds(s), Int((Double(s.reps) * spr * options.difficultyFactor).rounded()))
+    }
+
     func planSeconds(_ s: PlanStep) -> Int {
         if s.type == .time { return s.duration }
         if let p = s.planSec, p > 0 { return p }
-        let d = s.difficulty ?? 3
-        let floor = d >= 5 ? 40 : d >= 4 ? 25 : 10
-        let spr = (s.secPerRep ?? 0) > 0 ? s.secPerRep! : 3
-        return max(floor, Int((Double(s.reps) * spr * options.difficultyFactor).rounded()))
+        if options.adaptiveTime, !s.exerciseId.isEmpty, let a = adaptive[s.exerciseId] { return max(floorSeconds(s), a) }
+        return calculatedSeconds(s)
     }
 
     /// Уходит ли упражнение само по истечении времени.
@@ -38,7 +52,7 @@ struct Timeline {
         return s.phase != .main || options.autoRest           // повторы: разминка/заминка сами, основная — по настройке
     }
 
-    func restAfter(_ i: Int) -> Int {
+    func restAfter(_ i: Int, spent: TimeInterval? = nil) -> Int {
         let cur = plan[i]
         let next = i + 1 < plan.count ? plan[i + 1] : nil
         let isCycleRest = next.map { cur.phase == .main && $0.phase == .main && $0.setIndex > cur.setIndex } ?? false
@@ -47,6 +61,10 @@ struct Timeline {
         else if cur.restUser { rest = cur.restSec }
         else if cur.phase == .main, let o = options.restOverride { rest = o }
         else { rest = cur.restSec }
+        if cur.phase == .main {
+            if options.format == .emom, let sp = spent { rest = max(0, 60 - Int(sp) % 60) }
+            if options.format == .tabata { rest = 10 }
+        }
         // После основной части отдыха нет никогда: дальше заминка или конец.
         if cur.phase == .main && (next == nil || next!.phase != .main) { rest = 0 }
         return rest
@@ -66,17 +84,37 @@ struct Timeline {
     }
 
     mutating func enterExercise(_ i: Int, at t: TimeInterval) {
-        step = i; phase = .exercise; phaseStart = t
+        step = i; phase = .exercise; phaseStart = t; repeating = false
         duration = movesByItself(plan[i]) ? TimeInterval(planSeconds(plan[i])) : nil
     }
 
-    mutating func finishExercise(at t: TimeInterval) {
-        let rest = restAfter(step)
-        if rest > 0 && step + 1 < plan.count {
+    mutating func finishExercise(at t: TimeInterval, reps: Int? = nil) {
+        let cur = plan[step]
+        let spent = t - phaseStart
+        learn(cur, spent: spent)
+        if let goal = cur.targetReps, goal > 0, cur.type == .reps {
+            accum[cur.id, default: 0] += reps ?? 0
+            repeating = accum[cur.id]! < goal
+        } else {
+            repeating = false
+        }
+        let rest = restAfter(step, spent: spent)
+        if rest > 0 && (step + 1 < plan.count || repeating) {
             phase = .rest; phaseStart = t; duration = TimeInterval(rest)
+        } else if repeating {
+            enterExercise(step, at: t)
         } else {
             enterStep(step + 1, at: t)
         }
+    }
+
+    /// Адаптивное время: фактические секунды + 2, не выше 2,5× расчётного. Невозможным замерам не верим.
+    mutating func learn(_ s: PlanStep, spent: TimeInterval) {
+        guard options.adaptiveTime, s.type == .reps, !s.exerciseId.isEmpty else { return }
+        let took = Int(spent.rounded(.up)) + 2
+        let plan = calculatedSeconds(s)
+        guard took >= Int((Double(s.reps) * 0.7).rounded()) else { return }
+        adaptive[s.exerciseId] = max(floorSeconds(s), min(Int((Double(plan) * 2.5).rounded()), took))
     }
 
     /// Применить все переходы по дедлайнам, наступившие к моменту `t`.
@@ -86,16 +124,16 @@ struct Timeline {
             switch phase {
             case .intro: enterExercise(step, at: end)
             case .exercise: finishExercise(at: end)
-            case .rest: enterStep(step + 1, at: end)
+            case .rest: if repeating { enterExercise(step, at: end) } else { enterStep(step + 1, at: end) }
             case .none, .done: return
             }
         }
     }
 
     /// Отметка «сделал»: только в упражнении.
-    mutating func completeManually(at t: TimeInterval) -> Bool {
+    mutating func completeManually(at t: TimeInterval, reps: Int = 0) -> Bool {
         guard phase == .exercise else { return false }
-        finishExercise(at: t)
+        finishExercise(at: t, reps: reps)
         return true
     }
 

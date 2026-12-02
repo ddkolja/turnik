@@ -29,6 +29,8 @@ public struct PlanStep: Sendable, Equatable {
     public var secPerRep: Double?
     /// Время на подход, выставленное руками.
     public var planSec: Int?
+    /// Накопительная цель: подходы повторяются, пока сумма повторов не достигнет цели.
+    public var targetReps: Int?
 
     public init(id: String, name: String, type: StepType, duration: Int = 30, reps: Int = 10, restSec: Int = 0,
                 phase: Phase = .main, setIndex: Int = 1, totalSets: Int = 1) {
@@ -75,9 +77,16 @@ public struct RunOptions: Sendable, Equatable {
     public var cycleRestOverride: Int?
     /// Множитель времени на повтор от сложности тренировки.
     public var difficultyFactor = 1.0
-    public init(autoRest: Bool = false, restOverride: Int? = nil, cycleRestOverride: Int? = nil, difficultyFactor: Double = 1.0) {
+    public enum Format: Sendable, Equatable { case standard, emom, tabata }
+    /// EMOM: подход с началом каждой минуты. Табата: отдых всегда 10 с.
+    public var format: Format = .standard
+    /// Запоминать, сколько реально ушло на упражнение, и подстраивать следующий круг.
+    public var adaptiveTime = false
+    public init(autoRest: Bool = false, restOverride: Int? = nil, cycleRestOverride: Int? = nil, difficultyFactor: Double = 1.0,
+                format: Format = .standard, adaptiveTime: Bool = false) {
         self.autoRest = autoRest; self.restOverride = restOverride
         self.cycleRestOverride = cycleRestOverride; self.difficultyFactor = difficultyFactor
+        self.format = format; self.adaptiveTime = adaptiveTime
     }
 }
 
@@ -93,6 +102,8 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var phase: StepPhase = .none
     /// Остаток фазы, секунд. nil — таймера нет (ждём отметки или бег).
     public internal(set) var phaseRemaining: TimeInterval?
+    /// Сумма повторов по накопительной цели текущего шага.
+    public internal(set) var targetDone = 0
 
     /// И-1: сеанс HealthKit жив ⇔ running или paused.
     public var needsHealthSession: Bool { status == .running || status == .paused }

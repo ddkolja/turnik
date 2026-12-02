@@ -22,6 +22,7 @@ public struct PlanItem: Codable, Sendable, Equatable {
     public var sets: Int?
     public var restFixed: Bool?
     public var amrap: Bool?
+    public var targetReps: Int?
     public var exercise: ExerciseSpec
 }
 
