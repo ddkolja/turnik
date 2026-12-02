@@ -20,7 +20,6 @@ public protocol HealthControl: AnyObject {
 
 /// Тренировка на одном устройстве: журнал + движок + согласование с соседом.
 public final class Session: @unchecked Sendable {
-    public let workoutId: UUID
     public let plan: [PlanStep]
     public let options: RunOptions
     let journal: Journal
@@ -28,16 +27,25 @@ public final class Session: @unchecked Sendable {
     public var health: HealthControl?
     public var now: @Sendable () -> Date = { Date() }
 
-    public init(workoutId: UUID, plan: [PlanStep], options: RunOptions = RunOptions(), journal: Journal) {
-        self.workoutId = workoutId; self.plan = plan; self.options = options; self.journal = journal
+    public init(plan: [PlanStep], options: RunOptions = RunOptions(), journal: Journal) {
+        self.plan = plan; self.options = options; self.journal = journal
     }
 
-    public func state() -> WorkoutState { reduce(plan: plan, events: journal.events, now: now(), options: options) }
+    /// Текущая тренировка — та, что началась последней. События прошлых тренировок состояние не трогают.
+    public var currentWorkout: UUID? {
+        journal.events.filter { $0.kind == .started }.max(by: { ($0.at, $0.seq) < ($1.at, $1.seq) })?.workout
+    }
+    func currentEvents() -> [Event] {
+        guard let w = currentWorkout else { return [] }
+        return journal.events.filter { $0.workout == w }
+    }
+    public func state() -> WorkoutState { reduce(plan: plan, events: currentEvents(), now: now(), options: options) }
     public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq) }
 
     /// Действие человека на этом устройстве: пишем в журнал и сообщаем соседу.
     public func perform(_ kind: EventKind) throws {
-        let e = Event(id: kindId(kind) ?? UUID(), seq: journal.nextSeq, at: now(), kind: kind)
+        let w = kind == .started ? UUID() : (currentWorkout ?? UUID())
+        let e = Event(id: kindId(kind, w) ?? UUID(), seq: journal.nextSeq, at: now(), kind: kind, workout: w)
         try journal.append(e)
         transport?.send(.event(e))
         transport?.send(.snapshot(snapshot))
@@ -49,7 +57,8 @@ public final class Session: @unchecked Sendable {
         for a in reconcile(local: state(), healthSessionAlive: health?.isAlive ?? false, remote: remote) {
             switch a {
             case .apply(let k):
-                let e = Event(id: kindId(k) ?? UUID(), seq: journal.nextSeq, at: now(), kind: k)
+                guard let w = currentWorkout else { continue }
+                let e = Event(id: kindId(k, w) ?? UUID(), seq: journal.nextSeq, at: now(), kind: k, workout: w)
                 if try journal.append(e) { transport?.send(.event(e)) }
             case .endHealthSession(let save): health?.end(save: save)
             case .requestJournal(let after): transport?.send(.journalRequest(afterSeq: after))
@@ -67,7 +76,7 @@ public final class Session: @unchecked Sendable {
     }
 
     /// Терминальные события одной тренировки получают один и тот же id на обоих устройствах.
-    private func kindId(_ k: EventKind) -> UUID? {
+    private func kindId(_ k: EventKind, _ workoutId: UUID) -> UUID? {
         let code: UInt8
         switch k {
         case .finished: code = 1

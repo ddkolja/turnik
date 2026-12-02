@@ -21,9 +21,8 @@ private struct Pair {
     let watch: Session, phone: Session, wh = FakeHealth(), ph = FakeHealth()
     let wl = Link(), pl = Link()
     init() throws {
-        let id = UUID()
-        watch = Session(workoutId: id, plan: plan, journal: try Journal(url: tmp()))
-        phone = Session(workoutId: id, plan: plan, journal: try Journal(url: tmp()))
+        watch = Session(plan: plan, journal: try Journal(url: tmp()))
+        phone = Session(plan: plan, journal: try Journal(url: tmp()))
         watch.transport = wl; phone.transport = pl; wl.peer = phone; pl.peer = watch
         watch.health = wh; phone.health = ph
     }
@@ -90,5 +89,21 @@ struct SessionTests {
         try p.phone.receive(.snapshot(p.watch.snapshot))
         p.wl.flush()
         #expect(p.phone.state().status == .paused)
+    }
+}
+
+@Suite("Несколько тренировок подряд")
+struct SequentialTests {
+    @Test("выход прошлой тренировки не глушит новую")
+    func oldTerminalDoesNotPoisonNew() throws {
+        let p = try Pair()
+        try p.watch.perform(.started); try p.phone.perform(.discarded)
+        #expect(p.watch.state().status == .discarded)
+        p.wh.alive = true
+        try p.watch.perform(.started); try p.watch.perform(.paused)
+        #expect(p.phone.state().status == .paused)
+        try p.phone.perform(.discarded)
+        #expect(p.watch.state().status == .discarded)
+        #expect(p.wh.alive == false)
     }
 }

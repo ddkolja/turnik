@@ -1,0 +1,81 @@
+import Foundation
+import WatchConnectivity
+import TurnikEngine
+
+/// Доставка сообщений между iPhone и часами через WatchConnectivity.
+final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
+    var onMessage: (@Sendable (Message) -> Void)?
+    var onActivated: (@Sendable () -> Void)?
+
+    func start() {
+        guard WCSession.isSupported() else { return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+
+    func send(_ m: Message) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        let d = Wire.encode(m)
+        if WCSession.default.isReachable { WCSession.default.sendMessage(d, replyHandler: nil, errorHandler: nil) }
+        WCSession.default.transferUserInfo(d)   // дойдёт и когда связи нет сейчас
+    }
+
+    func session(_ s: WCSession, activationDidCompleteWith st: WCSessionActivationState, error: Error?) { onActivated?() }
+    func sessionReachabilityDidChange(_ s: WCSession) { if s.isReachable { onActivated?() } }
+    func session(_ s: WCSession, didReceiveMessage m: [String: Any]) { if let x = Wire.decode(m) { onMessage?(x) } }
+    func session(_ s: WCSession, didReceiveUserInfo m: [String: Any] = [:]) { if let x = Wire.decode(m) { onMessage?(x) } }
+    #if os(iOS)
+    func sessionDidBecomeInactive(_ s: WCSession) {}
+    func sessionDidDeactivate(_ s: WCSession) { s.activate() }
+    #endif
+}
+
+enum Wire {
+    static func encode(_ m: Message) -> [String: Any] {
+        func ev(_ e: Event) -> [String: Any] {
+            var d: [String: Any] = ["id": e.id.uuidString, "w": e.workout.uuidString, "seq": e.seq, "at": e.at.timeIntervalSince1970]
+            switch e.kind {
+            case .started: d["k"] = "started"
+            case .paused: d["k"] = "paused"
+            case .resumed: d["k"] = "resumed"
+            case .stepCompleted(let r): d["k"] = "step"; d["reps"] = r
+            case .finished: d["k"] = "finished"
+            case .discarded: d["k"] = "discarded"
+            case .summaryDismissed: d["k"] = "dismissed"
+            }
+            return d
+        }
+        switch m {
+        case .event(let e): return ["t": "event", "e": ev(e)]
+        case .snapshot(let s): return ["t": "snap", "status": "\(s.status)", "seq": s.lastSeq]
+        case .journalRequest(let a): return ["t": "req", "after": a]
+        case .journal(let es): return ["t": "journal", "es": es.map(ev)]
+        }
+    }
+    static func decode(_ d: [String: Any]) -> Message? {
+        func ev(_ d: [String: Any]) -> Event? {
+            guard let id = (d["id"] as? String).flatMap(UUID.init), let seq = d["seq"] as? Int, let at = d["at"] as? Double, let k = d["k"] as? String else { return nil }
+            let kind: EventKind
+            switch k {
+            case "started": kind = .started
+            case "paused": kind = .paused
+            case "resumed": kind = .resumed
+            case "step": kind = .stepCompleted(reps: d["reps"] as? Int ?? 0)
+            case "finished": kind = .finished
+            case "discarded": kind = .discarded
+            case "dismissed": kind = .summaryDismissed
+            default: return nil
+            }
+            return Event(id: id, seq: seq, at: Date(timeIntervalSince1970: at), kind: kind, workout: (d["w"] as? String).flatMap(UUID.init) ?? UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)))
+        }
+        switch d["t"] as? String {
+        case "event": return (d["e"] as? [String: Any]).flatMap(ev).map(Message.event)
+        case "snap":
+            let st: Status = ["idle": .idle, "running": .running, "paused": .paused, "finished": .finished, "discarded": .discarded, "closed": .closed][d["status"] as? String ?? ""] ?? .idle
+            return .snapshot(Snapshot(status: st, lastSeq: d["seq"] as? Int ?? 0))
+        case "req": return .journalRequest(afterSeq: d["after"] as? Int ?? 0)
+        case "journal": return .journal(((d["es"] as? [[String: Any]]) ?? []).compactMap(ev))
+        default: return nil
+        }
+    }
+}

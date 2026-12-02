@@ -51,9 +51,11 @@ public struct Event: Sendable, Equatable {
     public let seq: Int
     public let at: Date
     public let kind: EventKind
+    /// Тренировка, к которой относится событие. Новая тренировка — новый идентификатор.
+    public let workout: UUID
 
-    public init(id: UUID, seq: Int, at: Date, kind: EventKind) {
-        self.id = id; self.seq = seq; self.at = at; self.kind = kind
+    public init(id: UUID, seq: Int, at: Date, kind: EventKind, workout: UUID = UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0))) {
+        self.id = id; self.seq = seq; self.at = at; self.kind = kind; self.workout = workout
     }
 }
 

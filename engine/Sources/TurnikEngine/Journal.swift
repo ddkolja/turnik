@@ -4,7 +4,7 @@ import Foundation
 /// Состояние тренировки восстанавливается как `reduce(plan, journal.events, now)`.
 public final class Journal: @unchecked Sendable {
     private struct Row: Codable {
-        var id: UUID, seq: Int, at: Double, k: String, reps: Int?
+        var id: UUID, seq: Int, at: Double, k: String, reps: Int?, w: UUID?
     }
 
     private let url: URL
@@ -58,7 +58,7 @@ public final class Journal: @unchecked Sendable {
         case .discarded: k = "discarded"
         case .summaryDismissed: k = "summaryDismissed"
         }
-        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps)
+        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps, w: e.workout)
     }
 
     private static func event(_ r: Row) -> Event? {
@@ -73,6 +73,6 @@ public final class Journal: @unchecked Sendable {
         case "summaryDismissed": kind = .summaryDismissed
         default: return nil
         }
-        return Event(id: r.id, seq: r.seq, at: Date(timeIntervalSince1970: r.at), kind: kind)
+        return Event(id: r.id, seq: r.seq, at: Date(timeIntervalSince1970: r.at), kind: kind, workout: r.w ?? UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)))
     }
 }
