@@ -2,14 +2,32 @@ import Foundation
 
 /// Шаг плана. План неизменяемый: версия плана — часть журнала.
 public struct PlanStep: Sendable, Equatable {
-    public enum Kind: Sendable, Equatable { case reps(Int), seconds(Int) }
-    public let id: String
-    public let name: String
-    public let kind: Kind
-    public let restSec: Int
+    public enum StepType: String, Sendable, Equatable { case time = "TIME", reps = "REPS" }
+    public enum Phase: String, Sendable, Equatable { case warmup = "WARMUP", main = "MAIN", cooldown = "COOLDOWN" }
+    public enum Side: String, Sendable, Equatable { case left = "L", right = "R" }
 
-    public init(id: String, name: String, kind: Kind, restSec: Int) {
-        self.id = id; self.name = name; self.kind = kind; self.restSec = restSec
+    public var id: String
+    public var name: String
+    public var type: StepType
+    public var duration: Int = 30
+    public var reps: Int = 10
+    public var restSec: Int = 0
+    public var phase: Phase = .main
+    public var setIndex: Int = 1
+    public var totalSets: Int = 1
+    public var side: Side?
+    public var setNo: Int?
+    public var setsTotal: Int?
+    public var countUp = false
+    public var amrap = false
+    public var noPlannedReps = false
+    public var perSide = false
+    public var exerciseId = ""
+
+    public init(id: String, name: String, type: StepType, duration: Int = 30, reps: Int = 10, restSec: Int = 0,
+                phase: Phase = .main, setIndex: Int = 1, totalSets: Int = 1) {
+        self.id = id; self.name = name; self.type = type; self.duration = duration; self.reps = reps
+        self.restSec = restSec; self.phase = phase; self.setIndex = setIndex; self.totalSets = totalSets
     }
 }
 

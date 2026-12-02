@@ -6,7 +6,7 @@ private let t0 = Date(timeIntervalSince1970: 1_000_000)
 private func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
 
 private func plan(_ n: Int = 3) -> [PlanStep] {
-    (0..<n).map { PlanStep(id: "s\($0)", name: "Шаг \($0)", kind: .reps(10), restSec: 0) }
+    (0..<n).map { PlanStep(id: "s\($0)", name: "Шаг \($0)", type: .reps, reps: 10) }
 }
 
 private func ev(_ seq: Int, _ kind: EventKind, _ s: Double = 0, id: UUID = UUID()) -> Event {

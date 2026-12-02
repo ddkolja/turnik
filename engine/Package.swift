@@ -7,6 +7,6 @@ let package = Package(
     products: [.library(name: "TurnikEngine", targets: ["TurnikEngine"])],
     targets: [
         .target(name: "TurnikEngine"),
-        .testTarget(name: "TurnikEngineTests", dependencies: ["TurnikEngine"]),
+        .testTarget(name: "TurnikEngineTests", dependencies: ["TurnikEngine"], resources: [.copy("Fixtures")]),
     ]
 )

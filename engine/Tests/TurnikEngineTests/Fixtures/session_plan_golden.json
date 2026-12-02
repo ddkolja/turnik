@@ -1,0 +1,1540 @@
+{
+ "circuit_2x3": {
+  "input": {
+   "cycles": 3,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-a",
+     "reps": 10,
+     "restSec": 30,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Отжимания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    },
+    {
+     "id": "we-b",
+     "reps": 15,
+     "restSec": 20,
+     "exercise": {
+      "id": "b",
+      "nameRu": "Приседания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-a-c1",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 30,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 3,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c1",
+    "name": "Приседания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 15,
+    "restSec": 120,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 3,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "b"
+   },
+   {
+    "id": "we-a-c2",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 30,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 3,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c2",
+    "name": "Приседания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 15,
+    "restSec": 120,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 3,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "b"
+   },
+   {
+    "id": "we-a-c3",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 30,
+    "phase": "MAIN",
+    "setIndex": 3,
+    "totalSets": 3,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c3",
+    "name": "Приседания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 15,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 3,
+    "totalSets": 3,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "b"
+   }
+  ],
+  "override30": [
+   30,
+   120,
+   30,
+   120,
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 3,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 30,
+    "openEnded": false
+   },
+   {
+    "name": "Приседания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 3,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 15,
+    "restSec": 120,
+    "openEnded": false
+   },
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 3,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 30,
+    "openEnded": false
+   },
+   {
+    "name": "Приседания",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 3,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 15,
+    "restSec": 120,
+    "openEnded": false
+   },
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 3,
+    "totalRounds": 3,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 30,
+    "openEnded": false
+   },
+   {
+    "name": "Приседания",
+    "phase": "MAIN",
+    "round": 3,
+    "totalRounds": 3,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 15,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   }
+  ]
+ },
+ "sets_3": {
+  "input": {
+   "cycles": 1,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-a",
+     "reps": 8,
+     "restSec": 60,
+     "sets": 3,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Подтягивания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-a-c1",
+    "name": "Подтягивания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 8,
+    "restSec": 60,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 3,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-a-c1",
+    "name": "Подтягивания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 8,
+    "restSec": 60,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 2,
+    "setsTotal": 3,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-a-c1",
+    "name": "Подтягивания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 8,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 3,
+    "setsTotal": 3,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   }
+  ],
+  "override30": [
+   30,
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Подтягивания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 8,
+    "restSec": 60,
+    "openEnded": false
+   },
+   {
+    "name": "Подтягивания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 8,
+    "restSec": 60,
+    "openEnded": false
+   },
+   {
+    "name": "Подтягивания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 8,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   }
+  ]
+ },
+ "per_side_reps_each": {
+  "input": {
+   "cycles": 1,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-a",
+     "reps": 10,
+     "restSec": 40,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Болгарские",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "perSide": true,
+      "sideMode": "EACH",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-a-c1-L",
+    "name": "Болгарские",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": "L",
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": true,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-a-c1-R",
+    "name": "Болгарские",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": "R",
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": true,
+    "exerciseId": "a"
+   }
+  ],
+  "override30": [
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Болгарские (левая)",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Болгарские (правая)",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   }
+  ]
+ },
+ "per_side_time": {
+  "input": {
+   "cycles": 2,
+   "cycleRestSec": 60,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-a",
+     "durationSec": 30,
+     "restSec": 15,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Боковая планка",
+      "nameEn": "",
+      "exerciseType": "TIME",
+      "perSide": true,
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-a-c1-L",
+    "name": "Боковая планка",
+    "type": "TIME",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 2,
+    "side": "L",
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": true,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-a-c1-R",
+    "name": "Боковая планка",
+    "type": "TIME",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 120,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 2,
+    "side": "R",
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": true,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-a-c2-L",
+    "name": "Боковая планка",
+    "type": "TIME",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 2,
+    "side": "L",
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": true,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-a-c2-R",
+    "name": "Боковая планка",
+    "type": "TIME",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 2,
+    "side": "R",
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": true,
+    "exerciseId": "a"
+   }
+  ],
+  "override30": [
+   30,
+   120,
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Боковая планка (левая)",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 2,
+    "isTime": true,
+    "seconds": 30,
+    "reps": 0,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Боковая планка (правая)",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 2,
+    "isTime": true,
+    "seconds": 30,
+    "reps": 0,
+    "restSec": 120,
+    "openEnded": false
+   },
+   {
+    "name": "Боковая планка (левая)",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 2,
+    "isTime": true,
+    "seconds": 30,
+    "reps": 0,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Боковая планка (правая)",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 2,
+    "isTime": true,
+    "seconds": 30,
+    "reps": 0,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": false
+   },
+   {
+    "reps": 0,
+    "openEnded": false
+   },
+   {
+    "reps": 0,
+    "openEnded": false
+   },
+   {
+    "reps": 0,
+    "openEnded": false
+   }
+  ]
+ },
+ "warmup_cooldown_dedup": {
+  "input": {
+   "cycles": 1,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-a",
+     "reps": 10,
+     "restSec": 30,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Отжимания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [
+    {
+     "id": "we-w1",
+     "durationSec": 20,
+     "exercise": {
+      "id": "w1",
+      "nameRu": "Вращения шеи",
+      "nameEn": "",
+      "exerciseType": "TIME",
+      "muscleGroupPrimary": "CHEST"
+     }
+    },
+    {
+     "id": "we-w2",
+     "reps": 10,
+     "exercise": {
+      "id": "w2",
+      "nameRu": "Приседания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "cooldownItems": [
+    {
+     "id": "we-w2",
+     "reps": 10,
+     "exercise": {
+      "id": "w2",
+      "nameRu": "Приседания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    },
+    {
+     "id": "we-c1",
+     "durationSec": 30,
+     "exercise": {
+      "id": "c1",
+      "nameRu": "Растяжка груди",
+      "nameEn": "",
+      "exerciseType": "TIME",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ]
+  },
+  "steps": [
+   {
+    "id": "we-w1-c1",
+    "name": "Вращения шеи",
+    "type": "TIME",
+    "duration": 20,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "WARMUP",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": null,
+    "setsTotal": null,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": false,
+    "exerciseId": "w1"
+   },
+   {
+    "id": "we-w2-c1",
+    "name": "Приседания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "WARMUP",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": null,
+    "setsTotal": null,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "w2"
+   },
+   {
+    "id": "we-a-c1",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-c1-c1",
+    "name": "Растяжка груди",
+    "type": "TIME",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "COOLDOWN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": null,
+    "setsTotal": null,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": false,
+    "exerciseId": "c1"
+   }
+  ],
+  "override30": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Вращения шеи",
+    "phase": "WARMUP",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": true,
+    "seconds": 20,
+    "reps": 0,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Приседания",
+    "phase": "WARMUP",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Растяжка груди",
+    "phase": "COOLDOWN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": true,
+    "seconds": 30,
+    "reps": 0,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": false
+   },
+   {
+    "reps": 10,
+    "openEnded": false
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": false
+   }
+  ]
+ },
+ "rest_fixed_zero": {
+  "input": {
+   "cycles": 2,
+   "cycleRestSec": 45,
+   "restBetweenExerciseSec": 25,
+   "main": [
+    {
+     "id": "we-a",
+     "reps": 5,
+     "restSec": 0,
+     "restFixed": true,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Берпи",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    },
+    {
+     "id": "we-b",
+     "durationSec": 30,
+     "restSec": 10,
+     "exercise": {
+      "id": "b",
+      "nameRu": "Скалолаз",
+      "nameEn": "",
+      "exerciseType": "TIME",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-a-c1",
+    "name": "Берпи",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 5,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c1",
+    "name": "Скалолаз",
+    "type": "TIME",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 120,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": false,
+    "exerciseId": "b"
+   },
+   {
+    "id": "we-a-c2",
+    "name": "Берпи",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 5,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c2",
+    "name": "Скалолаз",
+    "type": "TIME",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": false,
+    "exerciseId": "b"
+   }
+  ],
+  "override30": [
+   30,
+   120,
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Берпи",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 2,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 5,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Скалолаз",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 2,
+    "isTime": true,
+    "seconds": 30,
+    "reps": 0,
+    "restSec": 120,
+    "openEnded": false
+   },
+   {
+    "name": "Берпи",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 2,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 5,
+    "restSec": 0,
+    "openEnded": false
+   },
+   {
+    "name": "Скалолаз",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 2,
+    "isTime": true,
+    "seconds": 30,
+    "reps": 0,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": false
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": false
+   }
+  ]
+ },
+ "default_rest_between": {
+  "input": {
+   "cycles": 2,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": 25,
+   "main": [
+    {
+     "id": "we-a",
+     "reps": 10,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Отжимания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    },
+    {
+     "id": "we-b",
+     "reps": 10,
+     "exercise": {
+      "id": "b",
+      "nameRu": "Приседания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-a-c1",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 25,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c1",
+    "name": "Приседания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 120,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "b"
+   },
+   {
+    "id": "we-a-c2",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 25,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c2",
+    "name": "Приседания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 2,
+    "totalSets": 2,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "b"
+   }
+  ],
+  "override30": [
+   30,
+   120,
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 2,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 25,
+    "openEnded": false
+   },
+   {
+    "name": "Приседания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 2,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 120,
+    "openEnded": false
+   },
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 2,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 25,
+    "openEnded": false
+   },
+   {
+    "name": "Приседания",
+    "phase": "MAIN",
+    "round": 2,
+    "totalRounds": 2,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   }
+  ]
+ },
+ "muscle_up_first": {
+  "input": {
+   "cycles": 1,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-a",
+     "reps": 10,
+     "restSec": 30,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Отжимания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    },
+    {
+     "id": "we-m",
+     "reps": 3,
+     "restSec": 60,
+     "exercise": {
+      "id": "m",
+      "nameRu": "Выход силой",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-m-c1",
+    "name": "Выход силой",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 3,
+    "restSec": 60,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "m"
+   },
+   {
+    "id": "we-a-c1",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": false,
+    "perSide": false,
+    "exerciseId": "a"
+   }
+  ],
+  "override30": [
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Выход силой",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 3,
+    "restSec": 60,
+    "openEnded": false
+   },
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   }
+  ]
+ },
+ "run_count_up": {
+  "input": {
+   "cycles": 1,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-cmqj65hsz003x597epd91c78c",
+     "durationSec": 60,
+     "restSec": 30,
+     "exercise": {
+      "id": "cmqj65hsz003x597epd91c78c",
+      "nameRu": "Бег",
+      "nameEn": "",
+      "exerciseType": "TIME",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-cmqj65hsz003x597epd91c78c-c1",
+    "name": "Бег",
+    "type": "TIME",
+    "duration": 60,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": true,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": false,
+    "exerciseId": "cmqj65hsz003x597epd91c78c"
+   }
+  ],
+  "override30": [
+   0
+  ],
+  "watch": [
+   {
+    "name": "Бег",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": true,
+    "seconds": 60,
+    "reps": 0,
+    "restSec": 0,
+    "openEnded": false
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": false
+   }
+  ]
+ },
+ "amrap_no_reps": {
+  "input": {
+   "cycles": 1,
+   "cycleRestSec": 90,
+   "restBetweenExerciseSec": null,
+   "main": [
+    {
+     "id": "we-a",
+     "restSec": 30,
+     "amrap": true,
+     "exercise": {
+      "id": "a",
+      "nameRu": "Отжимания",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    },
+    {
+     "id": "we-b",
+     "restSec": 30,
+     "exercise": {
+      "id": "b",
+      "nameRu": "Планка",
+      "nameEn": "",
+      "exerciseType": "REPS",
+      "muscleGroupPrimary": "CHEST"
+     }
+    }
+   ],
+   "warmupItems": [],
+   "cooldownItems": []
+  },
+  "steps": [
+   {
+    "id": "we-a-c1",
+    "name": "Отжимания",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 30,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": true,
+    "noPlannedReps": true,
+    "perSide": false,
+    "exerciseId": "a"
+   },
+   {
+    "id": "we-b-c1",
+    "name": "Планка",
+    "type": "REPS",
+    "duration": 30,
+    "reps": 10,
+    "restSec": 0,
+    "phase": "MAIN",
+    "setIndex": 1,
+    "totalSets": 1,
+    "side": null,
+    "setNo": 1,
+    "setsTotal": 1,
+    "countUp": false,
+    "amrap": false,
+    "noPlannedReps": true,
+    "perSide": false,
+    "exerciseId": "b"
+   }
+  ],
+  "override30": [
+   30,
+   0
+  ],
+  "watch": [
+   {
+    "name": "Отжимания",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 30,
+    "openEnded": true
+   },
+   {
+    "name": "Планка",
+    "phase": "MAIN",
+    "round": 1,
+    "totalRounds": 1,
+    "isTime": false,
+    "seconds": 0,
+    "reps": 10,
+    "restSec": 0,
+    "openEnded": true
+   }
+  ],
+  "watchMax": [
+   {
+    "reps": 0,
+    "openEnded": true
+   },
+   {
+    "reps": 0,
+    "openEnded": true
+   }
+  ]
+ }
+}

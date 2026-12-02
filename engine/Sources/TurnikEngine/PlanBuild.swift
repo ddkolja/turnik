@@ -1,0 +1,141 @@
+import Foundation
+
+// Перенос `src/lib/sessionPlan.ts` и `exerciseOrder.ts`. Поведение — шаг в шаг (см. характеризующие тесты).
+// Семантика `||` из JS (ноль и пусто считаются «нет значения») сохранена намеренно.
+
+/// Настоящий бег считается вверх (человек не знает заранее, сколько выйдет). «Бег с высоким
+/// подниманием колен» сюда не входит: это движение на месте.
+let runUntilStop: Set<String> = [
+    "cmqj65hsz003x597epd91c78c", "cmqj65i3w0041597ecsoi9vuy",
+    "fx-Trail_Running_Walking", "fx-Jogging_Treadmill", "fx-Running_Treadmill",
+]
+
+private func orZero(_ v: Int?) -> Int { v ?? 0 }
+/// JS `a || b`: ноль — «пусто».
+private func or(_ a: Int?, _ b: Int) -> Int { (a ?? 0) != 0 ? a! : b }
+
+func isMuscleUp(_ e: ExerciseSpec) -> Bool {
+    let en = e.nameEn ?? ""
+    if en.range(of: #"muscle[\s-]?ups?"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+    return e.nameRu.range(of: #"выход\s+(силой|на\s+две)|силовой\s+выход"#, options: [.regularExpression, .caseInsensitive]) != nil
+}
+
+/// Выход силой — первым, остальное в прежнем порядке.
+func muscleUpFirst(_ items: [PlanItem]) -> [PlanItem] {
+    let first = items.filter { isMuscleUp($0.exercise) }
+    guard !first.isEmpty else { return items }
+    return first + items.filter { !isMuscleUp($0.exercise) }
+}
+
+func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase, restSec: Int) -> PlanStep {
+    let d = ex.exercise
+    let planned = or(ex.reps, or(d.defaultReps, 0))
+    let type: PlanStep.StepType
+    if phase != .main {
+        type = d.exerciseType == "REPS" ? .reps : .time
+    } else if let t = d.exerciseType, !t.isEmpty {
+        type = t == "TIME" ? .time : .reps
+    } else {
+        let hasTime = or(ex.durationSec, orZero(d.defaultDurationSec)) != 0
+        let hasReps = planned != 0
+        type = hasTime && !hasReps ? .time : .reps
+    }
+    var s = PlanStep(id: "\(ex.id)-c\(c)", name: d.nameRu, type: type,
+                     duration: or(ex.durationSec, or(d.defaultDurationSec, 30)),
+                     reps: planned != 0 ? planned : 10, restSec: restSec,
+                     phase: phase, setIndex: c, totalSets: totalSets)
+    s.amrap = ex.amrap ?? false
+    s.countUp = runUntilStop.contains(d.id)
+    s.perSide = d.perSide ?? false
+    s.exerciseId = d.id
+    s.noPlannedReps = planned == 0
+    return s
+}
+
+/// Упражнение «на каждую сторону» → два шага: сначала одна сторона, потом другая.
+func pushSplit(_ out: inout [PlanStep], _ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase, rest: Int) {
+    let d = ex.exercise
+    if d.perSide == true, d.exerciseType == "REPS", d.sideMode == "EACH", phase == .main {
+        var a = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: 0); a.side = .left; a.id += "-L"
+        var b = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: rest); b.side = .right; b.id += "-R"
+        out += [a, b]
+    } else if d.perSide == true, d.exerciseType == "TIME" {
+        let dur = or(ex.durationSec, or(d.defaultDurationSec, 30))
+        var a = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: 0); a.duration = dur; a.side = .left; a.id += "-L"
+        var b = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: rest); b.duration = dur; b.side = .right; b.id += "-R"
+        out += [a, b]
+    } else {
+        out.append(mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: rest))
+    }
+}
+
+/// Разминка + основная (×круги) + заминка.
+public func buildPlan(_ input: PlanInput) -> [PlanStep] {
+    let cycles = max(1, input.cycles)
+    let cycleRest = input.cycleRestSec != 0 ? input.cycleRestSec : 90
+    let main = muscleUpFirst(input.main)
+    let warmIds = Set(input.warmupItems.map(\.exercise.id))
+    let cooldown = input.cooldownItems.filter { !warmIds.contains($0.exercise.id) }
+    var out: [PlanStep] = []
+
+    for it in input.warmupItems { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .warmup, rest: 0) }
+
+    for c in 1...cycles {
+        for (idx, ex) in main.enumerated() {
+            let last = idx == main.count - 1
+            let fixed = ex.restFixed == true
+            let rest: Int
+            if last {
+                rest = c < cycles ? (fixed ? orZero(ex.restSec) : max(cycleRest, 120)) : 0
+            } else {
+                rest = fixed ? orZero(ex.restSec) : or(ex.restSec, orZero(input.restBetweenExerciseSec))
+            }
+            let setsOf = max(1, orZero(ex.sets) != 0 ? orZero(ex.sets) : 1)
+            for sIdx in 1...setsOf {
+                let lastSet = sIdx == setsOf
+                let before = out.count
+                pushSplit(&out, ex, cycle: c, totalSets: cycles, phase: .main,
+                          rest: lastSet ? rest : max(orZero(ex.restSec), 30))
+                for k in before..<out.count { out[k].setNo = sIdx; out[k].setsTotal = setsOf }
+            }
+        }
+    }
+    for it in cooldown { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .cooldown, rest: 0) }
+    return out
+}
+
+/// Общий отдых, выставленный перед стартом. Межкруговые паузы и финиш не трогаем.
+public func applyRestOverride(_ steps: [PlanStep], _ override: Int?) -> [PlanStep] {
+    guard let o = override else { return steps }
+    return steps.enumerated().map { i, s in
+        guard s.phase == .main else { return s }
+        let next = i + 1 < steps.count ? steps[i + 1] : nil
+        let isCycleRest = next.map { $0.phase == .main && $0.setIndex > s.setIndex } ?? false
+        let isFinal = next.map { $0.phase != .main } ?? true
+        if isCycleRest || isFinal { return s }
+        var t = s; t.restSec = o; return t
+    }
+}
+
+/// Шаг в том виде, в каком его ждут часы.
+public struct WatchStep: Sendable, Equatable {
+    public var id: String, exerciseId: String, name: String, phase: String
+    public var round: Int, totalRounds: Int
+    public var isTime: Bool, seconds: Int, reps: Int, restSec: Int, perSide: Bool, openEnded: Bool
+}
+
+public func toWatchSteps(_ steps: [PlanStep], format: String? = nil) -> [WatchStep] {
+    let fmt = (format ?? "").uppercased()
+    return steps.enumerated().map { i, s in
+        let isTime = s.type == .time
+        let maxReps = fmt == "MAX_REPS" && s.phase == .main && !isTime
+        let openEnded = maxReps || s.amrap || (!isTime && s.noPlannedReps)
+        var name = s.name
+        if s.side == .left { name += " (левая)" } else if s.side == .right { name += " (правая)" }
+        let reps = maxReps ? 0 : (isTime ? 0 : s.reps)
+        return WatchStep(id: "\(s.exerciseId)-\(s.phase.rawValue)-\(s.setIndex)-\(i)", exerciseId: s.exerciseId,
+                         name: name, phase: s.phase.rawValue, round: s.setIndex, totalRounds: s.totalSets,
+                         isTime: isTime, seconds: isTime ? s.duration : 0, reps: reps, restSec: s.restSec,
+                         perSide: s.perSide, openEnded: openEnded)
+    }
+}
