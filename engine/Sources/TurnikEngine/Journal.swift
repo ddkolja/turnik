@@ -1,0 +1,78 @@
+import Foundation
+
+/// Локальный журнал событий на устройстве: по строке JSON на событие, дописывается в конец.
+/// Состояние тренировки восстанавливается как `reduce(plan, journal.events, now)`.
+public final class Journal: @unchecked Sendable {
+    private struct Row: Codable {
+        var id: UUID, seq: Int, at: Double, k: String, reps: Int?
+    }
+
+    private let url: URL
+    private let lock = NSLock()
+    private var all: [Event] = []
+    private var ids = Set<UUID>()
+
+    public init(url: URL) throws {
+        self.url = url
+        if let data = try? Data(contentsOf: url) {
+            var good = Data()
+            for line in data.split(separator: UInt8(ascii: "\n"), omittingEmptySubsequences: true) {
+                guard let r = try? JSONDecoder().decode(Row.self, from: Data(line)), let e = Journal.event(r) else { break } // оборванный хвост отбрасываем
+                if ids.insert(e.id).inserted { all.append(e) }
+                good.append(line); good.append(UInt8(ascii: "\n"))
+            }
+            if good != data { try good.write(to: url, options: .atomic) }
+        } else {
+            try Data().write(to: url, options: .atomic)
+        }
+    }
+
+    public var events: [Event] { lock.withLock { all } }
+    public var lastSeq: Int { lock.withLock { all.map(\.seq).max() ?? 0 } }
+    public var nextSeq: Int { lastSeq + 1 }
+    public func events(after seq: Int) -> [Event] { events.filter { $0.seq > seq } }
+
+    /// false — такое событие уже есть (идемпотентность по `id`).
+    @discardableResult
+    public func append(_ e: Event) throws -> Bool {
+        try lock.withLock {
+            guard ids.insert(e.id).inserted else { return false }
+            var line = try JSONEncoder().encode(Journal.row(e)); line.append(UInt8(ascii: "\n"))
+            let h = try FileHandle(forWritingTo: url)
+            defer { try? h.close() }
+            try h.seekToEnd(); try h.write(contentsOf: line); try h.synchronize()
+            all.append(e)
+            return true
+        }
+    }
+
+    private static func row(_ e: Event) -> Row {
+        var reps: Int?
+        let k: String
+        switch e.kind {
+        case .started: k = "started"
+        case .paused: k = "paused"
+        case .resumed: k = "resumed"
+        case .stepCompleted(let r): k = "stepCompleted"; reps = r
+        case .finished: k = "finished"
+        case .discarded: k = "discarded"
+        case .summaryDismissed: k = "summaryDismissed"
+        }
+        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps)
+    }
+
+    private static func event(_ r: Row) -> Event? {
+        let kind: EventKind
+        switch r.k {
+        case "started": kind = .started
+        case "paused": kind = .paused
+        case "resumed": kind = .resumed
+        case "stepCompleted": kind = .stepCompleted(reps: r.reps ?? 0)
+        case "finished": kind = .finished
+        case "discarded": kind = .discarded
+        case "summaryDismissed": kind = .summaryDismissed
+        default: return nil
+        }
+        return Event(id: r.id, seq: r.seq, at: Date(timeIntervalSince1970: r.at), kind: kind)
+    }
+}
