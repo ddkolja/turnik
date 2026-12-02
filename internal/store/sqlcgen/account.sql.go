@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -18,7 +19,7 @@ RETURNING id, user_id, provider, subject, email_normalized, email_verified_at, p
 `
 
 type CreateIdentityParams struct {
-	UserID          pgtype.UUID
+	UserID          uuid.UUID
 	Provider        string
 	Subject         string
 	EmailNormalized *string

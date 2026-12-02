@@ -6,13 +6,22 @@ package sqlcgen
 
 import (
 	"context"
+
+	"github.com/google/uuid"
 )
 
 type Querier interface {
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error)
 	CreateUser(ctx context.Context, displayName string) (User, error)
+	GetSessionByClientKey(ctx context.Context, arg GetSessionByClientKeyParams) (WorkoutSession, error)
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
 	GetUserByVerifiedEmail(ctx context.Context, emailNormalized *string) (User, error)
+	InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error)
+	InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error
+	InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error
+	InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error
+	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
+	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
 }
 
 var _ Querier = (*Queries)(nil)

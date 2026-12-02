@@ -1,0 +1,148 @@
+package sessions
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+)
+
+// ErrInvalid — присланный результат противоречит сам себе.
+var ErrInvalid = errors.New("некорректный результат тренировки")
+
+// durationTolerance — допустимое расхождение итога и журнала (округления, задержки часов).
+const durationTolerance = 2 * time.Second
+
+// Store — то, что сервису нужно от хранилища.
+type Store interface {
+	InTx(ctx context.Context, fn func(q *sqlcgen.Queries) error) error
+}
+
+// Service — приём результатов тренировок.
+type Service struct{ store Store }
+
+// NewService создаёт сервис.
+func NewService(s Store) *Service { return &Service{store: s} }
+
+// Exercise — строка итога по упражнению.
+type Exercise struct {
+	ExerciseID *uuid.UUID
+	Name       string
+	Sets       int32
+	Reps       []int32
+	Skipped    bool
+}
+
+// Submission — результат тренировки от основного устройства (итог считается один раз, ARCHITECTURE §7).
+type Submission struct {
+	ClientKey    string
+	WorkoutID    *uuid.UUID
+	Status       string // finished | discarded
+	StartedAt    time.Time
+	FinishedAt   time.Time
+	DurationSec  int32
+	Kcal         *int32
+	HrAvg        *int16
+	HrMax        *int16
+	HrMin        *int16
+	HrSeries     []int16
+	PlanVersion  int32
+	DeviceOrigin string
+	Exercises    []Exercise
+	Events       []Event
+}
+
+// Result — что вышло из отправки. Created=false: такой результат уже был принят.
+type Result struct {
+	Session sqlcgen.WorkoutSession
+	Created bool
+}
+
+// Submit сохраняет результат одной транзакцией. Повтор с тем же client_key возвращает
+// ту же запись. Расхождение итога с журналом пишется в диагностику, итог не правится.
+func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (Result, error) {
+	if in.ClientKey == "" {
+		return Result{}, fmt.Errorf("%w: пустой client_key", ErrInvalid)
+	}
+	if in.FinishedAt.Before(in.StartedAt) {
+		return Result{}, fmt.Errorf("%w: finished_at раньше started_at", ErrInvalid)
+	}
+	var res Result
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		key := in.ClientKey
+		row, err := q.InsertSession(ctx, sqlcgen.InsertSessionParams{
+			UserID: userID, WorkoutID: in.WorkoutID, ClientKey: &key, Status: in.Status,
+			StartedAt:   pgtype.Timestamptz{Time: in.StartedAt, Valid: true},
+			FinishedAt:  pgtype.Timestamptz{Time: in.FinishedAt, Valid: true},
+			DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax, HrMin: in.HrMin,
+			HrSeries: in.HrSeries, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
+		})
+		if errors.Is(err, pgx.ErrNoRows) { // ключ уже есть — отдаём прежнюю запись
+			existing, getErr := q.GetSessionByClientKey(ctx, sqlcgen.GetSessionByClientKeyParams{UserID: userID, ClientKey: &key})
+			if getErr != nil {
+				return getErr
+			}
+			res = Result{Session: existing}
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		for i, ex := range in.Exercises {
+			if err := q.InsertSessionExercise(ctx, sqlcgen.InsertSessionExerciseParams{
+				SessionID: row.ID, Position: int32(i), ExerciseID: ex.ExerciseID, Name: ex.Name,
+				Sets: ex.Sets, Reps: nonNil(ex.Reps), Skipped: ex.Skipped,
+			}); err != nil {
+				return err
+			}
+		}
+		for _, e := range in.Events {
+			if err := q.InsertSessionEvent(ctx, sqlcgen.InsertSessionEventParams{
+				SessionID: row.ID, Seq: int32(e.Seq), EventID: e.ID, Type: e.Type,
+				At: pgtype.Timestamptz{Time: e.At, Valid: true}, Payload: []byte("{}"),
+			}); err != nil {
+				return err
+			}
+		}
+		if note := compareWithJournal(in); note != "" {
+			if err := q.InsertSessionDiagnostic(ctx, sqlcgen.InsertSessionDiagnosticParams{
+				SessionID: row.ID, Kind: "duration_mismatch", Detail: note,
+			}); err != nil {
+				return err
+			}
+		}
+		res = Result{Session: row, Created: true}
+		return nil
+	})
+	return res, err
+}
+
+// compareWithJournal возвращает описание расхождения длительности или пустую строку.
+func compareWithJournal(in Submission) string {
+	if in.Status != "finished" || len(in.Events) == 0 {
+		return ""
+	}
+	fromJournal, err := ActiveDuration(in.Events)
+	if err != nil {
+		return "журнал не позволяет посчитать длительность: " + err.Error()
+	}
+	diff := time.Duration(in.DurationSec)*time.Second - fromJournal
+	if time.Duration(math.Abs(float64(diff))) <= durationTolerance {
+		return ""
+	}
+	return fmt.Sprintf("итог %d с, журнал %d с", in.DurationSec, int(fromJournal.Seconds()))
+}
+
+func nonNil(v []int32) []int32 {
+	if v == nil {
+		return []int32{}
+	}
+	return v
+}

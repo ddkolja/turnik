@@ -1,0 +1,132 @@
+//go:build integration
+
+package sessions_test
+
+import (
+	"context"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/ddkolja/turnik-next/internal/sessions"
+	"github.com/ddkolja/turnik-next/internal/store"
+)
+
+func setup(t *testing.T) (*sessions.Service, *store.Store, uuid.UUID) {
+	t.Helper()
+	dsn := os.Getenv("TURNIK_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("TURNIK_TEST_DATABASE_URL не задан")
+	}
+	pool, err := pgxpool.New(context.Background(), dsn)
+	if err != nil {
+		t.Fatalf("подключение: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, "TRUNCATE users CASCADE"); err != nil {
+		t.Fatalf("очистка: %v", err)
+	}
+	var uid uuid.UUID
+	if err := pool.QueryRow(ctx, "INSERT INTO users (display_name) VALUES ('Иван') RETURNING id").Scan(&uid); err != nil {
+		t.Fatalf("пользователь: %v", err)
+	}
+	st := store.New(pool)
+	return sessions.NewService(st), st, uid
+}
+
+func t0(sec int) time.Time { return time.Date(2026, 12, 3, 10, 0, sec, 0, time.UTC) }
+
+func submission(key string) sessions.Submission {
+	return sessions.Submission{
+		ClientKey: key, Status: "finished", StartedAt: t0(0), FinishedAt: t0(60), DurationSec: 60,
+		DeviceOrigin: "watch", PlanVersion: 1,
+		Exercises: []sessions.Exercise{{Name: "Подтягивания", Sets: 2, Reps: []int32{8, 7}}},
+		Events: []sessions.Event{
+			{ID: uuid.New(), Seq: 1, Type: "started", At: t0(0)},
+			{ID: uuid.New(), Seq: 2, Type: "finished", At: t0(60)},
+		},
+	}
+}
+
+func TestSubmit_SameClientKeyTwiceStoresOnce(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	in := submission("k1")
+
+	first, err := svc.Submit(ctx, uid, in)
+	if err != nil {
+		t.Fatalf("первая отправка: %v", err)
+	}
+	second, err := svc.Submit(ctx, uid, in)
+	if err != nil {
+		t.Fatalf("повторная отправка: %v", err)
+	}
+	if !first.Created || second.Created {
+		t.Fatalf("Created: первая=%v, вторая=%v; ждали true, false", first.Created, second.Created)
+	}
+	if first.Session.ID != second.Session.ID {
+		t.Fatalf("повтор создал вторую запись: %v и %v", first.Session.ID, second.Session.ID)
+	}
+}
+
+func TestSubmit_DurationMismatchIsRecordedNotFixed(t *testing.T) {
+	svc, st, uid := setup(t)
+	ctx := context.Background()
+	in := submission("k2")
+	in.DurationSec = 600 // журнал говорит 60
+
+	res, err := svc.Submit(ctx, uid, in)
+	if err != nil {
+		t.Fatalf("отправка: %v", err)
+	}
+	if res.Session.DurationSec != 600 {
+		t.Fatalf("итог правится молча: %d", res.Session.DurationSec)
+	}
+	var diags int
+	err = st.InTx(ctx, func(q *sqlcgenQueries) error {
+		d, err := q.ListSessionDiagnostics(ctx, res.Session.ID)
+		diags = len(d)
+		return err
+	})
+	if err != nil || diags != 1 {
+		t.Fatalf("диагностик = %d (err %v), ждали 1", diags, err)
+	}
+}
+
+func TestSubmit_RejectsFinishBeforeStart(t *testing.T) {
+	svc, _, uid := setup(t)
+	in := submission("k3")
+	in.FinishedAt = t0(-5)
+	if _, err := svc.Submit(context.Background(), uid, in); err == nil {
+		t.Fatal("ждали ошибку для finished_at < started_at")
+	}
+}
+
+func TestSubmit_ClientKeyIsPerUser(t *testing.T) {
+	svc, st, uid := setup(t)
+	ctx := context.Background()
+	var other uuid.UUID
+	err := st.InTx(ctx, func(q *sqlcgenQueries) error {
+		u, err := q.CreateUser(ctx, "Пётр")
+		other = u.ID
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := svc.Submit(ctx, uid, submission("same"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := svc.Submit(ctx, other, submission("same"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !a.Created || !b.Created || a.Session.ID == b.Session.ID {
+		t.Fatalf("одинаковый ключ у разных людей должен давать две записи")
+	}
+}

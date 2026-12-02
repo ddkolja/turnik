@@ -117,7 +117,7 @@ func TestRegister_RaceOnSameIdentityReturnsOneUser(t *testing.T) {
 	done := make(chan result, 1)
 	go func() {
 		u, err := svc.Register(ctx, account.RegisterInput{DisplayName: "Иван", Provider: "telegram", Subject: "tg-race"})
-		done <- result{u.ID.Bytes, err}
+		done <- result{u.ID, err}
 	}()
 
 	time.Sleep(300 * time.Millisecond) // вторая упёрлась в индекс и ждёт

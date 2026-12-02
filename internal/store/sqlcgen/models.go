@@ -5,37 +5,88 @@
 package sqlcgen
 
 import (
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AccountMerge struct {
-	ID       pgtype.UUID
-	FromUser pgtype.UUID
-	ToUser   pgtype.UUID
-	ByUser   pgtype.UUID
+	ID       uuid.UUID
+	FromUser uuid.UUID
+	ToUser   uuid.UUID
+	ByUser   *uuid.UUID
 	At       pgtype.Timestamptz
 	Moved    []byte
 }
 
+type SessionDiagnostic struct {
+	ID        uuid.UUID
+	SessionID uuid.UUID
+	Kind      string
+	Detail    string
+	CreatedAt pgtype.Timestamptz
+}
+
+type SessionEvent struct {
+	ID        uuid.UUID
+	SessionID uuid.UUID
+	Seq       int32
+	EventID   uuid.UUID
+	Type      string
+	At        pgtype.Timestamptz
+	Payload   []byte
+}
+
+type SessionExercise struct {
+	ID         uuid.UUID
+	SessionID  uuid.UUID
+	Position   int32
+	ExerciseID *uuid.UUID
+	Name       string
+	Sets       int32
+	Reps       []int32
+	Weights    []pgtype.Numeric
+	Skipped    bool
+}
+
 type User struct {
-	ID              pgtype.UUID
+	ID              uuid.UUID
 	LegacyID        *string
 	DisplayName     string
 	AvatarUrl       *string
 	Locale          string
 	IsAdmin         bool
-	AppAccountToken pgtype.UUID
+	AppAccountToken uuid.UUID
 	CreatedAt       pgtype.Timestamptz
 	DeletedAt       pgtype.Timestamptz
 }
 
 type UserIdentity struct {
-	ID              pgtype.UUID
-	UserID          pgtype.UUID
+	ID              uuid.UUID
+	UserID          uuid.UUID
 	Provider        string
 	Subject         string
 	EmailNormalized *string
 	EmailVerifiedAt pgtype.Timestamptz
 	PasswordHash    *string
 	CreatedAt       pgtype.Timestamptz
+}
+
+type WorkoutSession struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	WorkoutID    *uuid.UUID
+	LegacyID     *string
+	ClientKey    *string
+	Status       string
+	StartedAt    pgtype.Timestamptz
+	FinishedAt   pgtype.Timestamptz
+	DurationSec  int32
+	Kcal         *int32
+	HrAvg        *int16
+	HrMax        *int16
+	HrMin        *int16
+	HrSeries     []int16
+	PlanVersion  int32
+	DeviceOrigin string
+	CreatedAt    pgtype.Timestamptz
 }
