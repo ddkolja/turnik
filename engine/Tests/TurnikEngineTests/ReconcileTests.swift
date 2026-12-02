@@ -78,4 +78,10 @@ struct ReconcileTests {
         let e = [Event(id: UUID(), seq: 1, at: .now, kind: .started), Event(id: UUID(), seq: 4, at: .now, kind: .paused)]
         #expect(reduce(plan: [], events: e, now: .now).lastSeq == 4)
     }
+
+    @Test("оба уже терминальны — журнал не запрашиваем, даже если у соседа он длиннее")
+    func terminalNeverRequestsJournal() {
+        let a = reconcile(local: state(.discarded, seq: 7), healthSessionAlive: false, remote: snap(.discarded, seq: 12))
+        #expect(a.isEmpty)
+    }
 }
