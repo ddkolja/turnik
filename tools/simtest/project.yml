@@ -16,7 +16,21 @@ targets:
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ""
         CODE_SIGNING_ALLOWED: NO
+  TurnikWatchSimUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    deploymentTarget: "10.0"
+    sources: [WatchTests]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turniksim.watchuitests
+        SWIFT_VERSION: "6.0"
+        CODE_SIGNING_ALLOWED: NO
 schemes:
+  TurnikWatchSimUITests:
+    build: {targets: {TurnikWatchSimUITests: all}}
+    test: {targets: [TurnikWatchSimUITests]}
   TurnikSimUITests:
     build: {targets: {TurnikSimUITests: all}}
     test: {targets: [TurnikSimUITests]}

@@ -7,11 +7,16 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		8B11BE39AF7B3DB7186D8BA9 /* WatchExplore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B9A38D02675260C94CD79C /* WatchExplore.swift */; };
 		D30761F3710D47E4C6D90F3E /* Explore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8914A4060996768EA426B67 /* Explore.swift */; };
+		F9DB122AC408818272B687B4 /* Login.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C9F0A2FA0462209DC2853A /* Login.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		04B9A38D02675260C94CD79C /* WatchExplore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchExplore.swift; sourceTree = "<group>"; };
+		34C9F0A2FA0462209DC2853A /* Login.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Login.swift; sourceTree = "<group>"; };
 		5DBA1C1BB3FA494BDE8073A6 /* TurnikSimUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TurnikSimUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6E2A9D850D313CEA84DEC34F /* TurnikWatchSimUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TurnikWatchSimUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		E8914A4060996768EA426B67 /* Explore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Explore.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -20,6 +25,7 @@
 			isa = PBXGroup;
 			children = (
 				5DBA1C1BB3FA494BDE8073A6 /* TurnikSimUITests.xctest */,
+				6E2A9D850D313CEA84DEC34F /* TurnikWatchSimUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -28,6 +34,7 @@
 			isa = PBXGroup;
 			children = (
 				8DD8A85A8D2EA004FB5B8DC8 /* Tests */,
+				D18644DB3F0581FF4050F70A /* WatchTests */,
 				09E22C2A5BF656CF5979850D /* Products */,
 			);
 			sourceTree = "<group>";
@@ -36,13 +43,39 @@
 			isa = PBXGroup;
 			children = (
 				E8914A4060996768EA426B67 /* Explore.swift */,
+				34C9F0A2FA0462209DC2853A /* Login.swift */,
 			);
 			path = Tests;
+			sourceTree = "<group>";
+		};
+		D18644DB3F0581FF4050F70A /* WatchTests */ = {
+			isa = PBXGroup;
+			children = (
+				04B9A38D02675260C94CD79C /* WatchExplore.swift */,
+			);
+			path = WatchTests;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		17B4689BAD4C834424BAAFA3 /* TurnikWatchSimUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0F4958072C2B7AD2A7BAE421 /* Build configuration list for PBXNativeTarget "TurnikWatchSimUITests" */;
+			buildPhases = (
+				EF10DC0C0D1B668F13FE23AF /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TurnikWatchSimUITests;
+			packageProductDependencies = (
+			);
+			productName = TurnikWatchSimUITests;
+			productReference = 6E2A9D850D313CEA84DEC34F /* TurnikWatchSimUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		EF32847E10F0F000070C7078 /* TurnikSimUITests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = B76A135B0E62BD484F877221 /* Build configuration list for PBXNativeTarget "TurnikSimUITests" */;
@@ -90,6 +123,7 @@
 			projectRoot = "";
 			targets = (
 				EF32847E10F0F000070C7078 /* TurnikSimUITests */,
+				17B4689BAD4C834424BAAFA3 /* TurnikWatchSimUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -100,6 +134,15 @@
 			buildActionMask = 2147483647;
 			files = (
 				D30761F3710D47E4C6D90F3E /* Explore.swift in Sources */,
+				F9DB122AC408818272B687B4 /* Login.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EF10DC0C0D1B668F13FE23AF /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B11BE39AF7B3DB7186D8BA9 /* WatchExplore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -155,7 +198,6 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -181,6 +223,26 @@
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
+		};
+		0A75781C475738A9537D0D2F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turniksim.watchuitests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
 		};
 		3EE48852413C40C1097CB223 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -238,7 +300,6 @@
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -265,9 +326,38 @@
 			};
 			name = Debug;
 		};
+		B6BCD11B6601B30BA7FB05ED /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGNING_ALLOWED = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turniksim.watchuitests;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0F4958072C2B7AD2A7BAE421 /* Build configuration list for PBXNativeTarget "TurnikWatchSimUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0A75781C475738A9537D0D2F /* Debug */,
+				B6BCD11B6601B30BA7FB05ED /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		B76A135B0E62BD484F877221 /* Build configuration list for PBXNativeTarget "TurnikSimUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
