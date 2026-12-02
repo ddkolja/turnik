@@ -57,11 +57,14 @@ public enum Status: Sendable, Equatable {
 }
 
 public struct WorkoutState: Sendable, Equatable {
+    public init() {}
     public internal(set) var status: Status = .idle
     public internal(set) var stepIndex = 0
     public internal(set) var completedSteps = 0
     public internal(set) var pausedTotal: TimeInterval = 0
     public internal(set) var activeElapsed: TimeInterval = 0
+    /// Номер последнего принятого события журнала.
+    public internal(set) var lastSeq = 0
 
     /// И-1: сеанс HealthKit жив ⇔ running или paused.
     public var needsHealthSession: Bool { status == .running || status == .paused }
