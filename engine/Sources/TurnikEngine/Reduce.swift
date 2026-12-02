@@ -15,7 +15,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         return max(0, d.timeIntervalSince(s) - state.pausedTotal)
     }
 
-    for e in events.sorted(by: { $0.seq < $1.seq }) {
+    for e in events.sorted(by: { ($0.seq, $0.at) < ($1.seq, $1.at) }) {
         guard seen.insert(e.id).inserted else { continue }   // повтор — игнор
         state.lastSeq = max(state.lastSeq, e.seq)
         if state.status == .running { tl.advance(to: active(e.at)) }
