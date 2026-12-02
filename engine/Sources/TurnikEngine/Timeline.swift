@@ -18,6 +18,7 @@ struct Timeline {
     var accum: [String: Int] = [:]
     /// Следующий вход в упражнение — повтор того же шага: без вступления.
     var repeating = false
+    var results: [StepResult] = []
 
     init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options }
 
@@ -92,6 +93,8 @@ struct Timeline {
         let cur = plan[step]
         let spent = t - phaseStart
         learn(cur, spent: spent)
+        let done = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : cur.reps) : 0
+        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: done, seconds: Int(spent.rounded())))
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
             accum[cur.id, default: 0] += reps ?? 0
             repeating = accum[cur.id]! < goal

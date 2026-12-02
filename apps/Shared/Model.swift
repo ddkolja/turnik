@@ -93,7 +93,12 @@ struct WorkoutView: View {
                     Text("\(m.state.completedSteps + 1) из \(m.session.plan.count)").font(.caption2).accessibilityIdentifier("progress")
                 }
                 if m.state.status == .finished {
-                    Text("Выполнено шагов: \(m.state.completedSteps)").accessibilityIdentifier("summary")
+                    let sm = m.state.summary
+                    Text("Время \(Int(sm.duration) / 60):\(String(format: "%02d", Int(sm.duration) % 60))").font(.title3)
+                        .accessibilityIdentifier("summary-duration")
+                    ForEach(Array(sm.main.enumerated()), id: \.offset) { _, r in
+                        Text(r.reps > 0 ? "\(r.name) — \(r.reps)" : "\(r.name) — \(r.seconds) с").font(.caption)
+                    }.accessibilityIdentifier("summary-list")
                 }
                 switch m.state.status {
                 case .idle: btn("Старт", "start") { m.act(.started) }

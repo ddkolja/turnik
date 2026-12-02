@@ -92,6 +92,22 @@ public struct RunOptions: Sendable, Equatable {
     }
 }
 
+/// Итог одного выполненного шага.
+public struct StepResult: Sendable, Equatable {
+    public let id: String
+    public let name: String
+    public let phase: PlanStep.Phase
+    /// Повторения: отмеченные человеком, иначе по плану. Для шагов по времени — 0.
+    public let reps: Int
+    public let seconds: Int
+}
+
+/// Итог тренировки: в списке только основные упражнения; разминка и заминка остаются в общем времени.
+public struct Summary: Sendable, Equatable {
+    public var duration: TimeInterval = 0
+    public var main: [StepResult] = []
+}
+
 public struct WorkoutState: Sendable, Equatable {
     public init() {}
     public internal(set) var status: Status = .idle
@@ -106,6 +122,17 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var phaseRemaining: TimeInterval?
     /// Сумма повторов по накопительной цели текущего шага.
     public internal(set) var targetDone = 0
+    public internal(set) var results: [StepResult] = []
+    public var summary: Summary {
+        var merged: [StepResult] = []
+        for r in results where r.phase == .main {
+            if let i = merged.firstIndex(where: { $0.id == r.id }) {
+                let o = merged[i]
+                merged[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: o.reps + r.reps, seconds: o.seconds + r.seconds)
+            } else { merged.append(r) }
+        }
+        return Summary(duration: activeElapsed.rounded(), main: merged)
+    }
 
     /// И-1: сеанс HealthKit жив ⇔ running или paused.
     public var needsHealthSession: Bool { status == .running || status == .paused }

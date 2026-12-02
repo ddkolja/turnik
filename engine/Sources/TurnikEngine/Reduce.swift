@@ -57,6 +57,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         if state.status == .paused, let p = pausedAt { state.activeElapsed = max(0, p.timeIntervalSince(s) - state.pausedTotal) }
     }
 
+    state.results = tl.results
     state.targetDone = plan.indices.contains(tl.step) ? (tl.accum[plan[tl.step].id] ?? 0) : 0
     switch state.status {
     case .running:

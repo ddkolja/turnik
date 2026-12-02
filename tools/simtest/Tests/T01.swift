@@ -14,4 +14,10 @@ final class T01Phone: XCTestCase {
         for _ in 0..<3 where !a.buttons["discard"].isHittable { a.swipeUp() }
         if a.buttons["discard"].waitForExistence(timeout: 5) { tap("discard") }
         out("PHONE status=\(status()) health=\(app().staticTexts["health"].label)") }
+    func scrollTo(_ id: String) { let a = app(); for _ in 0..<3 where !a.buttons[id].isHittable { a.swipeUp() } }
+    func testF_startFinish() { let a = app()
+        if a.buttons["new"].waitForExistence(timeout: 2) { tap("new") } else if a.buttons["start"].exists { tap("start") }
+        scrollTo("finish"); tap("finish")
+        out("PHONE status=\(status()) dur=\(app().staticTexts["summary-duration"].label)") }
+    func testG_report2() { let a = app(); out("PHONE status=\(status()) dur=\(a.staticTexts["summary-duration"].exists ? a.staticTexts["summary-duration"].label : "-")") }
 }

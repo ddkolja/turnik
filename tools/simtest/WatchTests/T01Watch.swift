@@ -15,4 +15,8 @@ final class T01Watch: XCTestCase {
         if a.buttons["new"].waitForExistence(timeout: 3) { tap("new") } else { tap("start") }
         out("WATCH started status=\(a.staticTexts["status"].label)")
     }
+    func testDone() { let a = app()
+        for _ in 0..<3 where !a.buttons["done"].isHittable { a.swipeUp() }
+        tap("done"); out("WATCH status=\(a.staticTexts["status"].label)") }
+    func testReport2() { let a = app(); out("WATCH status=\(a.staticTexts["status"].label) dur=\(a.staticTexts["summary-duration"].exists ? a.staticTexts["summary-duration"].label : "-")") }
 }
