@@ -11,6 +11,13 @@ public struct ExerciseSpec: Codable, Sendable, Equatable {
     public var perSide: Bool?
     public var sideMode: String?              // "EACH" | …
     public var isWeighted: Bool?
+
+    public init(id: String, nameRu: String, nameEn: String? = nil, exerciseType: String? = nil, defaultReps: Int? = nil,
+                defaultDurationSec: Int? = nil, perSide: Bool? = nil, sideMode: String? = nil, isWeighted: Bool? = nil) {
+        self.id = id; self.nameRu = nameRu; self.nameEn = nameEn; self.exerciseType = exerciseType
+        self.defaultReps = defaultReps; self.defaultDurationSec = defaultDurationSec
+        self.perSide = perSide; self.sideMode = sideMode; self.isWeighted = isWeighted
+    }
 }
 
 /// Строка тренировки (упражнение в тренировке или элемент набора).
@@ -24,6 +31,12 @@ public struct PlanItem: Codable, Sendable, Equatable {
     public var amrap: Bool?
     public var targetReps: Int?
     public var exercise: ExerciseSpec
+
+    public init(id: String, reps: Int? = nil, durationSec: Int? = nil, restSec: Int? = nil, sets: Int? = nil,
+                restFixed: Bool? = nil, amrap: Bool? = nil, targetReps: Int? = nil, exercise: ExerciseSpec) {
+        self.id = id; self.reps = reps; self.durationSec = durationSec; self.restSec = restSec; self.sets = sets
+        self.restFixed = restFixed; self.amrap = amrap; self.targetReps = targetReps; self.exercise = exercise
+    }
 }
 
 public struct PlanInput: Codable, Sendable, Equatable {

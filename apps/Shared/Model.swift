@@ -26,8 +26,7 @@ final class Model: ObservableObject {
 
     init() {
         let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let plan = [PlanStep(id: "a", name: "Подтягивания", type: .time, duration: 600, phase: .main),
-                    PlanStep(id: "b", name: "Отжимания", type: .time, duration: 600, phase: .main)]
+        let plan = Model.samplePlan()
         // Одна тренировка на оба устройства: id фиксирован, пока нет плана с сервера.
         let journal = try! Journal(url: dir.appendingPathComponent("journal.jsonl"))
         session = Session(plan: plan, journal: journal)
@@ -42,6 +41,23 @@ final class Model: ObservableObject {
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
     }
+
+    /// Пока плана с сервера нет — настоящая сборка `buildPlan` из тестового набора (разминка со Skin the Cat, основная, стороны).
+    static func samplePlan() -> [PlanStep] {
+        func ex(_ id: String, _ ru: String, _ en: String, type: String, reps: Int? = nil, dur: Int? = nil, side: Bool = false) -> PlanItem {
+            PlanItem(id: id, reps: reps, durationSec: dur, restSec: 60, sets: 3,
+                     exercise: ExerciseSpec(id: id, nameRu: ru, nameEn: en, exerciseType: type, defaultReps: reps,
+                                            defaultDurationSec: dur, perSide: side, sideMode: side ? "EACH" : nil))
+        }
+        var warm = ex("w1", "Skin the Cat", "Skin the Cat", type: "REPS", reps: 1); warm.sets = 1
+        return buildPlan(PlanInput(
+            main: [ex("m1", "Подтягивания", "Pull-ups", type: "REPS", reps: 8),
+                   ex("m2", "Отжимания", "Push-ups", type: "REPS", reps: 15),
+                   ex("m3", "Планка сбоку", "Side plank", type: "TIME", dur: 30, side: true)],
+            cycles: 1, cycleRestSec: 60, restBetweenExerciseSec: 60, warmupItems: [warm]))
+    }
+
+    var stepTitle: String { state.stepIndex < session.plan.count ? session.plan[state.stepIndex].name : "—" }
 
     func refresh() {
         state = session.state()
@@ -72,9 +88,17 @@ struct WorkoutView: View {
                 Text(title).font(.caption)
                 Text(label(m.state.status)).font(.headline).accessibilityIdentifier("status")
                 Text("сеанс Health: \(m.healthText)").font(.caption2).accessibilityIdentifier("health")
+                if m.state.status == .running || m.state.status == .paused {
+                    Text(m.stepTitle).font(.title3).accessibilityIdentifier("step")
+                    Text("\(m.state.completedSteps + 1) из \(m.session.plan.count)").font(.caption2).accessibilityIdentifier("progress")
+                }
+                if m.state.status == .finished {
+                    Text("Выполнено шагов: \(m.state.completedSteps)").accessibilityIdentifier("summary")
+                }
                 switch m.state.status {
                 case .idle: btn("Старт", "start") { m.act(.started) }
                 case .running:
+                    btn("Готово — дальше", "next") { m.act(.stepCompleted(reps: 0)) }
                     btn("Пауза", "pause") { m.act(.paused) }
                     btn("Завершить", "finish") { m.act(.finished) }
                     btn("Выйти без сохранения", "discard") { m.act(.discarded) }
