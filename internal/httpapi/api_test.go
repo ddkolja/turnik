@@ -1,0 +1,193 @@
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/google/uuid"
+
+	"github.com/ddkolja/turnik-next/internal/account"
+	"github.com/ddkolja/turnik-next/internal/auth"
+	"github.com/ddkolja/turnik-next/internal/sessions"
+	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+)
+
+var testUser = sqlcgen.User{ID: uuid.MustParse("01234567-89ab-7def-8123-456789abcdef"), DisplayName: "Иван"}
+
+type fakeAccounts struct{}
+
+func (fakeAccounts) LoginEmail(_ context.Context, email, password string) (sqlcgen.User, error) {
+	if email == "ivan@example.com" && password == "ok" {
+		return testUser, nil
+	}
+	return sqlcgen.User{}, account.ErrInvalidCredentials
+}
+func (fakeAccounts) ResolveUser(_ context.Context, ref string) (sqlcgen.User, error) {
+	if ref == testUser.ID.String() {
+		return testUser, nil
+	}
+	return sqlcgen.User{}, account.ErrNotFound
+}
+
+type fakeSessions struct{ seen map[string]bool }
+
+func (f *fakeSessions) Submit(_ context.Context, _ uuid.UUID, in sessions.Submission) (sessions.Result, error) {
+	if in.FinishedAt.Before(in.StartedAt) {
+		return sessions.Result{}, sessions.ErrInvalid
+	}
+	created := !f.seen[in.ClientKey]
+	f.seen[in.ClientKey] = true
+	return sessions.Result{Session: sqlcgen.WorkoutSession{ID: uuid.MustParse("01234567-89ab-7def-8123-000000000001")}, Created: created}, nil
+}
+
+func newTestServer() (http.Handler, *auth.Signer) {
+	signer := auth.NewSigner([]byte("k"))
+	return New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer}), signer
+}
+
+func do(h http.Handler, method, path, body string, hdr map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, path, strings.NewReader(body))
+	for k, v := range hdr {
+		r.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+const body = `{"clientKey":"k1","status":"finished","startedAt":"2026-12-03T10:00:00Z","finishedAt":"2026-12-03T10:01:00Z","durationSec":60,"deviceOrigin":"watch","planVersion":1}`
+
+func TestHealth(t *testing.T) {
+	h, _ := newTestServer()
+	if w := do(h, "GET", "/healthz", "", nil); w.Code != 200 {
+		t.Fatalf("код %d", w.Code)
+	}
+}
+
+func TestLogin(t *testing.T) {
+	h, signer := newTestServer()
+	w := do(h, "POST", "/v1/auth/login", `{"email":"ivan@example.com","password":"ok"}`, nil)
+	if w.Code != 200 {
+		t.Fatalf("код %d: %s", w.Code, w.Body)
+	}
+	var cookie *http.Cookie
+	for _, c := range w.Result().Cookies() {
+		if c.Name == "session_token" {
+			cookie = c
+		}
+	}
+	if cookie == nil || !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("cookie session_token не выставлена как httpOnly/Lax: %+v", cookie)
+	}
+	if c, err := signer.Verify(cookie.Value); err != nil || c.UserID != testUser.ID.String() || c.Kind != auth.KindSession {
+		t.Fatalf("в cookie не токен сессии этого пользователя: %+v %v", c, err)
+	}
+	if w := do(h, "POST", "/v1/auth/login", `{"email":"ivan@example.com","password":"bad"}`, nil); w.Code != 401 {
+		t.Fatalf("неверный пароль: код %d, ждали 401", w.Code)
+	}
+	if w := do(h, "POST", "/v1/auth/login", `не json`, nil); w.Code != 400 {
+		t.Fatalf("мусор: код %d, ждали 400", w.Code)
+	}
+}
+
+func TestSubmitSessionAuthAndIdempotency(t *testing.T) {
+	h, signer := newTestServer()
+	if w := do(h, "POST", "/v1/sync/sessions", body, nil); w.Code != 401 {
+		t.Fatalf("без токена: %d, ждали 401", w.Code)
+	}
+	sess, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	watch, _ := signer.Sign(testUser.ID.String(), auth.KindWatch)
+
+	if w := do(h, "POST", "/v1/sync/sessions", body, map[string]string{"Authorization": "Bearer " + watch}); w.Code != 201 {
+		t.Fatalf("первая отправка с пропуском часов: %d %s, ждали 201", w.Code, w.Body)
+	}
+	if w := do(h, "POST", "/v1/sync/sessions", body, map[string]string{"Authorization": "Bearer " + watch}); w.Code != 200 {
+		t.Fatalf("повтор: %d, ждали 200", w.Code)
+	}
+	if w := do(h, "POST", "/v1/sync/sessions", body, map[string]string{"Cookie": "session_token=" + sess}); w.Code != 200 {
+		t.Fatalf("cookie сессии: %d, ждали 200", w.Code)
+	}
+	bad := strings.Replace(body, `"finishedAt":"2026-12-03T10:01:00Z"`, `"finishedAt":"2026-12-03T09:00:00Z"`, 1)
+	bad = strings.Replace(bad, "k1", "k2", 1)
+	if w := do(h, "POST", "/v1/sync/sessions", bad, map[string]string{"Authorization": "Bearer " + watch}); w.Code != 422 {
+		t.Fatalf("finished раньше started: %d, ждали 422", w.Code)
+	}
+	var out struct{ ID string }
+	w := do(h, "POST", "/v1/sync/sessions", body, map[string]string{"Authorization": "Bearer " + watch})
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || out.ID == "" {
+		t.Fatalf("в ответе нет id: %s", w.Body)
+	}
+}
+
+func TestWatchTokenCannotMintTokens(t *testing.T) {
+	h, signer := newTestServer()
+	sess, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	watch, _ := signer.Sign(testUser.ID.String(), auth.KindWatch)
+	if w := do(h, "POST", "/v1/auth/watch-token", "", map[string]string{"Authorization": "Bearer " + watch}); w.Code != 403 {
+		t.Fatalf("пропуск часов выпустил токен: %d, ждали 403", w.Code)
+	}
+	w := do(h, "POST", "/v1/auth/watch-token", "", map[string]string{"Cookie": "session_token=" + sess})
+	if w.Code != 200 {
+		t.Fatalf("сессия: %d %s", w.Code, w.Body)
+	}
+	var out struct{ Token string }
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	if c, err := signer.Verify(out.Token); err != nil || c.Kind != auth.KindWatch {
+		t.Fatalf("выпущен не пропуск часов: %+v %v", c, err)
+	}
+}
+
+func TestSessionCookieIsNotAcceptedFromWatchTokenOnWebRoutes(t *testing.T) {
+	h, signer := newTestServer()
+	watch, _ := signer.Sign(testUser.ID.String(), auth.KindWatch)
+	// Пропуск часов, положенный в cookie, не должен работать как сессия на сайте (как в старом сервере).
+	if w := do(h, "POST", "/v1/auth/watch-token", "", map[string]string{"Cookie": "session_token=" + watch}); w.Code != 401 {
+		t.Fatalf("пропуск часов в cookie принят: %d, ждали 401", w.Code)
+	}
+}
+
+type brokenAccounts struct{ fakeAccounts }
+
+func (brokenAccounts) ResolveUser(context.Context, string) (sqlcgen.User, error) {
+	return sqlcgen.User{}, context.DeadlineExceeded
+}
+func (brokenAccounts) LoginEmail(context.Context, string, string) (sqlcgen.User, error) {
+	return sqlcgen.User{}, context.DeadlineExceeded
+}
+
+type brokenSessions struct{}
+
+func (brokenSessions) Submit(context.Context, uuid.UUID, sessions.Submission) (sessions.Result, error) {
+	return sessions.Result{}, context.DeadlineExceeded
+}
+
+func TestErrorPaths(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	good, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	stranger, _ := signer.Sign(uuid.NewString(), auth.KindSession)
+	hdr := func(tok string) map[string]string { return map[string]string{"Authorization": "Bearer " + tok} }
+
+	h, _ := newTestServer()
+	if w := do(h, "POST", "/v1/sync/sessions", body, hdr(stranger)); w.Code != 401 {
+		t.Fatalf("токен несуществующего пользователя: %d, ждали 401", w.Code)
+	}
+	if w := do(h, "POST", "/v1/sync/sessions", strings.Repeat("x", maxBodySize+10), hdr(good)); w.Code != 400 {
+		t.Fatalf("огромное тело: %d, ждали 400", w.Code)
+	}
+
+	broken := New(Deps{Accounts: brokenAccounts{}, Sessions: brokenSessions{}, Signer: signer})
+	if w := do(broken, "POST", "/v1/sync/sessions", body, hdr(good)); w.Code != 500 {
+		t.Fatalf("сбой поиска учётки: %d, ждали 500", w.Code)
+	}
+	if w := do(broken, "POST", "/v1/auth/login", `{"email":"a@b.c","password":"x"}`, nil); w.Code != 500 {
+		t.Fatalf("сбой входа: %d, ждали 500", w.Code)
+	}
+	okAccounts := New(Deps{Accounts: fakeAccounts{}, Sessions: brokenSessions{}, Signer: signer})
+	if w := do(okAccounts, "POST", "/v1/sync/sessions", body, hdr(good)); w.Code != 500 {
+		t.Fatalf("сбой приёма: %d, ждали 500", w.Code)
+	}
+}

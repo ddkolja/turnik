@@ -1,0 +1,241 @@
+// Package httpapi — HTTP-слой: знает только сервисы, правил не содержит (ARCHITECTURE §14).
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"log/slog"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/ddkolja/turnik-next/internal/account"
+	"github.com/ddkolja/turnik-next/internal/auth"
+	"github.com/ddkolja/turnik-next/internal/sessions"
+	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+)
+
+const (
+	cookieName  = "session_token"
+	maxBodySize = 1 << 20 // журнал тренировки — десятки килобайт; мегабайта с запасом
+)
+
+// Accounts и Sessions — то, что HTTP-слою нужно от сервисов.
+type Accounts interface {
+	LoginEmail(ctx context.Context, email, password string) (sqlcgen.User, error)
+	ResolveUser(ctx context.Context, ref string) (sqlcgen.User, error)
+}
+
+type Sessions interface {
+	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
+}
+
+// Deps — зависимости сервера.
+type Deps struct {
+	Accounts Accounts
+	Sessions Sessions
+	Signer   *auth.Signer
+	Secure   bool // cookie только по HTTPS (в проде true)
+	Log      *slog.Logger
+}
+
+type api struct{ Deps }
+
+// New собирает маршрутизатор.
+func New(d Deps) http.Handler {
+	if d.Log == nil {
+		d.Log = slog.Default()
+	}
+	a := &api{d}
+	r := chi.NewRouter()
+	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	r.Route("/v1", func(r chi.Router) {
+		r.Post("/auth/login", a.login)
+		r.With(a.authenticated).Post("/auth/watch-token", a.watchToken)
+		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
+	})
+	return r
+}
+
+type ctxKey int
+
+const principalKey ctxKey = 0
+
+type principal struct {
+	User sqlcgen.User
+	Kind auth.Kind
+}
+
+// authenticated принимает Bearer-токен (любой вид) или cookie (только сессия, не пропуск часов).
+func (a *api) authenticated(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var token string
+		fromCookie := false
+		if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+			token = strings.TrimPrefix(h, "Bearer ")
+		} else if c, err := r.Cookie(cookieName); err == nil {
+			token, fromCookie = c.Value, true
+		}
+		if token == "" {
+			httpError(w, http.StatusUnauthorized, "нужен вход")
+			return
+		}
+		claims, err := a.Signer.Verify(token)
+		if err != nil || (fromCookie && claims.Kind != auth.KindSession) {
+			httpError(w, http.StatusUnauthorized, "токен недействителен")
+			return
+		}
+		user, err := a.Accounts.ResolveUser(r.Context(), claims.UserID)
+		if errors.Is(err, account.ErrNotFound) {
+			httpError(w, http.StatusUnauthorized, "токен недействителен")
+			return
+		}
+		if err != nil {
+			a.fail(w, "поиск учётки", err)
+			return
+		}
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey, principal{user, claims.Kind})))
+	})
+}
+
+func (a *api) login(w http.ResponseWriter, r *http.Request) {
+	var in struct{ Email, Password string }
+	if !decode(w, r, &in) {
+		return
+	}
+	user, err := a.Accounts.LoginEmail(r.Context(), in.Email, in.Password)
+	if errors.Is(err, account.ErrInvalidCredentials) {
+		httpError(w, http.StatusUnauthorized, "неверная почта или пароль")
+		return
+	}
+	if err != nil {
+		a.fail(w, "вход", err)
+		return
+	}
+	token, err := a.Signer.Sign(refFor(user), auth.KindSession)
+	if err != nil {
+		a.fail(w, "выпуск токена", err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: a.Secure,
+		SameSite: http.SameSiteLaxMode, MaxAge: int((30 * 24 * time.Hour).Seconds())})
+	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "displayName": user.DisplayName})
+}
+
+// watchToken выпускает пропуск часов; сам пропуск часов новых пропусков выпускать не может.
+func (a *api) watchToken(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	if p.Kind != auth.KindSession {
+		httpError(w, http.StatusForbidden, "пропуск часов не выпускает пропуски")
+		return
+	}
+	token, err := a.Signer.Sign(refFor(p.User), auth.KindWatch)
+	if err != nil {
+		a.fail(w, "выпуск токена", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"token": token})
+}
+
+type submitDTO struct {
+	ClientKey    string       `json:"clientKey"`
+	WorkoutID    *uuid.UUID   `json:"workoutId"`
+	Status       string       `json:"status"`
+	StartedAt    time.Time    `json:"startedAt"`
+	FinishedAt   time.Time    `json:"finishedAt"`
+	DurationSec  int32        `json:"durationSec"`
+	Kcal         *int32       `json:"kcal"`
+	HrAvg        *int16       `json:"hrAvg"`
+	HrMax        *int16       `json:"hrMax"`
+	HrMin        *int16       `json:"hrMin"`
+	HrSeries     []int16      `json:"hrSeries"`
+	PlanVersion  int32        `json:"planVersion"`
+	DeviceOrigin string       `json:"deviceOrigin"`
+	Exercises    []exerciseIn `json:"exercises"`
+	Events       []eventIn    `json:"events"`
+}
+
+type exerciseIn struct {
+	ExerciseID *uuid.UUID `json:"exerciseId"`
+	Name       string     `json:"name"`
+	Sets       int32      `json:"sets"`
+	Reps       []int32    `json:"reps"`
+	Skipped    bool       `json:"skipped"`
+}
+
+type eventIn struct {
+	ID   uuid.UUID `json:"id"`
+	Seq  int       `json:"seq"`
+	Type string    `json:"type"`
+	At   time.Time `json:"at"`
+}
+
+func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in submitDTO
+	if !decode(w, r, &in) {
+		return
+	}
+	sub := sessions.Submission{
+		ClientKey: in.ClientKey, WorkoutID: in.WorkoutID, Status: in.Status, StartedAt: in.StartedAt,
+		FinishedAt: in.FinishedAt, DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax,
+		HrMin: in.HrMin, HrSeries: in.HrSeries, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
+	}
+	for _, e := range in.Exercises {
+		sub.Exercises = append(sub.Exercises, sessions.Exercise{ExerciseID: e.ExerciseID, Name: e.Name, Sets: e.Sets, Reps: e.Reps, Skipped: e.Skipped})
+	}
+	for _, e := range in.Events {
+		sub.Events = append(sub.Events, sessions.Event{ID: e.ID, Seq: e.Seq, Type: e.Type, At: e.At})
+	}
+	res, err := a.Sessions.Submit(r.Context(), p.User.ID, sub)
+	if errors.Is(err, sessions.ErrInvalid) {
+		httpError(w, http.StatusUnprocessableEntity, err.Error())
+		return
+	}
+	if err != nil {
+		a.fail(w, "приём тренировки", err)
+		return
+	}
+	code := http.StatusOK
+	if res.Created {
+		code = http.StatusCreated
+	}
+	writeJSON(w, code, map[string]any{"id": res.Session.ID})
+}
+
+// refFor — что класть в токен: у перенесённых пользователей остаётся старый cuid, чтобы старые
+// токены и новые ссылались на одну учётку одинаково; у новых — uuid.
+func refFor(u sqlcgen.User) string {
+	if u.LegacyID != nil && *u.LegacyID != "" {
+		return *u.LegacyID
+	}
+	return u.ID.String()
+}
+
+func decode(w http.ResponseWriter, r *http.Request, v any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxBodySize)
+	if err := json.NewDecoder(r.Body).Decode(v); err != nil {
+		httpError(w, http.StatusBadRequest, "некорректный JSON")
+		return false
+	}
+	return true
+}
+
+func (a *api) fail(w http.ResponseWriter, what string, err error) {
+	a.Log.Error(what, "err", err)
+	httpError(w, http.StatusInternalServerError, "внутренняя ошибка")
+}
+
+func httpError(w http.ResponseWriter, code int, msg string) {
+	writeJSON(w, code, map[string]string{"error": msg})
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(code)
+	_ = json.NewEncoder(w).Encode(v)
+}
