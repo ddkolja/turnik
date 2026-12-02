@@ -13,8 +13,11 @@ import (
 type Querier interface {
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error)
 	CreateUser(ctx context.Context, displayName string) (User, error)
+	GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error)
 	GetSessionByClientKey(ctx context.Context, arg GetSessionByClientKeyParams) (WorkoutSession, error)
+	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
+	GetUserByLegacyID(ctx context.Context, legacyID *string) (User, error)
 	GetUserByVerifiedEmail(ctx context.Context, emailNormalized *string) (User, error)
 	InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error)
 	InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error

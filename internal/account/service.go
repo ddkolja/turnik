@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
 
@@ -119,3 +121,68 @@ func isUniqueViolation(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == uniqueViolation
 }
+
+// ErrInvalidCredentials — почта или пароль не подошли. Причину наружу не различаем.
+var ErrInvalidCredentials = errors.New("неверная почта или пароль")
+
+// ErrNotFound — учётки нет.
+var ErrNotFound = errors.New("учётная запись не найдена")
+
+// LoginEmail проверяет вход по почте и паролю (в том числе bcrypt-хэши старого сервера).
+func (s *Service) LoginEmail(ctx context.Context, email, password string) (sqlcgen.User, error) {
+	n, err := NormalizeEmail(email)
+	if err != nil {
+		return sqlcgen.User{}, ErrInvalidCredentials
+	}
+	var user sqlcgen.User
+	var hash string
+	err = s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		row, err := q.GetEmailLogin(ctx, n)
+		if err != nil {
+			return err
+		}
+		user = sqlcgen.User{ID: row.ID, LegacyID: row.LegacyID, DisplayName: row.DisplayName, AvatarUrl: row.AvatarUrl,
+			Locale: row.Locale, IsAdmin: row.IsAdmin, AppAccountToken: row.AppAccountToken,
+			CreatedAt: row.CreatedAt, DeletedAt: row.DeletedAt}
+		if row.PasswordHash != nil {
+			hash = *row.PasswordHash
+		}
+		return nil
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		// Время ответа не должно выдавать, что почты нет.
+		_ = auth.CheckPassword(dummyHash, password)
+		return sqlcgen.User{}, ErrInvalidCredentials
+	}
+	if err != nil {
+		return sqlcgen.User{}, fmt.Errorf("вход: %w", err)
+	}
+	if err := auth.CheckPassword(hash, password); err != nil {
+		return sqlcgen.User{}, ErrInvalidCredentials
+	}
+	return user, nil
+}
+
+// ResolveUser находит учётку по идентификатору из токена: uuid у новых, старый cuid у перенесённых.
+func (s *Service) ResolveUser(ctx context.Context, ref string) (sqlcgen.User, error) {
+	var user sqlcgen.User
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		var err error
+		if id, perr := uuid.Parse(ref); perr == nil {
+			user, err = q.GetUserByID(ctx, id)
+		} else {
+			user, err = q.GetUserByLegacyID(ctx, &ref)
+		}
+		return err
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return sqlcgen.User{}, ErrNotFound
+	}
+	if err != nil {
+		return sqlcgen.User{}, fmt.Errorf("поиск учётки: %w", err)
+	}
+	return user, nil
+}
+
+// dummyHash выравнивает время ответа при неизвестной почте (хэш от случайного пароля, стоимость 10).
+const dummyHash = "$2a$10$8vEf4ceZOKyenM4W173idebfw0cq0qOJ.PWEB8yNV/Zj8cUoa1T1S"

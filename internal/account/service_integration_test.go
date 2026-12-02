@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ddkolja/turnik-next/internal/account"
+	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/store"
 )
 
@@ -131,5 +133,51 @@ func TestRegister_RaceOnSameIdentityReturnsOneUser(t *testing.T) {
 	}
 	if r.id != firstID {
 		t.Fatalf("создана вторая учётка: %x вместо %x", r.id, firstID)
+	}
+}
+
+func TestLoginEmail(t *testing.T) {
+	svc, pool := newServiceAndPool(t)
+	ctx := context.Background()
+	hash, err := auth.HashPassword("пароль-123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var uid uuid.UUID
+	if err := pool.QueryRow(ctx, "INSERT INTO users (display_name) VALUES ('Иван') RETURNING id").Scan(&uid); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO user_identities (user_id, provider, subject, email_normalized, password_hash)
+		VALUES ($1, 'email', 'ivan@example.com', 'ivan@example.com', $2)`, uid, hash); err != nil {
+		t.Fatal(err)
+	}
+
+	u, err := svc.LoginEmail(ctx, "  Ivan@Example.COM ", "пароль-123")
+	if err != nil || u.ID != uid {
+		t.Fatalf("верные данные: user=%v err=%v", u.ID, err)
+	}
+	if _, err := svc.LoginEmail(ctx, "ivan@example.com", "не тот"); !errors.Is(err, account.ErrInvalidCredentials) {
+		t.Fatalf("неверный пароль: %v, ждали ErrInvalidCredentials", err)
+	}
+	if _, err := svc.LoginEmail(ctx, "nobody@example.com", "пароль-123"); !errors.Is(err, account.ErrInvalidCredentials) {
+		t.Fatalf("нет такой почты: %v, ждали ErrInvalidCredentials (без различия с неверным паролем)", err)
+	}
+}
+
+func TestResolveUser_ByUUIDOrLegacyID(t *testing.T) {
+	svc, pool := newServiceAndPool(t)
+	ctx := context.Background()
+	var uid uuid.UUID
+	if err := pool.QueryRow(ctx, "INSERT INTO users (display_name, legacy_id) VALUES ('Иван', 'cm1legacyuser') RETURNING id").Scan(&uid); err != nil {
+		t.Fatal(err)
+	}
+	for _, ref := range []string{uid.String(), "cm1legacyuser"} {
+		u, err := svc.ResolveUser(ctx, ref)
+		if err != nil || u.ID != uid {
+			t.Fatalf("ref %q: user=%v err=%v", ref, u.ID, err)
+		}
+	}
+	if _, err := svc.ResolveUser(ctx, "unknown"); !errors.Is(err, account.ErrNotFound) {
+		t.Fatalf("неизвестный: %v, ждали ErrNotFound", err)
 	}
 }

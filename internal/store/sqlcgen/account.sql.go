@@ -73,6 +73,65 @@ func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, err
 	return i, err
 }
 
+const getEmailLogin = `-- name: GetEmailLogin :one
+SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, i.password_hash
+FROM user_identities i
+JOIN users u ON u.id = i.user_id
+WHERE i.provider = 'email' AND i.subject = $1 AND u.deleted_at IS NULL
+`
+
+type GetEmailLoginRow struct {
+	ID              uuid.UUID
+	LegacyID        *string
+	DisplayName     string
+	AvatarUrl       *string
+	Locale          string
+	IsAdmin         bool
+	AppAccountToken uuid.UUID
+	CreatedAt       pgtype.Timestamptz
+	DeletedAt       pgtype.Timestamptz
+	PasswordHash    *string
+}
+
+func (q *Queries) GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error) {
+	row := q.db.QueryRow(ctx, getEmailLogin, subject)
+	var i GetEmailLoginRow
+	err := row.Scan(
+		&i.ID,
+		&i.LegacyID,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Locale,
+		&i.IsAdmin,
+		&i.AppAccountToken,
+		&i.CreatedAt,
+		&i.DeletedAt,
+		&i.PasswordHash,
+	)
+	return i, err
+}
+
+const getUserByID = `-- name: GetUserByID :one
+SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at FROM users WHERE id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByID, id)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.LegacyID,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Locale,
+		&i.IsAdmin,
+		&i.AppAccountToken,
+		&i.CreatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
 const getUserByIdentity = `-- name: GetUserByIdentity :one
 SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at
 FROM user_identities i
@@ -87,6 +146,27 @@ type GetUserByIdentityParams struct {
 
 func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error) {
 	row := q.db.QueryRow(ctx, getUserByIdentity, arg.Provider, arg.Subject)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.LegacyID,
+		&i.DisplayName,
+		&i.AvatarUrl,
+		&i.Locale,
+		&i.IsAdmin,
+		&i.AppAccountToken,
+		&i.CreatedAt,
+		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const getUserByLegacyID = `-- name: GetUserByLegacyID :one
+SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at FROM users WHERE legacy_id = $1 AND deleted_at IS NULL
+`
+
+func (q *Queries) GetUserByLegacyID(ctx context.Context, legacyID *string) (User, error) {
+	row := q.db.QueryRow(ctx, getUserByLegacyID, legacyID)
 	var i User
 	err := row.Scan(
 		&i.ID,

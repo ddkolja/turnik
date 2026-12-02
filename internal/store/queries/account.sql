@@ -19,3 +19,15 @@ SELECT u.*
 FROM user_identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.email_normalized = $1 AND i.email_verified_at IS NOT NULL AND u.deleted_at IS NULL;
+
+-- name: GetEmailLogin :one
+SELECT u.*, i.password_hash
+FROM user_identities i
+JOIN users u ON u.id = i.user_id
+WHERE i.provider = 'email' AND i.subject = $1 AND u.deleted_at IS NULL;
+
+-- name: GetUserByLegacyID :one
+SELECT * FROM users WHERE legacy_id = $1 AND deleted_at IS NULL;
+
+-- name: GetUserByID :one
+SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL;
