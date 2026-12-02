@@ -1,0 +1,172 @@
+import Testing
+import Foundation
+@testable import TurnikEngine
+
+// Правила автоматики перенесены из PlayerClient.tsx: вступление фазы 15/10/5 с, «на время» уходит само,
+// повторы в основной части ждут отметки, после последнего упражнения основной части отдыха нет.
+
+private let t0 = Date(timeIntervalSince1970: 2_000_000)
+private func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
+private func ev(_ seq: Int, _ k: EventKind, _ s: Double) -> Event { Event(id: UUID(), seq: seq, at: at(s), kind: k) }
+
+private func timeStep(_ id: String, sec: Int, rest: Int = 0, phase: PlanStep.Phase = .main, index: Int = 1) -> PlanStep {
+    PlanStep(id: id, name: id, type: .time, duration: sec, restSec: rest, phase: phase, setIndex: index)
+}
+private func repsStep(_ id: String, reps: Int = 10, rest: Int = 0, phase: PlanStep.Phase = .main) -> PlanStep {
+    PlanStep(id: id, name: id, type: .reps, reps: reps, restSec: rest, phase: phase)
+}
+private func run(_ plan: [PlanStep], _ events: [Event], now: Double, _ o: RunOptions = RunOptions()) -> WorkoutState {
+    reduce(plan: plan, events: events, now: at(now), options: o)
+}
+private let start = [Event(id: UUID(), seq: 1, at: at(0), kind: .started)]
+
+@Suite("Фазы шага и таймеры")
+struct TimelineTests {
+    @Test("старт основной части: вступление 15 с, остаток убывает")
+    func mainIntro() {
+        let p = [timeStep("a", sec: 30)]
+        let s0 = run(p, start, now: 0), s5 = run(p, start, now: 5)
+        #expect(s0.phase == .intro); #expect(s0.phaseRemaining == 15)
+        #expect(s5.phaseRemaining == 10)
+    }
+
+    @Test("вступление разминки 5 с, заминки 10 с")
+    func prepIntros() {
+        #expect(run([timeStep("w", sec: 20, phase: .warmup)], start, now: 0).phaseRemaining == 5)
+        let p = [timeStep("m", sec: 20), timeStep("c", sec: 20, phase: .cooldown)]
+        // основная: 15 + 20 = 35 с, дальше вступление заминки
+        let s = run(p, start, now: 36)
+        #expect(s.phase == .intro); #expect(s.stepIndex == 1); #expect(s.phaseRemaining == 9)
+    }
+
+    @Test("после вступления идёт упражнение «на время», уходит само")
+    func timeExerciseAutoAdvances() {
+        let p = [timeStep("a", sec: 10), timeStep("b", sec: 10)]
+        let mid = run(p, start, now: 20)
+        #expect(mid.phase == .exercise); #expect(mid.stepIndex == 0); #expect(mid.phaseRemaining == 5)
+        let next = run(p, start, now: 27)
+        #expect(next.phase == .exercise); #expect(next.stepIndex == 1); #expect(next.phaseRemaining == 8)
+    }
+
+    @Test("между упражнениями отдых restSec")
+    func restBetween() {
+        let p = [timeStep("a", sec: 10, rest: 5), timeStep("b", sec: 10)]
+        let s = run(p, start, now: 27)   // 15 вступление + 10 упражнение = 25; отдых 25..30
+        #expect(s.phase == .rest); #expect(s.stepIndex == 0); #expect(s.phaseRemaining == 3)
+        #expect(run(p, start, now: 31).stepIndex == 1)
+    }
+
+    @Test("заморозка: проснулись через долгое время — состояние как будто тикало")
+    func frozenAppCatchesUp() {
+        let p = [timeStep("a", sec: 10, rest: 5), timeStep("b", sec: 10)]
+        let s = run(p, start, now: 33)   // вступление 0–15, a 15–25, отдых 25–30, b 30–40
+        #expect(s.stepIndex == 1); #expect(s.phase == .exercise); #expect(s.phaseRemaining == 7)
+        #expect(run(p, start, now: 1000).phase == .done)
+    }
+
+    @Test("повторы в основной части ждут отметки, сколько бы ни прошло")
+    func repsWaitInMain() {
+        let p = [repsStep("a"), repsStep("b")]
+        let s = run(p, start, now: 500)
+        #expect(s.phase == .exercise); #expect(s.stepIndex == 0); #expect(s.phaseRemaining == nil)
+    }
+
+    @Test("отметка «сделал» переводит дальше")
+    func repsManualComplete() {
+        let p = [repsStep("a"), repsStep("b")]
+        let s = run(p, start + [ev(2, .stepCompleted(reps: 10), 20)], now: 21)
+        #expect(s.stepIndex == 1); #expect(s.phase == .exercise)
+    }
+
+    @Test("с включённым автоотдыхом повторы уходят сами по расчётному времени")
+    func repsAutoRest() {
+        // 10 повторов × 3 с = 30 с, нижняя граница 10 с
+        let p = [repsStep("a", reps: 10), repsStep("b")]
+        let s = run(p, start, now: 15 + 31, RunOptions(autoRest: true))
+        #expect(s.stepIndex == 1)
+    }
+
+    @Test("повторы в разминке уходят сами, отметки не ждут")
+    func warmupRepsAuto() {
+        let p = [repsStep("w", reps: 5, phase: .warmup), timeStep("m", sec: 30)]
+        // вступление 5 с, расчётные 5×3 = 15 с, нижняя граница 10 → 15
+        let s = run(p, start, now: 5 + 16)
+        #expect(s.stepIndex == 1)
+    }
+
+    @Test("бег (countUp) ждёт нажатия")
+    func runWaits() {
+        var r = timeStep("run", sec: 60); r.countUp = true
+        let s = run([r, timeStep("b", sec: 10)], start, now: 400)
+        #expect(s.stepIndex == 0); #expect(s.phase == .exercise); #expect(s.phaseRemaining == nil)
+    }
+
+    @Test("после последнего упражнения основной части отдыха нет, шаг заминки — через вступление")
+    func noRestAfterLastMain() {
+        let p = [timeStep("m", sec: 10, rest: 30), timeStep("c", sec: 10, phase: .cooldown)]
+        let s = run(p, start, now: 26)   // 15 + 10 = 25, потом вступление заминки (10 с)
+        #expect(s.phase == .intro); #expect(s.stepIndex == 1)
+    }
+
+    @Test("общий отдых из настроек перекрывает отдых шага, но не отдых, выставленный человеком")
+    func restOverride() {
+        var a = timeStep("a", sec: 10, rest: 5); a.restUser = false
+        var b = timeStep("b", sec: 10, rest: 5); b.restUser = true
+        let p = [a, b, timeStep("c", sec: 10)]
+        let o = RunOptions(restOverride: 30)
+        let s1 = run(p, start, now: 26, o)   // после a: отдых 30
+        #expect(s1.phase == .rest); #expect(s1.phaseRemaining == 29)
+        let s2 = run(p, start, now: 15 + 10 + 30 + 10 + 1, o)  // после b — 5, а не 30
+        #expect(s2.phase == .rest); #expect(s2.phaseRemaining == 4)
+    }
+
+    @Test("межкруговая пауза берёт cycleRestOverride")
+    func cycleRest() {
+        let a = timeStep("a", sec: 10, rest: 90, index: 1)
+        let b = timeStep("a", sec: 10, rest: 0, index: 2)
+        let s = run([a, b], start, now: 26, RunOptions(cycleRestOverride: 45))
+        #expect(s.phase == .rest); #expect(s.phaseRemaining == 44)
+    }
+
+    @Test("пауза замораживает таймер фазы")
+    func pauseFreezes() {
+        let p = [timeStep("a", sec: 30)]
+        let s = run(p, start + [ev(2, .paused, 5)], now: 500)
+        #expect(s.phase == .intro); #expect(s.phaseRemaining == 10)
+        let r = run(p, start + [ev(2, .paused, 5), ev(3, .resumed, 105)], now: 110)
+        #expect(r.phaseRemaining == 5)
+    }
+
+    @Test("последний шаг пройден → фаза done, статус ждёт finished")
+    func doneAfterLast() {
+        let s = run([timeStep("a", sec: 10)], start, now: 100)
+        #expect(s.phase == .done); #expect(s.status == .running)
+    }
+
+    @Test("терминальные события гасят фазу")
+    func terminalClearsPhase() {
+        let s = run([timeStep("a", sec: 30)], start + [ev(2, .discarded, 3)], now: 50)
+        #expect(s.phase == .none); #expect(s.phaseRemaining == nil)
+    }
+
+    @Test("время на повторы: нижняя граница по сложности (выход силой не 10 секунд)")
+    func repsSecondsFloorByDifficulty() {
+        let tl = { (d: Int?, reps: Int) -> Int in
+            var s = PlanStep(id: "x", name: "x", type: .reps, reps: reps); s.difficulty = d
+            return Timeline(plan: [s], options: RunOptions()).planSeconds(s)
+        }
+        #expect(tl(5, 2) == 40)    // 2×3 = 6 → граница 40
+        #expect(tl(4, 2) == 25)
+        #expect(tl(3, 2) == 10)
+        #expect(tl(nil, 2) == 10)
+        #expect(tl(3, 20) == 60)   // выше границы — расчёт 20×3
+    }
+
+    @Test("время на подход, выставленное руками, главнее расчёта; секунды на повтор и коэффициент сложности")
+    func manualAndFactor() {
+        var a = PlanStep(id: "a", name: "a", type: .reps, reps: 10); a.planSec = 77
+        #expect(Timeline(plan: [a], options: RunOptions()).planSeconds(a) == 77)
+        var b = PlanStep(id: "b", name: "b", type: .reps, reps: 10); b.secPerRep = 4
+        #expect(Timeline(plan: [b], options: RunOptions(difficultyFactor: 0.85)).planSeconds(b) == 34)   // 10×4×0.85
+    }
+}

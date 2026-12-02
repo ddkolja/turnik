@@ -47,8 +47,8 @@ struct ReduceTests {
 
     @Test("stepCompleted двигает на следующий шаг")
     func stepCompletedAdvances() {
-        let log = [ev(1, .started), ev(2, .stepCompleted(reps: 10))]
-        let s = reduce(plan: plan(), events: log, now: at(1))
+        let log = [ev(1, .started), ev(2, .stepCompleted(reps: 10), 20)]
+        let s = reduce(plan: plan(), events: log, now: at(21))
         #expect(s.stepIndex == 1)
         #expect(s.completedSteps == 1)
     }
@@ -56,15 +56,15 @@ struct ReduceTests {
     @Test("повтор события с тем же id игнорируется")
     func duplicateIgnored() {
         let id = UUID()
-        let log = [ev(1, .started), ev(2, .stepCompleted(reps: 10), id: id), ev(2, .stepCompleted(reps: 10), id: id)]
-        let s = reduce(plan: plan(), events: log, now: at(1))
+        let log = [ev(1, .started), ev(2, .stepCompleted(reps: 10), 20, id: id), ev(2, .stepCompleted(reps: 10), 20, id: id)]
+        let s = reduce(plan: plan(), events: log, now: at(21))
         #expect(s.stepIndex == 1)
     }
 
     @Test("события применяются по seq, а не по порядку прихода")
     func orderedBySeq() {
-        let log = [ev(2, .stepCompleted(reps: 10)), ev(1, .started)]
-        let s = reduce(plan: plan(), events: log, now: at(1))
+        let log = [ev(2, .stepCompleted(reps: 10), 20), ev(1, .started)]
+        let s = reduce(plan: plan(), events: log, now: at(21))
         #expect(s.status == .running)
         #expect(s.stepIndex == 1)
     }

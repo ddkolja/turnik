@@ -1,23 +1,32 @@
 import Foundation
 
 /// Состояние = функция от плана, журнала и времени. Ни сети, ни UI, ни часов системы.
-public func reduce(plan: [PlanStep], events: [Event], now: Date) -> WorkoutState {
+public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOptions = RunOptions()) -> WorkoutState {
     var state = WorkoutState()
     var seen = Set<UUID>()
     var startedAt: Date?
     var pausedAt: Date?
-    var endAt: Date?   // момент, на котором время остановлено терминальным событием
+    var endAt: Date?        // момент, на котором время остановлено терминальным событием
+    var tl = Timeline(plan: plan, options: options)
+
+    /// «Чистое» время на момент `d`: без накопленных пауз.
+    func active(_ d: Date) -> TimeInterval {
+        guard let s = startedAt else { return 0 }
+        return max(0, d.timeIntervalSince(s) - state.pausedTotal)
+    }
 
     for e in events.sorted(by: { $0.seq < $1.seq }) {
         guard seen.insert(e.id).inserted else { continue }   // повтор — игнор
         state.lastSeq = max(state.lastSeq, e.seq)
+        if state.status == .running { tl.advance(to: active(e.at)) }
+
         // Терминальность задана самой таблицей переходов: из finished/discarded/closed выходов нет
         // (кроме «Готово» на итоге).
-
         switch (e.kind, state.status) {
         case (.started, .idle):
             state.status = .running
             startedAt = e.at
+            tl.enterStep(0, at: 0)
         case (.paused, .running):
             state.status = .paused
             pausedAt = e.at
@@ -26,8 +35,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date) -> WorkoutState
             if let p = pausedAt { state.pausedTotal += e.at.timeIntervalSince(p) }
             pausedAt = nil
         case (.stepCompleted, .running):
-            state.completedSteps += 1
-            state.stepIndex = min(state.stepIndex + 1, plan.count)
+            if tl.completeManually(at: active(e.at)) { state.completedSteps += 1 }
         case (.finished, .running), (.finished, .paused):
             state.status = .finished
             endAt = e.at
@@ -47,6 +55,20 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date) -> WorkoutState
         if state.status == .paused, let p = pausedAt { paused += until.timeIntervalSince(p) }
         state.activeElapsed = max(0, until.timeIntervalSince(s) - paused)
         if state.status == .paused, let p = pausedAt { state.activeElapsed = max(0, p.timeIntervalSince(s) - state.pausedTotal) }
+    }
+
+    switch state.status {
+    case .running:
+        tl.advance(to: active(now))
+        state.phase = tl.phase; state.stepIndex = tl.step
+        state.phaseRemaining = tl.remaining(at: active(now))
+    case .paused:
+        let t = pausedAt.map(active) ?? active(now)
+        state.phase = tl.phase; state.stepIndex = tl.step
+        state.phaseRemaining = tl.remaining(at: t)
+    default:
+        state.phase = .none; state.phaseRemaining = nil
+        state.stepIndex = tl.step
     }
     return state
 }

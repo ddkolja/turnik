@@ -23,6 +23,12 @@ public struct PlanStep: Sendable, Equatable {
     public var noPlannedReps = false
     public var perSide = false
     public var exerciseId = ""
+    /// Отдых выставлен человеком именно этому упражнению — общий отдых его не перебивает.
+    public var restUser = false
+    public var difficulty: Int?
+    public var secPerRep: Double?
+    /// Время на подход, выставленное руками.
+    public var planSec: Int?
 
     public init(id: String, name: String, type: StepType, duration: Int = 30, reps: Int = 10, restSec: Int = 0,
                 phase: Phase = .main, setIndex: Int = 1, totalSets: Int = 1) {
@@ -56,6 +62,25 @@ public enum Status: Sendable, Equatable {
     case closed        // итог закрыт кнопкой «Готово»
 }
 
+/// Фаза текущего шага.
+public enum StepPhase: Sendable, Equatable { case none, intro, exercise, rest, done }
+
+/// Настройки, влияющие на ход тренировки (не на журнал).
+public struct RunOptions: Sendable, Equatable {
+    /// Повторы в основной части уходят сами по расчётному времени (иначе ждут отметки).
+    public var autoRest = false
+    /// Общий отдых «у всех N секунд» для основной части.
+    public var restOverride: Int?
+    /// Отдых между кругами.
+    public var cycleRestOverride: Int?
+    /// Множитель времени на повтор от сложности тренировки.
+    public var difficultyFactor = 1.0
+    public init(autoRest: Bool = false, restOverride: Int? = nil, cycleRestOverride: Int? = nil, difficultyFactor: Double = 1.0) {
+        self.autoRest = autoRest; self.restOverride = restOverride
+        self.cycleRestOverride = cycleRestOverride; self.difficultyFactor = difficultyFactor
+    }
+}
+
 public struct WorkoutState: Sendable, Equatable {
     public init() {}
     public internal(set) var status: Status = .idle
@@ -65,6 +90,9 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var activeElapsed: TimeInterval = 0
     /// Номер последнего принятого события журнала.
     public internal(set) var lastSeq = 0
+    public internal(set) var phase: StepPhase = .none
+    /// Остаток фазы, секунд. nil — таймера нет (ждём отметки или бег).
+    public internal(set) var phaseRemaining: TimeInterval?
 
     /// И-1: сеанс HealthKit жив ⇔ running или paused.
     public var needsHealthSession: Bool { status == .running || status == .paused }
