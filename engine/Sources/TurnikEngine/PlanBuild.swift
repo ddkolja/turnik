@@ -20,6 +20,13 @@ func isMuscleUp(_ e: ExerciseSpec) -> Bool {
     return e.nameRu.range(of: #"выход\s+(силой|на\s+две)|силовой\s+выход"#, options: [.regularExpression, .caseInsensitive]) != nil
 }
 
+/// Skin the Cat: в разминке делается один раз, 10 секунд, без подтверждения (T-04).
+let skinTheCatSeconds = 10
+func isSkinTheCat(_ e: ExerciseSpec) -> Bool {
+    if (e.nameEn ?? "").range(of: #"skin[\s-]?the[\s-]?cat"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+    return e.nameRu.range(of: #"скин[\s-]*зе[\s-]*к[эе]т"#, options: [.regularExpression, .caseInsensitive]) != nil
+}
+
 /// Выход силой — первым, остальное в прежнем порядке.
 func muscleUpFirst(_ items: [PlanItem]) -> [PlanItem] {
     let first = items.filter { isMuscleUp($0.exercise) }
@@ -44,6 +51,7 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
                      duration: or(ex.durationSec, or(d.defaultDurationSec, 30)),
                      reps: planned != 0 ? planned : 10, restSec: restSec,
                      phase: phase, setIndex: c, totalSets: totalSets)
+    if phase == .warmup, isSkinTheCat(d) { s.type = .time; s.duration = skinTheCatSeconds }
     s.amrap = ex.amrap ?? false
     s.countUp = runUntilStop.contains(d.id)
     s.perSide = d.perSide ?? false
@@ -55,7 +63,7 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
 /// Упражнение «на каждую сторону» → два шага: сначала одна сторона, потом другая.
 func pushSplit(_ out: inout [PlanStep], _ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase, rest: Int) {
     let d = ex.exercise
-    if d.perSide == true, d.exerciseType == "REPS", d.sideMode == "EACH", phase == .main {
+    if d.perSide == true, d.exerciseType == "REPS", d.sideMode == "EACH" {
         var a = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: 0); a.side = .left; a.id += "-L"
         var b = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: rest); b.side = .right; b.id += "-R"
         out += [a, b]
