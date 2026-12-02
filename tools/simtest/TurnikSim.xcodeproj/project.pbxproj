@@ -13,6 +13,7 @@
 		8B11BE39AF7B3DB7186D8BA9 /* WatchExplore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B9A38D02675260C94CD79C /* WatchExplore.swift */; };
 		9AE5572E040C8B8D591E1588 /* T01Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E8BC00F74D58AD3F779BB1 /* T01Watch.swift */; };
 		A4CB34331FE7DBDCB5ED2BBB /* T01Auth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C102264CFC6AB406563FCD23 /* T01Auth.swift */; };
+		B1CFBEE8B7586B8133C5E3C8 /* PhoneHealth.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB397D6A7BBE5950A35EE32C /* PhoneHealth.swift */; };
 		D148A616E423DA9A89B27D7C /* T01.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73501DA0765D31D544AB8048 /* T01.swift */; };
 		D30761F3710D47E4C6D90F3E /* Explore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8914A4060996768EA426B67 /* Explore.swift */; };
 		E1700BC44AE3CAAD7C9FF517 /* Dump.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64112893A54B276EC11C12F /* Dump.swift */; };
@@ -29,6 +30,7 @@
 		6E2A9D850D313CEA84DEC34F /* TurnikWatchSimUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TurnikWatchSimUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		73501DA0765D31D544AB8048 /* T01.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01.swift; sourceTree = "<group>"; };
 		87E8BC00F74D58AD3F779BB1 /* T01Watch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01Watch.swift; sourceTree = "<group>"; };
+		AB397D6A7BBE5950A35EE32C /* PhoneHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHealth.swift; sourceTree = "<group>"; };
 		C102264CFC6AB406563FCD23 /* T01Auth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01Auth.swift; sourceTree = "<group>"; };
 		E8914A4060996768EA426B67 /* Explore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Explore.swift; sourceTree = "<group>"; };
 		F64112893A54B276EC11C12F /* Dump.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dump.swift; sourceTree = "<group>"; };
@@ -60,6 +62,7 @@
 				E8914A4060996768EA426B67 /* Explore.swift */,
 				34C9F0A2FA0462209DC2853A /* Login.swift */,
 				4EFFB81CC7092B9B89FBAF13 /* Login2.swift */,
+				AB397D6A7BBE5950A35EE32C /* PhoneHealth.swift */,
 				33E78523BFE59598CB2D3AD1 /* Scenario.swift */,
 				73501DA0765D31D544AB8048 /* T01.swift */,
 			);
@@ -158,6 +161,7 @@
 				D30761F3710D47E4C6D90F3E /* Explore.swift in Sources */,
 				F9DB122AC408818272B687B4 /* Login.swift in Sources */,
 				26CF04E4C0C2DF73B658EFFC /* Login2.swift in Sources */,
+				B1CFBEE8B7586B8133C5E3C8 /* PhoneHealth.swift in Sources */,
 				4251C9AF4E892AA424CDB160 /* Scenario.swift in Sources */,
 				D148A616E423DA9A89B27D7C /* T01.swift in Sources */,
 			);

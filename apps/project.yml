@@ -8,39 +8,51 @@ targets:
   Turnik:
     type: application
     platform: iOS
-    sources: [Phone, Shared]
+    sources: [Phone/App.swift, Phone/Health.swift, Shared]
+    entitlements:
+      path: Phone/Turnik.entitlements
+      properties: {com.apple.developer.healthkit: true}
+    info:
+      path: Phone/Info.plist
+      properties:
+        NSHealthShareUsageDescription: Пульс и калории тренировки
+        NSHealthUpdateUsageDescription: Запись тренировки в Здоровье
+        UILaunchScreen: {}
+        UIBackgroundModes: [processing]
     dependencies:
       - package: TurnikEngine
       - target: TurnikWatch
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik2
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        GENERATE_INFOPLIST_FILE: NO
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
         CODE_SIGN_IDENTITY: "-"
-        CODE_SIGN_ENTITLEMENTS: Phone/Turnik.entitlements
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "Пульс и калории тренировки"
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Запись тренировки в Здоровье"
   TurnikWatch:
     type: application
     platform: watchOS
-    sources: [Watch, Shared]
+    sources: [Watch/App.swift, Watch/Health.swift, Shared]
+    entitlements:
+      path: Watch/TurnikWatch.entitlements
+      properties: {com.apple.developer.healthkit: true}
+    info:
+      path: Watch/Info.plist
+      properties:
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: net.dieza.turnik2
+        WKBackgroundModes: [workout-processing]
+        NSHealthShareUsageDescription: Пульс и калории тренировки
+        NSHealthUpdateUsageDescription: Запись тренировки в Здоровье
     dependencies:
       - package: TurnikEngine
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik2.watchkitapp
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_WKCompanionAppBundleIdentifier: net.dieza.turnik2
+        GENERATE_INFOPLIST_FILE: NO
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
         CODE_SIGN_IDENTITY: "-"
-        CODE_SIGN_ENTITLEMENTS: Watch/TurnikWatch.entitlements
-        INFOPLIST_KEY_NSHealthShareUsageDescription: "Пульс и калории тренировки"
-        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Запись тренировки в Здоровье"
-        INFOPLIST_KEY_WKBackgroundModes: workout-processing
 schemes:
   Turnik:
     build: {targets: {Turnik: all}}
