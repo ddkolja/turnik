@@ -19,7 +19,10 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
-        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_ENTITLEMENTS: Phone/Turnik.entitlements
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Пульс и калории тренировки"
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Запись тренировки в Здоровье"
   TurnikWatch:
     type: application
     platform: watchOS
@@ -33,7 +36,11 @@ targets:
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: net.dieza.turnik2
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
-        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_ENTITLEMENTS: Watch/TurnikWatch.entitlements
+        INFOPLIST_KEY_NSHealthShareUsageDescription: "Пульс и калории тренировки"
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: "Запись тренировки в Здоровье"
+        INFOPLIST_KEY_WKBackgroundModes: workout-processing
 schemes:
   Turnik:
     build: {targets: {Turnik: all}}

@@ -2,10 +2,14 @@ import SwiftUI
 import TurnikEngine
 
 /// Сеанс HealthKit. Пока — флаг, чтобы видеть правило И-1; настоящий HKWorkoutSession подключается следующим шагом.
-final class HealthFlag: HealthControl {
+class HealthFlag: NSObject, HealthControl {
     var alive = false
+    /// Запустить настоящий сеанс (часы — основной, телефон — зеркальный). Базовый — только флаг.
+    func start() {}
     var lastEnd: String = "—"
     var closedWorkout: UUID?
+    /// Настоящее состояние HKWorkoutSession (для проверки в эмуляторе и на устройстве).
+    var real = "нет"
     var current: () -> UUID? = { nil }
     var isAlive: Bool { alive }
     func end(save: Bool) { alive = false; closedWorkout = current(); lastEnd = save ? "закрыт с записью" : "закрыт без записи" }
@@ -17,7 +21,7 @@ final class Model: ObservableObject {
     @Published var healthText = "нет"
     let session: Session
     let link = Link()
-    let health = HealthFlag()
+    let health: HealthFlag = PlatformHealth()
     private var timer: Timer?
 
     init() {
@@ -35,7 +39,6 @@ final class Model: ObservableObject {
             guard let s = self else { return }
             s.link.send(.snapshot(s.session.snapshot)); try? s.session.settle(); s.refresh() } }
         link.start()
-        health.alive = session.state().needsHealthSession
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
     }
@@ -44,9 +47,9 @@ final class Model: ObservableObject {
         state = session.state()
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)
-        if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true }
+        if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }
         #endif
-        healthText = health.alive ? "жив" : health.lastEnd
+        healthText = (health.alive ? "жив" : health.lastEnd) + " · HK: " + health.real
     }
 
     func act(_ k: EventKind) {
@@ -54,7 +57,7 @@ final class Model: ObservableObject {
         // На телефоне своего сеанса нет, пока часы не подключены: он зеркальный.
         #endif
         try? session.perform(k)
-        if k == .started { health.alive = true; health.lastEnd = "—" }
+        if k == .started { health.alive = true; health.lastEnd = "—"; health.start() }
         refresh()
     }
 
