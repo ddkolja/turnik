@@ -2,10 +2,17 @@ import XCTest
 
 @MainActor
 final class T01Watch: XCTestCase {
+    func out(_ t: String) { print(t); try? (t+"\n").write(toFile: "/tmp/sim_watch.txt", atomically: true, encoding: .utf8) }
     func app() -> XCUIApplication { let a = XCUIApplication(bundleIdentifier: "net.dieza.turnik2.watchkitapp"); a.activate(); sleep(2); return a }
     func testReport() {
         let a = app()
         let s = a.staticTexts["status"]; XCTAssertTrue(s.waitForExistence(timeout: 8))
-        print("WATCH status=\(s.label) health=\(a.staticTexts["health"].label)")
+        out("WATCH status=\(s.label) health=\(a.staticTexts["health"].label)")
+    }
+    func tap(_ id: String) { let b = app().buttons[id]; XCTAssertTrue(b.waitForExistence(timeout: 8), "нет кнопки \(id)"); b.tap(); sleep(1) }
+    func testStart() {
+        let a = app()
+        if a.buttons["new"].waitForExistence(timeout: 3) { tap("new") } else { tap("start") }
+        out("WATCH started status=\(a.staticTexts["status"].label)")
     }
 }
