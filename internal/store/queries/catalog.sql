@@ -158,3 +158,6 @@ DELETE FROM user_favorite_programs WHERE user_id = $1 AND program_id = $2;
 
 -- name: AddFavoriteProgram :exec
 INSERT INTO user_favorite_programs (user_id, program_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: ListComplexes :many
+SELECT id, title, video_url, note, kind FROM video_complexes ORDER BY sort_order, created_at DESC, id;

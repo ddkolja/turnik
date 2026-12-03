@@ -106,7 +106,7 @@ struct WorkoutsView: View {
             List {
                 Section {
                     navCard("Программы", "план на недели", "calendar", id: "nav-programs") { ProgramsView(m: m) }
-                    navCard("Комплексы упражнений", "ролики", "play.rectangle", id: "nav-complexes") { ComingSoonView(icon: "play.rectangle", title: "Комплексы упражнений", text: "Ролики с комплексами переносятся из старого приложения.") }
+                    navCard("Комплексы упражнений", "ролики", "play.rectangle", id: "nav-complexes") { ComplexesView() }
                     navCard("Тренировки пользователей", "каталог сообщества", "person.2", id: "nav-users") { ComingSoonView(icon: "person.2", title: "Тренировки пользователей", text: "Тренировки сообщества переносятся из старого приложения.") }
                     navCard("Разминки и заминки", "свои наборы", "figure.flexibility", id: "nav-routines") { ComingSoonView(icon: "figure.flexibility", title: "Разминки и заминки", text: "Рутины переносятся из старого приложения.") }
                     HStack(spacing: 10) {

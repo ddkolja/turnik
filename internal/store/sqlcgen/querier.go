@@ -46,6 +46,7 @@ type Querier interface {
 	InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemParams) error
 	LatestWeightEntry(ctx context.Context, userID uuid.UUID) (LatestWeightEntryRow, error)
 	LeaveUserProgram(ctx context.Context, arg LeaveUserProgramParams) error
+	ListComplexes(ctx context.Context) ([]ListComplexesRow, error)
 	ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error)
 	ListExercisesForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListExercisesForUserRow, error)
 	ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error)

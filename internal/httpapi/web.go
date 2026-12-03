@@ -28,7 +28,7 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex"} {
 		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
 	}
 }
@@ -50,6 +50,9 @@ type pageData struct {
 	Saved                    bool
 	Text                     string
 	Programs                 []progCard
+	Complexes                []catalog.Complex
+	Cx                       catalog.Complex
+	CxKind                   string
 	P                        catalog.ProgramDetail
 	PDiff, PGoal, PWeeksWord string
 	FavW, FavP, FavE         []favItem
@@ -148,6 +151,8 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
+	r.Method("GET", "/complexes", a.webAuth(a.webComplexes))
+	r.Method("GET", "/complexes/{id}", a.webAuth(a.webComplex))
 	r.Method("GET", "/plans", a.webAuth(a.webPlans))
 	r.Method("GET", "/plans/{id}", a.webAuth(a.webPlan))
 	r.Method("POST", "/plans/{id}/join", a.webAuth(a.planAction(func(r *http.Request, uid, id uuid.UUID) error {

@@ -67,6 +67,7 @@ type Catalog interface {
 	Program(ctx context.Context, userID, id uuid.UUID) (catalog.ProgramDetail, error)
 	JoinProgram(ctx context.Context, userID, id uuid.UUID) (catalog.Joined, error)
 	LeaveProgram(ctx context.Context, userID, id uuid.UUID) error
+	ListComplexes(ctx context.Context) ([]catalog.Complex, error)
 	Workout(ctx context.Context, userID, id uuid.UUID) (catalog.WorkoutDetail, error)
 	CreateWorkout(ctx context.Context, userID uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
 	UpdateWorkout(ctx context.Context, userID, id uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
@@ -147,6 +148,7 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Post("/exercises", a.createExercise)
 		r.With(a.authenticated).Get("/exercises/{id}", a.getExercise)
 		r.With(a.authenticated).Get("/exercises/{id}/workouts", a.exerciseWorkouts)
+		r.With(a.authenticated).Get("/complexes", a.listComplexes)
 		r.With(a.authenticated).Get("/programs", a.listPrograms)
 		r.With(a.authenticated).Get("/programs/{id}", a.getProgram)
 		r.With(a.authenticated).Post("/programs/{id}/join", a.joinProgram)

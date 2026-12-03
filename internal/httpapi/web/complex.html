@@ -1,0 +1,5 @@
+{{define "content"}}<p><a href="/complexes{{if eq .Cx.Kind "WORKOUT"}}?kind=WORKOUT{{end}}">← Видео</a></p><h1 style="font-size:1.2rem">{{.Cx.Title}}</h1>
+{{if .Cx.Embed}}<div style="max-width:{{if .Cx.Embed.Vertical}}380{{else}}560{{end}}px;margin:0 auto;position:relative;overflow:hidden;border-radius:16px;background:#000;aspect-ratio:{{if eq .Cx.Embed.Kind "instagram"}}4/5{{else if .Cx.Embed.Vertical}}9/16{{else}}16/9{{end}}">
+<iframe src="{{.Cx.Embed.Src}}" title="Ролик" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen scrolling="no" style="position:absolute;left:0;border:0;width:100%;{{if eq .Cx.Embed.Kind "instagram"}}top:-54px;height:calc(100% + 474px){{else}}top:0;height:100%{{end}}"></iframe></div>
+{{else}}<p><a href="{{.Cx.URL}}" rel="noopener noreferrer">Открыть ролик</a></p>{{end}}
+{{if .Cx.Note}}<p style="white-space:pre-line;line-height:1.5">{{.Cx.Note}}</p>{{end}}{{end}}

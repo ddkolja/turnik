@@ -469,6 +469,44 @@ func (q *Queries) LeaveUserProgram(ctx context.Context, arg LeaveUserProgramPara
 	return err
 }
 
+const listComplexes = `-- name: ListComplexes :many
+SELECT id, title, video_url, note, kind FROM video_complexes ORDER BY sort_order, created_at DESC, id
+`
+
+type ListComplexesRow struct {
+	ID       uuid.UUID `json:"id"`
+	Title    string    `json:"title"`
+	VideoUrl string    `json:"videoUrl"`
+	Note     *string   `json:"note"`
+	Kind     string    `json:"kind"`
+}
+
+func (q *Queries) ListComplexes(ctx context.Context) ([]ListComplexesRow, error) {
+	rows, err := q.db.Query(ctx, listComplexes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListComplexesRow
+	for rows.Next() {
+		var i ListComplexesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.VideoUrl,
+			&i.Note,
+			&i.Kind,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExerciseEquipment = `-- name: ListExerciseEquipment :many
 SELECT q.slug, q.name_ru, q.name_en
 FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id

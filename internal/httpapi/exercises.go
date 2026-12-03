@@ -172,3 +172,11 @@ func (a *api) leaveProgram(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+func (a *api) listComplexes(w http.ResponseWriter, r *http.Request) {
+	list, err := a.Catalog.ListComplexes(r.Context())
+	if a.exerciseReply(w, "ролики", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}

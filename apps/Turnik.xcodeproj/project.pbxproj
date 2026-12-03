@@ -29,6 +29,7 @@
 		63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
 		6796689D3D66733F6E2D259E /* TurnikEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 34687D7544763551384E61C3 /* TurnikEngine */; };
 		7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
+		89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */; };
 		8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
 		9CA0B9B607F95F0907D69B52 /* ExercisesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */; };
 		9D5911E0D272FDDCD830584A /* go.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7E69EE90F2DB5C5BE589590F /* go.wav */; };
@@ -106,6 +107,7 @@
 		DC144406434FF80B3D6293F9 /* SocialLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialLogin.swift; sourceTree = "<group>"; };
 		DC29946518ABE1BE27051ED6 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		E4059077CA4603BDB360755E /* num3.m4a */ = {isa = PBXFileReference; path = num3.m4a; sourceTree = "<group>"; };
+		E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComplexesView.swift; sourceTree = "<group>"; };
 		EF8B1F45307B551AB51BD823 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		F4CE6571507A6920845C71E1 /* num5.m4a */ = {isa = PBXFileReference; path = num5.m4a; sourceTree = "<group>"; };
 		FD4254BD104CCEC6A8749C3E /* engine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = engine; path = ../engine; sourceTree = SOURCE_ROOT; };
@@ -193,6 +195,7 @@
 			children = (
 				A90BD4093B11F0E6CE469F04 /* API.swift */,
 				D28918655964D002A079BB05 /* App.swift */,
+				E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */,
 				6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */,
 				3891252BC791973B12A57C0D /* FavoritesView.swift */,
 				B6D2CB8B0837106AF903B0D1 /* Health.swift */,
@@ -326,6 +329,7 @@
 			files = (
 				AB25DAAB04CB4DE72848DD19 /* API.swift in Sources */,
 				18BC5E3F23B9C76AAE8BAB94 /* App.swift in Sources */,
+				89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */,
 				21B5E65F6EC0CD6D4364C032 /* Cues.swift in Sources */,
 				9CA0B9B607F95F0907D69B52 /* ExercisesView.swift in Sources */,
 				E0FCDF7DD103140F1C40CB35 /* FavoritesView.swift in Sources */,

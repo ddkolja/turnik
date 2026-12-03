@@ -1,0 +1,4 @@
+{{define "content"}}<p><a href="/exercises">← Упражнения</a></p><h1>Видео</h1>
+<div class="chips"><a class="chip {{if eq .CxKind "COMPLEX"}}on{{end}}" href="/complexes">Комплексы упражнений</a><a class="chip {{if eq .CxKind "WORKOUT"}}on{{end}}" href="/complexes?kind=WORKOUT">Тренировки роликом</a></div>
+{{range .Complexes}}<a class="card" style="display:block" href="/complexes/{{.ID}}"><b>{{.Title}}</b>{{if .Note}}<div class="dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{.Note}}</div>{{end}}</a>
+{{else}}<div class="dim">Пока пусто.</div>{{end}}{{end}}

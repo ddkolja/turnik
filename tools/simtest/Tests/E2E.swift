@@ -414,4 +414,21 @@ final class E2EPhone: XCTestCase {
         a.buttons["Программы 1"].tap(); XCTAssertFalse(a.staticTexts["fav-empty"].exists, "программы пусты")
         a.buttons["Упражнения 1"].tap(); XCTAssertFalse(a.staticTexts["fav-empty"].exists, "упражнения пусты")
     }
+
+    /// Видео: список комплексов из базы, вкладки, карточка с роликом.
+    func testComplexes() {
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let nav = a.buttons["nav-complexes"]
+        for _ in 0..<6 where !nav.exists || !nav.isHittable { a.swipeUp() }
+        XCTAssertTrue(nav.exists, "нет перехода «Комплексы упражнений»"); nav.tap()
+        let row = a.buttons["cx-Осанка"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "в списке нет комплекса «Осанка»")
+        out("PHONE complexes=\(a.buttons.allElementsBoundByIndex.map { $0.identifier }.filter { $0.hasPrefix("cx-") }.joined(separator: "|"))")
+        a.buttons["Тренировки роликом"].tap()
+        XCTAssertTrue(a.staticTexts["Пока пусто."].waitForExistence(timeout: 4), "вкладка «Тренировки роликом» должна быть пустой")
+        a.buttons["Комплексы упражнений"].tap()
+        row.tap()
+        XCTAssertTrue(a.webViews.firstMatch.waitForExistence(timeout: 10), "нет окна ролика")
+    }
 }

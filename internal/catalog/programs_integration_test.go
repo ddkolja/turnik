@@ -118,3 +118,32 @@ func TestPrograms_JoinLeaveFavorite(t *testing.T) {
 		t.Fatalf("избранное несуществующей: %v", err)
 	}
 }
+
+func TestComplexes_ListByKindInOrder(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for _, r := range []struct {
+		title, kind string
+		order       int
+	}{{"Б", "COMPLEX", 100}, {"А", "COMPLEX", 50}, {"Ролик-тренировка", "WORKOUT", 100}, {"Чужой", "COMPLEX", 100}} {
+		url := "https://www.instagram.com/reel/AAA/"
+		if r.title == "Чужой" {
+			url = "https://example.com/x.mp4"
+		}
+		if _, err := f.pool.Exec(ctx, `INSERT INTO video_complexes (title, video_url, note, kind, sort_order) VALUES ($1,$2,'Заметка',$3,$4)`, r.title, url, r.kind, r.order); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := f.svc.ListComplexes(ctx)
+	if err != nil || len(list) != 4 {
+		t.Fatalf("%+v %v", list, err)
+	}
+	if list[0].Title != "А" || list[0].Kind != "COMPLEX" || list[0].Note != "Заметка" || list[0].Embed == nil || list[0].Embed.Kind != "instagram" {
+		t.Fatalf("порядок и встраивание: %+v", list[0])
+	}
+	for _, c := range list {
+		if c.Title == "Чужой" && c.Embed != nil {
+			t.Fatalf("неизвестная ссылка — без встраивания: %+v", c)
+		}
+	}
+}
