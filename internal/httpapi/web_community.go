@@ -110,15 +110,48 @@ func (a *api) webCommunityPost(w http.ResponseWriter, r *http.Request) {
 	a.render(w, http.StatusOK, "community_post", pageData{Title: "Пост", Active: "community", User: u, Post: &card, Comments: cc})
 }
 
+// multipartGuard — как postGuard, но для формы с файлами (фото и видео к посту).
+func (a *api) multipartGuard(w http.ResponseWriter, r *http.Request) bool {
+	if a.Uploads == nil || !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		return a.postGuard(w, r)
+	}
+	if !sameOrigin(r) {
+		http.Error(w, "межсайтовый запрос отклонён", http.StatusForbidden)
+		return false
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, uploadBodyLimit)
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
+		var tooBig *http.MaxBytesError
+		if errors.As(err, &tooBig) {
+			http.Error(w, "файл слишком большой", http.StatusRequestEntityTooLarge)
+		} else {
+			http.Error(w, "некорректная форма", http.StatusBadRequest)
+		}
+		return false
+	}
+	return true
+}
+
 func (a *api) webCommunityCreate(w http.ResponseWriter, r *http.Request) {
-	if !a.postGuard(w, r) {
+	if !a.multipartGuard(w, r) {
 		return
+	}
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
 	}
 	vis := "PUBLIC"
 	if r.PostForm.Get("friends") == "1" {
 		vis = "FRIENDS"
 	}
-	_, err := a.Social.CreatePost(r.Context(), user(r).ID, social.PostInput{Content: r.PostForm.Get("content"), VideoURL: r.PostForm.Get("videoUrl"), Visibility: vis})
+	var media []social.MediaInput
+	if r.MultipartForm != nil {
+		var err error
+		if media, err = a.uploadsOf(r, r.MultipartForm.File["file"]); err != nil {
+			a.webCommunityFail(w, r, err)
+			return
+		}
+	}
+	_, err := a.Social.CreatePost(r.Context(), user(r).ID, social.PostInput{Content: r.PostForm.Get("content"), VideoURL: r.PostForm.Get("videoUrl"), Visibility: vis, Media: media})
 	if err != nil {
 		a.webCommunityFail(w, r, err)
 		return

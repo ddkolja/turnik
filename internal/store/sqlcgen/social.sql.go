@@ -12,6 +12,38 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addPostMedia = `-- name: AddPostMedia :exec
+INSERT INTO post_media (post_id, kind, url, poster_url, width, height, duration_sec, bytes, order_index)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+`
+
+type AddPostMediaParams struct {
+	PostID      uuid.UUID `json:"postId"`
+	Kind        string    `json:"kind"`
+	Url         string    `json:"url"`
+	PosterUrl   *string   `json:"posterUrl"`
+	Width       *int32    `json:"width"`
+	Height      *int32    `json:"height"`
+	DurationSec *int32    `json:"durationSec"`
+	Bytes       *int32    `json:"bytes"`
+	OrderIndex  int32     `json:"orderIndex"`
+}
+
+func (q *Queries) AddPostMedia(ctx context.Context, arg AddPostMediaParams) error {
+	_, err := q.db.Exec(ctx, addPostMedia,
+		arg.PostID,
+		arg.Kind,
+		arg.Url,
+		arg.PosterUrl,
+		arg.Width,
+		arg.Height,
+		arg.DurationSec,
+		arg.Bytes,
+		arg.OrderIndex,
+	)
+	return err
+}
+
 const addPostView = `-- name: AddPostView :exec
 INSERT INTO post_views (post_id, user_id)
 SELECT $1, $2 WHERE EXISTS (SELECT 1 FROM social_posts WHERE id = $1)
@@ -77,11 +109,12 @@ func (q *Queries) CreateComment(ctx context.Context, arg CreateCommentParams) (C
 
 const createPost = `-- name: CreatePost :one
 INSERT INTO social_posts (user_id, post_type, content, video_url, visibility)
-VALUES ($1, 'TEXT', $2, $3, $4) RETURNING id
+VALUES ($1, $2, $3, $4, $5) RETURNING id
 `
 
 type CreatePostParams struct {
 	UserID     uuid.UUID `json:"userId"`
+	PostType   string    `json:"postType"`
 	Content    *string   `json:"content"`
 	VideoUrl   *string   `json:"videoUrl"`
 	Visibility string    `json:"visibility"`
@@ -90,6 +123,7 @@ type CreatePostParams struct {
 func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, createPost,
 		arg.UserID,
+		arg.PostType,
 		arg.Content,
 		arg.VideoUrl,
 		arg.Visibility,

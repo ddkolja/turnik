@@ -23,6 +23,7 @@ import (
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/social"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik-next/internal/uploads"
 )
 
 const (
@@ -120,12 +121,13 @@ type Deps struct {
 	// Вход через Telegram и Apple. Токен/ключи не заданы — соответствующий вход отключён (404).
 	TelegramBotToken    string
 	TelegramBotUsername string
-	Apple               AppleVerifier // нативные токены Apple
-	AppleBundleIDs      []string      // допустимые получатели нативных токенов
-	AppleWeb            AppleWebFlow  // веб-поток Apple
-	AppleServicesID     string        // получатель токена веб-потока
-	AppOrigin           string        // публичный адрес сайта, например https://turnik.dieza.net
-	MediaDir            string        // каталог с картинками; пусто — не отдаём
+	Apple               AppleVerifier    // нативные токены Apple
+	AppleBundleIDs      []string         // допустимые получатели нативных токенов
+	AppleWeb            AppleWebFlow     // веб-поток Apple
+	AppleServicesID     string           // получатель токена веб-потока
+	AppOrigin           string           // публичный адрес сайта, например https://turnik.dieza.net
+	MediaDir            string           // каталог с картинками; пусто — не отдаём
+	Uploads             *uploads.Service // загрузки пользователей (фото и видео); nil — загрузки выключены
 	SocialLimiter       *ratelimit.Limiter
 	Now                 func() time.Time
 }
@@ -157,6 +159,9 @@ func New(d Deps) http.Handler {
 	r.Use(a.accessLog)
 	a.webRoutes(r)
 	a.mountMedia(r)
+	if a.Uploads != nil {
+		r.Get("/api/uploads/{name}", a.serveUpload)
+	}
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)
@@ -165,6 +170,9 @@ func New(d Deps) http.Handler {
 		r.Post("/auth/telegram", a.telegramAPI)
 		r.Post("/auth/apple", a.appleNative)
 		r.With(a.authenticated).Post("/auth/watch-token", a.watchToken)
+		if a.Uploads != nil {
+			r.With(a.authenticated).Post("/uploads", a.uploadFile)
+		}
 		r.With(a.authenticated).Post("/auth/logout-everywhere", a.logoutEverywhere)
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)

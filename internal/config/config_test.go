@@ -124,3 +124,15 @@ func TestLoad_MediaDir(t *testing.T) {
 		t.Fatalf("из окружения: %q", c.MediaDir)
 	}
 }
+
+func TestLoad_UploadDir(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://x", "JWT_SECRET": strings.Repeat("s", 32)}
+	c, err := Load("", "", func(k string) string { return base[k] })
+	if err != nil || c.UploadDir != "uploads" {
+		t.Fatalf("по умолчанию: %q, %v", c.UploadDir, err)
+	}
+	base["UPLOAD_DIR"] = "/srv/turnik-uploads"
+	if c, _ = Load("", "", func(k string) string { return base[k] }); c.UploadDir != "/srv/turnik-uploads" {
+		t.Fatalf("из окружения: %q", c.UploadDir)
+	}
+}

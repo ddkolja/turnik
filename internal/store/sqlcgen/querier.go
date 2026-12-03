@@ -15,6 +15,7 @@ type Querier interface {
 	AddFavoriteExercise(ctx context.Context, arg AddFavoriteExerciseParams) error
 	AddFavoriteProgram(ctx context.Context, arg AddFavoriteProgramParams) error
 	AddFavoriteWorkout(ctx context.Context, arg AddFavoriteWorkoutParams) error
+	AddPostMedia(ctx context.Context, arg AddPostMediaParams) error
 	AddPostView(ctx context.Context, arg AddPostViewParams) error
 	AddUserGymItems(ctx context.Context, arg AddUserGymItemsParams) error
 	ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutParams) (int64, error)

@@ -23,7 +23,11 @@ FROM post_media WHERE post_id = ANY($1::uuid[]) ORDER BY post_id, order_index, i
 
 -- name: CreatePost :one
 INSERT INTO social_posts (user_id, post_type, content, video_url, visibility)
-VALUES ($1, 'TEXT', $2, $3, $4) RETURNING id;
+VALUES ($1, $2, $3, $4, $5) RETURNING id;
+
+-- name: AddPostMedia :exec
+INSERT INTO post_media (post_id, kind, url, poster_url, width, height, duration_sec, bytes, order_index)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
 -- name: GetPostOwner :one
 SELECT user_id FROM social_posts WHERE id = $1;

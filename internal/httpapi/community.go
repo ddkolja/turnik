@@ -44,14 +44,24 @@ func (a *api) feed(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) createPost(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Content    string `json:"content"`
-		VideoURL   string `json:"videoUrl"`
-		Visibility string `json:"visibility"`
+		Content    string              `json:"content"`
+		VideoURL   string              `json:"videoUrl"`
+		Visibility string              `json:"visibility"`
+		Media      []social.MediaInput `json:"media"`
 	}
 	if !decode(w, r, &in) {
 		return
 	}
-	id, err := a.Social.CreatePost(r.Context(), me(r), social.PostInput{Content: in.Content, VideoURL: in.VideoURL, Visibility: in.Visibility})
+	if len(in.Media) > 0 {
+		if a.Uploads == nil {
+			httpError(w, http.StatusUnprocessableEntity, "загрузки выключены")
+			return
+		}
+		if a.socialReply(w, "пост", a.checkUploaded(in.Media)) {
+			return
+		}
+	}
+	id, err := a.Social.CreatePost(r.Context(), me(r), social.PostInput{Content: in.Content, VideoURL: in.VideoURL, Visibility: in.Visibility, Media: in.Media})
 	if a.socialReply(w, "пост", err) {
 		return
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/social"
 	"github.com/ddkolja/turnik-next/internal/store"
+	"github.com/ddkolja/turnik-next/internal/uploads"
 )
 
 func main() {
@@ -82,6 +83,7 @@ func run(log *slog.Logger) error {
 			AppleWeb:  &auth.AppleWeb{TeamID: cfg.AppleTeamID, KeyID: cfg.AppleKeyID, ServicesID: cfg.AppleServicesID, PrivateKeyB64: cfg.ApplePrivateKeyB64},
 			AppOrigin: cfg.AppOrigin,
 			MediaDir:  cfg.MediaDir,
+			Uploads:   uploads.New(cfg.UploadDir),
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

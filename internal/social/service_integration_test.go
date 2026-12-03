@@ -324,3 +324,27 @@ func TestFeed_MediaOfMigratedPost(t *testing.T) {
 		t.Fatalf("медиа по порядку: %+v", ps[0].Media)
 	}
 }
+
+func TestCreatePost_WithMedia(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	id, err := f.svc.CreatePost(ctx, f.friend, social.PostInput{Content: "после зала", Media: []social.MediaInput{
+		{Kind: "PHOTO", URL: "/api/uploads/mu3x-aa11.jpg", Width: 1440, Height: 960},
+		{Kind: "VIDEO", URL: "/api/uploads/mu3x-bb22.mp4", PosterURL: "/api/uploads/mu3x-bb22-p.jpg", Width: 1280, Height: 720, DurationSec: 12},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.svc.Post(ctx, f.me, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.PostType != "PHOTO" || len(p.Media) != 2 || p.Media[0].URL != "/api/uploads/mu3x-aa11.jpg" ||
+		p.Media[1].Kind != "VIDEO" || *p.Media[1].PosterURL != "/api/uploads/mu3x-bb22-p.jpg" || *p.Media[1].DurationSec != 12 {
+		t.Fatalf("вложения: %+v", p)
+	}
+	// только фото без текста — допустимый пост
+	if _, err := f.svc.CreatePost(ctx, f.friend, social.PostInput{Media: []social.MediaInput{{Kind: "PHOTO", URL: "/api/uploads/mu3x-cc33.jpg"}}}); err != nil {
+		t.Fatalf("пост только с фото: %v", err)
+	}
+}

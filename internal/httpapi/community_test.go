@@ -22,7 +22,10 @@ const (
 	someone  = "01234567-89ab-7def-8123-0000000000d5"
 )
 
-type fakeCommunity struct{ tabs *[]string }
+type fakeCommunity struct {
+	tabs    *[]string
+	created *[]social.PostInput
+}
 
 func (f fakeCommunity) Feed(_ context.Context, viewer uuid.UUID, tab string) ([]social.Post, error) {
 	if f.tabs != nil {
@@ -39,9 +42,12 @@ func (f fakeCommunity) Post(ctx context.Context, v, id uuid.UUID) (social.Post, 
 	ps, _ := f.Feed(ctx, v, "all")
 	return ps[0], nil
 }
-func (fakeCommunity) CreatePost(_ context.Context, _ uuid.UUID, in social.PostInput) (uuid.UUID, error) {
-	if strings.TrimSpace(in.Content) == "" && in.VideoURL == "" {
+func (f fakeCommunity) CreatePost(_ context.Context, _ uuid.UUID, in social.PostInput) (uuid.UUID, error) {
+	if strings.TrimSpace(in.Content) == "" && in.VideoURL == "" && len(in.Media) == 0 {
 		return uuid.Nil, social.ErrInvalid
+	}
+	if f.created != nil {
+		*f.created = append(*f.created, in)
 	}
 	return uuid.MustParse(postOK), nil
 }
@@ -92,7 +98,7 @@ func communityServer(t *testing.T) (http.Handler, map[string]string, string, *[]
 	t.Helper()
 	signer := auth.NewSigner([]byte("k"))
 	tabs := &[]string{}
-	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Social: fakeCommunity{tabs}, Signer: signer})
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Social: fakeCommunity{tabs: tabs}, Signer: signer})
 	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
 	return h, map[string]string{"Authorization": "Bearer " + tok}, "session_token=" + tok, tabs
 }

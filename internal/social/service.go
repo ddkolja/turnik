@@ -13,6 +13,7 @@ import (
 
 	"github.com/ddkolja/turnik-next/internal/catalog"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik-next/internal/uploads"
 )
 
 var (
@@ -122,11 +123,74 @@ func (s *Service) posts(ctx context.Context, viewer uuid.UUID, friendsOnly bool,
 	return out, nil
 }
 
-// PostInput — новый текстовый пост (с необязательной ссылкой на ролик).
+// MaxPostMedia — сколько фото и роликов можно приложить к одному посту.
+const MaxPostMedia = 4
+
+// MediaInput — загруженный файл (результат /v1/uploads), прикладываемый к посту.
+type MediaInput struct {
+	Kind        string `json:"kind"` // PHOTO | VIDEO
+	URL         string `json:"url"`
+	PosterURL   string `json:"posterUrl"`
+	Width       int    `json:"width"`
+	Height      int    `json:"height"`
+	DurationSec int    `json:"durationSec"`
+	Bytes       int64  `json:"bytes"`
+}
+
+// PostInput — новый пост: текст, фото и ролики, необязательная ссылка на ролик в соцсети.
 type PostInput struct {
 	Content    string
 	VideoURL   string
 	Visibility string // PUBLIC (по умолчанию) | FRIENDS
+	Media      []MediaInput
+}
+
+const uploadPrefix = "/api/uploads/"
+
+// uploadName возвращает имя файла из адреса загрузки; адрес другого вида — не наш файл.
+func uploadName(u string) (string, bool) {
+	n, ok := strings.CutPrefix(u, uploadPrefix)
+	if !ok || !uploads.ValidName(n) {
+		return "", false
+	}
+	return n, true
+}
+
+// MediaFiles — имена файлов, на которые ссылаются вложения (сами файлы и обложки).
+func MediaFiles(m []MediaInput) []string {
+	var out []string
+	for _, x := range m {
+		if n, ok := uploadName(x.URL); ok {
+			out = append(out, n)
+		}
+		if n, ok := uploadName(x.PosterURL); ok {
+			out = append(out, n)
+		}
+	}
+	return out
+}
+
+func checkMedia(m []MediaInput) error {
+	if len(m) > MaxPostMedia {
+		return invalid(fmt.Sprintf("не больше %d вложений", MaxPostMedia))
+	}
+	for _, x := range m {
+		n, ok := uploadName(x.URL)
+		if !ok {
+			return invalid("вложение: неверный адрес файла")
+		}
+		switch ext := n[strings.LastIndexByte(n, '.'):]; {
+		case x.Kind == "PHOTO" && ext == ".jpg", x.Kind == "VIDEO" && ext == ".mp4":
+		default:
+			return invalid("вложение: тип не совпадает с файлом")
+		}
+		if x.PosterURL != "" {
+			if _, ok := uploadName(x.PosterURL); !ok {
+				return invalid("вложение: неверный адрес обложки")
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in PostInput) (uuid.UUID, error) {
@@ -145,7 +209,10 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in PostInput
 			return uuid.Nil, invalid("ролик: ссылка на Instagram или YouTube")
 		}
 	}
-	if text == "" && video == "" {
+	if err := checkMedia(in.Media); err != nil {
+		return uuid.Nil, err
+	}
+	if text == "" && video == "" && len(in.Media) == 0 {
 		return uuid.Nil, invalid("пустой пост")
 	}
 	if len([]rune(text)) > 1000 {
@@ -163,8 +230,37 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in PostInput
 	}
 	var id uuid.UUID
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) (err error) {
-		id, err = q.CreatePost(ctx, sqlcgen.CreatePostParams{UserID: userID, Content: content, VideoUrl: v, Visibility: vis})
-		return err
+		kind := "TEXT"
+		if len(in.Media) > 0 {
+			kind = "PHOTO"
+		}
+		id, err = q.CreatePost(ctx, sqlcgen.CreatePostParams{UserID: userID, PostType: kind, Content: content, VideoUrl: v, Visibility: vis})
+		if err != nil {
+			return err
+		}
+		for i, m := range in.Media {
+			opt := func(n int) *int32 {
+				if n <= 0 {
+					return nil
+				}
+				v := int32(n)
+				return &v
+			}
+			var poster *string
+			if m.PosterURL != "" {
+				poster = &m.PosterURL
+			}
+			var bytes *int32
+			if m.Bytes > 0 && m.Bytes < 1<<31 {
+				b := int32(m.Bytes)
+				bytes = &b
+			}
+			if err := q.AddPostMedia(ctx, sqlcgen.AddPostMediaParams{PostID: id, Kind: m.Kind, Url: m.URL, PosterUrl: poster,
+				Width: opt(m.Width), Height: opt(m.Height), DurationSec: opt(m.DurationSec), Bytes: bytes, OrderIndex: int32(i)}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	if err != nil {
 		return uuid.Nil, fmt.Errorf("пост: %w", err)
