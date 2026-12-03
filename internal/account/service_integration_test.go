@@ -209,3 +209,39 @@ func TestRevokeTokens_SetsValidAfterForThisUserOnly(t *testing.T) {
 		t.Fatalf("отзыв задел чужую учётку: %+v %v", rb.TokensValidAfter, err)
 	}
 }
+
+func TestRegisterEmail_ThenLoginWorks(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	u, err := svc.RegisterEmail(ctx, "Мария", " Maria@Example.COM ", "s3cret-pass")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := svc.LoginEmail(ctx, "maria@example.com", "s3cret-pass")
+	if err != nil || got.ID != u.ID {
+		t.Fatalf("вход после регистрации: %v %v", got.ID, err)
+	}
+	if _, err := svc.LoginEmail(ctx, "maria@example.com", "other-pass"); !errors.Is(err, account.ErrInvalidCredentials) {
+		t.Fatalf("чужой пароль должен отклоняться, получили %v", err)
+	}
+}
+
+func TestRegisterEmail_RejectsDuplicateWeakPasswordAndBadEmail(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	if _, err := svc.RegisterEmail(ctx, "А", "a@example.com", "s3cret-pass"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.RegisterEmail(ctx, "Б", "A@example.com", "another-pass"); !errors.Is(err, account.ErrEmailTaken) {
+		t.Fatalf("повторная почта: ждали ErrEmailTaken, получили %v", err)
+	}
+	if _, err := svc.RegisterEmail(ctx, "В", "v@example.com", "short"); !errors.Is(err, account.ErrWeakPassword) {
+		t.Fatalf("короткий пароль: ждали ErrWeakPassword, получили %v", err)
+	}
+	if _, err := svc.RegisterEmail(ctx, "Г", "not-an-email", "s3cret-pass"); !errors.Is(err, account.ErrInvalidEmail) {
+		t.Fatalf("плохая почта: ждали ErrInvalidEmail, получили %v", err)
+	}
+	if _, err := svc.RegisterEmail(ctx, "  ", "d@example.com", "s3cret-pass"); !errors.Is(err, account.ErrInvalidName) {
+		t.Fatalf("пустое имя: ждали ErrInvalidName, получили %v", err)
+	}
+}

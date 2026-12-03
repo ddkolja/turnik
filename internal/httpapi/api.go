@@ -32,6 +32,7 @@ type Accounts interface {
 	LoginEmail(ctx context.Context, email, password string) (sqlcgen.User, error)
 	ResolveUser(ctx context.Context, ref string) (sqlcgen.User, error)
 	RevokeTokens(ctx context.Context, userID uuid.UUID) error
+	RegisterEmail(ctx context.Context, displayName, email, password string) (sqlcgen.User, error)
 }
 
 type Sessions interface {
@@ -55,6 +56,8 @@ type Deps struct {
 	// Не заданы — действуют значения по умолчанию.
 	EmailLimiter *ratelimit.Limiter
 	IPLimiter    *ratelimit.Limiter
+	// Массовая регистрация с одного адреса (каждая попытка считается).
+	SignupLimiter *ratelimit.Limiter
 }
 
 type api struct{ Deps }
@@ -70,11 +73,15 @@ func New(d Deps) http.Handler {
 	if d.IPLimiter == nil {
 		d.IPLimiter = ratelimit.New(30, 15*time.Minute)
 	}
+	if d.SignupLimiter == nil {
+		d.SignupLimiter = ratelimit.New(10, time.Hour)
+	}
 	a := &api{d}
 	r := chi.NewRouter()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)
+		r.Post("/auth/register", a.register)
 		r.With(a.authenticated).Post("/auth/watch-token", a.watchToken)
 		r.With(a.authenticated).Post("/auth/logout-everywhere", a.logoutEverywhere)
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
@@ -153,6 +160,11 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.EmailLimiter.Reset(emailKey) // адрес не сбрасываем: иначе своя учётка обнуляла бы счётчик перебора
+	a.startSession(w, user, http.StatusOK)
+}
+
+// startSession выпускает токен сессии, ставит cookie и отвечает им же в теле (приложениям cookie не нужна).
+func (a *api) startSession(w http.ResponseWriter, user sqlcgen.User, code int) {
 	token, err := a.Signer.Sign(refFor(user), auth.KindSession)
 	if err != nil {
 		a.fail(w, "выпуск токена", err)
@@ -160,7 +172,32 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: a.Secure,
 		SameSite: http.SameSiteLaxMode, MaxAge: int((30 * 24 * time.Hour).Seconds())})
-	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "displayName": user.DisplayName, "token": token})
+	writeJSON(w, code, map[string]any{"id": user.ID, "displayName": user.DisplayName, "token": token})
+}
+
+func (a *api) register(w http.ResponseWriter, r *http.Request) {
+	var in struct{ DisplayName, Email, Password string }
+	if !decode(w, r, &in) {
+		return
+	}
+	ip := clientIP(r)
+	if !a.SignupLimiter.Allow(ip) {
+		w.Header().Set("Retry-After", "3600")
+		httpError(w, http.StatusTooManyRequests, "слишком много регистраций, попробуйте позже")
+		return
+	}
+	a.SignupLimiter.Fail(ip) // считаем каждую попытку, а не только неудачные
+	user, err := a.Accounts.RegisterEmail(r.Context(), in.DisplayName, in.Email, in.Password)
+	switch {
+	case errors.Is(err, account.ErrEmailTaken):
+		httpError(w, http.StatusConflict, "эта почта уже зарегистрирована")
+	case errors.Is(err, account.ErrWeakPassword), errors.Is(err, account.ErrInvalidEmail), errors.Is(err, account.ErrInvalidName):
+		httpError(w, http.StatusUnprocessableEntity, err.Error())
+	case err != nil:
+		a.fail(w, "регистрация", err)
+	default:
+		a.startSession(w, user, http.StatusCreated)
+	}
 }
 
 // watchToken выпускает пропуск часов; сам пропуск часов новых пропусков выпускать не может.

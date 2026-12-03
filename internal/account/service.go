@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -124,6 +126,55 @@ func isUniqueViolation(err error) bool {
 
 // ErrInvalidCredentials — почта или пароль не подошли. Причину наружу не различаем.
 var ErrInvalidCredentials = errors.New("неверная почта или пароль")
+
+// ErrWeakPassword — пароль короче минимума.
+var ErrWeakPassword = errors.New("пароль должен быть не короче 8 символов")
+
+// ErrInvalidName — имя пустое.
+var ErrInvalidName = errors.New("имя не может быть пустым")
+
+const minPasswordLen = 8
+
+// RegisterEmail создаёт учётку со входом по почте и паролю. Почта остаётся неподтверждённой (письма с подтверждением
+// пока нет), поэтому она не склеивает эту учётку с другими способами входа. Занятая почта — ErrEmailTaken.
+func (s *Service) RegisterEmail(ctx context.Context, displayName, email, password string) (sqlcgen.User, error) {
+	displayName = strings.TrimSpace(displayName)
+	if displayName == "" {
+		return sqlcgen.User{}, ErrInvalidName
+	}
+	n, err := NormalizeEmail(email)
+	if err != nil {
+		return sqlcgen.User{}, err
+	}
+	if utf8.RuneCountInString(password) < minPasswordLen {
+		return sqlcgen.User{}, ErrWeakPassword
+	}
+	hash, err := auth.HashPassword(password)
+	if err != nil {
+		return sqlcgen.User{}, err
+	}
+	var user sqlcgen.User
+	err = s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		created, err := q.CreateUser(ctx, displayName)
+		if err != nil {
+			return err
+		}
+		if _, err := q.CreateIdentity(ctx, sqlcgen.CreateIdentityParams{
+			UserID: created.ID, Provider: "email", Subject: n, EmailNormalized: &n, PasswordHash: &hash,
+		}); err != nil {
+			return err
+		}
+		user = created
+		return nil
+	})
+	if isUniqueViolation(err) {
+		return sqlcgen.User{}, ErrEmailTaken
+	}
+	if err != nil {
+		return sqlcgen.User{}, fmt.Errorf("регистрация по почте: %w", err)
+	}
+	return user, nil
+}
 
 // ErrNotFound — учётки нет.
 var ErrNotFound = errors.New("учётная запись не найдена")

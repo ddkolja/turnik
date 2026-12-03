@@ -38,6 +38,19 @@ func (fakeAccounts) ResolveUser(_ context.Context, ref string) (sqlcgen.User, er
 }
 
 func (fakeAccounts) RevokeTokens(context.Context, uuid.UUID) error { return nil }
+func (fakeAccounts) RegisterEmail(_ context.Context, name, email, password string) (sqlcgen.User, error) {
+	switch {
+	case email == "taken@example.com":
+		return sqlcgen.User{}, account.ErrEmailTaken
+	case len(password) < 8:
+		return sqlcgen.User{}, account.ErrWeakPassword
+	case !strings.Contains(email, "@"):
+		return sqlcgen.User{}, account.ErrInvalidEmail
+	case strings.TrimSpace(name) == "":
+		return sqlcgen.User{}, account.ErrInvalidName
+	}
+	return testUser, nil
+}
 
 type fakeSessions struct{ seen map[string]bool }
 
@@ -314,6 +327,9 @@ func (r *revokableAccounts) ResolveUser(ctx context.Context, ref string) (sqlcge
 	}
 	return u, err
 }
+func (r *revokableAccounts) RegisterEmail(ctx context.Context, n, e, p string) (sqlcgen.User, error) {
+	return fakeAccounts{}.RegisterEmail(ctx, n, e, p)
+}
 func (r *revokableAccounts) RevokeTokens(_ context.Context, _ uuid.UUID) error {
 	t := *r.now
 	r.validAfter = &t
@@ -354,5 +370,59 @@ func TestLogoutEverywhereRevokesEarlierTokensOnly(t *testing.T) {
 	fresh, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
 	if w := do(h, "GET", "/v1/workouts", "", bearer(fresh)); w.Code != 200 {
 		t.Fatalf("новый токен после отзыва должен работать, код %d", w.Code)
+	}
+}
+
+func TestRegister(t *testing.T) {
+	h, signer := newTestServer()
+	w := do(h, "POST", "/v1/auth/register", `{"displayName":"Иван","email":"new@example.com","password":"long-enough"}`, nil)
+	if w.Code != 201 {
+		t.Fatalf("код %d: %s", w.Code, w.Body)
+	}
+	var out struct{ Token string }
+	_ = json.Unmarshal(w.Body.Bytes(), &out)
+	if c, err := signer.Verify(out.Token); err != nil || c.UserID != testUser.ID.String() || c.Kind != auth.KindSession {
+		t.Fatalf("в ответе не токен сессии новой учётки: %+v %v", c, err)
+	}
+	hasCookie := false
+	for _, c := range w.Result().Cookies() {
+		hasCookie = hasCookie || (c.Name == "session_token" && c.HttpOnly)
+	}
+	if !hasCookie {
+		t.Fatal("cookie сессии не выставлена")
+	}
+}
+
+func TestRegisterErrors(t *testing.T) {
+	h, _ := newTestServer()
+	cases := map[string]struct {
+		body string
+		code int
+	}{
+		"почта занята":    {`{"displayName":"А","email":"taken@example.com","password":"long-enough"}`, 409},
+		"короткий пароль": {`{"displayName":"А","email":"a@example.com","password":"short"}`, 422},
+		"плохая почта":    {`{"displayName":"А","email":"nope","password":"long-enough"}`, 422},
+		"пустое имя":      {`{"displayName":" ","email":"a@example.com","password":"long-enough"}`, 422},
+		"не JSON":         {`{`, 400},
+	}
+	for name, c := range cases {
+		if w := do(h, "POST", "/v1/auth/register", c.body, nil); w.Code != c.code {
+			t.Errorf("%s: код %d, ждали %d (%s)", name, w.Code, c.code, w.Body)
+		}
+	}
+}
+
+func TestRegisterIsRateLimitedPerIP(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer,
+		SignupLimiter: ratelimit.New(2, time.Hour)})
+	ok := `{"displayName":"А","email":"a@example.com","password":"long-enough"}`
+	for i := 0; i < 2; i++ {
+		if w := do(h, "POST", "/v1/auth/register", ok, nil); w.Code != 201 {
+			t.Fatalf("попытка %d: код %d", i+1, w.Code)
+		}
+	}
+	if w := do(h, "POST", "/v1/auth/register", ok, nil); w.Code != 429 {
+		t.Fatalf("после лимита ждали 429, получили %d", w.Code)
 	}
 }

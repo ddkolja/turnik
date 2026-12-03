@@ -155,6 +155,7 @@
 
 - Раскладка по `golang-project-layout` и референсу `MasterErik/translator`: `cmd/turnik-server`, `internal/{auth,catalog,workouts,sessions,sync,social,uploads,store,config,httpapi}`. Один пакет — одна ответственность, без циклов.
 - API `/v1`, REST+JSON. Синхронизация: `POST /v1/sync/sessions` — приём журнала/итога **идемпотентно** по `session_id`/`clientKey`; ответ — принятая версия (рекомендация Apple: идентификаторы синхронизации и номера версий).
+- Маршруты на 2026-12-03: `POST /v1/auth/register` (почта+пароль, 201/409/422/429), `POST /v1/auth/login` (429 после 5 неудач на почту или 30 на адрес за 15 мин; успех сбрасывает счётчик почты), `POST /v1/auth/watch-token` (только из сессии), `POST /v1/auth/logout-everywhere` (только из сессии; отзывает все токены через `users.tokens_valid_after`, закрывает T-19), `POST /v1/sync/sessions`, `GET /v1/workouts`, `GET /v1/workouts/{id}/plan`. Лимитеры — в памяти процесса; адрес берётся из прямого соединения, `X-Forwarded-For` не читается, пока нет списка доверенных прокси.
 - Серверные правила: награды (XP/серия) и сохранение итога — **одна транзакция** (T-18); пересчёт итогов из журнала.
 - Авторизация: совместимость со старым входом — HS256-JWT, cookie `session_token` (30 дней), токены часов (`kind:'watch'`, 180 дней → добавить отзыв, T-19), bcrypt-хэши, Telegram и Apple Sign-In.
 - Конфигурация `config.yaml` + `.env`; `log/slog`; ошибки `%w`; контексты и грациозный shutdown; без `panic`.
