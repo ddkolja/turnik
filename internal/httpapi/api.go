@@ -42,6 +42,11 @@ type Sessions interface {
 type Catalog interface {
 	Plan(ctx context.Context, userID, workoutID uuid.UUID) (catalog.PlanInput, error)
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
+	ListExercises(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListExercisesForUserRow, error)
+	Workout(ctx context.Context, userID, id uuid.UUID) (catalog.WorkoutDetail, error)
+	CreateWorkout(ctx context.Context, userID uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
+	UpdateWorkout(ctx context.Context, userID, id uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
+	DeleteWorkout(ctx context.Context, userID, id uuid.UUID) error
 }
 
 // Deps — зависимости сервера.
@@ -87,6 +92,11 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
+		r.With(a.authenticated).Get("/exercises", a.listExercises)
+		r.With(a.authenticated).Post("/workouts", a.createWorkout)
+		r.With(a.authenticated).Get("/workouts/{id}", a.getWorkout)
+		r.With(a.authenticated).Put("/workouts/{id}", a.updateWorkout)
+		r.With(a.authenticated).Delete("/workouts/{id}", a.deleteWorkout)
 	})
 	return r
 }
@@ -370,4 +380,88 @@ func (a *api) workoutPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, plan)
+}
+
+func (a *api) listExercises(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	list, err := a.Catalog.ListExercises(r.Context(), p.User.ID)
+	if err != nil {
+		a.fail(w, "список упражнений", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+// workoutID читает {id} из пути; при ошибке сам отвечает 400.
+func workoutID(w http.ResponseWriter, r *http.Request) (uuid.UUID, bool) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "некорректный id тренировки")
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+// workoutReply переводит ошибки сервиса в коды ответа.
+func (a *api) workoutReply(w http.ResponseWriter, what string, code int, d catalog.WorkoutDetail, err error) {
+	switch {
+	case errors.Is(err, catalog.ErrNotFound):
+		httpError(w, http.StatusNotFound, "тренировка не найдена")
+	case errors.Is(err, catalog.ErrInvalid):
+		httpError(w, http.StatusUnprocessableEntity, err.Error())
+	case err != nil:
+		a.fail(w, what, err)
+	default:
+		writeJSON(w, code, d)
+	}
+}
+
+func (a *api) getWorkout(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	d, err := a.Catalog.Workout(r.Context(), p.User.ID, id)
+	a.workoutReply(w, "тренировка", http.StatusOK, d, err)
+}
+
+func (a *api) createWorkout(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in catalog.WorkoutInput
+	if !decode(w, r, &in) {
+		return
+	}
+	d, err := a.Catalog.CreateWorkout(r.Context(), p.User.ID, in)
+	a.workoutReply(w, "создание тренировки", http.StatusCreated, d, err)
+}
+
+func (a *api) updateWorkout(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	var in catalog.WorkoutInput
+	if !decode(w, r, &in) {
+		return
+	}
+	d, err := a.Catalog.UpdateWorkout(r.Context(), p.User.ID, id, in)
+	a.workoutReply(w, "правка тренировки", http.StatusOK, d, err)
+}
+
+func (a *api) deleteWorkout(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	switch err := a.Catalog.DeleteWorkout(r.Context(), p.User.ID, id); {
+	case errors.Is(err, catalog.ErrNotFound):
+		httpError(w, http.StatusNotFound, "тренировка не найдена")
+	case err != nil:
+		a.fail(w, "удаление тренировки", err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }

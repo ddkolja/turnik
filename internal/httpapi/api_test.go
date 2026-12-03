@@ -227,6 +227,76 @@ func (fakeCatalog) ListWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListWorko
 	return []sqlcgen.ListWorkoutsForUserRow{{NameRu: "Тренировка"}}, nil
 }
 
+func (fakeCatalog) ListExercises(context.Context, uuid.UUID) ([]sqlcgen.ListExercisesForUserRow, error) {
+	return []sqlcgen.ListExercisesForUserRow{{NameRu: "Подтягивания"}}, nil
+}
+func (fakeCatalog) Workout(_ context.Context, _, id uuid.UUID) (catalog.WorkoutDetail, error) {
+	if id.String() == "01234567-89ab-7def-8123-0000000000aa" {
+		return catalog.WorkoutDetail{ID: id, Name: "Моя", Own: true, Items: []catalog.ItemView{}}, nil
+	}
+	return catalog.WorkoutDetail{}, catalog.ErrNotFound
+}
+func (fakeCatalog) CreateWorkout(_ context.Context, _ uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error) {
+	if in.Name == "" {
+		return catalog.WorkoutDetail{}, catalog.ErrInvalid
+	}
+	return catalog.WorkoutDetail{Name: in.Name, Items: []catalog.ItemView{}}, nil
+}
+func (fakeCatalog) UpdateWorkout(_ context.Context, _, id uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error) {
+	if id.String() != "01234567-89ab-7def-8123-0000000000aa" {
+		return catalog.WorkoutDetail{}, catalog.ErrNotFound
+	}
+	return catalog.WorkoutDetail{ID: id, Name: in.Name, Items: []catalog.ItemView{}}, nil
+}
+func (fakeCatalog) DeleteWorkout(_ context.Context, _, id uuid.UUID) error {
+	if id.String() != "01234567-89ab-7def-8123-0000000000aa" {
+		return catalog.ErrNotFound
+	}
+	return nil
+}
+
+func TestWorkoutEditingRoutes(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	hdr := map[string]string{"Authorization": "Bearer " + tok}
+	const mine = "/v1/workouts/01234567-89ab-7def-8123-0000000000aa"
+
+	if w := do(h, "GET", "/v1/exercises", "", nil); w.Code != 401 {
+		t.Fatalf("упражнения без токена: %d", w.Code)
+	}
+	if w := do(h, "GET", "/v1/exercises", "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), "Подтягивания") {
+		t.Fatalf("упражнения: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "GET", mine, "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), `"own":true`) {
+		t.Fatalf("тренировка: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "POST", "/v1/workouts", `{"name":"Новая","items":[]}`, hdr); w.Code != 201 {
+		t.Fatalf("создание: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "POST", "/v1/workouts", `{"name":""}`, hdr); w.Code != 422 {
+		t.Fatalf("плохие данные: %d, ждали 422", w.Code)
+	}
+	if w := do(h, "POST", "/v1/workouts", `{`, hdr); w.Code != 400 {
+		t.Fatalf("плохой JSON: %d, ждали 400", w.Code)
+	}
+	if w := do(h, "PUT", mine, `{"name":"Другое"}`, hdr); w.Code != 200 || !strings.Contains(w.Body.String(), "Другое") {
+		t.Fatalf("правка: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "PUT", "/v1/workouts/01234567-89ab-7def-8123-0000000000bb", `{"name":"x"}`, hdr); w.Code != 404 {
+		t.Fatalf("чужая правка: %d, ждали 404", w.Code)
+	}
+	if w := do(h, "DELETE", mine, "", hdr); w.Code != 204 {
+		t.Fatalf("удаление: %d, ждали 204", w.Code)
+	}
+	if w := do(h, "DELETE", "/v1/workouts/01234567-89ab-7def-8123-0000000000bb", "", hdr); w.Code != 404 {
+		t.Fatalf("чужое удаление: %d, ждали 404", w.Code)
+	}
+	if w := do(h, "DELETE", "/v1/workouts/not-a-uuid", "", hdr); w.Code != 400 {
+		t.Fatalf("плохой id: %d, ждали 400", w.Code)
+	}
+}
+
 func TestCatalogRoutes(t *testing.T) {
 	signer := auth.NewSigner([]byte("k"))
 	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
