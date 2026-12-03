@@ -86,3 +86,29 @@ func TestLoad_Errors(t *testing.T) {
 		t.Error("указанного, но отсутствующего config.yaml молча пропускать нельзя")
 	}
 }
+
+func TestLoad_SocialLogins(t *testing.T) {
+	env := map[string]string{"DATABASE_URL": "postgres://x", "JWT_SECRET": strings.Repeat("s", 32),
+		"TELEGRAM_BOT_TOKEN": "1:abc", "APPLE_BUNDLE_ID": "a.b, c.d ,", "APPLE_SERVICES_ID": "web.id",
+		"APPLE_TEAM_ID": "T", "APPLE_KEY_ID": "K", "APPLE_PRIVATE_KEY_B64": "eA==", "APP_ORIGIN": "https://t.example/"}
+	c, err := Load("", "", func(k string) string { return env[k] })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.TelegramBotToken != "1:abc" || len(c.AppleBundleIDs) != 2 || c.AppleBundleIDs[1] != "c.d" ||
+		c.AppleServicesID != "web.id" || c.AppOrigin != "https://t.example" {
+		t.Fatalf("настройки входов: %+v", c)
+	}
+}
+
+func TestLoad_SocialSecretsRejectedInYAML(t *testing.T) {
+	dir := t.TempDir()
+	p := dir + "/config.yaml"
+	os.WriteFile(p, []byte("telegram_bot_token: x\n"), 0o600)
+	_, err := Load(p, "", func(k string) string {
+		return map[string]string{"DATABASE_URL": "x", "JWT_SECRET": strings.Repeat("s", 32)}[k]
+	})
+	if err == nil {
+		t.Fatal("токен бота в config.yaml должен отклоняться")
+	}
+}

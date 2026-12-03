@@ -75,6 +75,10 @@ func run(log *slog.Logger) error {
 		Handler: httpapi.New(httpapi.Deps{
 			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: catalog.NewService(st),
 			Signer: auth.NewSigner([]byte(secret)), Secure: cfg.CookieSecure, Log: log,
+			TelegramBotToken: cfg.TelegramBotToken, TelegramBotUsername: cfg.TelegramBotUsername,
+			Apple: appleVerifier(cfg), AppleBundleIDs: cfg.AppleBundleIDs, AppleServicesID: cfg.AppleServicesID,
+			AppleWeb:  &auth.AppleWeb{TeamID: cfg.AppleTeamID, KeyID: cfg.AppleKeyID, ServicesID: cfg.AppleServicesID, PrivateKeyB64: cfg.ApplePrivateKeyB64},
+			AppOrigin: cfg.AppOrigin,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}
@@ -91,4 +95,12 @@ func run(log *slog.Logger) error {
 	defer cancel()
 	log.Info("остановка")
 	return srv.Shutdown(shutdownCtx)
+}
+
+// appleVerifier включаем, если задан хоть один получатель токена (bundle id или Services ID).
+func appleVerifier(cfg config.Config) httpapi.AppleVerifier {
+	if len(cfg.AppleBundleIDs) == 0 && cfg.AppleServicesID == "" {
+		return nil
+	}
+	return &auth.AppleVerifier{}
 }

@@ -20,12 +20,23 @@ type Config struct {
 	LogLevel     string
 	DatabaseURL  string // секрет: только окружение или .env
 	JWTSecret    string // секрет: только окружение или .env
+
+	AppOrigin string // публичный адрес сайта (для возврата с Apple); без слэша в конце
+	// Вход через Telegram и Apple. Не заданы — соответствующий вход отключён.
+	TelegramBotToken    string   // секрет
+	TelegramBotUsername string   // имя бота для виджета на сайте
+	AppleBundleIDs      []string // получатели нативных токенов Apple (bundle id приложений)
+	AppleServicesID     string
+	AppleTeamID         string
+	AppleKeyID          string
+	ApplePrivateKeyB64  string // секрет: ключ .p8 в base64
 }
 
 type fileConfig struct {
 	Addr         string `yaml:"addr"`
 	CookieSecure *bool  `yaml:"cookie_secure"`
 	LogLevel     string `yaml:"log_level"`
+	AppOrigin    string `yaml:"app_origin"`
 }
 
 // Load читает настройки. Пустой путь — файла нет; указанный путь обязан существовать.
@@ -55,6 +66,7 @@ func Load(yamlPath, dotenvPath string, getenv func(string) string) (Config, erro
 		if f.LogLevel != "" {
 			c.LogLevel = f.LogLevel
 		}
+		c.AppOrigin = f.AppOrigin
 	}
 
 	vars := map[string]string{}
@@ -89,6 +101,22 @@ func Load(yamlPath, dotenvPath string, getenv func(string) string) (Config, erro
 		}
 	}
 	c.DatabaseURL, c.JWTSecret = get("DATABASE_URL"), get("JWT_SECRET")
+	if v := get("APP_ORIGIN"); v != "" {
+		c.AppOrigin = v
+	}
+	c.AppOrigin = strings.TrimRight(c.AppOrigin, "/")
+	c.TelegramBotToken = get("TELEGRAM_BOT_TOKEN")
+	c.TelegramBotUsername = get("TELEGRAM_BOT_USERNAME")
+	if c.TelegramBotUsername == "" {
+		c.TelegramBotUsername = "turnikappbot"
+	}
+	c.AppleServicesID, c.AppleTeamID, c.AppleKeyID, c.ApplePrivateKeyB64 =
+		get("APPLE_SERVICES_ID"), get("APPLE_TEAM_ID"), get("APPLE_KEY_ID"), get("APPLE_PRIVATE_KEY_B64")
+	for _, id := range strings.Split(get("APPLE_BUNDLE_ID"), ",") {
+		if id = strings.TrimSpace(id); id != "" {
+			c.AppleBundleIDs = append(c.AppleBundleIDs, id)
+		}
+	}
 
 	switch c.LogLevel {
 	case "debug", "info", "warn", "error":
@@ -115,7 +143,7 @@ func rejectSecrets(raw []byte) error {
 	}
 	for k := range any {
 		switch strings.ToLower(k) {
-		case "jwt_secret", "database_url", "secret", "password":
+		case "jwt_secret", "database_url", "secret", "password", "telegram_bot_token", "apple_private_key_b64":
 			return fmt.Errorf("config.yaml: секрет %q нельзя хранить в файле — только окружение или .env", k)
 		}
 	}

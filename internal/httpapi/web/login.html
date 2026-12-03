@@ -3,4 +3,8 @@
 {{if .Error}}<div class="err" role="alert">{{.Error}}</div>{{end}}
 <input name="email" type="email" placeholder="Почта" required autocomplete="username" value="{{.Email}}">
 <input name="password" type="password" placeholder="Пароль" required autocomplete="current-password">
-<button>Войти</button></form>{{end}}
+<button>Войти</button>
+{{if or .TelegramBot .AppleOn}}<div class="dim" style="text-align:center">или</div>{{end}}
+{{if .AppleOn}}<a class="btn" style="text-align:center;background:#fff;color:#000" href="/api/auth/apple/start"> Войти через Apple</a>{{end}}
+{{if .TelegramBot}}<div style="display:flex;justify-content:center"><script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="{{.TelegramBot}}" data-size="large" data-radius="12" data-auth-url="/login/telegram" data-request-access="write"></script></div>{{end}}
+</form>{{end}}

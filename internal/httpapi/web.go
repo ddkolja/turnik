@@ -47,6 +47,8 @@ type pageData struct {
 	S             any
 	Time          string
 	Bars          []bar
+	TelegramBot   string // имя бота для виджета; пусто — вход отключён
+	AppleOn       bool
 }
 
 type group struct {
@@ -114,13 +116,35 @@ func (a *api) webAuth(next http.HandlerFunc) http.Handler {
 }
 
 func (a *api) webRoutes(r chi.Router) {
-	r.Get("/login", func(w http.ResponseWriter, _ *http.Request) { a.render(w, 200, "login", pageData{Title: "Вход"}) })
+	r.Get("/login", a.webLoginPage)
+	r.Get("/login/telegram", a.webTelegram)
+	r.Get("/api/auth/apple/start", a.webAppleStart)
+	r.Post("/api/auth/apple/callback", a.webAppleCallback)
 	r.Post("/login", a.webLogin)
 	r.Post("/logout", a.webLogout)
 	r.Method("GET", "/", a.webAuth(a.webWorkouts))
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
+}
+
+var loginErrors = map[string]string{
+	"telegram":             "Не удалось войти через Telegram, попробуйте ещё раз",
+	"apple":                "Не удалось войти через Apple, попробуйте ещё раз",
+	"apple_not_configured": "Вход через Apple пока не настроен",
+	"email_taken":          "Эта почта уже принадлежит другой учётной записи: войдите в неё по почте и привяжите Apple",
+}
+
+func (a *api) loginData(msg, email string) pageData {
+	d := pageData{Title: "Вход", Error: msg, Email: email, AppleOn: a.appleWebOn()}
+	if a.telegramOn() {
+		d.TelegramBot = a.TelegramBotUsername
+	}
+	return d
+}
+
+func (a *api) webLoginPage(w http.ResponseWriter, r *http.Request) {
+	a.render(w, 200, "login", a.loginData(loginErrors[r.URL.Query().Get("error")], ""))
 }
 
 func (a *api) webLogin(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +160,7 @@ func (a *api) webLogin(w http.ResponseWriter, r *http.Request) {
 	email, password := r.PostForm.Get("email"), r.PostForm.Get("password")
 	emailKey, ipKey := strings.ToLower(strings.TrimSpace(email)), clientIP(r)
 	fail := func(code int, msg string) {
-		a.render(w, code, "login", pageData{Title: "Вход", Error: msg, Email: email})
+		a.render(w, code, "login", a.loginData(msg, email))
 	}
 	if !a.EmailLimiter.Allow(emailKey) || !a.IPLimiter.Allow(ipKey) {
 		w.Header().Set("Retry-After", "900")

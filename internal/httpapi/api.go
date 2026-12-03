@@ -34,6 +34,7 @@ type Accounts interface {
 	ResolveUser(ctx context.Context, ref string) (sqlcgen.User, error)
 	RevokeTokens(ctx context.Context, userID uuid.UUID) error
 	RegisterEmail(ctx context.Context, displayName, email, password string) (sqlcgen.User, error)
+	Register(ctx context.Context, in account.RegisterInput) (sqlcgen.User, error)
 }
 
 type Sessions interface {
@@ -66,6 +67,17 @@ type Deps struct {
 	IPLimiter    *ratelimit.Limiter
 	// Массовая регистрация с одного адреса (каждая попытка считается).
 	SignupLimiter *ratelimit.Limiter
+
+	// Вход через Telegram и Apple. Токен/ключи не заданы — соответствующий вход отключён (404).
+	TelegramBotToken    string
+	TelegramBotUsername string
+	Apple               AppleVerifier // нативные токены Apple
+	AppleBundleIDs      []string      // допустимые получатели нативных токенов
+	AppleWeb            AppleWebFlow  // веб-поток Apple
+	AppleServicesID     string        // получатель токена веб-потока
+	AppOrigin           string        // публичный адрес сайта, например https://turnik.dieza.net
+	SocialLimiter       *ratelimit.Limiter
+	Now                 func() time.Time
 }
 
 type api struct{ Deps }
@@ -84,6 +96,12 @@ func New(d Deps) http.Handler {
 	if d.SignupLimiter == nil {
 		d.SignupLimiter = ratelimit.New(10, time.Hour)
 	}
+	if d.SocialLimiter == nil {
+		d.SocialLimiter = ratelimit.New(30, 15*time.Minute)
+	}
+	if d.Now == nil {
+		d.Now = time.Now
+	}
 	a := &api{d}
 	r := chi.NewRouter()
 	r.Use(a.accessLog)
@@ -92,6 +110,9 @@ func New(d Deps) http.Handler {
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)
 		r.Post("/auth/register", a.register)
+		r.Get("/auth/config", a.socialConfig)
+		r.Post("/auth/telegram", a.telegramAPI)
+		r.Post("/auth/apple", a.appleNative)
 		r.With(a.authenticated).Post("/auth/watch-token", a.watchToken)
 		r.With(a.authenticated).Post("/auth/logout-everywhere", a.logoutEverywhere)
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
