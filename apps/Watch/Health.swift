@@ -7,6 +7,8 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
     private var saveOnEnd = false
+    /// `end()` уже отправлен сеансу: повторный вызов до подтверждения `.ended` даёт ошибку «Unable to perform end from state Ended».
+    private var ending = false
     var onChange: (@Sendable () -> Void)?
 
     override func start() {
@@ -44,6 +46,8 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
         guard let s = session else { alive = false; lastEnd = save ? "закрыт с записью" : "закрыт без записи"; return }
         alive = false
         lastEnd = save ? "закрыт с записью" : "закрыт без записи"
+        guard !ending, s.state == .running || s.state == .paused else { return }
+        ending = true
         s.end()
     }
 
@@ -53,7 +57,7 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
         b.endCollection(withEnd: date) { [weak self] _, _ in
             guard let self else { return }
             if self.saveOnEnd { b.finishWorkout { _, _ in } } else { b.discardWorkout() }
-            self.session = nil; self.builder = nil
+            self.session = nil; self.builder = nil; self.ending = false
         }
     }
     func workoutSession(_ ws: HKWorkoutSession, didFailWithError error: Error) { real += " ошибка: \(error.localizedDescription)" }

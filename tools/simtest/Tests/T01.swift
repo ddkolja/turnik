@@ -12,7 +12,7 @@ final class T01Phone: XCTestCase {
         for q in [a.sheets.buttons[label], a.alerts.buttons[label]] where q.exists { q.tap(); sleep(1); return }
         if let b = a.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last { b.tap(); sleep(1) }
     }
-    func status() -> String { app().descendants(matching: .any)["status"].label }
+    func status() -> String { let e = app().descendants(matching: .any)["status"]; return e.exists ? e.label : "-" }
     func testA_startPause() { let a = app(); tap(a.buttons["start"].exists ? "start" : "new"); tap("pause"); out("PHONE status=\(status())") }
     func testB_discard() { if app().buttons["pause"].waitForExistence(timeout: 2) { tap("pause") }; tap("discard"); confirm(app(), "Выйти без сохранения"); out("PHONE status=\(status())") }
     func testC_new() { tap("new"); out("PHONE reset") }
