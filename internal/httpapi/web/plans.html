@@ -1,0 +1,6 @@
+{{define "content"}}<h1>Программы</h1><p class="dim">Программы тренировок на недели вперёд</p>
+{{range .Programs}}<div class="card" style="position:relative;{{if .ImageURL}}background-image:linear-gradient(transparent,rgba(0,0,0,.85)),url({{.ImageURL}});background-size:cover;background-position:center;{{end}}min-height:150px;display:flex;flex-direction:column;justify-content:flex-end">
+<form method="post" action="/plans/{{.ID}}/favorite" style="position:absolute;top:8px;right:8px;margin:0"><input type="hidden" name="back" value="/plans"><button class="fav {{if .Fav}}on{{end}}" aria-label="В избранное">{{if .Fav}}♥{{else}}♡{{end}}</button></form>
+<span class="chip on" style="position:absolute;top:12px;left:12px">{{.Weeks}} нед. • {{.Diff}}</span>
+<a href="/plans/{{.ID}}" style="color:#fff"><h2 style="margin:0;text-transform:uppercase">{{.Name}}</h2><div style="opacity:.8">{{.Description}}</div></a></div>
+{{else}}<div class="card dim">Программ пока нет</div>{{end}}{{end}}

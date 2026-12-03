@@ -1,0 +1,14 @@
+{{define "content"}}<p><a href="/plans">← Программы</a></p>
+<div class="chips"><span class="chip on">{{.PDiff}}</span>{{if .PGoal}}<span class="chip on">{{.PGoal}}</span>{{end}}</div>
+<div class="row" style="align-items:flex-start"><h1 style="margin:6px 0;text-transform:uppercase">{{.P.Name}}</h1>
+<form method="post" action="/plans/{{.P.ID}}/favorite" style="margin:0"><input type="hidden" name="back" value="/plans/{{.P.ID}}"><button class="fav {{if .P.Favorite}}on{{end}}" aria-label="В избранное">{{if .P.Favorite}}♥{{else}}♡{{end}}</button></form></div>
+<div class="dim">{{.P.DurationWeeks}} {{.PWeeksWord}} тренировок</div>
+<h3>О программе</h3><p class="dim">{{.P.Description}}</p>
+{{if .P.Joined}}<div class="card row"><div><div class="dim">Ваш прогресс</div><b>Неделя {{.P.Joined.CurrentWeek}} из {{.P.DurationWeeks}} • День {{.P.Joined.CurrentDay}} из 7</b></div>
+<form method="post" action="/plans/{{.P.ID}}/leave" style="margin:0"><input type="hidden" name="back" value="/plans/{{.P.ID}}"><button class="ghost">Покинуть</button></form></div>
+{{else}}<form method="post" action="/plans/{{.P.ID}}/join"><input type="hidden" name="back" value="/plans/{{.P.ID}}"><button style="width:100%;padding:14px;font-weight:800">НАЧАТЬ ПРОГРАММУ</button></form>{{end}}
+<h3>План тренировок</h3>
+{{range .P.Weeks}}<div class="card"><b>Неделя {{.Number}}</b><ul class="plain">
+{{range .Days}}<li class="row"><span class="dim">День {{.Number}}</span>
+{{if .Workout}}<a href="/workout/{{.Workout.ID}}" style="flex:1;margin-left:12px">{{.Workout.Name}}</a><span class="dim">{{.Workout.Minutes}} мин • {{.Workout.Exercises}} упр.</span>{{else}}<span class="dim" style="flex:1;margin-left:12px">День отдыха и восстановления</span>{{end}}</li>{{end}}
+</ul></div>{{end}}{{end}}

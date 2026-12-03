@@ -1,0 +1,5 @@
+{{define "content"}}<h1>Избранное</h1>
+<div class="card"><b>Тренировки · {{len .FavW}}</b><ul class="plain">{{range .FavW}}<li class="row"><a href="/workout/{{.ID}}">{{.Name}}</a><span class="dim">{{.Meta}}</span></li>{{else}}<li class="dim">Ты ещё не добавил тренировки в избранное</li>{{end}}</ul></div>
+<div class="card"><b>Программы · {{len .FavP}}</b><ul class="plain">{{range .FavP}}<li class="row"><a href="/plans/{{.ID}}">{{.Name}}</a><span class="dim">{{.Meta}}</span></li>{{else}}<li class="dim">Ты ещё не добавил программы в избранное</li>{{end}}</ul></div>
+<div class="card"><b>Упражнения · {{len .FavE}}</b><ul class="plain">{{range .FavE}}<li class="row"><a href="/exercises/{{.ID}}">{{.Name}}</a><span class="dim">{{.Meta}}</span></li>{{else}}<li class="dim">Ты ещё не добавил упражнения в избранное</li>{{end}}</ul></div>
+{{end}}

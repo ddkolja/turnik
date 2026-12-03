@@ -35,6 +35,12 @@ func (fakeCatalog) CreateExercise(_ context.Context, _ uuid.UUID, in catalog.Exe
 	return catalog.ExerciseDetail{NameRu: in.NameRu, Own: true}, nil
 }
 func (fakeCatalog) Favorites(_ context.Context, _ uuid.UUID, kind catalog.FavKind) ([]uuid.UUID, error) {
+	switch kind {
+	case catalog.FavProgram:
+		return []uuid.UUID{uuid.MustParse(prOK)}, nil
+	case catalog.FavWorkout:
+		return []uuid.UUID{uuid.Nil}, nil
+	}
 	return []uuid.UUID{uuid.MustParse(exOK)}, nil
 }
 func (fakeCatalog) ToggleFavorite(_ context.Context, _ uuid.UUID, _ catalog.FavKind, id uuid.UUID) (bool, error) {
@@ -85,8 +91,8 @@ func TestExercisesAPI_DetailWorkoutsCreate(t *testing.T) {
 
 func TestFavoritesAPI(t *testing.T) {
 	h, hdr := exServer(t)
-	for _, kind := range []string{"exercises", "workouts"} {
-		if w := do(h, "GET", "/v1/favorites/"+kind, "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), `"ids":["`+exOK+`"]`) {
+	for kind, id := range map[string]string{"exercises": exOK, "workouts": uuid.Nil.String(), "programs": prOK} {
+		if w := do(h, "GET", "/v1/favorites/"+kind, "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), `"ids":["`+id+`"]`) {
 			t.Fatalf("%s список: %d %s", kind, w.Code, w.Body)
 		}
 	}

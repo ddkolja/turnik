@@ -128,7 +128,7 @@ SELECT pw.week_number, pd.day_number, pd.is_rest_day, w.id AS workout_id, w.name
        (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
 FROM program_weeks pw
 JOIN program_days pd ON pd.week_id = pw.id
-LEFT JOIN workouts w ON w.id = pd.workout_id AND NOT w.is_archived
+LEFT JOIN workouts w ON w.id = pd.workout_id
 WHERE pw.program_id = $1
 ORDER BY pw.week_number, pd.day_number;
 
