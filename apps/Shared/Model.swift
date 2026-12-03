@@ -29,6 +29,11 @@ final class Model: ObservableObject {
     @Published var kcal = 0
     /// Полная длина текущего отдыха или заставки — для дуги.
     private(set) var restTotal = 0
+    /// Вес отягощения, кг: запоминается по упражнению между тренировками (как в старом плеере).
+    private var exerciseWeights: [String: Double] = (UserDefaults.standard.dictionary(forKey: "exerciseWeights") as? [String: Double]) ?? [:]
+    /// Вес на каждый записанный результат (по порядку `state.results`) — уходит на сервер.
+    private(set) var resultWeights: [Double] = []
+    private var weightsWorkout: UUID?
     private var phaseKey = ""
     private(set) var session: Session
     private(set) var planInput: PlanInput?
@@ -109,6 +114,20 @@ final class Model: ObservableObject {
 
     var stepTitle: String { state.stepIndex < session.plan.count ? session.plan[state.stepIndex].name : "—" }
 
+    private func weightKey(_ i: Int) -> String {
+        guard session.plan.indices.contains(i) else { return "" }
+        let s = session.plan[i]; return s.exerciseId.isEmpty ? s.name : s.exerciseId
+    }
+    /// Вес текущего упражнения.
+    var weightKg: Double { exerciseWeights[weightKey(state.stepIndex)] ?? 0 }
+    func bumpWeight(_ d: Double) {
+        let k = weightKey(state.stepIndex); guard !k.isEmpty else { return }
+        let v = max(0, ((exerciseWeights[k] ?? 0) + d) * 10).rounded() / 10
+        exerciseWeights[k] = v
+        UserDefaults.standard.set(exerciseWeights, forKey: "exerciseWeights")
+        objectWillChange.send()
+    }
+
     func bumpReps(_ d: Int) { reps = max(0, reps + d) }
     func setReps(_ v: Int) { reps = max(0, v) }
 
@@ -120,6 +139,13 @@ final class Model: ObservableObject {
             phaseKey = key
             if state.stepIndex < session.plan.count { reps = session.plan[state.stepIndex].reps }
             restTotal = Int((state.phaseRemaining ?? 0).rounded(.up))
+        }
+        // Каждому новому результату — вес, который стоял в момент записи.
+        if weightsWorkout != session.currentWorkout { weightsWorkout = session.currentWorkout; resultWeights = [] }
+        while resultWeights.count < state.results.count {
+            let r = state.results[resultWeights.count]
+            let i = session.plan.firstIndex(where: { $0.id == r.id }) ?? state.stepIndex
+            resultWeights.append(exerciseWeights[weightKey(i)] ?? 0)
         }
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)
@@ -143,7 +169,7 @@ final class Model: ObservableObject {
     private func submitIfFinished() {
         guard state.status == .finished || state.status == .closed, let w = session.currentWorkout,
               !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !submitting.contains(w),
-              let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId) else { return }
+              let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights) else { return }
         submitting.insert(w)
         Task { @MainActor in
             defer { submitting.remove(w) }

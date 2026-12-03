@@ -25,6 +25,7 @@ struct PhonePlayer: View {
     var onRepsStep: ((Int) -> Void)?
     var onRepsSet: ((Int) -> Void)?
     var onAdjust: ((Int) -> Void)?
+    var onWeight: ((Double) -> Void)?
 
     @State private var editing = false
     @State private var draft = ""
@@ -80,6 +81,7 @@ struct PhonePlayer: View {
                 .minimumScaleFactor(0.7).accessibilityIdentifier("step")
             if !m.upcoming.isEmpty { upNext }
             giant.padding(.top, 8)
+            if m.canWeigh { weightRow }
             Spacer(minLength: 0)
         }.frame(maxWidth: .infinity)
     }
@@ -144,6 +146,32 @@ struct PhonePlayer: View {
                 Text("ПОВТОРЕНИЙ").font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
             }
         }
+    }
+
+    /// Вес отягощения: нет веса — неприметная «+ кг», есть — плашка с шагом 2,5 кг.
+    @ViewBuilder private var weightRow: some View {
+        if m.weight <= 0 {
+            Button { haptic(.click); onWeight?(2.5) } label: {
+                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 12)); Text("+ кг").font(.system(size: 11.5, weight: .bold)) }
+                    .padding(.horizontal, 12).padding(.vertical, 5).foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651))
+                    .overlay(Capsule().strokeBorder(P.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+            }.accessibilityIdentifier("weight-add").padding(.top, 12)
+        } else {
+            HStack(spacing: 12) {
+                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 14)); Text("Вес").font(.system(size: 13, weight: .bold)) }
+                    .foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651)).padding(.leading, 6)
+                weightStep("minus", -2.5, id: "weight-minus")
+                Text(m.weight.formatted(.number.precision(.fractionLength(0...1))) + " кг").font(.system(size: 16, weight: .black)).monospacedDigit()
+                    .frame(minWidth: 62).accessibilityIdentifier("weight")
+                weightStep("plus", 2.5, id: "weight-plus")
+            }.padding(.horizontal, 10).padding(.vertical, 7).background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.border, lineWidth: 1)).padding(.top, 14)
+        }
+    }
+
+    private func weightStep(_ icon: String, _ d: Double, id: String) -> some View {
+        Button { haptic(.click); onWeight?(d) } label: {
+            Image(systemName: icon).font(.system(size: 13, weight: .heavy)).frame(width: 30, height: 30).overlay(Circle().stroke(P.border, lineWidth: 1.5))
+        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(d > 0 ? "Больше веса" : "Меньше веса")
     }
 
     /// Число повторов: нажатие открывает ввод, как в старом плеере («Нажми, чтобы ввести число»).

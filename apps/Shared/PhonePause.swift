@@ -1,0 +1,156 @@
+#if os(iOS)
+import SwiftUI
+import TurnikEngine
+
+// Экран паузы на телефоне — перенос из PlayerClient.tsx (блок `isPaused && !showExit && !showInfo`):
+// шапка «ПАУЗА + время», карточка «где я», «вся тренировка», «сделано», «продолжить», выходы вторым планом.
+// Не перенесено: «Свернуть — открыть профиль» (профиля в новом приложении ещё нет), «Изменить тренировку»
+// (нужен редактор — раздел тренировок), правка и удаление записи (в движке нет события правки результата).
+
+struct PhonePause: View {
+    @ObservedObject var m: Model
+    @State private var askFinish = false
+    @State private var askExit = false
+
+    private let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
+    private let card = Color(red: 0.078, green: 0.078, blue: 0.098)
+    private let border = Color(red: 0.165, green: 0.165, blue: 0.212)
+    private let accent = Color(red: 1.0, green: 0.42, blue: 0.208)
+    private let secondary = Color(red: 0.596, green: 0.596, blue: 0.651)
+    private let tertiary = Color(red: 0.604, green: 0.604, blue: 0.647)
+
+    private var plan: [PlanStep] { m.session.plan }
+    private var idx: Int { min(m.state.stepIndex, max(0, plan.count - 1)) }
+
+    var body: some View {
+        let sm = m.screenModel()
+        ScrollView {
+            VStack(spacing: 14) {
+                header(sm)
+                position(sm)
+                wholeWorkout
+                doneList
+                resume
+                exits
+            }
+            .frame(maxWidth: 460).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: .infinity)
+        }
+        .background(bg.ignoresSafeArea()).foregroundStyle(Color(red: 0.941, green: 0.941, blue: 0.961))
+        .confirmationDialog("Завершить тренировку?", isPresented: $askFinish, titleVisibility: .visible) {
+            Button("Завершить тренировку") { m.act(.finished) }
+            Button("Отмена", role: .cancel) {}
+        } message: { Text("Засчитаем сделанное (калории по факту).") }
+        .confirmationDialog("Выйти без сохранения?", isPresented: $askExit, titleVisibility: .visible) {
+            Button("Выйти без сохранения", role: .destructive) { m.act(.discarded) }
+            Button("Отмена", role: .cancel) {}
+        } message: { Text("Ничего не запишется в историю и профиль.") }
+    }
+
+    private func header(_ sm: WorkoutScreenModel) -> some View {
+        HStack {
+            HStack(spacing: 7) {
+                Image(systemName: "pause.fill").font(.system(size: 12, weight: .heavy))
+                Text("ПАУЗА").font(.system(size: 11.2, weight: .heavy)).tracking(1.5).accessibilityIdentifier("status")
+            }.foregroundStyle(accent)
+            Spacer()
+            Text(mmss(sm.elapsed)).font(.system(size: 12.2, weight: .bold)).monospacedDigit().foregroundStyle(secondary)
+        }.padding(.top, 4)
+    }
+
+    private func panel<C: View>(_ pad: EdgeInsets = EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16), @ViewBuilder _ c: () -> C) -> some View {
+        c().padding(pad).frame(maxWidth: .infinity, alignment: .leading)
+            .background(card, in: RoundedRectangle(cornerRadius: 18)).overlay(RoundedRectangle(cornerRadius: 18).stroke(border, lineWidth: 1))
+    }
+
+    private func caption(_ t: String) -> some View {
+        Text(t.uppercased()).font(.system(size: 10.9, weight: .heavy)).tracking(0.9).foregroundStyle(secondary)
+    }
+
+    private func position(_ sm: WorkoutScreenModel) -> some View {
+        let text = sm.totalRounds > 1 ? "КРУГ \(sm.round)/\(sm.totalRounds) · \(sm.stepNo) из \(sm.totalSteps)" : "\(sm.stepNo) из \(sm.totalSteps)"
+        let current = sm.resting && !sm.nextName.isEmpty ? sm.nextName : sm.name
+        let share = sm.totalSteps > 0 ? min(1, Double(sm.stepNo) / Double(sm.totalSteps)) : 0
+        return panel(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16)) {
+            VStack(alignment: .leading, spacing: 5) {
+                caption(text).accessibilityIdentifier("progress")
+                Text(current).font(.system(size: 20, weight: .black)).accessibilityIdentifier("step")
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(border)
+                        Capsule().fill(accent).frame(width: g.size.width * share)
+                    }
+                }.frame(height: 6).padding(.top, 8)
+            }
+        }
+    }
+
+    private func count(_ s: PlanStep) -> String { s.type == .time ? "\(s.duration) с" : s.reps > 0 ? "\(s.reps)" : "макс" }
+
+    private var wholeWorkout: some View {
+        let main = plan.enumerated().filter { $0.element.phase == .main }
+        return panel(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
+            VStack(alignment: .leading, spacing: 10) {
+                caption("Вся тренировка · \(main.count) \(plural(main.count, "подход", "подхода", "подходов"))")
+                VStack(spacing: 5) {
+                    ForEach(main, id: \.offset) { i, s in
+                        let now = i == idx
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(i + 1)").frame(minWidth: 22, alignment: .leading).foregroundStyle(now ? accent : tertiary).fontWeight(now ? .black : .semibold)
+                            Text(s.name).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                                .foregroundStyle(now ? Color(red: 0.941, green: 0.941, blue: 0.961) : secondary).fontWeight(now ? .heavy : .semibold)
+                            Text(count(s)).foregroundStyle(now ? accent : secondary).fontWeight(.heavy)
+                        }.font(.system(size: 13.1)).monospacedDigit().opacity(i < idx ? 0.45 : 1)
+                    }
+                }
+            }
+        }.accessibilityIdentifier("plan-list")
+    }
+
+    @ViewBuilder private var doneList: some View {
+        let done = m.state.results.filter { $0.phase == .main }
+        if !done.isEmpty {
+            panel {
+                VStack(alignment: .leading, spacing: 8) {
+                    caption("Сделано · \(done.count)")
+                    VStack(spacing: 6) {
+                        ForEach(Array(done.enumerated()), id: \.offset) { i, r in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Text("\(i + 1)").frame(minWidth: 20, alignment: .leading).foregroundStyle(tertiary)
+                                Text(r.name).lineLimit(1).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(r.reps > 0 ? "\(r.reps)" : "\(r.seconds) с").foregroundStyle(accent).fontWeight(.black)
+                            }.font(.system(size: 13.1)).monospacedDigit()
+                        }
+                    }
+                }
+            }.accessibilityIdentifier("done-list")
+        }
+    }
+
+    private var resume: some View {
+        Button { haptic(.start); m.act(.resumed) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "play.fill").font(.system(size: 20, weight: .heavy))
+                Text("Продолжить тренировку").font(.system(size: 17, weight: .heavy))
+            }.foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 17).background(accent, in: RoundedRectangle(cornerRadius: 16))
+        }.accessibilityIdentifier("resume")
+    }
+
+    private var exits: some View {
+        VStack(spacing: 8) {
+            Rectangle().fill(border).frame(height: 1).padding(.bottom, 6)
+            Button { askFinish = true } label: {
+                HStack(spacing: 8) { Image(systemName: "flag.checkered").font(.system(size: 14, weight: .bold)); Text("Завершить тренировку досрочно").font(.system(size: 14.4, weight: .bold)) }
+                    .frame(maxWidth: .infinity).padding(.vertical, 13).background(card, in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
+            }.accessibilityIdentifier("finish")
+            Text("Засчитаем сделанное (калории по факту).").font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
+            Button { askExit = true } label: {
+                HStack(spacing: 8) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)); Text("Выйти без сохранения").font(.system(size: 14.4, weight: .bold)) }
+                    .foregroundStyle(secondary).frame(maxWidth: .infinity).padding(.vertical, 13)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
+            }.accessibilityIdentifier("discard")
+            Text("Ничего не запишется в историю и профиль.").font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
+        }.foregroundStyle(Color(red: 0.941, green: 0.941, blue: 0.961))
+    }
+}
+#endif

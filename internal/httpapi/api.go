@@ -256,6 +256,7 @@ type exerciseIn struct {
 	Name       string     `json:"name"`
 	Sets       int32      `json:"sets"`
 	Reps       []int32    `json:"reps"`
+	Weights    []float64  `json:"weights"`
 	Skipped    bool       `json:"skipped"`
 }
 
@@ -278,7 +279,7 @@ func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
 		HrMin: in.HrMin, HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
 	}
 	for _, e := range in.Exercises {
-		sub.Exercises = append(sub.Exercises, sessions.Exercise{ExerciseID: e.ExerciseID, Name: e.Name, Sets: e.Sets, Reps: e.Reps, Skipped: e.Skipped})
+		sub.Exercises = append(sub.Exercises, sessions.Exercise{ExerciseID: e.ExerciseID, Name: e.Name, Sets: e.Sets, Reps: e.Reps, Weights: e.Weights, Skipped: e.Skipped})
 	}
 	for _, e := range in.Events {
 		sub.Events = append(sub.Events, sessions.Event{ID: e.ID, Seq: e.Seq, Type: e.Type, At: e.At})

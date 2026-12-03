@@ -89,7 +89,7 @@ final class API: @unchecked Sendable {
 
 /// Тело POST /v1/sync/sessions: итог из движка + журнал событий.
 enum SubmitBody {
-    static func make(session: Session, state: WorkoutState, workoutId: String?) -> Data? {
+    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = []) -> Data? {
         let events = session.events
         guard let w = session.currentWorkout,
               let start = events.first(where: { $0.kind == .started })?.at,
@@ -102,13 +102,15 @@ enum SubmitBody {
         }
         let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         // Упражнения: только основные, подходы одного упражнения — в одну строку.
-        var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:]
-        for r in state.results where r.phase == .main {
+        var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:]
+        for (n, r) in state.results.enumerated() where r.phase == .main {
             if reps[r.id] == nil { order.append(r.id); names[r.id] = r.name }
             reps[r.id, default: []].append(r.reps)
+            kg[r.id, default: []].append(n < weights.count ? weights[n] : 0)
         }
         let exercises: [[String: Any]] = order.map { id in
             var d: [String: Any] = ["name": names[id] ?? "", "sets": reps[id]?.count ?? 0, "reps": reps[id] ?? []]
+            if let w = kg[id], w.contains(where: { $0 > 0 }) { d["weights"] = w }
             if let ex = session.plan.first(where: { $0.id == id })?.exerciseId, UUID(uuidString: ex) != nil { d["exerciseId"] = ex }
             return d
         }

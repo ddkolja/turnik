@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -37,6 +38,7 @@ type Exercise struct {
 	Name       string
 	Sets       int32
 	Reps       []int32
+	Weights    []float64 // вес отягощения по подходам, кг; пусто — без веса
 	Skipped    bool
 }
 
@@ -78,6 +80,16 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 	if in.FinishedAt.Before(in.StartedAt) {
 		return Result{}, fmt.Errorf("%w: finished_at раньше started_at", ErrInvalid)
 	}
+	for _, ex := range in.Exercises {
+		if len(ex.Weights) != 0 && len(ex.Weights) != len(ex.Reps) {
+			return Result{}, fmt.Errorf("%w: «%s»: весов %d, подходов %d", ErrInvalid, ex.Name, len(ex.Weights), len(ex.Reps))
+		}
+		for _, w := range ex.Weights {
+			if w < 0 || math.IsNaN(w) || math.IsInf(w, 0) {
+				return Result{}, fmt.Errorf("%w: «%s»: вес %v", ErrInvalid, ex.Name, w)
+			}
+		}
+	}
 	var res Result
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
 		key := in.ClientKey
@@ -102,7 +114,7 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 		for i, ex := range in.Exercises {
 			if err := q.InsertSessionExercise(ctx, sqlcgen.InsertSessionExerciseParams{
 				SessionID: row.ID, Position: int32(i), ExerciseID: ex.ExerciseID, Name: ex.Name,
-				Sets: ex.Sets, Reps: nonNil(ex.Reps), Skipped: ex.Skipped,
+				Sets: ex.Sets, Reps: nonNil(ex.Reps), Weights: numerics(ex.Weights), Skipped: ex.Skipped,
 			}); err != nil {
 				return err
 			}
@@ -149,4 +161,16 @@ func nonNil(v []int32) []int32 {
 		return []int32{}
 	}
 	return v
+}
+
+// numerics переводит килограммы в numeric[]; пустой ряд — NULL (веса не было).
+func numerics(ws []float64) []pgtype.Numeric {
+	if len(ws) == 0 {
+		return nil
+	}
+	out := make([]pgtype.Numeric, len(ws))
+	for i, w := range ws {
+		_ = out[i].Scan(strconv.FormatFloat(w, 'f', -1, 64))
+	}
+	return out
 }

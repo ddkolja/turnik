@@ -155,3 +155,35 @@ func TestSubmit_AcceptsPhaseSkippedEvent(t *testing.T) {
 		t.Fatalf("событие phaseSkipped не сохранилось: n=%d err=%v", n, err)
 	}
 }
+
+// Вес отягощения по подходам сохраняется рядом с повторами.
+func TestSubmit_StoresWeightsPerSet(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	in := submission("weights-1")
+	in.Exercises = []sessions.Exercise{{Name: "Подтягивания с весом", Sets: 2, Reps: []int32{8, 6}, Weights: []float64{10, 12.5}}}
+	if _, err := svc.Submit(ctx, uid, in); err != nil {
+		t.Fatalf("приём с весами: %v", err)
+	}
+	pool, err := pgxpool.New(ctx, os.Getenv("TURNIK_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var got []float64
+	if err := pool.QueryRow(ctx, "SELECT weights::float8[] FROM session_exercises WHERE name = 'Подтягивания с весом'").Scan(&got); err != nil {
+		t.Fatalf("чтение весов: %v", err)
+	}
+	if len(got) != 2 || got[0] != 10 || got[1] != 12.5 {
+		t.Fatalf("веса = %v, ждали [10 12.5]", got)
+	}
+}
+
+func TestSubmit_RejectsNegativeWeight(t *testing.T) {
+	svc, _, uid := setup(t)
+	in := submission("weights-neg")
+	in.Exercises = []sessions.Exercise{{Name: "X", Sets: 1, Reps: []int32{5}, Weights: []float64{-1}}}
+	if _, err := svc.Submit(context.Background(), uid, in); err == nil {
+		t.Fatal("отрицательный вес должен отклоняться")
+	}
+}

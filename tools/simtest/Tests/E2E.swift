@@ -59,6 +59,10 @@ final class E2EPhone: XCTestCase {
         input.typeText("23"); a.buttons["reps-input-done"].tap(); sleep(1)
         XCTAssertEqual(num("reps"), 23, "ввод числа не применился")
         out("PHONE reps before=\(before) typed=23 shown=\(num("reps"))")
+        let add = a.buttons["weight-add"]; XCTAssertTrue(add.waitForExistence(timeout: 3), "нет «+ кг»"); add.tap(); sleep(1)
+        a.buttons["weight-plus"].tap(); sleep(1)
+        XCTAssertEqual(a.staticTexts["weight"].label, "5 кг", "вес не 5 кг")
+        out("PHONE weight=\(a.staticTexts["weight"].label)")
         let plus = a.buttons["time-plus"]
         if plus.exists {
             let t0 = a.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9]{2}")).allElementsBoundByIndex.map(\.label)
