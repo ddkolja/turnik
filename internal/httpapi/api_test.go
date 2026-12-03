@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -182,7 +183,21 @@ func (brokenAccounts) LoginEmail(context.Context, string, string) (sqlcgen.User,
 	return sqlcgen.User{}, context.DeadlineExceeded
 }
 
+func (f *fakeSessions) History(_ context.Context, _ uuid.UUID, limit int32) ([]sessions.HistoryItem, error) {
+	return []sessions.HistoryItem{{DurationSec: limit, Exercises: []sessions.HistoryExercise{}}}, nil
+}
+func (f *fakeSessions) Stats(_ context.Context, _ uuid.UUID, loc *time.Location, _ time.Time) (sessions.Stats, error) {
+	return sessions.Stats{Workouts: 7, Week: []sessions.StatsDay{{Day: loc.String()}}}, nil
+}
+
 type brokenSessions struct{}
+
+func (brokenSessions) History(context.Context, uuid.UUID, int32) ([]sessions.HistoryItem, error) {
+	return nil, errors.New("сбой")
+}
+func (brokenSessions) Stats(context.Context, uuid.UUID, *time.Location, time.Time) (sessions.Stats, error) {
+	return sessions.Stats{}, errors.New("сбой")
+}
 
 func (brokenSessions) Submit(context.Context, uuid.UUID, sessions.Submission) (sessions.Result, error) {
 	return sessions.Result{}, context.DeadlineExceeded
@@ -253,6 +268,38 @@ func (fakeCatalog) DeleteWorkout(_ context.Context, _, id uuid.UUID) error {
 		return catalog.ErrNotFound
 	}
 	return nil
+}
+
+func TestHistoryAndStatsRoutes(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	hdr := map[string]string{"Authorization": "Bearer " + tok}
+	if w := do(h, "GET", "/v1/history", "", nil); w.Code != 401 {
+		t.Fatalf("история без токена: %d", w.Code)
+	}
+	if w := do(h, "GET", "/v1/history?limit=5", "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), `"durationSec":5`) {
+		t.Fatalf("история: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "GET", "/v1/history?limit=abc", "", hdr); w.Code != 400 {
+		t.Fatalf("плохой limit: %d, ждали 400", w.Code)
+	}
+	if w := do(h, "GET", "/v1/stats?tz=Europe/Kyiv", "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), "Europe/Kyiv") {
+		t.Fatalf("статистика: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "GET", "/v1/stats", "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), "UTC") {
+		t.Fatalf("статистика без пояса: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "GET", "/v1/stats?tz=Нет/Такого", "", hdr); w.Code != 400 {
+		t.Fatalf("плохой пояс: %d, ждали 400", w.Code)
+	}
+	broken := New(Deps{Accounts: fakeAccounts{}, Sessions: brokenSessions{}, Catalog: fakeCatalog{}, Signer: signer})
+	if w := do(broken, "GET", "/v1/history", "", hdr); w.Code != 500 {
+		t.Fatalf("сбой истории: %d", w.Code)
+	}
+	if w := do(broken, "GET", "/v1/stats", "", hdr); w.Code != 500 {
+		t.Fatalf("сбой статистики: %d", w.Code)
+	}
 }
 
 func TestWorkoutEditingRoutes(t *testing.T) {

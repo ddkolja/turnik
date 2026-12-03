@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -37,6 +38,8 @@ type Accounts interface {
 
 type Sessions interface {
 	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
+	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
+	Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (sessions.Stats, error)
 }
 
 type Catalog interface {
@@ -92,6 +95,8 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
+		r.With(a.authenticated).Get("/history", a.history)
+		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/exercises", a.listExercises)
 		r.With(a.authenticated).Post("/workouts", a.createWorkout)
 		r.With(a.authenticated).Get("/workouts/{id}", a.getWorkout)
@@ -464,4 +469,42 @@ func (a *api) deleteWorkout(w http.ResponseWriter, r *http.Request) {
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+func (a *api) history(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	limit := int64(50)
+	if v := r.URL.Query().Get("limit"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 32)
+		if err != nil {
+			httpError(w, http.StatusBadRequest, "limit должен быть числом")
+			return
+		}
+		limit = n
+	}
+	h, err := a.Sessions.History(r.Context(), p.User.ID, int32(limit))
+	if err != nil {
+		a.fail(w, "история тренировок", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, h)
+}
+
+func (a *api) stats(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	loc := time.UTC
+	if tz := r.URL.Query().Get("tz"); tz != "" {
+		l, err := time.LoadLocation(tz)
+		if err != nil {
+			httpError(w, http.StatusBadRequest, "неизвестный часовой пояс")
+			return
+		}
+		loc = l
+	}
+	st, err := a.Sessions.Stats(r.Context(), p.User.ID, loc, time.Now())
+	if err != nil {
+		a.fail(w, "статистика", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
 }

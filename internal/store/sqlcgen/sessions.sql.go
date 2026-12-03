@@ -209,6 +209,95 @@ func (q *Queries) InsertSessionExercise(ctx context.Context, arg InsertSessionEx
 	return err
 }
 
+const listExercisesOfSessions = `-- name: ListExercisesOfSessions :many
+SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id FROM session_exercises WHERE session_id = ANY($1::uuid[]) ORDER BY session_id, position
+`
+
+func (q *Queries) ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error) {
+	rows, err := q.db.Query(ctx, listExercisesOfSessions, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SessionExercise
+	for rows.Next() {
+		var i SessionExercise
+		if err := rows.Scan(
+			&i.ID,
+			&i.SessionID,
+			&i.Position,
+			&i.ExerciseID,
+			&i.Name,
+			&i.Sets,
+			&i.Reps,
+			&i.Weights,
+			&i.Skipped,
+			&i.DurationSec,
+			&i.WasSubstituted,
+			&i.OriginalExerciseID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFinishedSessions = `-- name: ListFinishedSessions :many
+SELECT s.id, s.workout_id, w.name_ru AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg
+FROM workout_sessions s
+LEFT JOIN workouts w ON w.id = s.workout_id
+WHERE s.user_id = $1 AND s.status = 'finished'
+ORDER BY s.started_at DESC, s.id DESC
+LIMIT $2
+`
+
+type ListFinishedSessionsParams struct {
+	UserID uuid.UUID `json:"userId"`
+	Limit  int32     `json:"limit"`
+}
+
+type ListFinishedSessionsRow struct {
+	ID          uuid.UUID          `json:"id"`
+	WorkoutID   *uuid.UUID         `json:"workoutId"`
+	WorkoutName *string            `json:"workoutName"`
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
+	DurationSec int32              `json:"durationSec"`
+	Kcal        *int32             `json:"kcal"`
+	HrAvg       *int16             `json:"hrAvg"`
+}
+
+func (q *Queries) ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listFinishedSessions, arg.UserID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFinishedSessionsRow
+	for rows.Next() {
+		var i ListFinishedSessionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkoutID,
+			&i.WorkoutName,
+			&i.StartedAt,
+			&i.DurationSec,
+			&i.Kcal,
+			&i.HrAvg,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSessionDiagnostics = `-- name: ListSessionDiagnostics :many
 SELECT id, session_id, kind, detail, created_at FROM session_diagnostics WHERE session_id = $1 ORDER BY created_at
 `
@@ -274,4 +363,69 @@ func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID)
 		return nil, err
 	}
 	return items, nil
+}
+
+const sessionStartsSince = `-- name: SessionStartsSince :many
+SELECT started_at, duration_sec FROM workout_sessions
+WHERE user_id = $1 AND status = 'finished' AND started_at >= $2
+ORDER BY started_at
+`
+
+type SessionStartsSinceParams struct {
+	UserID    uuid.UUID          `json:"userId"`
+	StartedAt pgtype.Timestamptz `json:"startedAt"`
+}
+
+type SessionStartsSinceRow struct {
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
+	DurationSec int32              `json:"durationSec"`
+}
+
+func (q *Queries) SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error) {
+	rows, err := q.db.Query(ctx, sessionStartsSince, arg.UserID, arg.StartedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SessionStartsSinceRow
+	for rows.Next() {
+		var i SessionStartsSinceRow
+		if err := rows.Scan(&i.StartedAt, &i.DurationSec); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sessionTotals = `-- name: SessionTotals :one
+SELECT count(*)::bigint AS workouts,
+       coalesce(sum(s.duration_sec), 0)::bigint AS total_sec,
+       coalesce(sum(s.kcal), 0)::bigint AS kcal,
+       coalesce((SELECT sum(r) FROM session_exercises x, unnest(x.reps) r
+                 WHERE x.session_id IN (SELECT ws.id FROM workout_sessions ws WHERE ws.user_id = $1 AND ws.status = 'finished')), 0)::bigint AS reps
+FROM workout_sessions s
+WHERE s.user_id = $1 AND s.status = 'finished'
+`
+
+type SessionTotalsRow struct {
+	Workouts int64 `json:"workouts"`
+	TotalSec int64 `json:"totalSec"`
+	Kcal     int64 `json:"kcal"`
+	Reps     int64 `json:"reps"`
+}
+
+func (q *Queries) SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error) {
+	row := q.db.QueryRow(ctx, sessionTotals, userID)
+	var i SessionTotalsRow
+	err := row.Scan(
+		&i.Workouts,
+		&i.TotalSec,
+		&i.Kcal,
+		&i.Reps,
+	)
+	return i, err
 }

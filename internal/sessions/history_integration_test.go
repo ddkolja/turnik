@@ -1,0 +1,124 @@
+//go:build integration
+
+package sessions_test
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/ddkolja/turnik-next/internal/sessions"
+)
+
+// day возвращает submission, начатый в полдень указанного дня (UTC).
+func onDay(key string, d time.Time, dur int32, kcal int32, reps []int32, kg []float64) sessions.Submission {
+	start := time.Date(d.Year(), d.Month(), d.Day(), 12, 0, 0, 0, time.UTC)
+	end := start.Add(time.Duration(dur) * time.Second)
+	return sessions.Submission{
+		ClientKey: key, Status: "finished", StartedAt: start, FinishedAt: end, DurationSec: dur, Kcal: &kcal,
+		DeviceOrigin: "phone", PlanVersion: 1,
+		Exercises: []sessions.Exercise{{Name: "Подтягивания", Sets: int32(len(reps)), Reps: reps, Weights: kg}},
+		Events: []sessions.Event{
+			{ID: uuid.New(), Seq: 1, Type: "started", At: start},
+			{ID: uuid.New(), Seq: 2, Type: "finished", At: end},
+		},
+	}
+}
+
+func TestHistory_NewestFirstWithExercisesAndWeights(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+	for i, key := range []string{"a", "b", "c"} {
+		if _, err := svc.Submit(ctx, uid, onDay(key, now.AddDate(0, 0, -i), 600, 80, []int32{8, 7}, []float64{5, 5})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h, err := svc.History(ctx, uid, 2)
+	if err != nil || len(h) != 2 {
+		t.Fatalf("история: %d (err %v), ждали 2", len(h), err)
+	}
+	if !h[0].StartedAt.After(h[1].StartedAt) {
+		t.Fatalf("не по убыванию: %v, %v", h[0].StartedAt, h[1].StartedAt)
+	}
+	if len(h[0].Exercises) != 1 || h[0].Exercises[0].Name != "Подтягивания" || len(h[0].Exercises[0].Reps) != 2 || h[0].Exercises[0].Weights[0] != 5 {
+		t.Fatalf("упражнения: %+v", h[0].Exercises)
+	}
+	if h[0].DurationSec != 600 || h[0].Kcal == nil || *h[0].Kcal != 80 {
+		t.Fatalf("итог: %+v", h[0])
+	}
+}
+
+func TestHistory_OnlyOwn(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	if _, err := svc.Submit(ctx, uid, onDay("own", time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), 300, 40, []int32{5}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	h, err := svc.History(ctx, uuid.New(), 50)
+	if err != nil || len(h) != 0 {
+		t.Fatalf("чужая история: %d (err %v), ждали 0", len(h), err)
+	}
+}
+
+func TestStats_TotalsStreakAndWeek(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+	// сегодня, вчера, позавчера — серия 3; потом пропуск; 10 дней назад — ещё одна
+	for i, d := range []int{0, 1, 2, 10} {
+		if _, err := svc.Submit(ctx, uid, onDay("s"+string(rune('a'+i)), now.AddDate(0, 0, -d), 600, 100, []int32{10, 10}, nil)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := svc.Stats(ctx, uid, time.UTC, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Workouts != 4 || st.TotalSec != 2400 || st.Kcal != 400 || st.Reps != 80 {
+		t.Fatalf("итоги: %+v", st)
+	}
+	if st.StreakDays != 3 {
+		t.Fatalf("серия: %d, ждали 3", st.StreakDays)
+	}
+	if len(st.Week) != 7 || st.Week[6].Day != "2026-12-03" || st.Week[6].Workouts != 1 || st.Week[3].Workouts != 0 {
+		t.Fatalf("неделя: %+v", st.Week)
+	}
+	if st.Week[0].Day != "2026-11-27" {
+		t.Fatalf("неделя начинается %s, ждали 2026-11-27", st.Week[0].Day)
+	}
+}
+
+func TestStats_StreakSurvivesUntilEndOfToday(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 3, 8, 0, 0, 0, time.UTC)
+	for i, d := range []int{1, 2} { // сегодня ещё не занимались — серия вчерашняя, не сгорела
+		if _, err := svc.Submit(ctx, uid, onDay("y"+string(rune('a'+i)), now.AddDate(0, 0, -d), 300, 10, []int32{5}, nil)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, _ := svc.Stats(ctx, uid, time.UTC, now)
+	if st.StreakDays != 2 {
+		t.Fatalf("серия: %d, ждали 2", st.StreakDays)
+	}
+	// а если не было и вчера — серии нет
+	svc2, _, uid2 := setup(t)
+	if _, err := svc2.Submit(ctx, uid2, onDay("z", now.AddDate(0, 0, -3), 300, 10, []int32{5}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	st2, _ := svc2.Stats(ctx, uid2, time.UTC, now)
+	if st2.StreakDays != 0 {
+		t.Fatalf("серия: %d, ждали 0", st2.StreakDays)
+	}
+}
+
+func TestStats_Empty(t *testing.T) {
+	svc, _, uid := setup(t)
+	st, err := svc.Stats(context.Background(), uid, time.UTC, time.Now())
+	if err != nil || st.Workouts != 0 || st.StreakDays != 0 || len(st.Week) != 7 {
+		t.Fatalf("пустая статистика: %+v err %v", st, err)
+	}
+}

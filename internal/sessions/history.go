@@ -1,0 +1,142 @@
+package sessions
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+)
+
+// HistoryExercise — строка упражнения в истории.
+type HistoryExercise struct {
+	Name    string    `json:"name"`
+	Sets    int32     `json:"sets"`
+	Reps    []int32   `json:"reps"`
+	Weights []float64 `json:"weights"`
+}
+
+// HistoryItem — одна завершённая тренировка.
+type HistoryItem struct {
+	ID          uuid.UUID         `json:"id"`
+	WorkoutID   *uuid.UUID        `json:"workoutId"`
+	WorkoutName *string           `json:"workoutName"`
+	StartedAt   time.Time         `json:"startedAt"`
+	DurationSec int32             `json:"durationSec"`
+	Kcal        *int32            `json:"kcal"`
+	HrAvg       *int16            `json:"hrAvg"`
+	Exercises   []HistoryExercise `json:"exercises"`
+}
+
+// History — последние завершённые тренировки пользователя, новые сверху.
+func (s *Service) History(ctx context.Context, userID uuid.UUID, limit int32) ([]HistoryItem, error) {
+	if limit < 1 || limit > 200 {
+		limit = 50
+	}
+	out := []HistoryItem{}
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		rows, err := q.ListFinishedSessions(ctx, sqlcgen.ListFinishedSessionsParams{UserID: userID, Limit: limit})
+		if err != nil {
+			return err
+		}
+		ids := make([]uuid.UUID, len(rows))
+		at := map[uuid.UUID]int{}
+		for i, r := range rows {
+			ids[i], at[r.ID] = r.ID, i
+			out = append(out, HistoryItem{ID: r.ID, WorkoutID: r.WorkoutID, WorkoutName: r.WorkoutName, StartedAt: r.StartedAt.Time,
+				DurationSec: r.DurationSec, Kcal: r.Kcal, HrAvg: r.HrAvg, Exercises: []HistoryExercise{}})
+		}
+		xs, err := q.ListExercisesOfSessions(ctx, ids)
+		if err != nil {
+			return err
+		}
+		for _, x := range xs {
+			kg := []float64{}
+			for _, n := range x.Weights {
+				f, _ := n.Float64Value()
+				kg = append(kg, f.Float64)
+			}
+			i := at[x.SessionID]
+			out[i].Exercises = append(out[i].Exercises, HistoryExercise{Name: x.Name, Sets: x.Sets, Reps: x.Reps, Weights: kg})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("история тренировок: %w", err)
+	}
+	return out, nil
+}
+
+// StatsDay — день недели в статистике.
+type StatsDay struct {
+	Day      string `json:"day"` // YYYY-MM-DD в часовом поясе пользователя
+	Workouts int    `json:"workouts"`
+	Seconds  int    `json:"seconds"`
+}
+
+// Stats — итоги за всё время, серия дней подряд и последние 7 дней.
+type Stats struct {
+	Workouts   int64      `json:"workouts"`
+	TotalSec   int64      `json:"totalSec"`
+	Kcal       int64      `json:"kcal"`
+	Reps       int64      `json:"reps"`
+	StreakDays int        `json:"streakDays"`
+	Week       []StatsDay `json:"week"`
+}
+
+const dayFmt = "2006-01-02"
+
+// Stats считает статистику по часовому поясу пользователя. Серия не сгорает, пока не кончился сегодняшний день:
+// если сегодня ещё не занимались, считается серия, оканчивающаяся вчера.
+func (s *Service) Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (Stats, error) {
+	if loc == nil {
+		loc = time.UTC
+	}
+	today := now.In(loc)
+	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
+	st := Stats{Week: make([]StatsDay, 7)}
+	for i := range st.Week {
+		st.Week[i].Day = today.AddDate(0, 0, i-6).Format(dayFmt)
+	}
+	days := map[string]*StatsDay{}
+	for i := range st.Week {
+		days[st.Week[i].Day] = &st.Week[i]
+	}
+	have := map[string]bool{}
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		t, err := q.SessionTotals(ctx, userID)
+		if err != nil {
+			return err
+		}
+		st.Workouts, st.TotalSec, st.Kcal, st.Reps = t.Workouts, t.TotalSec, t.Kcal, t.Reps
+		// Серия может быть длиннее недели: берём полгода — дольше серия в экране не нужна.
+		rows, err := q.SessionStartsSince(ctx, sqlcgen.SessionStartsSinceParams{UserID: userID, StartedAt: pgtype.Timestamptz{Time: today.AddDate(0, 0, -183), Valid: true}})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			d := r.StartedAt.Time.In(loc).Format(dayFmt)
+			have[d] = true
+			if w, ok := days[d]; ok {
+				w.Workouts++
+				w.Seconds += int(r.DurationSec)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return Stats{}, fmt.Errorf("статистика: %w", err)
+	}
+	cur := today
+	if !have[cur.Format(dayFmt)] {
+		cur = cur.AddDate(0, 0, -1)
+	}
+	for have[cur.Format(dayFmt)] {
+		st.StreakDays++
+		cur = cur.AddDate(0, 0, -1)
+	}
+	return st, nil
+}

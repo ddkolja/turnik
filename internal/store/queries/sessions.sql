@@ -25,3 +25,28 @@ SELECT * FROM session_diagnostics WHERE session_id = $1 ORDER BY created_at;
 
 -- name: ListSessionExercises :many
 SELECT * FROM session_exercises WHERE session_id = $1 ORDER BY position;
+
+-- name: ListFinishedSessions :many
+SELECT s.id, s.workout_id, w.name_ru AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg
+FROM workout_sessions s
+LEFT JOIN workouts w ON w.id = s.workout_id
+WHERE s.user_id = $1 AND s.status = 'finished'
+ORDER BY s.started_at DESC, s.id DESC
+LIMIT $2;
+
+-- name: ListExercisesOfSessions :many
+SELECT * FROM session_exercises WHERE session_id = ANY($1::uuid[]) ORDER BY session_id, position;
+
+-- name: SessionTotals :one
+SELECT count(*)::bigint AS workouts,
+       coalesce(sum(s.duration_sec), 0)::bigint AS total_sec,
+       coalesce(sum(s.kcal), 0)::bigint AS kcal,
+       coalesce((SELECT sum(r) FROM session_exercises x, unnest(x.reps) r
+                 WHERE x.session_id IN (SELECT ws.id FROM workout_sessions ws WHERE ws.user_id = $1 AND ws.status = 'finished')), 0)::bigint AS reps
+FROM workout_sessions s
+WHERE s.user_id = $1 AND s.status = 'finished';
+
+-- name: SessionStartsSince :many
+SELECT started_at, duration_sec FROM workout_sessions
+WHERE user_id = $1 AND status = 'finished' AND started_at >= $2
+ORDER BY started_at;

@@ -32,12 +32,16 @@ type Querier interface {
 	InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error)
 	InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemParams) error
 	ListExercisesForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListExercisesForUserRow, error)
+	ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error)
+	ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
 	ListWorkoutItems(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutItemsRow, error)
 	ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutPlanRowsRow, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 	RevokeUserTokens(ctx context.Context, id uuid.UUID) error
+	SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error)
+	SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error)
 	UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutParams) (Workout, error)
 }
 
