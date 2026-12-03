@@ -181,3 +181,39 @@ SELECT i.id, i.duration_sec, e.id AS exercise_id, e.name_ru, e.name_en, e.exerci
        e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec
 FROM routine_items i JOIN exercises e ON e.id = i.exercise_id
 WHERE i.routine_id = $1 ORDER BY i.order_index, i.id;
+
+-- name: ListGymMachines :many
+SELECT e.id, e.name_ru, e.muscle_group_primary, array_agg(q.slug ORDER BY q.slug)::text[] AS equip
+FROM exercises e
+JOIN exercise_equipment x ON x.exercise_id = e.id
+JOIN equipment q ON q.id = x.equipment_id
+WHERE e.is_active AND e.owner_user_id IS NULL AND q.slug = ANY($1::text[])
+GROUP BY e.id ORDER BY e.name_ru, e.id;
+
+-- name: ListUserGyms :many
+SELECT id, name, kind, is_active FROM user_gyms WHERE user_id = $1 ORDER BY is_active DESC, created_at, id;
+
+-- name: ListUserGymItems :many
+SELECT gym_id, exercise_id FROM user_gym_items WHERE gym_id = ANY($1::uuid[]) ORDER BY gym_id, exercise_id;
+
+-- name: CreateUserGym :one
+INSERT INTO user_gyms (user_id, name, kind) VALUES ($1, $2, $3) RETURNING id;
+
+-- name: UpdateUserGym :execrows
+UPDATE user_gyms SET name = $3, kind = $4, updated_at = now() WHERE id = $1 AND user_id = $2;
+
+-- name: ClearUserGymItems :exec
+DELETE FROM user_gym_items WHERE gym_id = $1;
+
+-- name: AddUserGymItems :exec
+INSERT INTO user_gym_items (gym_id, exercise_id)
+SELECT $1, e.id FROM exercises e WHERE e.id = ANY($2::uuid[]) ON CONFLICT DO NOTHING;
+
+-- name: DeactivateUserGyms :exec
+UPDATE user_gyms SET is_active = false WHERE user_id = $1 AND is_active;
+
+-- name: ActivateUserGym :exec
+UPDATE user_gyms SET is_active = true WHERE id = $1 AND user_id = $2;
+
+-- name: DeleteUserGym :exec
+DELETE FROM user_gyms WHERE id = $1 AND user_id = $2;

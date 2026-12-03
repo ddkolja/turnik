@@ -224,3 +224,73 @@ func (a *api) routinePlan(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, plan)
 }
+
+// Мои площадки.
+
+func (a *api) listGyms(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	list, err := a.Catalog.ListGyms(r.Context(), p.User.ID)
+	if a.exerciseReply(w, "площадки", err) {
+		return
+	}
+	var active *catalog.Gym
+	for i := range list {
+		if list[i].Active {
+			active = &list[i]
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"places": list, "active": active})
+}
+
+func (a *api) gymMachines(w http.ResponseWriter, r *http.Request) {
+	list, err := a.Catalog.GymMachines(r.Context())
+	if a.exerciseReply(w, "снаряды площадок", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (a *api) saveGym(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in struct {
+		ID          *uuid.UUID  `json:"id"`
+		Name        string      `json:"name"`
+		Kind        string      `json:"kind"`
+		ExerciseIDs []uuid.UUID `json:"exerciseIds"`
+		IsActive    *bool       `json:"isActive"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	id, err := a.Catalog.SaveGym(r.Context(), p.User.ID, catalog.GymInput{ID: in.ID, Name: in.Name, Kind: in.Kind, ExerciseIDs: in.ExerciseIDs, MakeActive: in.IsActive == nil || *in.IsActive})
+	if a.exerciseReply(w, "сохранение площадки", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "id": id, "count": len(in.ExerciseIDs)})
+}
+
+func (a *api) activateGym(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in struct {
+		ID *uuid.UUID `json:"id"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if a.exerciseReply(w, "активная площадка", a.Catalog.ActivateGym(r.Context(), p.User.ID, in.ID)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) deleteGym(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "площадки")
+	if !ok {
+		return
+	}
+	if a.exerciseReply(w, "удаление площадки", a.Catalog.DeleteGym(r.Context(), p.User.ID, id)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}

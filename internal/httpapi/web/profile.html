@@ -30,6 +30,8 @@
 <label>Язык<select name="locale" style="width:100%">{{range .LangOpts}}<option value="{{.V}}" {{if eq $.PF.Locale .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
 <button>Сохранить</button></form>
 
+<a class="card row" href="/gym"><b>Мои площадки</b><span class="dim">›</span></a>
+
 <div class="card"><b>Подключения</b><ul class="plain">
 <li class="row"><span>Telegram</span><span class="dim">{{if .PF.TelegramLinked}}{{if .PF.TelegramName}}@{{.PF.TelegramName}}{{else}}Подключено{{end}}{{else}}Не подключён{{end}}</span></li>
 <li class="row"><span>Apple</span><span class="dim">{{if .PF.AppleLinked}}Подключено{{else}}Не подключён{{end}}</span></li>

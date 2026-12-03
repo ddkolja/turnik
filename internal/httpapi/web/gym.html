@@ -1,0 +1,8 @@
+{{define "content"}}<p><a href="/profile">← Профиль</a></p><h1>Мои площадки</h1>
+<p class="dim">Зал, турники во дворе, площадка в парке — у каждого места свой набор. Отметь, что там есть: при подборе упражнений можно оставить только то, что доступно на активной площадке.</p>
+{{range .Gyms}}<div class="card" {{if .Active}}style="border-color:var(--accent)"{{end}}><div class="row"><span><b>{{.Name}}</b><div class="dim">{{.KindLabel}} · {{.Count}} {{.Word}}</div></span>
+<span class="row" style="gap:8px"><a class="chip" href="/gym/{{.ID}}">Изменить</a><form method="post" action="/gym/{{.ID}}/delete" style="margin:0"><button class="ghost" aria-label="Удалить">✕</button></form></span></div>
+{{if .Active}}<div style="color:var(--accent);font-weight:800;margin-top:8px">Сейчас занимаюсь здесь</div>
+{{else}}<form method="post" action="/gym/{{.ID}}/activate" style="margin-top:8px"><button class="ghost" style="width:100%">Занимаюсь здесь</button></form>{{end}}</div>
+{{else}}<p class="dim">Площадок пока нет.</p>{{end}}
+<div class="row" style="gap:10px"><a class="card" style="flex:1;text-align:center" href="/gym/new?kind=GYM">+ Зал</a><a class="card" style="flex:1;text-align:center" href="/gym/new?kind=STREET">+ Площадка</a></div>{{end}}

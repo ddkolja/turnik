@@ -11,6 +11,20 @@ import (
 	"github.com/google/uuid"
 )
 
+const activateUserGym = `-- name: ActivateUserGym :exec
+UPDATE user_gyms SET is_active = true WHERE id = $1 AND user_id = $2
+`
+
+type ActivateUserGymParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) ActivateUserGym(ctx context.Context, arg ActivateUserGymParams) error {
+	_, err := q.db.Exec(ctx, activateUserGym, arg.ID, arg.UserID)
+	return err
+}
+
 const addFavoriteExercise = `-- name: AddFavoriteExercise :exec
 INSERT INTO user_favorite_exercises (user_id, exercise_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
@@ -53,6 +67,21 @@ func (q *Queries) AddFavoriteWorkout(ctx context.Context, arg AddFavoriteWorkout
 	return err
 }
 
+const addUserGymItems = `-- name: AddUserGymItems :exec
+INSERT INTO user_gym_items (gym_id, exercise_id)
+SELECT $1, e.id FROM exercises e WHERE e.id = ANY($2::uuid[]) ON CONFLICT DO NOTHING
+`
+
+type AddUserGymItemsParams struct {
+	GymID   uuid.UUID   `json:"gymId"`
+	Column2 []uuid.UUID `json:"column2"`
+}
+
+func (q *Queries) AddUserGymItems(ctx context.Context, arg AddUserGymItemsParams) error {
+	_, err := q.db.Exec(ctx, addUserGymItems, arg.GymID, arg.Column2)
+	return err
+}
+
 const archiveOwnWorkout = `-- name: ArchiveOwnWorkout :execrows
 UPDATE workouts SET is_archived = true, archived_reason = 'удалена владельцем'
 WHERE id = $1 AND owner_user_id = $2 AND NOT is_archived
@@ -71,6 +100,41 @@ func (q *Queries) ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutPa
 	return result.RowsAffected(), nil
 }
 
+const clearUserGymItems = `-- name: ClearUserGymItems :exec
+DELETE FROM user_gym_items WHERE gym_id = $1
+`
+
+func (q *Queries) ClearUserGymItems(ctx context.Context, gymID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, clearUserGymItems, gymID)
+	return err
+}
+
+const createUserGym = `-- name: CreateUserGym :one
+INSERT INTO user_gyms (user_id, name, kind) VALUES ($1, $2, $3) RETURNING id
+`
+
+type CreateUserGymParams struct {
+	UserID uuid.UUID `json:"userId"`
+	Name   string    `json:"name"`
+	Kind   string    `json:"kind"`
+}
+
+func (q *Queries) CreateUserGym(ctx context.Context, arg CreateUserGymParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createUserGym, arg.UserID, arg.Name, arg.Kind)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deactivateUserGyms = `-- name: DeactivateUserGyms :exec
+UPDATE user_gyms SET is_active = false WHERE user_id = $1 AND is_active
+`
+
+func (q *Queries) DeactivateUserGyms(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deactivateUserGyms, userID)
+	return err
+}
+
 const deleteOwnWorkoutItems = `-- name: DeleteOwnWorkoutItems :exec
 DELETE FROM workout_exercises WHERE workout_id = $1
   AND EXISTS (SELECT 1 FROM workouts w WHERE w.id = $1 AND w.owner_user_id = $2 AND NOT w.is_archived)
@@ -83,6 +147,20 @@ type DeleteOwnWorkoutItemsParams struct {
 
 func (q *Queries) DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error {
 	_, err := q.db.Exec(ctx, deleteOwnWorkoutItems, arg.WorkoutID, arg.OwnerUserID)
+	return err
+}
+
+const deleteUserGym = `-- name: DeleteUserGym :exec
+DELETE FROM user_gyms WHERE id = $1 AND user_id = $2
+`
+
+type DeleteUserGymParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error {
+	_, err := q.db.Exec(ctx, deleteUserGym, arg.ID, arg.UserID)
 	return err
 }
 
@@ -711,6 +789,47 @@ func (q *Queries) ListFavoriteWorkoutIDs(ctx context.Context, userID uuid.UUID) 
 	return items, nil
 }
 
+const listGymMachines = `-- name: ListGymMachines :many
+SELECT e.id, e.name_ru, e.muscle_group_primary, array_agg(q.slug ORDER BY q.slug)::text[] AS equip
+FROM exercises e
+JOIN exercise_equipment x ON x.exercise_id = e.id
+JOIN equipment q ON q.id = x.equipment_id
+WHERE e.is_active AND e.owner_user_id IS NULL AND q.slug = ANY($1::text[])
+GROUP BY e.id ORDER BY e.name_ru, e.id
+`
+
+type ListGymMachinesRow struct {
+	ID                 uuid.UUID `json:"id"`
+	NameRu             string    `json:"nameRu"`
+	MuscleGroupPrimary string    `json:"muscleGroupPrimary"`
+	Equip              []string  `json:"equip"`
+}
+
+func (q *Queries) ListGymMachines(ctx context.Context, dollar_1 []string) ([]ListGymMachinesRow, error) {
+	rows, err := q.db.Query(ctx, listGymMachines, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListGymMachinesRow
+	for rows.Next() {
+		var i ListGymMachinesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.MuscleGroupPrimary,
+			&i.Equip,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProgramDays = `-- name: ListProgramDays :many
 SELECT pw.week_number, pd.day_number, pd.is_rest_day, w.id AS workout_id, w.name_ru AS workout_name, w.duration_minutes,
        (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
@@ -928,6 +1047,66 @@ func (q *Queries) ListRoutinesByType(ctx context.Context, type_ string) ([]ListR
 			&i.IsDefault,
 			&i.Subgroup,
 			&i.Items,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGymItems = `-- name: ListUserGymItems :many
+SELECT gym_id, exercise_id FROM user_gym_items WHERE gym_id = ANY($1::uuid[]) ORDER BY gym_id, exercise_id
+`
+
+func (q *Queries) ListUserGymItems(ctx context.Context, dollar_1 []uuid.UUID) ([]UserGymItem, error) {
+	rows, err := q.db.Query(ctx, listUserGymItems, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UserGymItem
+	for rows.Next() {
+		var i UserGymItem
+		if err := rows.Scan(&i.GymID, &i.ExerciseID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserGyms = `-- name: ListUserGyms :many
+SELECT id, name, kind, is_active FROM user_gyms WHERE user_id = $1 ORDER BY is_active DESC, created_at, id
+`
+
+type ListUserGymsRow struct {
+	ID       uuid.UUID `json:"id"`
+	Name     string    `json:"name"`
+	Kind     string    `json:"kind"`
+	IsActive bool      `json:"isActive"`
+}
+
+func (q *Queries) ListUserGyms(ctx context.Context, userID uuid.UUID) ([]ListUserGymsRow, error) {
+	rows, err := q.db.Query(ctx, listUserGyms, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserGymsRow
+	for rows.Next() {
+		var i ListUserGymsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Kind,
+			&i.IsActive,
 		); err != nil {
 			return nil, err
 		}
@@ -1331,6 +1510,30 @@ func (q *Queries) UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutPara
 		&i.ArchivedReason,
 	)
 	return i, err
+}
+
+const updateUserGym = `-- name: UpdateUserGym :execrows
+UPDATE user_gyms SET name = $3, kind = $4, updated_at = now() WHERE id = $1 AND user_id = $2
+`
+
+type UpdateUserGymParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+	Name   string    `json:"name"`
+	Kind   string    `json:"kind"`
+}
+
+func (q *Queries) UpdateUserGym(ctx context.Context, arg UpdateUserGymParams) (int64, error) {
+	result, err := q.db.Exec(ctx, updateUserGym,
+		arg.ID,
+		arg.UserID,
+		arg.Name,
+		arg.Kind,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const workoutVisible = `-- name: WorkoutVisible :one

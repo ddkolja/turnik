@@ -11,15 +11,21 @@ import (
 )
 
 type Querier interface {
+	ActivateUserGym(ctx context.Context, arg ActivateUserGymParams) error
 	AddFavoriteExercise(ctx context.Context, arg AddFavoriteExerciseParams) error
 	AddFavoriteProgram(ctx context.Context, arg AddFavoriteProgramParams) error
 	AddFavoriteWorkout(ctx context.Context, arg AddFavoriteWorkoutParams) error
+	AddUserGymItems(ctx context.Context, arg AddUserGymItemsParams) error
 	ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutParams) (int64, error)
+	ClearUserGymItems(ctx context.Context, gymID uuid.UUID) error
 	CountFinishedSessions(ctx context.Context, userID uuid.UUID) (int32, error)
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error)
 	CreateUser(ctx context.Context, displayName string) (User, error)
+	CreateUserGym(ctx context.Context, arg CreateUserGymParams) (uuid.UUID, error)
+	DeactivateUserGyms(ctx context.Context, userID uuid.UUID) error
 	DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasurementParams) (int64, error)
 	DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error
+	DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error
 	DeleteUserHard(ctx context.Context, id uuid.UUID) error
 	EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error
 	ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error)
@@ -55,6 +61,7 @@ type Querier interface {
 	ListFavoriteProgramIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFavoriteWorkoutIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error)
+	ListGymMachines(ctx context.Context, dollar_1 []string) ([]ListGymMachinesRow, error)
 	ListIdentitiesOfUser(ctx context.Context, userID uuid.UUID) ([]ListIdentitiesOfUserRow, error)
 	ListProgramDays(ctx context.Context, programID uuid.UUID) ([]ListProgramDaysRow, error)
 	ListProgramWeekNumbers(ctx context.Context, programID uuid.UUID) ([]int32, error)
@@ -63,6 +70,8 @@ type Querier interface {
 	ListRoutinesByType(ctx context.Context, type_ string) ([]ListRoutinesByTypeRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
+	ListUserGymItems(ctx context.Context, dollar_1 []uuid.UUID) ([]UserGymItem, error)
+	ListUserGyms(ctx context.Context, userID uuid.UUID) ([]ListUserGymsRow, error)
 	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)
 	ListWorkoutItems(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutItemsRow, error)
 	ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutPlanRowsRow, error)
@@ -79,6 +88,7 @@ type Querier interface {
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error
 	UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutParams) (Workout, error)
 	UpdateUserBasics(ctx context.Context, arg UpdateUserBasicsParams) error
+	UpdateUserGym(ctx context.Context, arg UpdateUserGymParams) (int64, error)
 	UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryParams) error
 	UpsertProfile(ctx context.Context, arg UpsertProfileParams) error
 	WeightEntryOnOrAfter(ctx context.Context, arg WeightEntryOnOrAfterParams) (uuid.UUID, error)

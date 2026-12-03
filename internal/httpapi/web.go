@@ -28,54 +28,58 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "routines", "practice", "routine"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "gym", "gym_edit", "routines", "practice", "routine"} {
 		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
 	}
 }
 
 type pageData struct {
-	Title, Active            string
-	User                     *sqlcgen.User
-	Error, Email             string
-	Q                        string
-	Mine                     bool
-	Level                    int
-	Levels                   []int
-	Rows                     any
-	W                        catalog.WorkoutDetail
-	Groups                   []group
-	S                        any
-	Time                     string
-	Bars                     []bar
-	Saved                    bool
-	Text                     string
-	Programs                 []progCard
-	Complexes                []catalog.Complex
-	Cx                       catalog.Complex
-	CxKind                   string
-	Tiles                    []tile
-	Sets                     []setRow
-	Voices                   []voiceGroup
-	Rt                       catalog.RoutineDetail
-	RtItems                  []rtItem
-	RtMin                    string
-	Cal                      calView
-	Sess                     sessView
-	Accent                   string
-	Sub                      string
-	P                        catalog.ProgramDetail
-	PDiff, PGoal, PWeeksWord string
-	FavW, FavP, FavE         []favItem
-	Ex                       []exRow
-	Count                    int
-	Sections, Muscles        []chipLink
-	Section, MG, Back        string
-	D                        catalog.ExerciseDetail
-	XMuscle, Tips, XDefault  string
-	XSecondary               []string
-	XWorkouts                any
-	F                        exForm
-	CatOpts, MuscleOpts      []opt
+	Title, Active                     string
+	User                              *sqlcgen.User
+	Error, Email                      string
+	Q                                 string
+	Mine                              bool
+	Level                             int
+	Levels                            []int
+	Rows                              any
+	W                                 catalog.WorkoutDetail
+	Groups                            []group
+	S                                 any
+	Time                              string
+	Bars                              []bar
+	Saved                             bool
+	Text                              string
+	Programs                          []progCard
+	Complexes                         []catalog.Complex
+	Cx                                catalog.Complex
+	CxKind                            string
+	Tiles                             []tile
+	Sets                              []setRow
+	Voices                            []voiceGroup
+	Rt                                catalog.RoutineDetail
+	RtItems                           []rtItem
+	RtMin                             string
+	Cal                               calView
+	Gyms                              []gymCard
+	GymTitle, GymName, GymID, GymKind string
+	GymGroups                         []gymGroup
+	GymHidden                         []string
+	Sess                              sessView
+	Accent                            string
+	Sub                               string
+	P                                 catalog.ProgramDetail
+	PDiff, PGoal, PWeeksWord          string
+	FavW, FavP, FavE                  []favItem
+	Ex                                []exRow
+	Count                             int
+	Sections, Muscles                 []chipLink
+	Section, MG, Back                 string
+	D                                 catalog.ExerciseDetail
+	XMuscle, Tips, XDefault           string
+	XSecondary                        []string
+	XWorkouts                         any
+	F                                 exForm
+	CatOpts, MuscleOpts               []opt
 
 	PF                                                            profileView
 	Weights                                                       []weightRow
@@ -163,6 +167,12 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
 	r.Method("GET", "/progress", a.webAuth(a.webStats))
 	r.Method("GET", "/history/{id}", a.webAuth(a.webSession))
+	r.Method("GET", "/gym", a.webAuth(a.webGym))
+	r.Method("GET", "/gym/new", a.webAuth(a.webGymNew))
+	r.Method("POST", "/gym/save", a.webAuth(a.webGymSave))
+	r.Method("GET", "/gym/{id}", a.webAuth(a.webGymEdit))
+	r.Method("POST", "/gym/{id}/activate", a.webAuth(a.webGymAction(func(r *http.Request, uid, id uuid.UUID) error { return a.Catalog.ActivateGym(r.Context(), uid, &id) })))
+	r.Method("POST", "/gym/{id}/delete", a.webAuth(a.webGymAction(func(r *http.Request, uid, id uuid.UUID) error { return a.Catalog.DeleteGym(r.Context(), uid, id) })))
 	r.Method("GET", "/routines", a.webAuth(a.webRoutines))
 	r.Method("GET", "/practice/{type}", a.webAuth(a.webPractice))
 	r.Method("GET", "/vocal", a.webAuth(a.webVocal))

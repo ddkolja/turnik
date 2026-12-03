@@ -153,6 +153,7 @@ struct ProfileView: View {
     @State private var error = ""
     @State private var editing = false
     @State private var body_ = false
+    @State private var gyms = false
     @State private var askLogout = false
     @State private var askDelete = false
     @State private var deleting = false
@@ -169,6 +170,7 @@ struct ProfileView: View {
             }
             .background(T.bg.ignoresSafeArea()).navigationTitle("Профиль").navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $editing) { if let p { ProfileEditor(p: p) { self.p = $0 } } }
+            .sheet(isPresented: $gyms) { NavigationStack { GymView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { gyms = false }.accessibilityIdentifier("gyms-close") } } } }
             .sheet(isPresented: $body_) { BodyDataView(p: p) { Task { await load() } } }
             .confirmationDialog("Выйти из аккаунта?", isPresented: $askLogout) { Button("Выйти", role: .destructive) { onLogout() }; Button("Отмена", role: .cancel) {} }
             .alert("Удалить аккаунт?", isPresented: $askDelete) {
@@ -267,6 +269,11 @@ struct ProfileView: View {
                 }
                 Text(weeklyHint(p.weeklyGoal)).font(.system(size: 12)).foregroundStyle(T.textSecondary).accessibilityIdentifier("weekly-hint")
             }.padding(.horizontal, 14).padding(.vertical, 13)
+        }
+        Card(label: "Тренировки") {
+            Button { gyms = true } label: {
+                Row(icon: "mappin.and.ellipse", title: "Мои площадки") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("profile-gyms")
         }
         Card(label: "Настройки") {
             VStack(alignment: .leading, spacing: 8) {

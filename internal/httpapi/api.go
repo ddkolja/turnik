@@ -72,6 +72,11 @@ type Catalog interface {
 	ListRoutines(ctx context.Context, typ string) ([]catalog.RoutineSummary, error)
 	Routine(ctx context.Context, userID, id uuid.UUID) (catalog.RoutineDetail, error)
 	RoutinePlan(ctx context.Context, userID, id uuid.UUID) (catalog.PlanInput, error)
+	GymMachines(ctx context.Context) ([]catalog.Machine, error)
+	ListGyms(ctx context.Context, userID uuid.UUID) ([]catalog.Gym, error)
+	SaveGym(ctx context.Context, userID uuid.UUID, in catalog.GymInput) (uuid.UUID, error)
+	ActivateGym(ctx context.Context, userID uuid.UUID, id *uuid.UUID) error
+	DeleteGym(ctx context.Context, userID, id uuid.UUID) error
 	Workout(ctx context.Context, userID, id uuid.UUID) (catalog.WorkoutDetail, error)
 	CreateWorkout(ctx context.Context, userID uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
 	UpdateWorkout(ctx context.Context, userID, id uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
@@ -153,6 +158,11 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/exercises/{id}", a.getExercise)
 		r.With(a.authenticated).Get("/exercises/{id}/workouts", a.exerciseWorkouts)
 		r.With(a.authenticated).Get("/complexes", a.listComplexes)
+		r.With(a.authenticated).Get("/gyms", a.listGyms)
+		r.With(a.authenticated).Get("/gyms/machines", a.gymMachines)
+		r.With(a.authenticated).Put("/gyms", a.saveGym)
+		r.With(a.authenticated).Put("/gyms/active", a.activateGym)
+		r.With(a.authenticated).Delete("/gyms/{id}", a.deleteGym)
 		r.With(a.authenticated).Get("/routines", a.routineHub)
 		r.With(a.authenticated).Get("/routines/by-type/{type}", a.listRoutines)
 		r.With(a.authenticated).Get("/routines/{id}", a.getRoutine)

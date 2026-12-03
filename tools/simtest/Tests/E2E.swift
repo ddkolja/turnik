@@ -499,4 +499,46 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(r2.waitForExistence(timeout: 5), "в месяце раньше нет тренировки"); r2.tap()
         XCTAssertEqual(a.staticTexts["session-title"].label, "QA Месяц Б")
     }
+
+    func openGyms(_ a: XCUIApplication) {
+        if a.buttons["gym-new-GYM"].waitForExistence(timeout: 2) { return } // экран уже открыт прошлым тестом
+        a.buttons["tab-profile"].tap()
+        let g = a.buttons["profile-gyms"]
+        for _ in 0..<3 { a.swipeDown() }
+        for _ in 0..<8 where !g.exists || !g.isHittable { a.swipeUp() }
+        XCTAssertTrue(g.exists, "в профиле нет «Мои площадки»"); g.tap()
+        XCTAssertTrue(a.buttons["gym-new-GYM"].waitForExistence(timeout: 8), "не открылись площадки")
+    }
+
+    func addGym(_ a: XCUIApplication, kind: String, name: String, picks: Int) {
+        a.buttons["gym-new-\(kind)"].tap()
+        let f = a.textFields["gym-name"]; XCTAssertTrue(f.waitForExistence(timeout: 6), "нет формы площадки")
+        f.tap(); f.typeText(name)
+        let toggles = a.switches.matching(NSPredicate(format: "identifier BEGINSWITH 'gm-'"))
+        XCTAssertTrue(toggles.firstMatch.waitForExistence(timeout: 6), "нет снарядов для отметки")
+        for i in 0..<picks { toggles.element(boundBy: i).switches.firstMatch.tap() }
+        a.buttons["gym-save"].tap()
+        XCTAssertTrue(a.staticTexts["gym-active-\(name)"].waitForExistence(timeout: 8), "новая площадка не стала активной")
+    }
+
+    /// Мои площадки: создать площадку и зал с отметками (проверка в базе — run_gym.sh).
+    func testGymCreate() {
+        let a = app(); login(a); openGyms(a)
+        addGym(a, kind: "STREET", name: "QA Двор", picks: 2)
+        addGym(a, kind: "GYM", name: "QA Зал", picks: 1)
+        XCTAssertTrue(a.buttons["gym-use-QA Двор"].exists, "у неактивной площадки нет «Занимаюсь здесь»")
+        out("PHONE gyms ok")
+    }
+
+    /// Переключить активную площадку, удалить обе.
+    func testGymSwitchAndDelete() {
+        let a = app(); login(a); openGyms(a)
+        a.buttons["gym-use-QA Двор"].tap()
+        XCTAssertTrue(a.staticTexts["gym-active-QA Двор"].waitForExistence(timeout: 6), "активная не переключилась")
+        XCTAssertTrue(a.buttons["gym-use-QA Зал"].exists)
+        a.buttons["gym-del-QA Двор"].tap(); a.buttons["gym-del-QA Зал"].tap()
+        XCTAssertTrue(a.staticTexts["gym-empty"].waitForExistence(timeout: 6), "площадки не удалились")
+    }
+
+
 }

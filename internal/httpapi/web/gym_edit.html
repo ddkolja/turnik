@@ -1,0 +1,7 @@
+{{define "content"}}<p><a href="/gym">← Мои площадки</a></p><h1>{{.GymTitle}}</h1>
+<form method="post" action="/gym/save">
+<input type="hidden" name="id" value="{{.GymID}}"><input type="hidden" name="kind" value="{{.GymKind}}">
+<label>Название<input name="name" value="{{.GymName}}" maxlength="80" required style="width:100%;padding:11px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text)"></label>
+{{range .GymHidden}}<input type="hidden" name="ex" value="{{.}}">{{end}}
+{{range .GymGroups}}<h3>{{.Name}}</h3><div class="card">{{range .Items}}<label class="row" style="padding:6px 0"><span>{{.Name}}</span><input type="checkbox" name="ex" value="{{.ID}}"{{if .On}} checked{{end}}></label>{{end}}</div>{{end}}
+<button style="width:100%;padding:14px;font-weight:800;margin-top:12px">Сохранить</button></form>{{end}}
