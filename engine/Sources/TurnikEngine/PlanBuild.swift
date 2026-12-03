@@ -133,14 +133,14 @@ public struct WatchStep: Sendable, Equatable {
     public var isTime: Bool, seconds: Int, reps: Int, restSec: Int, perSide: Bool, openEnded: Bool
 }
 
-public func toWatchSteps(_ steps: [PlanStep], format: String? = nil) -> [WatchStep] {
+public func toWatchSteps(_ steps: [PlanStep], format: String? = nil, leftSuffix: String = " (левая)", rightSuffix: String = " (правая)") -> [WatchStep] {
     let fmt = (format ?? "").uppercased()
     return steps.enumerated().map { i, s in
         let isTime = s.type == .time
         let maxReps = fmt == "MAX_REPS" && s.phase == .main && !isTime
         let openEnded = maxReps || s.amrap || (!isTime && s.noPlannedReps)
         var name = s.name
-        if s.side == .left { name += " (левая)" } else if s.side == .right { name += " (правая)" }
+        if s.side == .left { name += leftSuffix } else if s.side == .right { name += rightSuffix }
         let reps = maxReps ? 0 : (isTime ? 0 : s.reps)
         return WatchStep(id: "\(s.exerciseId)-\(s.phase.rawValue)-\(s.setIndex)-\(i)", exerciseId: s.exerciseId,
                          name: name, phase: s.phase.rawValue, round: s.setIndex, totalRounds: s.totalSets,

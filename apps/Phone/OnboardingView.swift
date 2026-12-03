@@ -49,8 +49,8 @@ struct OnboardingView: View {
                 else if error.isEmpty { ProgressView() }
                 else { Text(error).foregroundStyle(.red).padding() }
             }
-            .navigationTitle(result == nil ? "Подбор программы" : "Ваша программа").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Закрыть") { dismiss(); if result != nil { onDone() } }.accessibilityIdentifier("onb-close") } }
+            .navigationTitle(result == nil ? tr("Подбор программы") : tr("Ваша программа")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Закрыть")) { dismiss(); if result != nil { onDone() } }.accessibilityIdentifier("onb-close") } }
             .task { if qs.isEmpty { do { qs = try await API.shared.onboardingQuestions() } catch { self.error = error.localizedDescription } } }
         }
     }
@@ -58,15 +58,15 @@ struct OnboardingView: View {
     private func questionView(_ q: OnbQuestion) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             ProgressView(value: Double(i + 1), total: Double(qs.count)).tint(T.accent)
-            Text("\(q.step.uppercased()) · \(i + 1) из \(qs.count)").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary).accessibilityIdentifier("onb-step")
+            Text(tf("%@ · %@ из %@", q.step.uppercased(), i + 1, qs.count)).font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary).accessibilityIdentifier("onb-step")
             Text(q.title).font(.system(size: 24, weight: .heavy)).accessibilityIdentifier("onb-title")
             if let s = q.subtitle { Text(s).font(.system(size: 14)).foregroundStyle(T.textSecondary) }
             ScrollView { VStack(spacing: 10) { input(q) } }
             if !error.isEmpty { Text(error).foregroundStyle(.red).font(.system(size: 13)) }
             HStack(spacing: 10) {
-                if i > 0 { Button { i -= 1; error = "" } label: { Text("Назад").font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).frame(height: 50).background(T.surface, in: RoundedRectangle(cornerRadius: 14)) }.accessibilityIdentifier("onb-back") }
+                if i > 0 { Button { i -= 1; error = "" } label: { Text(tr("Назад")).font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).frame(height: 50).background(T.surface, in: RoundedRectangle(cornerRadius: 14)) }.accessibilityIdentifier("onb-back") }
                 Button { next(q) } label: {
-                    Text(i == qs.count - 1 ? "Подобрать" : "Далее").font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 50)
+                    Text(i == qs.count - 1 ? tr("Подобрать") : tr("Далее")).font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 50)
                         .background(T.accent, in: RoundedRectangle(cornerRadius: 14))
                 }.disabled(busy || !answered(q)).opacity(busy || !answered(q) ? 0.5 : 1).accessibilityIdentifier("onb-next")
             }
@@ -99,7 +99,7 @@ struct OnboardingView: View {
             }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 14))
         default:
             DatePicker("", selection: Binding(get: { birth }, set: { birth = $0; birthSet = true }), in: ...Date(), displayedComponents: .date)
-                .datePickerStyle(.wheel).labelsHidden().environment(\.locale, Locale(identifier: "ru_RU")).accessibilityIdentifier("onb-date")
+                .datePickerStyle(.wheel).labelsHidden().environment(\.locale, AppLang.locale).accessibilityIdentifier("onb-date")
         }
     }
 
@@ -139,12 +139,12 @@ struct OnboardingView: View {
                     Text(a).font(.system(size: 14)).padding(14).frame(maxWidth: .infinity, alignment: .leading)
                         .background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
                 }
-                Text("ПОДОБРАННЫЕ ТРЕНИРОВКИ").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
-                if r.workouts.isEmpty { Text("Подходящих тренировок не нашлось").foregroundStyle(T.textSecondary) }
+                Text(tr("ПОДОБРАННЫЕ ТРЕНИРОВКИ")).font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
+                if r.workouts.isEmpty { Text(tr("Подходящих тренировок не нашлось")).foregroundStyle(T.textSecondary) }
                 ForEach(r.workouts) { w in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(w.title).font(.system(size: 16, weight: .bold))
-                        Text("\(w.category) · \(w.minutes) мин · \(w.exercises) упр." + (w.estimatedCalories.map { " · ~\($0) ккал" } ?? "")).font(.system(size: 12)).foregroundStyle(T.textSecondary)
+                        Text(tf("%@ · %@ мин · %@ упр.", w.category, w.minutes, w.exercises) + (w.estimatedCalories.map { tf(" · ~%@ ккал", $0) } ?? "")).font(.system(size: 12)).foregroundStyle(T.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(14)
                     .background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))

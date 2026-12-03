@@ -64,6 +64,7 @@ extension API {
         r.httpMethod = "POST"; r.timeoutInterval = 600
         r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
         if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        r.setValue(AppLang.code, forHTTPHeaderField: "X-Locale")
         let (d, resp) = try await URLSession.shared.upload(for: r, fromFile: body)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
@@ -76,7 +77,7 @@ extension API {
     func likePost(_ id: String) async throws -> (Bool, Int) {
         let r = try JSONDecoder().decode(LikeReply.self, from: try await send("POST", "v1/posts/\(id)/like", body: nil)); return (r.liked, r.likesCount)
     }
-    func reportPost(_ id: String) async throws { _ = try await send("POST", "v1/posts/\(id)/report", body: try JSONSerialization.data(withJSONObject: ["reason": "жалоба из приложения"])) }
+    func reportPost(_ id: String) async throws { _ = try await send("POST", "v1/posts/\(id)/report", body: try JSONSerialization.data(withJSONObject: ["reason": tr("жалоба из приложения")])) }
     func viewPost(_ id: String) async { _ = try? await send("POST", "v1/posts/\(id)/view", body: nil) }
     func blockUser(_ id: String) async throws { _ = try await send("PUT", "v1/users/\(id)/block", body: nil) }
     func comments(_ id: String) async throws -> [FeedComment] { try feedDecoder.decode(CommentsReply.self, from: try await get("v1/posts/\(id)/comments")).comments }
@@ -87,7 +88,7 @@ extension API {
 private func postTag(_ p: FeedPost) -> String { String((p.content ?? p.id).prefix(24)) }
 
 private func ago(_ d: Date) -> String {
-    let f = RelativeDateTimeFormatter(); f.locale = Locale(identifier: "ru_RU"); f.unitsStyle = .short
+    let f = RelativeDateTimeFormatter(); f.locale = AppLang.locale; f.unitsStyle = .short
     return f.localizedString(for: d, relativeTo: Date())
 }
 
@@ -121,15 +122,15 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             List {
-                Picker("", selection: $tab) { Text("Все").tag("all"); Text("Друзья").tag("friends") }
+                Picker("", selection: $tab) { Text(tr("Все")).tag("all"); Text(tr("Друзья")).tag("friends") }
                     .pickerStyle(.segmented).listRowBackground(Color.clear).accessibilityIdentifier("feed-tabs")
                 composer
                 if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear).accessibilityIdentifier("feed-error") }
                 ForEach(posts) { p in postRow(p) }
-                if loaded && posts.isEmpty && error.isEmpty { Text("Пока здесь тихо. Будь первым!").foregroundStyle(T.textSecondary).frame(maxWidth: .infinity).listRowBackground(Color.clear).accessibilityIdentifier("feed-empty") }
+                if loaded && posts.isEmpty && error.isEmpty { Text(tr("Пока здесь тихо. Будь первым!")).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity).listRowBackground(Color.clear).accessibilityIdentifier("feed-empty") }
             }
             .scrollContentBackground(.hidden).background(T.bg.ignoresSafeArea())
-            .navigationTitle("Сообщество").navigationBarTitleDisplayMode(.large)
+            .navigationTitle(tr("Сообщество")).navigationBarTitleDisplayMode(.large)
             .refreshable { await load() }
             .task(id: tab) { await load() }
             .onChange(of: picked) { _, items in Task { await upload(items) } }
@@ -139,19 +140,19 @@ struct FeedView: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            TextField("Чем поделишься? Расскажи о тренировке…", text: $text, axis: .vertical).lineLimit(2...5).accessibilityIdentifier("feed-text")
-            TextField("Ссылка на ролик (Instagram или YouTube)", text: $video).textInputAutocapitalization(.never).autocorrectionDisabled().font(.footnote).accessibilityIdentifier("feed-video")
+            TextField(tr("Чем поделишься? Расскажи о тренировке…"), text: $text, axis: .vertical).lineLimit(2...5).accessibilityIdentifier("feed-text")
+            TextField(tr("Ссылка на ролик (Instagram или YouTube)"), text: $video).textInputAutocapitalization(.never).autocorrectionDisabled().font(.footnote).accessibilityIdentifier("feed-video")
             HStack {
                 PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .any(of: [.images, .videos])) {
-                    Label("Фото или видео", systemImage: "photo.on.rectangle").font(.footnote)
+                    Label(tr("Фото или видео"), systemImage: "photo.on.rectangle").font(.footnote)
                 }.accessibilityIdentifier("feed-attach")
-                if !attachments.isEmpty { Text("Вложений: \(attachments.count)").font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("feed-attach-count") }
+                if !attachments.isEmpty { Text(tf("Вложений: %@", attachments.count)).font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("feed-attach-count") }
                 if uploading { ProgressView().accessibilityIdentifier("feed-uploading") }
-                if !attachments.isEmpty { Button("Убрать") { attachments = []; picked = [] }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("feed-attach-clear") }
+                if !attachments.isEmpty { Button(tr("Убрать")) { attachments = []; picked = [] }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("feed-attach-clear") }
             }
             HStack {
-                Toggle("Только друзьям", isOn: $friendsOnly).font(.footnote).accessibilityIdentifier("feed-friends")
-                Button("Опубликовать") { Task { await send() } }.buttonStyle(.borderedProminent).tint(T.accent)
+                Toggle(tr("Только друзьям"), isOn: $friendsOnly).font(.footnote).accessibilityIdentifier("feed-friends")
+                Button(tr("Опубликовать")) { Task { await send() } }.buttonStyle(.borderedProminent).tint(T.accent)
                     .disabled(sending || uploading || (text.trimmingCharacters(in: .whitespaces).isEmpty && video.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty)).accessibilityIdentifier("feed-send")
             }
         }.padding(.vertical, 4).listRowBackground(T.surface)
@@ -167,10 +168,10 @@ struct FeedView: View {
                 }
                 Spacer()
                 Menu {
-                    if p.isMine { Button("Удалить", role: .destructive) { Task { await run { try await API.shared.deletePost(p.id) } } } }
+                    if p.isMine { Button(tr("Удалить"), role: .destructive) { Task { await run { try await API.shared.deletePost(p.id) } } } }
                     else {
-                        Button("Пожаловаться") { Task { await run { try await API.shared.reportPost(p.id) } } }
-                        Button("Заблокировать автора", role: .destructive) { Task { await run { try await API.shared.blockUser(p.author.id) } } }
+                        Button(tr("Пожаловаться")) { Task { await run { try await API.shared.reportPost(p.id) } } }
+                        Button(tr("Заблокировать автора"), role: .destructive) { Task { await run { try await API.shared.blockUser(p.author.id) } } }
                     }
                 } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36).contentShape(Rectangle()) }.accessibilityIdentifier("post-menu-\(postTag(p))")
             }
@@ -188,7 +189,7 @@ struct FeedView: View {
             if let e = p.videoEmbed, let u = URL(string: e.src) {
                 EmbedWeb(url: u, instagram: e.kind == "instagram").frame(height: e.vertical ? 420 : 200).clipShape(RoundedRectangle(cornerRadius: 10))
             }
-            if p.visibility == "FRIENDS" { Text("Только друзьям").font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
+            if p.visibility == "FRIENDS" { Text(tr("Только друзьям")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             HStack(spacing: 18) {
                 Button { Task { await like(p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart").foregroundStyle(p.likedByMe ? T.accent : T.textSecondary) }
                     .buttonStyle(.borderless).accessibilityIdentifier("post-like-\(postTag(p))")
@@ -231,7 +232,7 @@ struct FeedView: View {
                 }
             } catch { self.error = error.localizedDescription; break }
         }
-        if attachments.isEmpty && error.isEmpty { error = "Не удалось прочитать выбранный файл" }
+        if attachments.isEmpty && error.isEmpty { error = tr("Не удалось прочитать выбранный файл") }
     }
     private func like(_ p: FeedPost) async {
         guard let i = posts.firstIndex(where: { $0.id == p.id }) else { return }
@@ -260,16 +261,16 @@ struct CommentsSheet: View {
                         if c.isMine { Button { Task { await run { try await API.shared.deleteComment(post.id, c.id) } } } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityIdentifier("comment-del-\(c.content)") }
                     }.listRowBackground(T.surface)
                 }
-                if items.isEmpty && error.isEmpty { Text("Комментариев пока нет.").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("comments-empty") }
+                if items.isEmpty && error.isEmpty { Text(tr("Комментариев пока нет.")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("comments-empty") }
                 if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear) }
                 HStack {
-                    TextField("Написать комментарий", text: $text).accessibilityIdentifier("comment-text")
-                    Button("Отправить") { Task { let t = text; await run { try await API.shared.addComment(post.id, t) }; text = "" } }
+                    TextField(tr("Написать комментарий"), text: $text).accessibilityIdentifier("comment-text")
+                    Button(tr("Отправить")) { Task { let t = text; await run { try await API.shared.addComment(post.id, t) }; text = "" } }
                         .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("comment-send")
                 }.listRowBackground(T.surface)
             }
-            .scrollContentBackground(.hidden).background(T.bg).navigationTitle("Комментарии").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { dismiss() }.accessibilityIdentifier("comments-close") } }
+            .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Комментарии")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("comments-close") } }
             .task { await load() }
         }
     }

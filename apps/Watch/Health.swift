@@ -13,10 +13,10 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
 
     override func start() {
         guard session == nil else { return }
-        guard HKHealthStore.isHealthDataAvailable() else { real = "HealthKit недоступен"; return }
+        guard HKHealthStore.isHealthDataAvailable() else { real = tr("HealthKit недоступен"); return }
         let types: Set<HKSampleType> = [HKQuantityType(.heartRate), HKQuantityType(.activeEnergyBurned), HKObjectType.workoutType()]
         store.requestAuthorization(toShare: [HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned)], read: types) { [weak self] ok, err in
-            if !ok { self?.real = "доступ отклонён: \(err?.localizedDescription ?? "-")" }
+            if !ok { self?.real = tf("доступ отклонён: %@", err?.localizedDescription ?? "-") }
             self?.begin()
         }
     }
@@ -34,25 +34,25 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
             session = s; builder = b
             let t = Date()
             s.startActivity(with: t)
-            real = "запуск auth=\(store.authorizationStatus(for: HKObjectType.workoutType()).rawValue)"
+            real = tf("запуск auth=%@", store.authorizationStatus(for: HKObjectType.workoutType()).rawValue)
             b.beginCollection(withStart: t) { _, _ in }
             Task { try? await s.startMirroringToCompanionDevice() }
-        } catch { real = "не создан: \(error.localizedDescription)" }
+        } catch { real = tf("не создан: %@", error.localizedDescription) }
     }
 
     override func end(save: Bool) {
         saveOnEnd = save
         closedWorkout = current()
-        guard let s = session else { alive = false; lastEnd = save ? "закрыт с записью" : "закрыт без записи"; return }
+        guard let s = session else { alive = false; lastEnd = save ? tr("закрыт с записью") : tr("закрыт без записи"); return }
         alive = false
-        lastEnd = save ? "закрыт с записью" : "закрыт без записи"
+        lastEnd = save ? tr("закрыт с записью") : tr("закрыт без записи")
         guard !ending, s.state == .running || s.state == .paused else { return }
         ending = true
         s.end()
     }
 
     func workoutSession(_ ws: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {
-        real = (real.hasPrefix("запуск") || real.contains("→") ? real + "→" : "") + "\(from.rawValue)>\(to.rawValue)"
+        real = (real.hasPrefix(tr("запуск")) || real.contains("→") ? real + "→" : "") + "\(from.rawValue)>\(to.rawValue)"
         guard to == .ended, let b = builder else { return }
         b.endCollection(withEnd: date) { [weak self] _, _ in
             guard let self else { return }
@@ -71,5 +71,5 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
                   v(hrStat?.minimumQuantity(), bpm), v(kcalStat?.sumQuantity(), .kilocalorie()))
     }
 
-    func workoutSession(_ ws: HKWorkoutSession, didFailWithError error: Error) { real += " ошибка: \(error.localizedDescription)" }
+    func workoutSession(_ ws: HKWorkoutSession, didFailWithError error: Error) { real += tf(" ошибка: %@", error.localizedDescription) }
 }

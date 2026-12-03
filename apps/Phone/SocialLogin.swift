@@ -33,11 +33,11 @@ final class TelegramLogin: NSObject, ASWebAuthenticationPresentationContextProvi
         try await withCheckedThrowingContinuation { cont in
             let s = ASWebAuthenticationSession(url: Self.authURL(botId: botId, origin: origin), callbackURLScheme: "turnik2") { url, err in
                 if let url, let f = Self.parse(url) { cont.resume(returning: f) }
-                else { cont.resume(throwing: err ?? APIError(status: 0, message: "Telegram не вернул данные входа")) }
+                else { cont.resume(throwing: err ?? APIError(status: 0, message: tr("Telegram не вернул данные входа"))) }
             }
             s.presentationContextProvider = self
             session = s
-            if !s.start() { cont.resume(throwing: APIError(status: 0, message: "не удалось открыть Telegram")) }
+            if !s.start() { cont.resume(throwing: APIError(status: 0, message: tr("не удалось открыть Telegram"))) }
         }
     }
 }
@@ -57,7 +57,7 @@ struct SocialButtons: View {
                     case .failure(let e):
                         if (e as? ASAuthorizationError)?.code != .canceled { onError(e.localizedDescription) }
                     case .success(let auth):
-                        guard let c = auth.credential as? ASAuthorizationAppleIDCredential, let d = c.identityToken, let t = String(data: d, encoding: .utf8) else { onError("Apple не вернул токен"); return }
+                        guard let c = auth.credential as? ASAuthorizationAppleIDCredential, let d = c.identityToken, let t = String(data: d, encoding: .utf8) else { onError(tr("Apple не вернул токен")); return }
                         Task {
                             do { try await API.shared.loginApple(identityToken: t, givenName: c.fullName?.givenName, familyName: c.fullName?.familyName); onDone() }
                             catch { onError(error.localizedDescription) }
@@ -73,7 +73,7 @@ struct SocialButtons: View {
                         catch { onError(error.localizedDescription) }
                     }
                 } label: {
-                    Text("Войти через Telegram").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                    Text(tr("Войти через Telegram")).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 15).background(Color(red: 0.16, green: 0.62, blue: 0.86), in: RoundedRectangle(cornerRadius: 12))
                 }.accessibilityIdentifier("login-telegram")
             }

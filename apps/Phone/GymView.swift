@@ -39,7 +39,7 @@ struct GymView: View {
 
     var body: some View {
         List {
-            Text("Зал, турники во дворе, площадка в парке — у каждого места свой набор. Отметь, что там есть: при подборе упражнений можно оставить только то, что доступно на активной площадке.")
+            Text(tr("Зал, турники во дворе, площадка в парке — у каждого места свой набор. Отметь, что там есть: при подборе упражнений можно оставить только то, что доступно на активной площадке."))
                 .font(.footnote).foregroundStyle(T.textSecondary).listRowBackground(Color.clear)
             if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear).accessibilityIdentifier("gym-error") }
             ForEach(places) { p in
@@ -47,26 +47,26 @@ struct GymView: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(p.name).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
-                            Text("\(p.kind == "STREET" ? "площадка" : "зал") · \(p.exerciseIds.count) \(plural(p.exerciseIds.count, "снаряд", "снаряда", "снарядов"))").font(.caption).foregroundStyle(T.textSecondary)
+                            Text("\(p.kind == "STREET" ? tr("площадка") : tr("зал")) · \(p.exerciseIds.count) \(plural(p.exerciseIds.count, tr("снаряд"), tr("снаряда"), tr("снарядов")))").font(.caption).foregroundStyle(T.textSecondary)
                         }
                         Spacer()
-                        Button { editing = EditTarget(place: p, kind: p.kind) } label: { pill("Изменить") }.buttonStyle(.borderless).accessibilityIdentifier("gym-edit-\(p.name)")
+                        Button { editing = EditTarget(place: p, kind: p.kind) } label: { pill(tr("Изменить")) }.buttonStyle(.borderless).accessibilityIdentifier("gym-edit-\(p.name)")
                         Button(role: .destructive) { Task { await run { try await API.shared.deleteGym(p.id) } } } label: { Image(systemName: "trash").padding(8).background(T.surface, in: Circle()).overlay(Circle().stroke(T.border)) }.buttonStyle(.borderless).accessibilityIdentifier("gym-del-\(p.name)")
                     }
                     if p.isActive {
-                        Text("Сейчас занимаюсь здесь").font(.system(size: 13, weight: .heavy)).foregroundStyle(T.accent).accessibilityIdentifier("gym-active-\(p.name)")
+                        Text(tr("Сейчас занимаюсь здесь")).font(.system(size: 13, weight: .heavy)).foregroundStyle(T.accent).accessibilityIdentifier("gym-active-\(p.name)")
                     } else {
-                        Button { Task { await run { try await API.shared.activateGym(p.id) } } } label: { pill("Занимаюсь здесь").frame(maxWidth: .infinity) }.buttonStyle(.borderless).accessibilityIdentifier("gym-use-\(p.name)")
+                        Button { Task { await run { try await API.shared.activateGym(p.id) } } } label: { pill(tr("Занимаюсь здесь")).frame(maxWidth: .infinity) }.buttonStyle(.borderless).accessibilityIdentifier("gym-use-\(p.name)")
                     }
                 }.padding(.vertical, 4).listRowBackground(T.surface).overlay(alignment: .leading) { if p.isActive { Rectangle().fill(T.accent).frame(width: 3).padding(.leading, -20) } }
             }
-            if loaded && places.isEmpty && error.isEmpty { Text("Площадок пока нет.").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("gym-empty") }
+            if loaded && places.isEmpty && error.isEmpty { Text(tr("Площадок пока нет.")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("gym-empty") }
             HStack(spacing: 10) {
-                Button { editing = EditTarget(place: nil, kind: "GYM") } label: { pill("+ Зал").frame(maxWidth: .infinity) }.buttonStyle(.borderless).accessibilityIdentifier("gym-new-GYM")
-                Button { editing = EditTarget(place: nil, kind: "STREET") } label: { pill("+ Площадка").frame(maxWidth: .infinity) }.buttonStyle(.borderless).accessibilityIdentifier("gym-new-STREET")
+                Button { editing = EditTarget(place: nil, kind: "GYM") } label: { pill(tr("+ Зал")).frame(maxWidth: .infinity) }.buttonStyle(.borderless).accessibilityIdentifier("gym-new-GYM")
+                Button { editing = EditTarget(place: nil, kind: "STREET") } label: { pill(tr("+ Площадка")).frame(maxWidth: .infinity) }.buttonStyle(.borderless).accessibilityIdentifier("gym-new-STREET")
             }.listRowBackground(Color.clear)
         }
-        .scrollContentBackground(.hidden).background(T.bg).navigationTitle("Мои площадки").navigationBarTitleDisplayMode(.inline)
+        .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Мои площадки")).navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .sheet(item: $editing) { t in GymEditView(place: t.place, kind: t.kind, machines: machines) { Task { await load() } } }
     }
@@ -110,8 +110,8 @@ struct GymEditView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Название") { TextField(kind == "STREET" ? "Например, двор у дома" : "Например, мой зал", text: $name).accessibilityIdentifier("gym-name") }
-                Section { TextField("Поиск", text: $q).accessibilityIdentifier("gym-search") }
+                Section(tr("Название")) { TextField(kind == "STREET" ? tr("Например, двор у дома") : tr("Например, мой зал"), text: $name).accessibilityIdentifier("gym-name") }
+                Section { TextField(tr("Поиск"), text: $q).accessibilityIdentifier("gym-search") }
                 ForEach(groups, id: \.0) { g in
                     Section(g.0) {
                         ForEach(g.1) { m in
@@ -122,10 +122,10 @@ struct GymEditView: View {
                 }
                 if !error.isEmpty { Text(error).foregroundStyle(.red).accessibilityIdentifier("gym-save-error") }
             }
-            .navigationTitle(place == nil ? (kind == "STREET" ? "Новая площадка" : "Новый зал") : "Правка места").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(place == nil ? (kind == "STREET" ? tr("Новая площадка") : tr("Новый зал")) : tr("Правка места")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Отмена") { dismiss() } }
-                ToolbarItem(placement: .topBarTrailing) { Button("Сохранить") { Task { await save() } }.disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("gym-save") }
+                ToolbarItem(placement: .topBarLeading) { Button(tr("Отмена")) { dismiss() } }
+                ToolbarItem(placement: .topBarTrailing) { Button(tr("Сохранить")) { Task { await save() } }.disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("gym-save") }
             }
             .onAppear { if let place, name.isEmpty { name = place.name; picked = Set(place.exerciseIds) } }
         }

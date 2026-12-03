@@ -9,22 +9,22 @@ class HealthFlag: NSObject, HealthControl {
     var lastEnd: String = "—"
     var closedWorkout: UUID?
     /// Настоящее состояние HKWorkoutSession (для проверки в эмуляторе и на устройстве).
-    var real = "нет"
+    var real = tr("нет")
     var current: () -> UUID? = { nil }
     /// Часы: свежие показатели из HKLiveWorkoutBuilder (пульс сейчас, средний, макс., мин., ккал).
     var onVitals: ((_ hr: Int, _ avg: Int, _ max: Int, _ min: Int, _ kcal: Int) -> Void)?
     var isAlive: Bool { alive }
-    func end(save: Bool) { alive = false; closedWorkout = current(); lastEnd = save ? "закрыт с записью" : "закрыт без записи" }
+    func end(save: Bool) { alive = false; closedWorkout = current(); lastEnd = save ? tr("закрыт с записью") : tr("закрыт без записи") }
 }
 
 @MainActor
 final class Model: ObservableObject {
     @Published var state = WorkoutState()
-    @Published var healthText = "нет"
+    @Published var healthText = tr("нет")
     @Published var planTitle = ""
     @Published var submitNote = ""
     /// Диагностика приёма плана (видна на экране): что пришло и разобралось ли.
-    @Published var planNote = "план: свой"
+    @Published var planNote = tr("план: свой")
     /// Повторы текущего упражнения (правятся «−/+» или колесом; уходят в событие «сделал»).
     @Published var reps = 0
     /// Калории из HealthKit; 0 — измерения нет, на экране прочерк (цифру не выдумываем).
@@ -95,7 +95,7 @@ final class Model: ObservableObject {
 
     private func receive(_ m: Message) {
         if case .plan(let d) = m {
-            planNote = install(planData: d, broadcast: false) ? "план: получен \(d.count) Б" : "план: получен \(d.count) Б, не разобран"
+            planNote = install(planData: d, broadcast: false) ? tf("план: получен %@ Б", d.count) : tf("план: получен %@ Б, не разобран", d.count)
             return
         }
         try? session.receive(m)
@@ -126,9 +126,9 @@ final class Model: ObservableObject {
         }
         var warm = ex("w1", "Skin the Cat", "Skin the Cat", type: "REPS", reps: 1); warm.sets = 1
         return buildPlan(PlanInput(
-            main: [ex("m1", "Подтягивания", "Pull-ups", type: "REPS", reps: 8),
-                   ex("m2", "Отжимания", "Push-ups", type: "REPS", reps: 15),
-                   ex("m3", "Планка сбоку", "Side plank", type: "TIME", dur: 30, side: true)],
+            main: [ex("m1", tr("Подтягивания"), "Pull-ups", type: "REPS", reps: 8),
+                   ex("m2", tr("Отжимания"), "Push-ups", type: "REPS", reps: 15),
+                   ex("m3", tr("Планка сбоку"), "Side plank", type: "TIME", dur: 30, side: true)],
             cycles: 1, cycleRestSec: 60, restBetweenExerciseSec: 60, warmupItems: [warm]))
     }
 
@@ -176,7 +176,7 @@ final class Model: ObservableObject {
         #if os(watchOS)
         if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }
         #endif
-        healthText = (health.alive ? "жив" : health.lastEnd) + " · HK: " + health.real
+        healthText = (health.alive ? tr("жив") : health.lastEnd) + " · HK: " + health.real
         #if os(iOS)
         submitIfFinished()
         #endif
@@ -207,8 +207,8 @@ final class Model: ObservableObject {
             do {
                 try await API.shared.submit(body)
                 UserDefaults.standard.set(true, forKey: "submitted.\(w)")
-                submitNote = "Сохранено на сервере"
-            } catch { submitNote = "На сервер не ушло: \(error.localizedDescription)" }
+                submitNote = tr("Сохранено на сервере")
+            } catch { submitNote = tf("На сервер не ушло: %@", error.localizedDescription) }
         }
     }
     #endif

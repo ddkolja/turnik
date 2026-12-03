@@ -46,7 +46,7 @@ extension API {
         d.dateDecodingStrategy = .custom { dec in
             let s = try dec.singleValueContainer().decode(String.self)
             if let v = f.date(from: s) ?? g.date(from: s) { return v }
-            throw DecodingError.dataCorrupted(.init(codingPath: dec.codingPath, debugDescription: "дата \(s)"))
+            throw DecodingError.dataCorrupted(.init(codingPath: dec.codingPath, debugDescription: tf("дата %@", s)))
         }
         return d
     }
@@ -59,7 +59,7 @@ extension API {
 
 func durationText(_ sec: Int) -> String {
     let h = sec / 3600, m = sec % 3600 / 60
-    return h > 0 ? "\(h) ч \(m) мин" : "\(max(1, m)) мин"
+    return h > 0 ? tf("%@ ч %@ мин", h, m) : tf("%@ мин", max(1, m))
 }
 
 struct HistoryView: View {
@@ -71,7 +71,7 @@ struct HistoryView: View {
     @State private var error = ""
 
     private static let dateFmt: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "ru_RU"); f.dateFormat = "d MMMM, HH:mm"; return f
+        let f = DateFormatter(); f.locale = AppLang.locale; f.dateFormat = "d MMMM, HH:mm"; return f
     }()
 
     var body: some View {
@@ -89,14 +89,14 @@ struct HistoryView: View {
                                 Text(line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
                             }.font(.system(size: 13))
                         }
-                        if r.exercises.isEmpty { Text("Без упражнений основной части").font(.caption).foregroundStyle(T.textSecondary) }
+                        if r.exercises.isEmpty { Text(tr("Без упражнений основной части")).font(.caption).foregroundStyle(T.textSecondary) }
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(r.workoutName ?? "Тренировка").font(.system(size: 16, weight: .semibold))
+                            Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 16, weight: .semibold))
                             HStack(spacing: 10) {
                                 Text(Self.dateFmt.string(from: r.startedAt))
                                 Label(durationText(r.durationSec), systemImage: "clock")
-                                if let k = r.kcal { Label("\(k) ккал", systemImage: "flame.fill").foregroundStyle(T.accent) }
+                                if let k = r.kcal { Label(tf("%@ ккал", k), systemImage: "flame.fill").foregroundStyle(T.accent) }
                                 if let h = r.hrAvg { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
                             }.font(.caption).foregroundStyle(T.textSecondary)
                         }.accessibilityIdentifier("history-row-\(n)")
@@ -104,23 +104,23 @@ struct HistoryView: View {
                     .listRowBackground(T.surface).listRowSeparatorTint(T.border)
                     }
                     if loaded && rows.isEmpty && error.isEmpty {
-                        Text("Пока нет завершённых тренировок").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("history-empty")
+                        Text(tr("Пока нет завершённых тренировок")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("history-empty")
                     }
-                } header: { Text("Законченные тренировки").accessibilityIdentifier("diary-done") }
+                } header: { Text(tr("Законченные тренировки")).accessibilityIdentifier("diary-done") }
                 Section {
-                    NavigationLink { FavoritesView(m: m) } label: { Label("Всё избранное", systemImage: "heart").foregroundStyle(Color(red: 1, green: 0.30, blue: 0.43)).font(.system(size: 15, weight: .bold)) }
+                    NavigationLink { FavoritesView(m: m) } label: { Label(tr("Всё избранное"), systemImage: "heart").foregroundStyle(Color(red: 1, green: 0.30, blue: 0.43)).font(.system(size: 15, weight: .bold)) }
                         .listRowBackground(T.surface).accessibilityIdentifier("diary-all-favorites")
                     ForEach(favRows) { w in diaryRow(w, id: "diary-fav-\(w.slug)") }
-                    if loaded && favRows.isEmpty { Text("Пока ничего не отмечено сердечком").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-fav-empty") }
-                } header: { Text("Избранное").accessibilityIdentifier("diary-favorites") }
+                    if loaded && favRows.isEmpty { Text(tr("Пока ничего не отмечено сердечком")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-fav-empty") }
+                } header: { Text(tr("Избранное")).accessibilityIdentifier("diary-favorites") }
                 Section {
                     ForEach(mine) { w in diaryRow(w, id: "diary-mine-\(w.slug)") }
-                    if loaded && mine.isEmpty { Text("Своих тренировок пока нет").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-mine-empty") }
-                } header: { Text("Мои тренировки").accessibilityIdentifier("diary-mine") }
+                    if loaded && mine.isEmpty { Text(tr("Своих тренировок пока нет")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-mine-empty") }
+                } header: { Text(tr("Мои тренировки")).accessibilityIdentifier("diary-mine") }
             }
             .accessibilityIdentifier("history-list")
             .scrollContentBackground(.hidden).background(T.bg)
-            .navigationTitle("Дневник")
+            .navigationTitle(tr("Дневник"))
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
             .task { await load() }
             .refreshable { await load() }
@@ -139,7 +139,7 @@ struct HistoryView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                    Text("\(w.durationMinutes) мин • сложность \(w.difficulty)").font(.caption).foregroundStyle(T.textSecondary)
+                    Text(tf("%@ мин • сложность %@", w.durationMinutes, w.difficulty)).font(.caption).foregroundStyle(T.textSecondary)
                 }
                 Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
             }
@@ -150,7 +150,7 @@ struct HistoryView: View {
         let reps = x.reps.map(String.init).joined(separator: " · ")
         let kg = x.weights.filter { $0 > 0 }
         guard let top = kg.max() else { return reps }
-        return reps + " · " + (top.rounded() == top ? "\(Int(top))" : String(format: "%.1f", top)) + " кг"
+        return reps + " · " + (top.rounded() == top ? "\(Int(top))" : String(format: "%.1f", top)) + tr(" кг")
     }
 }
 
@@ -180,7 +180,7 @@ struct StatsView: View {
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.padding(16)
             }
-            .background(T.bg).navigationTitle("Прогресс")
+            .background(T.bg).navigationTitle(tr("Прогресс"))
             .task { await load() }.refreshable { await load() }
         }
     }

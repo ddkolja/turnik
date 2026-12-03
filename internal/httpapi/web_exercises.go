@@ -1,9 +1,12 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
+	"html/template"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -11,6 +14,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik-next/internal/i18n"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
 
@@ -259,4 +263,39 @@ func (a *api) webNewExercise(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.Redirect(w, r, "/exercises?created=1", http.StatusSeeOther)
+}
+
+// webVolume — «Сумма»: цель на всю тренировку («1000 отжиманий»), подходы вбиваются по ходу; запись уходит в историю
+// обычным приёмом результата (без тренировки из каталога, с собственным названием).
+func (a *api) webVolume(w http.ResponseWriter, r *http.Request) {
+	u := user(r)
+	list, err := a.Catalog.ListExercises(r.Context(), u.ID)
+	if err != nil {
+		a.Log.Error("упражнения (сумма)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	type item struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+		Img  string `json:"img,omitempty"`
+	}
+	en := wantsEnglish(r)
+	pool := []item{}
+	for _, e := range list {
+		if e.ExerciseType != "REPS" || isPractice(e.Category) {
+			continue
+		}
+		it := item{ID: e.ID.String(), Name: e.NameRu}
+		if en {
+			it.Name = i18n.Catalog(e.NameRu)
+		}
+		if len(e.ImageUrls) > 0 {
+			it.Img = e.ImageUrls[0]
+		}
+		pool = append(pool, it)
+	}
+	sort.Slice(pool, func(i, j int) bool { return pool[i].Name < pool[j].Name })
+	b, _ := json.Marshal(pool) // < > & экранируются как \u003c…: в <script> безопасно
+	a.render(w, http.StatusOK, "volume", pageData{Title: "Сумма", Active: "workouts", User: u, Pool: template.JS(b), Goals: []int{100, 200, 300, 500, 1000}})
 }

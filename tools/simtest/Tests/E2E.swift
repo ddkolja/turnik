@@ -252,6 +252,24 @@ final class E2EPhone: XCTestCase {
     }
 
     /// Профиль: данные с сервера, цель недели, имя, вес. Сервер проверяется скриптом run_profile.sh.
+    /// Язык интерфейса из профиля: переключаем на английский — вкладки, заголовки и данные с сервера становятся английскими, обратно — русскими.
+    func testEnglish() {
+        let a = app(); login(a)
+        a.buttons["tab-profile"].tap()
+        let en = a.buttons["lang-en"]; scrollTo(en); en.tap(); sleep(2)
+        out("PHONE lang tabs=\(a.buttons["tab-workouts"].label)|\(a.buttons["tab-exercises"].label)|\(a.buttons["tab-diary"].label)|\(a.buttons["tab-progress"].label)|\(a.buttons["tab-profile"].label)")
+        XCTAssertEqual(a.buttons["tab-workouts"].label, "Workouts", "вкладка не переведена")
+        XCTAssertTrue(a.staticTexts["Profile"].exists || a.navigationBars["Profile"].exists, "заголовок профиля не на английском")
+        a.buttons["tab-exercises"].tap(); sleep(3)
+        let cyr = a.staticTexts.allElementsBoundByIndex.map(\.label).filter { $0.range(of: "[А-Яа-яЁё]", options: .regularExpression) != nil }
+        out("PHONE lang exercises-cyrillic=\(cyr.prefix(8))")
+        XCTAssertTrue(a.staticTexts["ex-count"].label.contains("exercises"), "счётчик: \(a.staticTexts["ex-count"].label)")
+        XCTAssertTrue(cyr.isEmpty, "русский текст в английском каталоге: \(cyr.prefix(5))")
+        a.buttons["tab-profile"].tap()
+        let ru = a.buttons["lang-ru"]; scrollTo(ru); ru.tap(); sleep(2)
+        XCTAssertEqual(a.buttons["tab-workouts"].label, "Тренировки", "обратно на русский не переключилось")
+    }
+
     func testProfile() {
         let a = app()
         if a.buttons["logout"].waitForExistence(timeout: 2) == false && a.buttons["tab-profile"].waitForExistence(timeout: 2) == false {

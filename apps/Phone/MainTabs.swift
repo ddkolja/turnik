@@ -8,12 +8,12 @@ enum MainTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .workouts: "Тренировки"
-        case .exercises: "Упражнения"
-        case .diary: "Дневник"
-        case .feed: "Лента"
-        case .progress: "Прогресс"
-        case .profile: "Профиль"
+        case .workouts: tr("Тренировки")
+        case .exercises: tr("Упражнения")
+        case .diary: tr("Дневник")
+        case .feed: tr("Лента")
+        case .progress: tr("Прогресс")
+        case .profile: tr("Профиль")
         }
     }
     var icon: String {

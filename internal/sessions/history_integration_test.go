@@ -175,3 +175,21 @@ func TestRecords_BestSetPerExerciseTopFour(t *testing.T) {
 		t.Fatalf("чужие рекорды не видны: %v", r)
 	}
 }
+
+// «Сумма»: сессия без тренировки несёт собственное название и показывается в истории под ним.
+func TestHistory_SessionTitleWhenNoWorkout(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	sub := onDay("sum", time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), 900, 0, []int32{30, 30, 40}, nil)
+	sub.Title = "1000 отжиманий"
+	if _, err := svc.Submit(ctx, uid, sub); err != nil {
+		t.Fatal(err)
+	}
+	h, err := svc.History(ctx, uid, 5)
+	if err != nil || len(h) != 1 {
+		t.Fatalf("история: %d (err %v)", len(h), err)
+	}
+	if h[0].WorkoutName == nil || *h[0].WorkoutName != "1000 отжиманий" {
+		t.Fatalf("название: %v, ждали «1000 отжиманий»", h[0].WorkoutName)
+	}
+}

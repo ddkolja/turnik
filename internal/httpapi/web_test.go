@@ -157,3 +157,23 @@ func TestWeb_LogoutAndCrossSite(t *testing.T) {
 }
 
 var _ = catalog.ErrNotFound
+
+func TestWeb_VolumePage(t *testing.T) {
+	h, cookie := webServer(t)
+	if w := get(h, "/volume", ""); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/login" {
+		t.Fatalf("без входа: %d → %q", w.Code, w.Header().Get("Location"))
+	}
+	w := get(h, "/volume", cookie)
+	if w.Code != 200 {
+		t.Fatalf("страница: %d", w.Code)
+	}
+	body := w.Body.String()
+	for _, want := range []string{"Сумма", "Подтягивания", "/v1/sync/sessions", `id="vol-goal"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("нет %q", want)
+		}
+	}
+	if strings.Contains(body, "Дыхание квадратом") {
+		t.Error("в списке «Суммы» не должно быть упражнений на время и практик")
+	}
+}

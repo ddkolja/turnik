@@ -24,7 +24,7 @@ struct ComplexesView: View {
 
     var body: some View {
         List {
-            Picker("", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+            Picker("", selection: $tab) { ForEach(Tab.allCases, id: \.self) { Text(tr($0.rawValue)).tag($0) } }
                 .pickerStyle(.segmented).listRowBackground(Color.clear).accessibilityIdentifier("cx-tabs")
             if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear) }
             ForEach(shown) { c in
@@ -35,9 +35,9 @@ struct ComplexesView: View {
                     }
                 }.listRowBackground(T.surface).accessibilityIdentifier("cx-\(c.title)")
             }
-            if loaded && shown.isEmpty && error.isEmpty { Text("Пока пусто.").foregroundStyle(T.textSecondary).listRowBackground(Color.clear) }
+            if loaded && shown.isEmpty && error.isEmpty { Text(tr("Пока пусто.")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear) }
         }
-        .scrollContentBackground(.hidden).background(T.bg).navigationTitle("Видео").navigationBarTitleDisplayMode(.large)
+        .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Видео")).navigationBarTitleDisplayMode(.large)
         .task { do { items = try await API.shared.complexes(); error = "" } catch { self.error = error.localizedDescription }; loaded = true }
     }
 }
@@ -53,7 +53,7 @@ struct ComplexDetailView: View {
                         .frame(maxWidth: e.vertical ? 380 : 560).frame(maxWidth: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: 16)).accessibilityIdentifier("cx-video")
                 } else if let u = URL(string: item.url) {
-                    SwiftUI.Link("Открыть ролик", destination: u).accessibilityIdentifier("cx-open")
+                    SwiftUI.Link(tr("Открыть ролик"), destination: u).accessibilityIdentifier("cx-open")
                 }
                 if !item.note.isEmpty { Text(item.note).font(.system(size: 15)).accessibilityIdentifier("cx-note") }
             }.padding(16)

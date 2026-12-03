@@ -43,30 +43,30 @@ struct PhonePause: View {
             .frame(maxWidth: 460).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: .infinity)
         }
         .background(bg.ignoresSafeArea()).foregroundStyle(Color(red: 0.941, green: 0.941, blue: 0.961))
-        .confirmationDialog("Завершить тренировку?", isPresented: $askFinish, titleVisibility: .visible) {
-            Button("Завершить тренировку") { m.act(.finished) }
-            Button("Отмена", role: .cancel) {}
-        } message: { Text("Засчитаем сделанное (калории по факту).") }
-        .confirmationDialog("Выйти без сохранения?", isPresented: $askExit, titleVisibility: .visible) {
-            Button("Выйти без сохранения", role: .destructive) { m.act(.discarded) }
-            Button("Отмена", role: .cancel) {}
-        } message: { Text("Ничего не запишется в историю и профиль.") }
-        .alert("Повторы", isPresented: Binding(get: { editIndex != nil }, set: { if !$0 { editIndex = nil } })) {
-            TextField("Сколько сделано", text: $editText).keyboardType(.numberPad)
-            Button("Сохранить") { if let i = editIndex, let v = Int(editText), v > 0 { m.act(.resultEdited(index: i, reps: v)) }; editIndex = nil }
-            Button("Отмена", role: .cancel) { editIndex = nil }
+        .confirmationDialog(tr("Завершить тренировку?"), isPresented: $askFinish, titleVisibility: .visible) {
+            Button(tr("Завершить тренировку")) { m.act(.finished) }
+            Button(tr("Отмена"), role: .cancel) {}
+        } message: { Text(tr("Засчитаем сделанное (калории по факту).")) }
+        .confirmationDialog(tr("Выйти без сохранения?"), isPresented: $askExit, titleVisibility: .visible) {
+            Button(tr("Выйти без сохранения"), role: .destructive) { m.act(.discarded) }
+            Button(tr("Отмена"), role: .cancel) {}
+        } message: { Text(tr("Ничего не запишется в историю и профиль.")) }
+        .alert(tr("Повторы"), isPresented: Binding(get: { editIndex != nil }, set: { if !$0 { editIndex = nil } })) {
+            TextField(tr("Сколько сделано"), text: $editText).keyboardType(.numberPad)
+            Button(tr("Сохранить")) { if let i = editIndex, let v = Int(editText), v > 0 { m.act(.resultEdited(index: i, reps: v)) }; editIndex = nil }
+            Button(tr("Отмена"), role: .cancel) { editIndex = nil }
         }
-        .confirmationDialog("Удалить подход?", isPresented: Binding(get: { removeIndex != nil }, set: { if !$0 { removeIndex = nil } }), titleVisibility: .visible) {
-            Button("Удалить", role: .destructive) { if let i = removeIndex { m.act(.resultRemoved(index: i)) }; removeIndex = nil }
-            Button("Отмена", role: .cancel) { removeIndex = nil }
-        } message: { Text("Он не попадёт в итог тренировки.") }
+        .confirmationDialog(tr("Удалить подход?"), isPresented: Binding(get: { removeIndex != nil }, set: { if !$0 { removeIndex = nil } }), titleVisibility: .visible) {
+            Button(tr("Удалить"), role: .destructive) { if let i = removeIndex { m.act(.resultRemoved(index: i)) }; removeIndex = nil }
+            Button(tr("Отмена"), role: .cancel) { removeIndex = nil }
+        } message: { Text(tr("Он не попадёт в итог тренировки.")) }
     }
 
     private func header(_ sm: WorkoutScreenModel) -> some View {
         HStack {
             HStack(spacing: 7) {
                 Image(systemName: "pause.fill").font(.system(size: 12, weight: .heavy))
-                Text("ПАУЗА").font(.system(size: 11.2, weight: .heavy)).tracking(1.5).accessibilityIdentifier("status")
+                Text(tr("ПАУЗА")).font(.system(size: 11.2, weight: .heavy)).tracking(1.5).accessibilityIdentifier("status")
             }.foregroundStyle(accent)
             Spacer()
             Text(mmss(sm.elapsed)).font(.system(size: 12.2, weight: .bold)).monospacedDigit().foregroundStyle(secondary)
@@ -83,7 +83,7 @@ struct PhonePause: View {
     }
 
     private func position(_ sm: WorkoutScreenModel) -> some View {
-        let text = sm.totalRounds > 1 ? "КРУГ \(sm.round)/\(sm.totalRounds) · \(sm.stepNo) из \(sm.totalSteps)" : "\(sm.stepNo) из \(sm.totalSteps)"
+        let text = sm.totalRounds > 1 ? tf("КРУГ %@/%@ · %@ из %@", sm.round, sm.totalRounds, sm.stepNo, sm.totalSteps) : tf("%@ из %@", sm.stepNo, sm.totalSteps)
         let current = sm.resting && !sm.nextName.isEmpty ? sm.nextName : sm.name
         let share = sm.totalSteps > 0 ? min(1, Double(sm.stepNo) / Double(sm.totalSteps)) : 0
         return panel(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16)) {
@@ -100,13 +100,13 @@ struct PhonePause: View {
         }
     }
 
-    private func count(_ s: PlanStep) -> String { s.type == .time ? "\(s.duration) с" : s.reps > 0 ? "\(s.reps)" : "макс" }
+    private func count(_ s: PlanStep) -> String { s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.reps)" : tr("макс") }
 
     private var wholeWorkout: some View {
         let main = plan.enumerated().filter { $0.element.phase == .main }
         return panel(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
             VStack(alignment: .leading, spacing: 10) {
-                caption("Вся тренировка · \(main.count) \(plural(main.count, "подход", "подхода", "подходов"))")
+                caption(tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("подход"), tr("подхода"), tr("подходов"))))
                 VStack(spacing: 5) {
                     ForEach(main, id: \.offset) { i, s in
                         let now = i == idx
@@ -127,22 +127,22 @@ struct PhonePause: View {
         if !done.isEmpty {
             panel {
                 VStack(alignment: .leading, spacing: 8) {
-                    caption("Сделано · \(done.count)").accessibilityIdentifier("done-list")
+                    caption(tf("Сделано · %@", done.count)).accessibilityIdentifier("done-list")
                     VStack(spacing: 6) {
                         ForEach(Array(done.enumerated()), id: \.offset) { n, item in
                             let (i, r) = (item.offset, item.element)
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
                                 Text("\(n + 1)").frame(minWidth: 20, alignment: .leading).foregroundStyle(tertiary)
                                 Text(r.name).lineLimit(1).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(r.reps > 0 ? "\(r.reps)" : "\(r.seconds) с").foregroundStyle(accent).fontWeight(.black)
+                                Text(r.reps > 0 ? "\(r.reps)" : tf("%@ с", r.seconds)).foregroundStyle(accent).fontWeight(.black)
                                 if r.reps > 0 {
                                     Button { editText = "\(r.reps)"; editIndex = i } label: {
                                         Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 30, height: 26)
-                                    }.accessibilityIdentifier("done-edit-\(n)").accessibilityLabel("Изменить повторы")
+                                    }.accessibilityIdentifier("done-edit-\(n)").accessibilityLabel(tr("Изменить повторы"))
                                 }
                                 Button { removeIndex = i } label: {
                                     Image(systemName: "trash").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 30, height: 26)
-                                }.accessibilityIdentifier("done-remove-\(n)").accessibilityLabel("Удалить подход")
+                                }.accessibilityIdentifier("done-remove-\(n)").accessibilityLabel(tr("Удалить подход"))
                             }.font(.system(size: 13.1)).monospacedDigit()
                         }
                     }
@@ -155,7 +155,7 @@ struct PhonePause: View {
         Button { haptic(.start); m.act(.resumed) } label: {
             HStack(spacing: 10) {
                 Image(systemName: "play.fill").font(.system(size: 20, weight: .heavy))
-                Text("Продолжить тренировку").font(.system(size: 17, weight: .heavy))
+                Text(tr("Продолжить тренировку")).font(.system(size: 17, weight: .heavy))
             }.foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 17).background(accent, in: RoundedRectangle(cornerRadius: 16))
         }.accessibilityIdentifier("resume")
     }
@@ -167,18 +167,18 @@ struct PhonePause: View {
                     Task {
                         do {
                             let d = try await API.shared.workout(id: wid)
-                            if d.own { editWorkout = wid; editNote = "" } else { editNote = "Системную тренировку изменить нельзя — в списке тренировок удерживайте нажатой нужную и выберите «Сделать копию»." }
+                            if d.own { editWorkout = wid; editNote = "" } else { editNote = tr("Системную тренировку изменить нельзя — в списке тренировок удерживайте нажатой нужную и выберите «Сделать копию».") }
                         } catch { editNote = error.localizedDescription }
                     }
                 } label: {
-                    HStack(spacing: 8) { Image(systemName: "pencil").font(.system(size: 14, weight: .bold)); Text("Изменить тренировку").font(.system(size: 14.4, weight: .bold)) }
+                    HStack(spacing: 8) { Image(systemName: "pencil").font(.system(size: 14, weight: .bold)); Text(tr("Изменить тренировку")).font(.system(size: 14.4, weight: .bold)) }
                         .frame(maxWidth: .infinity).padding(.vertical, 13).background(card, in: RoundedRectangle(cornerRadius: 14))
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
                 }.accessibilityIdentifier("edit-workout")
                 if !editNote.isEmpty { Text(editNote).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary).multilineTextAlignment(.center).accessibilityIdentifier("edit-note") }
             }
             .sheet(item: Binding(get: { editWorkout.map(EditId.init) }, set: { editWorkout = $0?.id })) { t in
-                WorkoutEditor(workoutId: t.id) { editNote = "Сохранено. Изменения вступят со следующего запуска." }
+                WorkoutEditor(workoutId: t.id) { editNote = tr("Сохранено. Изменения вступят со следующего запуска.") }
             }
         }
     }
@@ -188,17 +188,17 @@ struct PhonePause: View {
         VStack(spacing: 8) {
             Rectangle().fill(border).frame(height: 1).padding(.bottom, 6)
             Button { askFinish = true } label: {
-                HStack(spacing: 8) { Image(systemName: "flag.checkered").font(.system(size: 14, weight: .bold)); Text("Завершить тренировку досрочно").font(.system(size: 14.4, weight: .bold)) }
+                HStack(spacing: 8) { Image(systemName: "flag.checkered").font(.system(size: 14, weight: .bold)); Text(tr("Завершить тренировку досрочно")).font(.system(size: 14.4, weight: .bold)) }
                     .frame(maxWidth: .infinity).padding(.vertical, 13).background(card, in: RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
             }.accessibilityIdentifier("finish")
-            Text("Засчитаем сделанное (калории по факту).").font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
+            Text(tr("Засчитаем сделанное (калории по факту).")).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
             Button { askExit = true } label: {
-                HStack(spacing: 8) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)); Text("Выйти без сохранения").font(.system(size: 14.4, weight: .bold)) }
+                HStack(spacing: 8) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)); Text(tr("Выйти без сохранения")).font(.system(size: 14.4, weight: .bold)) }
                     .foregroundStyle(secondary).frame(maxWidth: .infinity).padding(.vertical, 13)
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
             }.accessibilityIdentifier("discard")
-            Text("Ничего не запишется в историю и профиль.").font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
+            Text(tr("Ничего не запишется в историю и профиль.")).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
         }.foregroundStyle(Color(red: 0.941, green: 0.941, blue: 0.961))
     }
 }

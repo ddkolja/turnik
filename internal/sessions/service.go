@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -58,6 +59,7 @@ type Submission struct {
 	HrBpm        []int16
 	PlanVersion  int32
 	DeviceOrigin string
+	Title        string // название сессии без тренировки из каталога («Сумма»); пусто — нет
 	Exercises    []Exercise
 	Events       []Event
 }
@@ -98,7 +100,7 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 			StartedAt:   pgtype.Timestamptz{Time: in.StartedAt, Valid: true},
 			FinishedAt:  pgtype.Timestamptz{Time: in.FinishedAt, Valid: true},
 			DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax, HrMin: in.HrMin,
-			HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
+			HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin, Title: titlePtr(in.Title),
 		})
 		if errors.Is(err, pgx.ErrNoRows) { // ключ уже есть — отдаём прежнюю запись
 			existing, getErr := q.GetSessionByClientKey(ctx, sqlcgen.GetSessionByClientKeyParams{UserID: userID, ClientKey: &key})
@@ -173,4 +175,15 @@ func numerics(ws []float64) []pgtype.Numeric {
 		_ = out[i].Scan(strconv.FormatFloat(w, 'f', -1, 64))
 	}
 	return out
+}
+
+func titlePtr(t string) *string {
+	t = strings.TrimSpace(t)
+	if t == "" {
+		return nil
+	}
+	if r := []rune(t); len(r) > 200 {
+		t = string(r[:200])
+	}
+	return &t
 }

@@ -52,6 +52,7 @@ final class API: @unchecked Sendable {
         r.timeoutInterval = 15
         if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        r.setValue(AppLang.code, forHTTPHeaderField: "X-Locale")
         let (d, resp) = try await URLSession.shared.data(for: r)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
@@ -68,14 +69,14 @@ final class API: @unchecked Sendable {
     func login(email: String, password: String) async throws {
         let body = try JSONSerialization.data(withJSONObject: ["email": email, "password": password])
         let d = try await call("POST", "v1/auth/login", body: body)
-        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
+        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: tr("нет токена в ответе")) }
         TokenStore.token = t
     }
 
     func register(displayName: String, email: String, password: String) async throws {
         let body = try JSONSerialization.data(withJSONObject: ["displayName": displayName, "email": email, "password": password])
         let d = try await call("POST", "v1/auth/register", body: body)
-        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
+        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: tr("нет токена в ответе")) }
         TokenStore.token = t
     }
 
@@ -87,7 +88,7 @@ final class API: @unchecked Sendable {
     }
 
     private func storeToken(_ d: Data) throws {
-        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
+        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: tr("нет токена в ответе")) }
         TokenStore.token = t
     }
 
@@ -127,7 +128,7 @@ final class API: @unchecked Sendable {
             if let v = i.durationSec { r["durationSec"] = v }; if let v = i.restSec { r["restSec"] = v }
             return r
         }
-        let body = try JSONSerialization.data(withJSONObject: ["name": d.name + " (копия)", "cycles": d.cycles, "cycleRestSec": d.cycleRestSec,
+        let body = try JSONSerialization.data(withJSONObject: ["name": d.name + tr(" (копия)"), "cycles": d.cycles, "cycleRestSec": d.cycleRestSec,
                                                                 "restBetweenExerciseSec": d.restBetweenExerciseSec, "items": rows])
         try await createWorkout(body: body)
     }

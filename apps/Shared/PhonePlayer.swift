@@ -55,14 +55,14 @@ struct PhonePlayer: View {
             }
         }
         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 4)
-        .accessibilityElement().accessibilityLabel("\(m.stepNo) из \(m.totalSteps)").accessibilityIdentifier("progress")
+        .accessibilityElement().accessibilityLabel(tf("%@ из %@", m.stepNo, m.totalSteps)).accessibilityIdentifier("progress")
     }
 
     private var topBar: some View {
         HStack {
             Button { haptic(.click); onPause() } label: {
                 Image(systemName: "xmark").font(.system(size: 20, weight: .heavy)).foregroundStyle(P.gray).frame(width: 38, height: 38)
-            }.accessibilityIdentifier("pause").accessibilityLabel("Пауза")
+            }.accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
             Spacer()
             HStack(spacing: 6) {
                 Image(systemName: "clock").font(.system(size: 16, weight: .bold))
@@ -72,7 +72,7 @@ struct PhonePlayer: View {
             Button { sound.toggle(); haptic(.click) } label: {
                 Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 20, weight: .bold))
                     .foregroundStyle(sound ? P.gray : P.accent).frame(width: 38, height: 38)
-            }.accessibilityIdentifier("sound").accessibilityLabel(sound ? "Выключить звук" : "Включить звук")
+            }.accessibilityIdentifier("sound").accessibilityLabel(sound ? tr("Выключить звук") : tr("Включить звук"))
         }.padding(.horizontal, 16).padding(.vertical, 12)
     }
 
@@ -97,8 +97,8 @@ struct PhonePlayer: View {
                 .accessibilityIdentifier("status")
         } else {
             VStack(spacing: 6) {
-                if m.totalRounds > 1 { pill("КРУГ \(m.round)/\(m.totalRounds)", icon: "arrow.triangle.2.circlepath", id: "status") }
-                else { Text("ОСНОВНАЯ").font(.system(size: 13.6, weight: .black)).tracking(2).foregroundStyle(P.accent).accessibilityIdentifier("status") }
+                if m.totalRounds > 1 { pill(tf("КРУГ %@/%@", m.round, m.totalRounds), icon: "arrow.triangle.2.circlepath", id: "status") }
+                else { Text(tr("ОСНОВНАЯ")).font(.system(size: 13.6, weight: .black)).tracking(2).foregroundStyle(P.accent).accessibilityIdentifier("status") }
                 if !m.setLabel.isEmpty { Text(m.setLabel.uppercased()).font(.system(size: 12, weight: .heavy)).foregroundStyle(P.gray).accessibilityIdentifier("set") }
                 if !m.sideLabel.isEmpty { pill(m.sideLabel, icon: nil, id: "side") }
             }
@@ -132,23 +132,23 @@ struct PhonePlayer: View {
         VStack(spacing: 6) {
             if m.isTime {
                 Text("\(m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit().accessibilityIdentifier("reps")
-                Text(plural(m.value, "СЕКУНДА", "СЕКУНДЫ", "СЕКУНД")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
-                HStack(spacing: 10) { adjust("−10с", -10, id: "time-minus"); adjust("+10с", 10, id: "time-plus") }.padding(.top, 4)
+                Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД"))).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
+                HStack(spacing: 10) { adjust(tr("−10с"), -10, id: "time-minus"); adjust(tr("+10с"), 10, id: "time-plus") }.padding(.top, 4)
             } else {
                 if m.timeLeft >= 0 {
                     HStack(spacing: 10) {
-                        adjust("−10с", -10, id: "time-minus")
+                        adjust(tr("−10с"), -10, id: "time-minus")
                         Text(mmss(m.timeLeft)).font(.system(size: 24, weight: .heavy)).monospacedDigit().tracking(0.5)
                             .foregroundStyle(m.timeLeft <= 0 ? Color(red: 0.54, green: 0.55, blue: 0.58) : P.orange).frame(minWidth: 66)
-                        adjust("+10с", 10, id: "time-plus")
+                        adjust(tr("+10с"), 10, id: "time-plus")
                     }.padding(.bottom, 4)
                 }
                 HStack(spacing: 18) {
-                    if let step = onRepsStep { stepper("minus", id: "reps-minus", label: "Меньше повторений") { step(-1) } }
+                    if let step = onRepsStep { stepper("minus", id: "reps-minus", label: tr("Меньше повторений")) { step(-1) } }
                     repsValue
-                    if let step = onRepsStep { stepper("plus", id: "reps-plus", label: "Больше повторений") { step(1) } }
+                    if let step = onRepsStep { stepper("plus", id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
                 }
-                Text("ПОВТОРЕНИЙ").font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
+                Text(tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
             }
         }
     }
@@ -157,16 +157,16 @@ struct PhonePlayer: View {
     @ViewBuilder private var weightRow: some View {
         if m.weight <= 0 {
             Button { haptic(.click); onWeight?(2.5) } label: {
-                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 12)); Text("+ кг").font(.system(size: 11.5, weight: .bold)) }
+                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 12)); Text(tr("+ кг")).font(.system(size: 11.5, weight: .bold)) }
                     .padding(.horizontal, 12).padding(.vertical, 5).foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651))
                     .overlay(Capsule().strokeBorder(P.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
             }.accessibilityIdentifier("weight-add").padding(.top, 12)
         } else {
             HStack(spacing: 12) {
-                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 14)); Text("Вес").font(.system(size: 13, weight: .bold)) }
+                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 14)); Text(tr("Вес")).font(.system(size: 13, weight: .bold)) }
                     .foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651)).padding(.leading, 6)
                 weightStep("minus", -2.5, id: "weight-minus")
-                Text(m.weight.formatted(.number.precision(.fractionLength(0...1))) + " кг").font(.system(size: 16, weight: .black)).monospacedDigit()
+                Text(m.weight.formatted(.number.precision(.fractionLength(0...1))) + tr(" кг")).font(.system(size: 16, weight: .black)).monospacedDigit()
                     .frame(minWidth: 62).accessibilityIdentifier("weight")
                 weightStep("plus", 2.5, id: "weight-plus")
             }.padding(.horizontal, 10).padding(.vertical, 7).background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.border, lineWidth: 1)).padding(.top, 14)
@@ -176,7 +176,7 @@ struct PhonePlayer: View {
     private func weightStep(_ icon: String, _ d: Double, id: String) -> some View {
         Button { haptic(.click); onWeight?(d) } label: {
             Image(systemName: icon).font(.system(size: 13, weight: .heavy)).frame(width: 30, height: 30).overlay(Circle().stroke(P.border, lineWidth: 1.5))
-        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(d > 0 ? "Больше веса" : "Меньше веса")
+        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(d > 0 ? tr("Больше веса") : tr("Меньше веса"))
     }
 
     /// Число повторов: нажатие открывает ввод, как в старом плеере («Нажми, чтобы ввести число»).
@@ -189,7 +189,7 @@ struct PhonePlayer: View {
                 .accessibilityIdentifier("reps-input")
                 .onChange(of: draft) { _, v in let d = v.filter(\.isNumber); if d != v { draft = d } }
                 .onSubmit(commit)
-                .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Готово", action: commit).accessibilityIdentifier("reps-input-done") } }
+                .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(tr("Готово"), action: commit).accessibilityIdentifier("reps-input-done") } }
         } else {
             Text("\(m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit()
                 .frame(minWidth: 90).accessibilityIdentifier("reps")
@@ -206,7 +206,7 @@ struct PhonePlayer: View {
         Button { haptic(.click); onAdjust?(delta) } label: {
             Text(title).font(.system(size: 13, weight: .heavy)).padding(.horizontal, 12).padding(.vertical, 6)
                 .background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.border, lineWidth: 1.5))
-        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(delta > 0 ? "Плюс \(delta) секунд" : "Минус \(-delta) секунд")
+        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(delta > 0 ? tf("Плюс %@ секунд", delta) : tf("Минус %@ секунд", -delta))
     }
 
     private func adjustRest(_ title: String, _ delta: Int, id: String) -> some View {
@@ -228,9 +228,9 @@ struct PhonePlayer: View {
     private var rest: some View {
         let total = max(m.restTotal, m.value, 1)
         let frac = min(1, max(0, Double(m.value) / Double(total)))
-        let color: Color = m.restTitle == "ОТДЫХ" ? P.green : m.phaseTint
+        let color: Color = m.restTitle == tr("ОТДЫХ") ? P.green : m.phaseTint
         return VStack(spacing: 12) {
-            if m.totalRounds > 1 && !m.stage { pill("КРУГ \(m.round)/\(m.totalRounds)", icon: "arrow.triangle.2.circlepath", id: "status") }
+            if m.totalRounds > 1 && !m.stage { pill(tf("КРУГ %@/%@", m.round, m.totalRounds), icon: "arrow.triangle.2.circlepath", id: "status") }
             Text(m.restTitle).font(.system(size: 13.6, weight: .black)).tracking(2).foregroundStyle(color)
                 .accessibilityIdentifier(m.totalRounds > 1 && !m.stage ? "rest-title" : "status")
             ZStack(alignment: .bottom) {
@@ -255,7 +255,7 @@ struct PhonePlayer: View {
                     }
                 }.padding(.top, 6)
             }
-            HStack(spacing: 14) { adjustRest("−15 с", -15, id: "rest-minus"); adjustRest("+15 с", 15, id: "rest-plus") }.padding(.top, 10)
+            HStack(spacing: 14) { adjustRest(tr("−15 с"), -15, id: "rest-minus"); adjustRest(tr("+15 с"), 15, id: "rest-plus") }.padding(.top, 10)
         }.frame(maxWidth: .infinity)
     }
 
@@ -265,7 +265,7 @@ struct PhonePlayer: View {
             nextRepsButton("minus", m.nextReps - 1, index, id: "next-reps-minus")
             VStack(spacing: 0) {
                 Text("\(m.nextReps)").font(.system(size: 26, weight: .black)).monospacedDigit().accessibilityIdentifier("next-reps")
-                Text("ПОВТОРОВ").font(.system(size: 10, weight: .heavy)).tracking(1.5).foregroundStyle(P.gray)
+                Text(tr("ПОВТОРОВ")).font(.system(size: 10, weight: .heavy)).tracking(1.5).foregroundStyle(P.gray)
             }.frame(minWidth: 70)
             nextRepsButton("plus", m.nextReps + 1, index, id: "next-reps-plus")
         }.padding(.top, 4)
@@ -289,7 +289,7 @@ struct PhonePlayer: View {
                     .frame(width: 56, height: 56).overlay(Circle().stroke(P.border, lineWidth: 1))
             }
             .disabled(!m.canGoBack).opacity(m.canGoBack ? 1 : 0.3)
-            .accessibilityIdentifier("back").accessibilityLabel("Назад к сделанному")
+            .accessibilityIdentifier("back").accessibilityLabel(tr("Назад к сделанному"))
             Spacer()
             Button { haptic(.success); onNext() } label: {
                 Image(systemName: check ? "checkmark" : "forward.fill")
@@ -298,7 +298,7 @@ struct PhonePlayer: View {
                     .shadow(color: tint.opacity(0.28), radius: 15, y: 8)
             }
             .accessibilityIdentifier("next")
-            .accessibilityLabel(check ? "Сделал" : m.resting ? "Пропустить ожидание" : "Засчитать и дальше")
+            .accessibilityLabel(check ? tr("Сделал") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше"))
             Spacer()
             Color.clear.frame(width: 56, height: 56)
         }.frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.vertical, 24).padding(.bottom, 4)

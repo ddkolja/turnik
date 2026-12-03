@@ -20,7 +20,26 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
         WCSession.default.transferUserInfo(d)   // дойдёт и когда связи нет сейчас
     }
 
-    func session(_ s: WCSession, activationDidCompleteWith st: WCSessionActivationState, error: Error?) { onActivated?() }
+    /// Язык интерфейса идёт с телефона на часы контекстом приложения: доставляется последним значением, даже если часы были выключены.
+    static func pushLang() {
+        #if os(iOS)
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        try? WCSession.default.updateApplicationContext(["lang": AppLang.code])
+        #endif
+    }
+    func session(_ s: WCSession, didReceiveApplicationContext c: [String: Any]) {
+        #if os(watchOS)
+        if let l = c["lang"] as? String { AppLang.code = l }
+        #endif
+    }
+
+    func session(_ s: WCSession, activationDidCompleteWith st: WCSessionActivationState, error: Error?) {
+        #if os(watchOS)
+        if let l = s.receivedApplicationContext["lang"] as? String { AppLang.code = l }
+        #endif
+        Link.pushLang()
+        onActivated?()
+    }
     func sessionReachabilityDidChange(_ s: WCSession) { if s.isReachable { onActivated?() } }
     func session(_ s: WCSession, didReceiveMessage m: [String: Any]) { if let x = Wire.decode(m) { onMessage?(x) } }
     func session(_ s: WCSession, didReceiveUserInfo m: [String: Any] = [:]) { if let x = Wire.decode(m) { onMessage?(x) } }

@@ -3,7 +3,7 @@
 <input name="q" value="{{.Q}}" placeholder="Поиск" style="flex:1"><button>Найти</button></form>
 <div class="chips">
 <a class="chip {{if and (not .Mine) (eq .Level 0)}}on{{end}}" href="/">Все</a>
-<a class="chip {{if .Mine}}on{{end}}" href="/?mine=1">Мои</a>
+<a class="chip {{if .Mine}}on{{end}}" href="/?mine=1">Мои</a><a class="chip" href="/volume">Сумма</a>
 {{range .Levels}}<a class="chip {{if eq $.Level .}}on{{end}}" href="/?level={{.}}">{{.}} ★</a>{{end}}</div>
 {{range .Rows}}<a class="card" style="display:block" href="/workouts/{{.ID}}"><div class="row"><b>{{.NameRu}}{{if .Own}}<span class="tag">моя</span>{{end}}</b></div>
 <div class="dim">{{.DurationMinutes}} мин · сложность {{.Difficulty}}</div></a>

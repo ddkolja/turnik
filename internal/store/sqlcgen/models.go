@@ -602,6 +602,7 @@ type WorkoutSession struct {
 	HrOffsets            []int32            `json:"hrOffsets"`
 	HrBpm                []int16            `json:"hrBpm"`
 	LegacyStartedAt      pgtype.Timestamptz `json:"legacyStartedAt"`
+	Title                *string            `json:"title"`
 }
 
 type WorkoutStart struct {

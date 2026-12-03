@@ -23,7 +23,7 @@ struct FavoritesView: View {
         List {
             Picker("", selection: $tab) {
                 ForEach(Tab.allCases, id: \.self) { t in
-                    Text("\(t.rawValue) \(count(t))").tag(t)
+                    Text("\(tr(t.rawValue)) \(count(t))").tag(t)
                 }
             }.pickerStyle(.segmented).listRowBackground(Color.clear).accessibilityIdentifier("fav-tabs")
             if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear) }
@@ -31,25 +31,25 @@ struct FavoritesView: View {
             case .workouts:
                 ForEach(myW) { w in
                     Button { Task { do { try await startWorkout(m, w) } catch { self.error = error.localizedDescription } } } label: {
-                        row(w.nameRu, "\(w.durationMinutes) мин • сложность \(w.difficulty)", "dumbbell")
+                        row(w.nameRu, tf("%@ мин • сложность %@", w.durationMinutes, w.difficulty), "dumbbell")
                     }.listRowBackground(T.surface).accessibilityIdentifier("favrow-\(w.slug)")
                 }
-                if loaded && myW.isEmpty { empty("Ты ещё не добавил тренировки в избранное") }
+                if loaded && myW.isEmpty { empty(tr("Ты ещё не добавил тренировки в избранное")) }
             case .plans:
                 ForEach(myP) { p in
                     NavigationLink { ProgramDetailView(m: m, id: p.id) { Task { await load() } } } label: {
-                        row(p.name, "\(p.durationWeeks) нед. • \(ProgramLabels.difficulty[p.difficulty] ?? "")", "calendar")
+                        row(p.name, tf("%@ нед. • %@", p.durationWeeks, ProgramLabels.difficulty[p.difficulty] ?? ""), "calendar")
                     }.listRowBackground(T.surface).accessibilityIdentifier("favrow-\(p.name)")
                 }
-                if loaded && myP.isEmpty { empty("Ты ещё не добавил программы в избранное") }
+                if loaded && myP.isEmpty { empty(tr("Ты ещё не добавил программы в избранное")) }
             case .exercises:
                 ForEach(myE) { e in
                     row(e.nameRu, ExLabels.muscle(e.muscleGroupPrimary), "figure.strengthtraining.traditional").listRowBackground(T.surface).accessibilityIdentifier("favrow-\(e.nameRu)")
                 }
-                if loaded && myE.isEmpty { empty("Ты ещё не добавил упражнения в избранное") }
+                if loaded && myE.isEmpty { empty(tr("Ты ещё не добавил упражнения в избранное")) }
             }
         }
-        .scrollContentBackground(.hidden).background(T.bg).navigationTitle("Избранное").navigationBarTitleDisplayMode(.large)
+        .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Избранное")).navigationBarTitleDisplayMode(.large)
         .task { await load() }
     }
 

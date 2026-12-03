@@ -1,0 +1,122 @@
+{{define "content"}}<div class="row" style="gap:10px;margin-bottom:6px"><a href="/" class="btn ghost" aria-label="Назад" style="padding:8px 12px;text-decoration:none">‹</a><h1 style="margin:0">Сумма</h1></div>
+<div id="vol-i18n" hidden><i data-k="leftOf">осталось из</i><i data-k="taken">цель взята:</i><i data-k="done">сделано</i><i data-k="sets">подходов</i><i data-k="rest">отдых</i><i data-k="set">Подход</i><i data-k="saved">Записано в историю</i><i data-k="saving">Сохраняю…</i><i data-k="finish">Закончить и записать</i><i data-k="pick">Выбрать упражнение</i><i data-k="change">нажми, чтобы поменять</i><i data-k="fail">Не удалось записать. Подходы сохранены в телефоне — попробуй ещё раз.</i><i data-k="none">Ничего не найдено</i></div>
+<script type="application/json" id="vol-pool">{{.Pool}}</script>
+
+<div id="vol-setup">
+<p class="dim">Цель на всю тренировку: например тысяча отжиманий. Вбиваешь каждый подход — остаток уменьшается. Сколько вышло подходов, посчитается само, отдых никто не задаёт: он идёт сам собой от подхода до подхода.</p>
+<button type="button" id="vol-pick" class="card" style="width:100%;text-align:left;background:var(--card);color:var(--text)"><b id="vol-pick-name">Выбрать упражнение</b><div class="dim" id="vol-pick-sub">отжимания, подтягивания, приседания…</div></button>
+<div id="vol-picker" class="card" hidden><input id="vol-q" type="search" placeholder="Найти упражнение…" style="width:100%"><ul class="plain" id="vol-list"></ul></div>
+<div class="card"><b>Цель</b>
+<div class="row" style="gap:10px;margin-top:10px"><button type="button" class="ghost" id="vol-minus">−</button><input id="vol-goal" inputmode="numeric" value="1000" style="flex:1;text-align:center;font-size:2rem;font-weight:900"><button type="button" class="ghost" id="vol-plus">+</button></div>
+<div class="chips" id="vol-goals">{{range .Goals}}<a class="chip" href="#" data-goal="{{.}}">{{.}}</a>{{end}}</div></div>
+<button type="button" id="vol-start" disabled style="width:100%;margin-top:14px;padding:16px">Начать</button>
+</div>
+
+<div id="vol-run" hidden>
+<div class="row"><b id="vol-name"></b><span class="dim" id="vol-time">0:00</span></div>
+<div style="text-align:center"><div id="vol-left" style="font-size:clamp(3.4rem,18vw,5.4rem);font-weight:900;line-height:1">0</div>
+<div class="dim" id="vol-caption" style="text-transform:uppercase;font-weight:800;letter-spacing:1px;font-size:.76rem"></div>
+<div style="height:8px;border-radius:99px;background:var(--border);overflow:hidden;margin:12px 0 8px"><div id="vol-bar" style="height:100%;width:0;background:var(--accent)"></div></div>
+<div class="dim" id="vol-stat"></div></div>
+<div class="row" style="gap:8px;margin:16px 0 10px"><input id="vol-draft" inputmode="numeric" placeholder="сколько" style="flex:1;text-align:center;font-size:1.4rem;font-weight:900"><button type="button" id="vol-add" disabled>Засчитать</button></div>
+<div class="chips" id="vol-quick"></div>
+<div id="vol-sets"></div>
+<button type="button" id="vol-save" disabled style="width:100%;margin-top:14px;padding:16px">Закончить и записать</button>
+<p class="dim" id="vol-error" hidden></p>
+<a href="/history" id="vol-history" hidden style="display:block;text-align:center;margin-top:10px">Открыть историю →</a>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var pool = JSON.parse($('vol-pool').textContent);
+  var T = {}; document.querySelectorAll('#vol-i18n i').forEach(function (i) { T[i.dataset.k] = i.textContent; });
+  var KEY = 'turnik_volume_draft';
+  var ex = null, goal = 1000, sets = [], startedAt = 0, clientKey = '', saved = false, saving = false;
+  var fmt = function (s) { return Math.floor(s / 60) + ':' + String(Math.max(0, s % 60)).padStart(2, '0'); };
+  var uuid = function () { return (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); })); };
+  var persist = function () { try { if (!ex || !sets.length) { localStorage.removeItem(KEY); return; } localStorage.setItem(KEY, JSON.stringify({ v: 1, goal: goal, ex: ex, sets: sets, startedAt: startedAt, clientKey: clientKey })); } catch (e) {} };
+  var done = function () { return sets.reduce(function (a, s) { return a + s.reps; }, 0); };
+  var lastAt = function () { return sets.length ? sets[sets.length - 1].at : startedAt; };
+
+  function renderList() {
+    var q = $('vol-q').value.trim().toLowerCase(), ul = $('vol-list'); ul.innerHTML = '';
+    var shown = pool.filter(function (e) { return !q || e.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 60);
+    if (!shown.length) { var li = document.createElement('li'); li.className = 'dim'; li.textContent = T.none; ul.appendChild(li); return; }
+    shown.forEach(function (e) {
+      var li = document.createElement('li'); li.className = 'row'; var b = document.createElement('a'); b.href = '#'; b.textContent = e.name; b.dataset.id = e.id;
+      b.onclick = function (ev) { ev.preventDefault(); ex = e; $('vol-picker').hidden = true; refreshSetup(); };
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
+  function refreshSetup() {
+    $('vol-pick-name').textContent = ex ? ex.name : T.pick;
+    $('vol-pick-sub').textContent = ex ? T.change : $('vol-pick-sub').textContent;
+    $('vol-start').disabled = !ex;
+    $('vol-goal').value = goal;
+    document.querySelectorAll('#vol-goals .chip').forEach(function (c) { c.classList.toggle('on', +c.dataset.goal === goal); });
+  }
+  function show(run) { $('vol-setup').hidden = run; $('vol-run').hidden = !run; if (run) { $('vol-name').textContent = ex.name; renderRun(); $('vol-draft').focus(); } }
+  function renderRun() {
+    var d = done(), left = Math.max(0, goal - d), now = Date.now();
+    $('vol-left').textContent = left; $('vol-left').style.color = left > 0 ? '' : '#2ed573';
+    $('vol-caption').textContent = left > 0 ? T.leftOf + ' ' + goal : T.taken + ' ' + goal;
+    $('vol-bar').style.width = Math.min(100, Math.round(d * 100 / Math.max(1, goal))) + '%';
+    $('vol-stat').textContent = T.done + ' ' + d + ' · ' + T.sets + ' ' + sets.length + ' · ' + T.rest + ' ' + fmt(Math.max(0, Math.round((now - lastAt()) / 1000)));
+    $('vol-time').textContent = fmt(startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0);
+    $('vol-save').disabled = saving || !sets.length || saved;
+    var box = $('vol-sets'); box.innerHTML = '';
+    sets.forEach(function (s, i) {
+      var row = document.createElement('div'); row.className = 'row'; row.style.cssText = 'padding:10px 0;border-top:1px solid var(--border)';
+      var l = document.createElement('b'); l.textContent = T.set + ' ' + (i + 1) + ' — ' + s.reps;
+      var r = document.createElement('span'); r.className = 'dim'; r.textContent = T.rest + ' ' + fmt(s.restSec) + ' ';
+      var x = document.createElement('a'); x.href = '#'; x.textContent = '✕'; x.setAttribute('aria-label', 'delete'); x.style.color = '#ff6b6b';
+      x.onclick = function (ev) { ev.preventDefault(); if (saved) return; sets.splice(i, 1); persist(); renderRun(); };
+      r.appendChild(x); row.appendChild(l); row.appendChild(r); box.appendChild(row);
+    });
+    var vals = []; [10, 15, 20, 25, 30].concat(sets.length ? [sets[sets.length - 1].reps] : []).forEach(function (v) { if (vals.indexOf(v) < 0) vals.push(v); });
+    var quick = $('vol-quick'); quick.innerHTML = '';
+    vals.slice(0, 6).forEach(function (v) { var a = document.createElement('a'); a.href = '#'; a.className = 'chip'; a.textContent = v; a.onclick = function (ev) { ev.preventDefault(); $('vol-draft').value = v; $('vol-add').disabled = false; }; quick.appendChild(a); });
+  }
+  function add() {
+    var n = parseInt($('vol-draft').value, 10); if (!isFinite(n) || n <= 0 || saved) return;
+    sets.push({ reps: n, at: Date.now(), restSec: Math.max(0, Math.round((Date.now() - lastAt()) / 1000)) });
+    $('vol-draft').value = ''; $('vol-add').disabled = true; persist(); renderRun();
+  }
+  async function save() {
+    if (!ex || !sets.length || saving || saved) return;
+    saving = true; $('vol-save').textContent = T.saving; $('vol-error').hidden = true; renderRun();
+    var now = Date.now();
+    var body = { clientKey: clientKey, status: 'finished', startedAt: new Date(startedAt).toISOString(), finishedAt: new Date(now).toISOString(),
+      durationSec: Math.max(0, Math.round((now - startedAt) / 1000)), planVersion: 1, deviceOrigin: 'web',
+      title: goal + ' ' + ex.name.toLowerCase(),
+      exercises: [{ exerciseId: ex.id, name: ex.name, sets: sets.length, reps: sets.map(function (s) { return s.reps; }), skipped: false }], events: [] };
+    try {
+      var res = await fetch('/v1/sync/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (res.status === 401) { location.assign('/login'); return; }
+      if (!res.ok) throw new Error(String(res.status));
+      saved = true; try { localStorage.removeItem(KEY); } catch (e) {}
+      $('vol-save').textContent = T.saved; $('vol-history').hidden = false;
+    } catch (e) { $('vol-error').textContent = T.fail; $('vol-error').hidden = false; $('vol-save').textContent = T.finish; }
+    saving = false; renderRun();
+  }
+
+  $('vol-pick').onclick = function () { $('vol-picker').hidden = !$('vol-picker').hidden; if (!$('vol-picker').hidden) { renderList(); $('vol-q').focus(); } };
+  $('vol-q').oninput = renderList;
+  $('vol-goal').oninput = function () { goal = Math.max(1, Math.min(100000, parseInt(this.value.replace(/\D/g, ''), 10) || 0)); refreshSetup(); };
+  $('vol-goal').onblur = function () { this.value = goal; };
+  $('vol-minus').onclick = function () { goal = Math.max(10, goal - 100); refreshSetup(); };
+  $('vol-plus').onclick = function () { goal = Math.min(100000, goal + 100); refreshSetup(); };
+  document.querySelectorAll('#vol-goals .chip').forEach(function (c) { c.onclick = function (ev) { ev.preventDefault(); goal = +c.dataset.goal; refreshSetup(); }; });
+  $('vol-start').onclick = function () { startedAt = Date.now(); clientKey = uuid(); show(true); };
+  $('vol-draft').oninput = function () { this.value = this.value.replace(/\D/g, '').slice(0, 4); $('vol-add').disabled = !this.value; };
+  $('vol-draft').onkeydown = function (e) { if (e.key === 'Enter') add(); };
+  $('vol-add').onclick = add; $('vol-save').onclick = save;
+  setInterval(function () { if (!$('vol-run').hidden && !saved) renderRun(); }, 1000);
+
+  try { // восстановление: вчерашняя незаконченная «сумма» с набранным
+    var d = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (d && d.v === 1 && d.ex && Array.isArray(d.sets) && d.sets.length) { ex = d.ex; goal = d.goal || 1000; sets = d.sets; startedAt = d.startedAt || Date.now(); clientKey = d.clientKey || uuid(); show(true); return; }
+  } catch (e) {}
+  refreshSetup();
+})();
+</script>{{end}}

@@ -44,16 +44,16 @@ struct TodayRing: View {
     var body: some View {
         panel {
             VStack(spacing: 8) {
-                Text("СЕГОДНЯ").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
+                Text(tr("СЕГОДНЯ")).font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
                 ZStack {
                     Circle().stroke(T.border, lineWidth: 11)
                     Circle().trim(from: 0, to: p.todayFill).stroke(T.accent, style: StrokeStyle(lineWidth: 11, lineCap: .round)).rotationEffect(.degrees(-90))
                     VStack(spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 3) {
                             Text("\(p.todayMinutes)").font(.system(size: 30, weight: .black)).monospacedDigit().accessibilityIdentifier("ring-minutes")
-                            Text("мин").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary)
+                            Text(tr("мин")).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary)
                         }
-                        Text("цель \(p.goalMinutes) мин").font(.system(size: 12)).foregroundStyle(T.textSecondary).accessibilityIdentifier("ring-goal")
+                        Text(tf("цель %@ мин", p.goalMinutes)).font(.system(size: 12)).foregroundStyle(T.textSecondary).accessibilityIdentifier("ring-goal")
                     }
                 }.frame(width: 150, height: 150)
             }.frame(maxWidth: .infinity)
@@ -65,9 +65,9 @@ struct ProgressTiles: View {
     let p: ProgressData
     var body: some View {
         HStack(spacing: 10) {
-            tile("Тренировок", "\(p.workouts)", id: "stat-workouts")
-            tile("Всего времени", "\(p.hours)ч", id: "stat-time")
-            tile("Калории", p.kcal > 0 ? "\(p.kcal)" : "—", id: "stat-kcal")
+            tile(tr("Тренировок"), "\(p.workouts)", id: "stat-workouts")
+            tile(tr("Всего времени"), tf("%@ч", p.hours), id: "stat-time")
+            tile(tr("Калории"), p.kcal > 0 ? "\(p.kcal)" : "—", id: "stat-kcal")
         }
     }
     private func tile(_ title: String, _ value: String, id: String) -> some View {
@@ -89,37 +89,37 @@ struct WeightDiary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            blockTitle("Дневник веса")
+            blockTitle(tr("Дневник веса"))
             panel {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        if let last = w.entries.first { Text("\(fmt(last.kg)) кг").font(.system(size: 17, weight: .bold)).accessibilityIdentifier("weight-latest") }
+                        if let last = w.entries.first { Text(tf("%@ кг", fmt(last.kg))).font(.system(size: 17, weight: .bold)).accessibilityIdentifier("weight-latest") }
                         Spacer()
                         if let d = w.delta, d != 0 {
                             Text("\(d > 0 ? "+" : "")\(fmt(d))").font(.system(size: 13, weight: .bold)).foregroundStyle(d < 0 ? Color.green : Color.red).accessibilityIdentifier("weight-delta")
                         }
                     }
                     if w.entries.isEmpty {
-                        Text("Записей веса пока нет").font(.system(size: 14)).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity).padding(.vertical, 12)
+                        Text(tr("Записей веса пока нет")).font(.system(size: 14)).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity).padding(.vertical, 12)
                     } else {
                         let asc = Array(w.entries.reversed())
                         Chart {
                             ForEach(Array(asc.enumerated()), id: \.offset) { i, e in
-                                if asc.count > 1 { LineMark(x: .value("№", i), y: .value("кг", e.kg)).foregroundStyle(T.accent) }
-                                PointMark(x: .value("№", i), y: .value("кг", e.kg)).foregroundStyle(T.accent)
+                                if asc.count > 1 { LineMark(x: .value("№", i), y: .value(tr("кг"), e.kg)).foregroundStyle(T.accent) }
+                                PointMark(x: .value("№", i), y: .value(tr("кг"), e.kg)).foregroundStyle(T.accent)
                             }
-                            if let t = w.targetKg { RuleMark(y: .value("цель", t)).foregroundStyle(Color.green.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])) }
+                            if let t = w.targetKg { RuleMark(y: .value(tr("цель"), t)).foregroundStyle(Color.green.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])) }
                         }
                         .chartXAxis(.hidden).chartYScale(domain: .automatic(includesZero: false)).frame(height: 110).accessibilityIdentifier("weight-chart")
                     }
                     HStack(spacing: 8) {
-                        TextField("Вес, кг", text: $text).keyboardType(.decimalPad).padding(.horizontal, 12).frame(height: 42)
+                        TextField(tr("Вес, кг"), text: $text).keyboardType(.decimalPad).padding(.horizontal, 12).frame(height: 42)
                             .background(T.bg, in: RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("weight-input")
                         Button {
                             guard let kg = Double(text.replacingOccurrences(of: ",", with: ".")) else { return }
                             busy = true
                             Task { await onAdd(kg); text = ""; busy = false }
-                        } label: { Text("Записать").font(.system(size: 14, weight: .heavy)).padding(.horizontal, 16).frame(height: 42).background(T.accent, in: RoundedRectangle(cornerRadius: 12)).foregroundStyle(.white) }
+                        } label: { Text(tr("Записать")).font(.system(size: 14, weight: .heavy)).padding(.horizontal, 16).frame(height: 42).background(T.accent, in: RoundedRectangle(cornerRadius: 12)).foregroundStyle(.white) }
                             .disabled(busy || text.isEmpty).opacity(busy || text.isEmpty ? 0.5 : 1).accessibilityIdentifier("weight-save")
                     }
                 }
@@ -128,9 +128,9 @@ struct WeightDiary: View {
                 HStack {
                     Text(e.date).font(.system(size: 13)).foregroundStyle(T.textSecondary)
                     Spacer()
-                    Text("\(fmt(e.kg)) кг").font(.system(size: 14, weight: .semibold))
+                    Text(tf("%@ кг", fmt(e.kg))).font(.system(size: 14, weight: .semibold))
                     Button { Task { await onDelete(e.id) } } label: { Image(systemName: "trash").font(.system(size: 14)).foregroundStyle(Color.red.opacity(0.7)).frame(width: 34, height: 34) }
-                        .accessibilityLabel("Удалить запись").accessibilityIdentifier("weight-del-\(e.id)")
+                        .accessibilityLabel(tr("Удалить запись")).accessibilityIdentifier("weight-del-\(e.id)")
                 }.padding(.horizontal, 4)
             }
         }
@@ -142,18 +142,18 @@ struct HeatmapCard: View {
     let weeks: [[Int]]
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            blockTitle("Активность")
+            blockTitle(tr("Активность"))
             panel {
                 VStack(spacing: 8) {
                     HStack(spacing: 4) {
                         ForEach(Array(weeks.enumerated()), id: \.offset) { _, col in
                             VStack(spacing: 4) { ForEach(Array(col.enumerated()), id: \.offset) { _, v in RoundedRectangle(cornerRadius: 3).fill(color(v)).aspectRatio(1, contentMode: .fit) } }
                         }
-                    }.accessibilityElement(children: .ignore).accessibilityLabel("Тепловая карта, \(weeks.count) недель").accessibilityValue("\(weeks.flatMap { $0 }.filter { $0 > 0 }.count) дней с тренировками").accessibilityIdentifier("heatmap")
+                    }.accessibilityElement(children: .ignore).accessibilityLabel(tf("Тепловая карта, %@ недель", weeks.count)).accessibilityValue(tf("%@ дней с тренировками", weeks.flatMap { $0 }.filter { $0 > 0 }.count)).accessibilityIdentifier("heatmap")
                     HStack(spacing: 4) {
-                        Spacer(); Text("Меньше").font(.system(size: 11)).foregroundStyle(T.textSecondary)
+                        Spacer(); Text(tr("Меньше")).font(.system(size: 11)).foregroundStyle(T.textSecondary)
                         ForEach(0..<4, id: \.self) { v in RoundedRectangle(cornerRadius: 3).fill(color(v)).frame(width: 12, height: 12) }
-                        Text("Больше").font(.system(size: 11)).foregroundStyle(T.textSecondary)
+                        Text(tr("Больше")).font(.system(size: 11)).foregroundStyle(T.textSecondary)
                     }
                 }
             }
@@ -166,15 +166,15 @@ struct StreakCard: View {
     let s: ProgressData.Streak
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            blockTitle("Серия")
+            blockTitle(tr("Серия"))
             panel {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text("\(s.current)").font(.system(size: 34, weight: .black)).monospacedDigit().accessibilityIdentifier("streak-current")
-                        Text("\(plural(s.current, "день", "дня", "дней")) подряд").font(.system(size: 15, weight: .bold))
+                        Text(tf("%@ подряд", plural(s.current, tr("день"), tr("дня"), tr("дней")))).font(.system(size: 15, weight: .bold))
                     }
-                    Text("\(s.best) Лучшая серия · \(s.freeze) \(plural(s.freeze, "заморозка", "заморозки", "заморозок"))").font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("streak-best")
-                    HStack { Text("До \(s.toDays) дней").font(.system(size: 12)).foregroundStyle(T.textSecondary); Spacer(); Text("\(min(s.current, s.toDays))/\(s.toDays)").font(.system(size: 12)).foregroundStyle(T.textSecondary) }
+                    Text(tf("%@ Лучшая серия · %@ %@", s.best, s.freeze, plural(s.freeze, tr("заморозка"), tr("заморозки"), tr("заморозок")))).font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("streak-best")
+                    HStack { Text(tf("До %@ дней", s.toDays)).font(.system(size: 12)).foregroundStyle(T.textSecondary); Spacer(); Text("\(min(s.current, s.toDays))/\(s.toDays)").font(.system(size: 12)).foregroundStyle(T.textSecondary) }
                     ProgressView(value: Double(min(s.current, s.toDays)), total: Double(max(1, s.toDays))).tint(T.accent)
                 }
             }
@@ -186,9 +186,9 @@ struct RecordsGrid: View {
     let records: [ProgressData.Record]
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            blockTitle("Личные рекорды")
+            blockTitle(tr("Личные рекорды"))
             if records.isEmpty {
-                Text("Рекорды появятся после первых тренировок").font(.system(size: 14)).foregroundStyle(T.textSecondary)
+                Text(tr("Рекорды появятся после первых тренировок")).font(.system(size: 14)).foregroundStyle(T.textSecondary)
             } else {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(records, id: \.self) { r in
@@ -214,7 +214,7 @@ struct LevelCard: View {
                 HStack(spacing: 12) {
                     Text("\(l.level)").font(.system(size: 22, weight: .black)).frame(width: 46, height: 46).background(T.accent, in: Circle()).foregroundStyle(.white)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Уровень \(l.level)").font(.system(size: 16, weight: .heavy)).accessibilityIdentifier("level-title")
+                        Text(tf("Уровень %@", l.level)).font(.system(size: 16, weight: .heavy)).accessibilityIdentifier("level-title")
                         Text(verbatim: "\(l.xpInLevel) / \(l.xpForNext) XP").font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("level-xp")
                     }
                 }

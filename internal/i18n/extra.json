@@ -345,7 +345,10 @@
   "Вместе с аккаунтом навсегда удалятся вся история тренировок, замеры тела, избранное, серия и опыт. Отменить это будет нельзя. Тренировки, которые ты сам составил, останутся в каталоге, но без твоего имени.": "Your whole workout history, body measurements, favorites, streak and experience will be deleted forever together with the account. This cannot be undone. Workouts you created yourself will stay in the catalog, but without your name.",
   "Зал, турники во дворе, площадка в парке — у каждого места свой набор. Отметь, что там есть: при подборе упражнений можно оставить только то, что доступно на активной площадке.": "A gym, bars in the yard, a playground in the park — each place has its own set. Mark what is there: when picking exercises you can keep only what is available at the active location.",
   "English": "English",
-  "Русский": "Русский"
+  "Русский": "Русский",
+  "цель взята:": "target reached:",
+  "Цель на всю тренировку: например тысяча отжиманий. Вбиваешь каждый подход — остаток уменьшается. Сколько вышло подходов, посчитается само, отдых никто не задаёт: он идёт сам собой от подхода до подхода.": "A target for the whole workout: for example a thousand push-ups. You enter each set — the remainder goes down. The number of sets is counted automatically, nobody sets the rest: it simply runs from set to set.",
+  "Не удалось записать. Подходы сохранены в телефоне — попробуй ещё раз.": "Could not save. Your sets are kept on this device — try again."
  },
  "templates": [
   [

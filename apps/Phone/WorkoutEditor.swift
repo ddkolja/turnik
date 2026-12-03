@@ -111,19 +111,19 @@ struct WorkoutEditor: View {
         _e = StateObject(wrappedValue: EditorModel(workoutId: workoutId)); self.onSaved = onSaved
     }
 
-    private let phases = [("WARMUP", "Разминка"), ("MAIN", "Основная часть"), ("COOLDOWN", "Заминка")]
+    private let phases = [("WARMUP", tr("Разминка")), ("MAIN", tr("Основная часть")), ("COOLDOWN", tr("Заминка"))]
 
     var body: some View {
         NavigationStack {
             Form {
                 if !e.error.isEmpty { Section { Text(e.error).foregroundStyle(.red).accessibilityIdentifier("editor-error") } }
-                Section("Название") {
-                    TextField("Например, «Утро на турнике»", text: $e.name).accessibilityIdentifier("editor-name")
+                Section(tr("Название")) {
+                    TextField(tr("Например, «Утро на турнике»"), text: $e.name).accessibilityIdentifier("editor-name")
                 }
-                Section("Параметры") {
-                    Stepper("Кругов: \(e.cycles)", value: $e.cycles, in: 1...20).accessibilityIdentifier("editor-cycles")
-                    Stepper("Отдых между кругами: \(e.cycleRest) с", value: $e.cycleRest, in: 0...600, step: 5)
-                    Stepper("Отдых между упражнениями: \(e.between) с", value: $e.between, in: 0...600, step: 5)
+                Section(tr("Параметры")) {
+                    Stepper(tf("Кругов: %@", e.cycles), value: $e.cycles, in: 1...20).accessibilityIdentifier("editor-cycles")
+                    Stepper(tf("Отдых между кругами: %@ с", e.cycleRest), value: $e.cycleRest, in: 0...600, step: 5)
+                    Stepper(tf("Отдых между упражнениями: %@ с", e.between), value: $e.between, in: 0...600, step: 5)
                 }
                 ForEach(phases, id: \.0) { code, title in
                     Section(title) {
@@ -138,17 +138,17 @@ struct WorkoutEditor: View {
                                 var it = part.makeIterator()
                                 e.items = e.items.map { $0.phase == code ? it.next()! : $0 }
                             }
-                        Button { picking = code } label: { Label("Добавить упражнение", systemImage: "plus.circle.fill") }
+                        Button { picking = code } label: { Label(tr("Добавить упражнение"), systemImage: "plus.circle.fill") }
                             .accessibilityIdentifier("editor-add-\(code)")
                     }
                 }
             }
             .scrollContentBackground(.hidden).background(T.bg)
-            .navigationTitle(e.workoutId == nil ? "Новая тренировка" : "Правка").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(e.workoutId == nil ? tr("Новая тренировка") : tr("Правка")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() }.accessibilityIdentifier("editor-cancel") }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { dismiss() }.accessibilityIdentifier("editor-cancel") }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(e.busy ? "…" : "Сохранить") { Task { if await e.save() { onSaved(); dismiss() } } }
+                    Button(e.busy ? "…" : tr("Сохранить")) { Task { if await e.save() { onSaved(); dismiss() } } }
                         .disabled(!e.canSave).accessibilityIdentifier("editor-save")
                 }
                 ToolbarItem(placement: .bottomBar) { EditButton() }
@@ -166,13 +166,13 @@ struct WorkoutEditor: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(it.wrappedValue.name).font(.system(size: 15, weight: .semibold))
             if it.wrappedValue.type == "TIME" {
-                Stepper("Время: \(it.wrappedValue.duration) с", value: it.duration, in: 1...3600, step: 5).font(.subheadline)
+                Stepper(tf("Время: %@ с", it.wrappedValue.duration), value: it.duration, in: 1...3600, step: 5).font(.subheadline)
             } else {
-                Stepper("Повторов: \(it.wrappedValue.reps)", value: it.reps, in: 1...999).font(.subheadline)
+                Stepper(tf("Повторов: %@", it.wrappedValue.reps), value: it.reps, in: 1...999).font(.subheadline)
             }
             if it.wrappedValue.phase == "MAIN" {
-                Stepper("Подходов: \(it.wrappedValue.sets)", value: it.sets, in: 1...20).font(.subheadline)
-                Stepper("Отдых: \(it.wrappedValue.rest) с", value: it.rest, in: 0...600, step: 5).font(.subheadline)
+                Stepper(tf("Подходов: %@", it.wrappedValue.sets), value: it.sets, in: 1...20).font(.subheadline)
+                Stepper(tf("Отдых: %@ с", it.wrappedValue.rest), value: it.rest, in: 0...600, step: 5).font(.subheadline)
             }
         }.padding(.vertical, 2)
     }
@@ -191,8 +191,8 @@ struct ExercisePicker: View {
         all.filter { (category.isEmpty || $0.category == category) && (query.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(query)) }
     }
     static func categoryName(_ c: String) -> String {
-        ["STRENGTH": "Сила", "CARDIO": "Кардио", "FLEXIBILITY": "Гибкость", "BALANCE": "Баланс", "WARMUP": "Разминка",
-         "COOLDOWN": "Заминка", "BREATHING": "Дыхание", "VOCAL": "Голос", "EYES": "Глаза"][c] ?? c
+        ["STRENGTH": tr("Сила"), "CARDIO": tr("Кардио"), "FLEXIBILITY": tr("Гибкость"), "BALANCE": tr("Баланс"), "WARMUP": tr("Разминка"),
+         "COOLDOWN": tr("Заминка"), "BREATHING": tr("Дыхание"), "VOCAL": tr("Голос"), "EYES": tr("Глаза")][c] ?? c
     }
 
     var body: some View {
@@ -200,7 +200,7 @@ struct ExercisePicker: View {
             List {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        chip("Все", category.isEmpty) { category = "" }
+                        chip(tr("Все"), category.isEmpty) { category = "" }
                         ForEach(categories, id: \.self) { c in chip(Self.categoryName(c), category == c) { category = c } }
                     }
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
@@ -209,7 +209,7 @@ struct ExercisePicker: View {
                         HStack {
                             Text(x.nameRu).foregroundStyle(.white)
                             Spacer()
-                            Text(x.exerciseType == "TIME" ? "на время" : "повторы").font(.caption).foregroundStyle(T.textSecondary)
+                            Text(x.exerciseType == "TIME" ? tr("на время") : tr("повторы")).font(.caption).foregroundStyle(T.textSecondary)
                         }
                     }.accessibilityIdentifier("pick-\(x.id)")
                     .listRowBackground(T.surface)
@@ -217,9 +217,9 @@ struct ExercisePicker: View {
             }
             .accessibilityIdentifier("exercise-list")
             .scrollContentBackground(.hidden).background(T.bg)
-            .searchable(text: $query, prompt: "Найти упражнение")
-            .navigationTitle("Упражнение").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Закрыть") { dismiss() } }
+            .searchable(text: $query, prompt: tr("Найти упражнение"))
+            .navigationTitle(tr("Упражнение")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button(tr("Закрыть")) { dismiss() } }
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
             .task { do { all = try await API.shared.exercises() } catch { self.error = error.localizedDescription } }
         }

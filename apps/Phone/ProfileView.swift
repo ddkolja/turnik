@@ -48,7 +48,7 @@ extension API {
         d.dateDecodingStrategy = .custom { dec in
             let s = try dec.singleValueContainer().decode(String.self)
             if let v = f.date(from: s) ?? g.date(from: s) { return v }
-            throw DecodingError.dataCorrupted(.init(codingPath: dec.codingPath, debugDescription: "дата \(s)"))
+            throw DecodingError.dataCorrupted(.init(codingPath: dec.codingPath, debugDescription: tf("дата %@", s)))
         }
         return d
     }
@@ -77,18 +77,18 @@ func profilePatch(_ fields: [String: Any]) -> Data { (try? JSONSerialization.dat
 // MARK: - Подписи (как в старом приложении)
 
 enum Labels {
-    static let goals: [(String, String)] = [("LOSE_FAT", "Рельеф"), ("GAIN_MUSCLE", "Масса"), ("STRENGTH", "Сила"), ("MAINTAIN", "Поддержание"), ("ENDURANCE", "Выносливость")]
-    static let levels: [(String, String)] = [("BEGINNER", "Начальный"), ("INTERMEDIATE", "Средний"), ("ADVANCED", "Продвинутый")]
-    static let places: [(String, String)] = [("HOME", "Дома / улица"), ("GYM", "Зал")]
-    static let themes: [(String, String)] = [("SYSTEM", "Системная"), ("LIGHT", "Светлая"), ("DARK", "Тёмная")]
-    static let terms: [(String, String)] = [("workout", "Воркаут"), ("fitness", "Фитнес")]
-    static let langs: [(String, String)] = [("ru", "Рус"), ("en", "Eng")]
+    static var goals: [(String, String)] { [("LOSE_FAT", tr("Рельеф")), ("GAIN_MUSCLE", tr("Масса")), ("STRENGTH", tr("Сила")), ("MAINTAIN", tr("Поддержание")), ("ENDURANCE", tr("Выносливость"))] }
+    static var levels: [(String, String)] { [("BEGINNER", tr("Начальный")), ("INTERMEDIATE", tr("Средний")), ("ADVANCED", tr("Продвинутый"))] }
+    static var places: [(String, String)] { [("HOME", tr("Дома / улица")), ("GYM", tr("Зал"))] }
+    static var themes: [(String, String)] { [("SYSTEM", tr("Системная")), ("LIGHT", tr("Светлая")), ("DARK", tr("Тёмная"))] }
+    static var terms: [(String, String)] { [("workout", tr("Воркаут")), ("fitness", tr("Фитнес"))] }
+    static var langs: [(String, String)] { [("ru", "Русский"), ("en", "English")] }
 }
 
 private func weeklyHint(_ g: Int) -> String {
-    if g >= 7 { return "Семь из семи: отдыха не остаётся. Для силовых это перебор — мышцы восстанавливаются в дни покоя." }
-    let word = g == 1 ? "тренировка" : g < 5 ? "тренировки" : "тренировок"
-    return "Полная неделя — \(g) \(word). Свободные дни серию не рвут: отдых входит в план."
+    if g >= 7 { return tr("Семь из семи: отдыха не остаётся. Для силовых это перебор — мышцы восстанавливаются в дни покоя.") }
+    let word = g == 1 ? tr("тренировка") : g < 5 ? tr("тренировки") : tr("тренировок")
+    return tf("Полная неделя — %@ %@. Свободные дни серию не рвут: отдых входит в план.", g, word)
 }
 
 struct Chips: View {
@@ -169,23 +169,23 @@ struct ProfileView: View {
                     if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption).accessibilityIdentifier("profile-error") }
                 }.padding(16)
             }
-            .background(T.bg.ignoresSafeArea()).navigationTitle("Профиль").navigationBarTitleDisplayMode(.large)
+            .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Профиль")).navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $editing) { if let p { ProfileEditor(p: p) { self.p = $0 } } }
-            .sheet(isPresented: $gyms) { NavigationStack { GymView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { gyms = false }.accessibilityIdentifier("gyms-close") } } } }
+            .sheet(isPresented: $gyms) { NavigationStack { GymView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { gyms = false }.accessibilityIdentifier("gyms-close") } } } }
             .sheet(isPresented: $onboarding) { OnboardingView { Task { await load() } } }
             .sheet(isPresented: $body_) { BodyDataView(p: p) { Task { await load() } } }
-            .confirmationDialog("Выйти из аккаунта?", isPresented: $askLogout) { Button("Выйти", role: .destructive) { onLogout() }; Button("Отмена", role: .cancel) {} }
-            .alert("Удалить аккаунт?", isPresented: $askDelete) {
-                Button("Удалить навсегда", role: .destructive) { Task { await deleteAccount() } }
-                Button("Отмена", role: .cancel) {}
+            .confirmationDialog(tr("Выйти из аккаунта?"), isPresented: $askLogout) { Button(tr("Выйти"), role: .destructive) { onLogout() }; Button(tr("Отмена"), role: .cancel) {} }
+            .alert(tr("Удалить аккаунт?"), isPresented: $askDelete) {
+                Button(tr("Удалить навсегда"), role: .destructive) { Task { await deleteAccount() } }
+                Button(tr("Отмена"), role: .cancel) {}
             } message: {
-                Text("Вместе с аккаунтом навсегда удалятся вся история тренировок, замеры тела, избранное, серия и опыт. Отменить это будет нельзя. Тренировки, которые ты сам составил, останутся в каталоге, но без твоего имени.")
+                Text(tr("Вместе с аккаунтом навсегда удалятся вся история тренировок, замеры тела, избранное, серия и опыт. Отменить это будет нельзя. Тренировки, которые ты сам составил, останутся в каталоге, но без твоего имени."))
             }
         }.task { await load(); await refreshNotif() }
     }
 
     private func load() async {
-        do { p = try await API.shared.me(); error = "" } catch { self.error = error.localizedDescription }
+        do { p = try await API.shared.me(); if let l = p?.locale { AppLang.code = l }; error = "" } catch { self.error = error.localizedDescription }
     }
 
     private func deleteAccount() async {
@@ -196,6 +196,7 @@ struct ProfileView: View {
 
     private func save(_ f: [String: Any]) {
         let body = profilePatch(f)
+        if let l = f["locale"] as? String { AppLang.code = l }
         Task { do { p = try await API.shared.patchMe(body); error = "" } catch { self.error = error.localizedDescription; await load() } }
     }
 
@@ -213,19 +214,19 @@ struct ProfileView: View {
     // MARK: шапка
     private var header: some View {
         VStack(spacing: 6) {
-            AvatarView(url: p?.avatarUrl, name: p?.displayName ?? "Я", size: 96)
+            AvatarView(url: p?.avatarUrl, name: p?.displayName ?? tr("Я"), size: 96)
             Text(p?.displayName ?? " ").font(.system(size: 26, weight: .heavy)).accessibilityIdentifier("profile-name")
             Text(subtitle).font(.subheadline).foregroundStyle(T.textSecondary).accessibilityIdentifier("profile-subtitle")
             Button { editing = true } label: {
-                Label("Редактировать профиль", systemImage: "pencil").font(.system(size: 14, weight: .bold)).padding(.horizontal, 18).padding(.vertical, 9)
+                Label(tr("Редактировать профиль"), systemImage: "pencil").font(.system(size: 14, weight: .bold)).padding(.horizontal, 18).padding(.vertical, 9)
                     .background(T.surface, in: Capsule()).overlay(Capsule().stroke(T.border, lineWidth: 1))
             }.buttonStyle(.plain).padding(.top, 6).accessibilityIdentifier("profile-edit").disabled(p == nil)
             HStack(spacing: 0) {
-                stat("\(p?.workouts ?? 0)", "Тренировок", "stat-workouts")
+                stat("\(p?.workouts ?? 0)", tr("Тренировок"), "stat-workouts")
                 Divider().frame(height: 36)
-                stat("\(p?.currentStreak ?? 0)", "Дней подряд", "stat-streak")
+                stat("\(p?.currentStreak ?? 0)", tr("Дней подряд"), "stat-streak")
                 Divider().frame(height: 36)
-                stat("\(p?.level ?? 1)", "Уровень", "stat-level")
+                stat("\(p?.level ?? 1)", tr("Уровень"), "stat-level")
             }.padding(.vertical, 14).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1)).padding(.top, 10)
         }
     }
@@ -234,7 +235,7 @@ struct ProfileView: View {
         guard let p else { return " " }
         if let e = p.email { return e }
         if let t = p.telegramUsername { return "@\(t)" }
-        return "Вы в аккаунте"
+        return tr("Вы в аккаунте")
     }
 
     private func stat(_ v: String, _ l: String, _ id: String) -> some View {
@@ -246,19 +247,19 @@ struct ProfileView: View {
 
     // MARK: группы
     @ViewBuilder private func content(_ p: ProfileData) -> some View {
-        Card(label: "Аккаунт") {
-            Button { editing = true } label: { Row(icon: "person", title: "Редактировать профиль") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
+        Card(label: tr("Аккаунт")) {
+            Button { editing = true } label: { Row(icon: "person", title: tr("Редактировать профиль")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
             Divider().overlay(T.border)
-            Button { editing = true } label: { Row(icon: "target", title: "Цели и параметры") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-goals")
+            Button { editing = true } label: { Row(icon: "target", title: tr("Цели и параметры")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-goals")
             Divider().overlay(T.border)
-            Button { onboarding = true } label: { Row(icon: "wand.and.stars", title: "Подбор программы") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-onboarding")
+            Button { onboarding = true } label: { Row(icon: "wand.and.stars", title: tr("Подбор программы")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-onboarding")
             Divider().overlay(T.border)
-            Button { body_ = true } label: { Row(icon: "scalemass", title: "Данные для расчёта") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-body")
+            Button { body_ = true } label: { Row(icon: "scalemass", title: tr("Данные для расчёта")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-body")
             Divider().overlay(T.border)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) {
                     Image(systemName: "calendar").foregroundStyle(T.textSecondary).frame(width: 24)
-                    Text("Тренировок в неделю").font(.system(size: 16, weight: .medium))
+                    Text(tr("Тренировок в неделю")).font(.system(size: 16, weight: .medium))
                     Spacer()
                     HStack(spacing: 6) {
                         ForEach([4, 5, 6, 7], id: \.self) { g in
@@ -274,56 +275,56 @@ struct ProfileView: View {
                 Text(weeklyHint(p.weeklyGoal)).font(.system(size: 12)).foregroundStyle(T.textSecondary).accessibilityIdentifier("weekly-hint")
             }.padding(.horizontal, 14).padding(.vertical, 13)
         }
-        Card(label: "Тренировки") {
+        Card(label: tr("Тренировки")) {
             Button { gyms = true } label: {
-                Row(icon: "mappin.and.ellipse", title: "Мои площадки") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())
+                Row(icon: "mappin.and.ellipse", title: tr("Мои площадки")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("profile-gyms")
         }
-        Card(label: "Настройки") {
+        Card(label: tr("Настройки")) {
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) { Image(systemName: "circle.lefthalf.filled").foregroundStyle(T.textSecondary).frame(width: 24); Text("Тема оформления").font(.system(size: 16, weight: .medium)) }
+                HStack(spacing: 12) { Image(systemName: "circle.lefthalf.filled").foregroundStyle(T.textSecondary).frame(width: 24); Text(tr("Тема оформления")).font(.system(size: 16, weight: .medium)) }
                 Chips(options: Labels.themes, isOn: { p.theme == $0 }, tap: { save(["theme": $0]) }, idPrefix: "theme-")
             }.padding(.horizontal, 14).padding(.vertical, 13)
             Divider().overlay(T.border)
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) { Image(systemName: "textformat").foregroundStyle(T.textSecondary).frame(width: 24); Text("Терминология хватов").font(.system(size: 16, weight: .medium)) }
+                HStack(spacing: 12) { Image(systemName: "textformat").foregroundStyle(T.textSecondary).frame(width: 24); Text(tr("Терминология хватов")).font(.system(size: 16, weight: .medium)) }
                 Chips(options: Labels.terms, isOn: { p.terminologyMode == $0 }, tap: { save(["terminologyMode": $0]) }, idPrefix: "term-")
             }.padding(.horizontal, 14).padding(.vertical, 13)
             Divider().overlay(T.border)
             VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 12) { Image(systemName: "globe").foregroundStyle(T.textSecondary).frame(width: 24); Text("Язык").font(.system(size: 16, weight: .medium)) }
+                HStack(spacing: 12) { Image(systemName: "globe").foregroundStyle(T.textSecondary).frame(width: 24); Text(tr("Язык")).font(.system(size: 16, weight: .medium)) }
                 Chips(options: Labels.langs, isOn: { p.locale == $0 }, tap: { save(["locale": $0]) }, idPrefix: "lang-")
             }.padding(.horizontal, 14).padding(.vertical, 13)
             Divider().overlay(T.border)
             Button { Task { await enableNotif() } } label: {
-                Row(icon: "bell", title: "Уведомления") { Badge(text: notif == "on" ? "Включены" : notif == "off" ? "Запрещены" : "Включить", on: notif == "on") }
+                Row(icon: "bell", title: tr("Уведомления")) { Badge(text: notif == "on" ? tr("Включены") : notif == "off" ? tr("Запрещены") : tr("Включить"), on: notif == "on") }
             }.buttonStyle(.plain).accessibilityIdentifier("profile-notif")
         }
-        Card(label: "Подключения") {
+        Card(label: tr("Подключения")) {
             Row(icon: "paperplane.fill", title: "Telegram", tint: Color(red: 0.13, green: 0.62, blue: 0.85)) {
-                Badge(text: p.telegramLinked ? (p.telegramUsername.map { "@\($0)" } ?? "Подключено") : "Не подключён", on: p.telegramLinked)
+                Badge(text: p.telegramLinked ? (p.telegramUsername.map { "@\($0)" } ?? tr("Подключено")) : tr("Не подключён"), on: p.telegramLinked)
             }.accessibilityIdentifier("integration-telegram")
             Divider().overlay(T.border)
-            Row(icon: "apple.logo", title: "Apple") { Badge(text: p.appleLinked ? "Подключено" : "Не подключён", on: p.appleLinked) }.accessibilityIdentifier("integration-apple")
+            Row(icon: "apple.logo", title: "Apple") { Badge(text: p.appleLinked ? tr("Подключено") : tr("Не подключён"), on: p.appleLinked) }.accessibilityIdentifier("integration-apple")
             Divider().overlay(T.border)
-            Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? "Подключено" : "Не подключено", on: p.healthLinked) }.accessibilityIdentifier("integration-health")
+            Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Не подключено"), on: p.healthLinked) }.accessibilityIdentifier("integration-health")
         }
-        Card(label: "О приложении") {
-            Row(icon: "info.circle", title: "Версия") { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0").foregroundStyle(T.textSecondary) }
+        Card(label: tr("О приложении")) {
+            Row(icon: "info.circle", title: tr("Версия")) { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0").foregroundStyle(T.textSecondary) }
             Divider().overlay(T.border)
-            SwiftUI.Link(destination: URL(string: "https://t.me/turnikappbot")!) { Row(icon: "bubble.left", title: "Обратная связь") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
+            SwiftUI.Link(destination: URL(string: "https://t.me/turnikappbot")!) { Row(icon: "bubble.left", title: tr("Обратная связь")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
             Divider().overlay(T.border)
-            SwiftUI.Link(destination: API.shared.base.appendingPathComponent("support")) { Row(icon: "questionmark.circle", title: "Поддержка") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
+            SwiftUI.Link(destination: API.shared.base.appendingPathComponent("support")) { Row(icon: "questionmark.circle", title: tr("Поддержка")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
             Divider().overlay(T.border)
-            SwiftUI.Link(destination: API.shared.base.appendingPathComponent("privacy")) { Row(icon: "lock.shield", title: "Конфиденциальность") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
+            SwiftUI.Link(destination: API.shared.base.appendingPathComponent("privacy")) { Row(icon: "lock.shield", title: tr("Конфиденциальность")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
             Divider().overlay(T.border)
-            SwiftUI.Link(destination: API.shared.base.appendingPathComponent("terms")) { Row(icon: "doc.text", title: "Условия использования") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
-        }
-        Card(label: "") {
-            Button { askLogout = true } label: { Row(icon: "rectangle.portrait.and.arrow.right", title: "Выйти из аккаунта") {} }.buttonStyle(.plain).accessibilityIdentifier("profile-logout")
+            SwiftUI.Link(destination: API.shared.base.appendingPathComponent("terms")) { Row(icon: "doc.text", title: tr("Условия использования")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
         }
         Card(label: "") {
-            Button { askDelete = true } label: { Row(icon: "trash", title: "Удалить аккаунт", tint: .red) {}.foregroundStyle(.red) }.buttonStyle(.plain).accessibilityIdentifier("delete-account").disabled(deleting)
+            Button { askLogout = true } label: { Row(icon: "rectangle.portrait.and.arrow.right", title: tr("Выйти из аккаунта")) {} }.buttonStyle(.plain).accessibilityIdentifier("profile-logout")
+        }
+        Card(label: "") {
+            Button { askDelete = true } label: { Row(icon: "trash", title: tr("Удалить аккаунт"), tint: .red) {}.foregroundStyle(.red) }.buttonStyle(.plain).accessibilityIdentifier("delete-account").disabled(deleting)
         }
     }
 }
@@ -369,34 +370,34 @@ struct ProfileEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("Фотография") {
+                Section(tr("Фотография")) {
                     HStack(spacing: 14) {
                         AvatarView(url: avatar, name: name.isEmpty ? p.displayName : name, size: 64)
-                        PhotosPicker(selection: $photo, matching: .images) { Text(avatar == nil ? "Выбрать фото" : "Заменить").foregroundStyle(T.accent).bold() }.accessibilityIdentifier("edit-photo")
-                        if avatar != nil { Button("Убрать") { avatar = nil; avatarChanged = true }.foregroundStyle(.red) }
+                        PhotosPicker(selection: $photo, matching: .images) { Text(avatar == nil ? tr("Выбрать фото") : tr("Заменить")).foregroundStyle(T.accent).bold() }.accessibilityIdentifier("edit-photo")
+                        if avatar != nil { Button(tr("Убрать")) { avatar = nil; avatarChanged = true }.foregroundStyle(.red) }
                     }
                 }
-                Section("Имя") { TextField("Имя", text: $name).accessibilityIdentifier("edit-name") }
-                Section("Пол") { Chips(options: [("MALE", "Мужской"), ("FEMALE", "Женский")], isOn: { gender == $0 }, tap: { gender = $0 }, idPrefix: "gender-") }
-                Section("Дата рождения (необязательно)") {
-                    Toggle("Указать", isOn: $hasBirth)
+                Section(tr("Имя")) { TextField(tr("Имя"), text: $name).accessibilityIdentifier("edit-name") }
+                Section(tr("Пол")) { Chips(options: [("MALE", tr("Мужской")), ("FEMALE", tr("Женский"))], isOn: { gender == $0 }, tap: { gender = $0 }, idPrefix: "gender-") }
+                Section(tr("Дата рождения (необязательно)")) {
+                    Toggle(tr("Указать"), isOn: $hasBirth)
                     if hasBirth { DatePicker("", selection: $birth, in: ...Date(), displayedComponents: .date).labelsHidden() }
                 }
-                Section("Рост, см") { TextField("180", text: $height).keyboardType(.decimalPad).accessibilityIdentifier("edit-height") }
-                Section("Вес, кг") { TextField("75", text: $weight).keyboardType(.decimalPad).accessibilityIdentifier("edit-weight") }
-                Section("Целевой вес, кг") { TextField("70", text: $target).keyboardType(.decimalPad).accessibilityIdentifier("edit-target") }
-                Section("Цель · можно несколько") {
+                Section(tr("Рост, см")) { TextField("180", text: $height).keyboardType(.decimalPad).accessibilityIdentifier("edit-height") }
+                Section(tr("Вес, кг")) { TextField("75", text: $weight).keyboardType(.decimalPad).accessibilityIdentifier("edit-weight") }
+                Section(tr("Целевой вес, кг")) { TextField("70", text: $target).keyboardType(.decimalPad).accessibilityIdentifier("edit-target") }
+                Section(tr("Цель · можно несколько")) {
                     FlowChips(options: Labels.goals, isOn: { goals.contains($0) }, tap: { g in if let i = goals.firstIndex(of: g) { goals.remove(at: i) } else { goals.append(g) } }, idPrefix: "goal-")
                 }
-                Section("Уровень") { FlowChips(options: Labels.levels, isOn: { level == $0 }, tap: { level = $0 }, idPrefix: "level-") }
-                Section("Где тренируетесь") { FlowChips(options: Labels.places, isOn: { place == $0 }, tap: { place = $0 }, idPrefix: "place-") }
+                Section(tr("Уровень")) { FlowChips(options: Labels.levels, isOn: { level == $0 }, tap: { level = $0 }, idPrefix: "level-") }
+                Section(tr("Где тренируетесь")) { FlowChips(options: Labels.places, isOn: { place == $0 }, tap: { place = $0 }, idPrefix: "place-") }
                 if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption).accessibilityIdentifier("edit-error") }
             }
             .scrollContentBackground(.hidden).background(T.bg)
-            .navigationTitle("Редактировать профиль").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(tr("Редактировать профиль")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() }.accessibilityIdentifier("edit-cancel") }
-                ToolbarItem(placement: .confirmationAction) { Button(saving ? "Сохранение…" : "Сохранить") { Task { await save() } }.disabled(saving).accessibilityIdentifier("edit-save") }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { dismiss() }.accessibilityIdentifier("edit-cancel") }
+                ToolbarItem(placement: .confirmationAction) { Button(saving ? tr("Сохранение…") : tr("Сохранить")) { Task { await save() } }.disabled(saving).accessibilityIdentifier("edit-save") }
             }
         }
         .onAppear(perform: fill)
@@ -437,7 +438,7 @@ struct ProfileEditor: View {
         if let place { f["preferredLocation"] = place }
         f["birthDate"] = hasBirth ? Self.dayFormat.string(from: birth) : ""
         for (key, text) in [("heightCm", height), ("currentWeightKg", weight), ("targetWeightKg", target)] where !text.isEmpty {
-            guard let v = num(text) else { error = "Некорректное число: \(text)"; return }
+            guard let v = num(text) else { error = tf("Некорректное число: %@", text); return }
             f[key] = v
         }
         if avatarChanged { f["avatarUrl"] = avatar ?? "" }
@@ -511,9 +512,9 @@ struct BodyDataView: View {
 
     private var lacking: [String] {
         var l: [String] = []
-        if num(weight) == nil { l.append("вес") }
-        if !hasBirth { l.append("дата рождения") }
-        if gender == nil { l.append("пол") }
+        if num(weight) == nil { l.append(tr("вес")) }
+        if !hasBirth { l.append(tr("дата рождения")) }
+        if gender == nil { l.append(tr("пол")) }
         return l
     }
 
@@ -521,48 +522,48 @@ struct BodyDataView: View {
         NavigationStack {
             Form {
                 Section {
-                    Text("Пока эти поля не заполнены, калории не считаются — ни в тренировке, ни в истории. Тренироваться можно как угодно, пульс пишется. Но выдуманных чисел здесь нет.").font(.footnote).foregroundStyle(T.textSecondary)
-                    if !lacking.isEmpty { Text("Не хватает: " + lacking.joined(separator: ", ")).font(.footnote.bold()).foregroundStyle(T.warn).accessibilityIdentifier("body-lacking") }
+                    Text(tr("Пока эти поля не заполнены, калории не считаются — ни в тренировке, ни в истории. Тренироваться можно как угодно, пульс пишется. Но выдуманных чисел здесь нет.")).font(.footnote).foregroundStyle(T.textSecondary)
+                    if !lacking.isEmpty { Text(tr("Не хватает: ") + lacking.joined(separator: ", ")).font(.footnote.bold()).foregroundStyle(T.warn).accessibilityIdentifier("body-lacking") }
                 }
-                Section("Вес, кг") {
-                    TextField("например 78", text: $weight).keyboardType(.decimalPad).accessibilityIdentifier("body-weight")
-                    Text("Расход прямо пропорционален массе тела: для 60 и 95 кг разница в полтора раза.").font(.footnote).foregroundStyle(T.textSecondary)
+                Section(tr("Вес, кг")) {
+                    TextField(tr("например 78"), text: $weight).keyboardType(.decimalPad).accessibilityIdentifier("body-weight")
+                    Text(tr("Расход прямо пропорционален массе тела: для 60 и 95 кг разница в полтора раза.")).font(.footnote).foregroundStyle(T.textSecondary)
                 }
-                Section("Дата рождения") {
-                    Toggle("Указать", isOn: $hasBirth)
+                Section(tr("Дата рождения")) {
+                    Toggle(tr("Указать"), isOn: $hasBirth)
                     if hasBirth { DatePicker("", selection: $birth, in: ...Date(), displayedComponents: .date).labelsHidden() }
-                    Text("Именно дата, а не «мне 34»: через год такое число станет враньём и начнёт тихо портить расчёт.").font(.footnote).foregroundStyle(T.textSecondary)
+                    Text(tr("Именно дата, а не «мне 34»: через год такое число станет враньём и начнёт тихо портить расчёт.")).font(.footnote).foregroundStyle(T.textSecondary)
                 }
-                Section("Пол") {
-                    Chips(options: [("MALE", "Мужской"), ("FEMALE", "Женский")], isOn: { gender == $0 }, tap: { gender = $0 }, idPrefix: "body-gender-")
-                    Text("Входит в формулу расхода по пульсу — у мужчин и женщин она разная.").font(.footnote).foregroundStyle(T.textSecondary)
+                Section(tr("Пол")) {
+                    Chips(options: [("MALE", tr("Мужской")), ("FEMALE", tr("Женский"))], isOn: { gender == $0 }, tap: { gender = $0 }, idPrefix: "body-gender-")
+                    Text(tr("Входит в формулу расхода по пульсу — у мужчин и женщин она разная.")).font(.footnote).foregroundStyle(T.textSecondary)
                 }
-                Section("Рост, см — не обязательно") {
-                    TextField("например 182", text: $height).keyboardType(.decimalPad).accessibilityIdentifier("body-height")
-                    Text("В расчёт расхода не входит — нужен только для индекса массы тела.").font(.footnote).foregroundStyle(T.textSecondary)
+                Section(tr("Рост, см — не обязательно")) {
+                    TextField(tr("например 182"), text: $height).keyboardType(.decimalPad).accessibilityIdentifier("body-height")
+                    Text(tr("В расчёт расхода не входит — нужен только для индекса массы тела.")).font(.footnote).foregroundStyle(T.textSecondary)
                 }
                 Section {
-                    Button("Сохранить") { Task { await save() } }.bold().accessibilityIdentifier("body-save")
+                    Button(tr("Сохранить")) { Task { await save() } }.bold().accessibilityIdentifier("body-save")
                     if !msg.isEmpty { Text(msg).foregroundStyle(T.good).font(.footnote.bold()).accessibilityIdentifier("body-saved") }
                     if !error.isEmpty { Text(error).foregroundStyle(.red).font(.footnote).accessibilityIdentifier("body-error") }
                 }
-                Section("История веса") {
+                Section(tr("История веса")) {
                     HStack {
-                        TextField("Вес сегодня, кг", text: $newWeight).keyboardType(.decimalPad).accessibilityIdentifier("weight-new")
-                        Button("Записать") { Task { await add() } }.disabled(num(newWeight) == nil).accessibilityIdentifier("weight-add")
+                        TextField(tr("Вес сегодня, кг"), text: $newWeight).keyboardType(.decimalPad).accessibilityIdentifier("weight-new")
+                        Button(tr("Записать")) { Task { await add() } }.disabled(num(newWeight) == nil).accessibilityIdentifier("weight-add")
                     }
                     ForEach(entries) { e in
                         HStack {
                             Text(e.measuredAt.formatted(date: .abbreviated, time: .omitted)); Spacer()
-                            Text(String(format: "%.1f кг", e.weightKg)).monospacedDigit().bold()
-                        }.swipeActions { Button("Удалить", role: .destructive) { Task { await remove(e) } } }
+                            Text(String(format: tr("%.1f кг"), e.weightKg)).monospacedDigit().bold()
+                        }.swipeActions { Button(tr("Удалить"), role: .destructive) { Task { await remove(e) } } }
                     }
-                    if entries.isEmpty { Text("Записей веса пока нет").foregroundStyle(T.textSecondary).font(.footnote) }
+                    if entries.isEmpty { Text(tr("Записей веса пока нет")).foregroundStyle(T.textSecondary).font(.footnote) }
                 }
             }
             .scrollContentBackground(.hidden).background(T.bg)
-            .navigationTitle("Данные для расчёта").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { dismiss() }.accessibilityIdentifier("body-close") } }
+            .navigationTitle(tr("Данные для расчёта")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Закрыть")) { dismiss() }.accessibilityIdentifier("body-close") } }
         }.task { fill(); await reload() }
     }
 
@@ -579,10 +580,10 @@ struct BodyDataView: View {
     private func save() async {
         var f: [String: Any] = ["birthDate": hasBirth ? ProfileEditor.dayFormat.string(from: birth) : ""]
         if let gender { f["gender"] = gender }
-        if let v = num(weight) { f["currentWeightKg"] = v } else if !weight.isEmpty { error = "Вес: некорректное число"; return }
-        if let v = num(height) { f["heightCm"] = v } else if !height.isEmpty { error = "Рост: некорректное число"; return }
+        if let v = num(weight) { f["currentWeightKg"] = v } else if !weight.isEmpty { error = tr("Вес: некорректное число"); return }
+        if let v = num(height) { f["heightCm"] = v } else if !height.isEmpty { error = tr("Рост: некорректное число"); return }
         let body = profilePatch(f)
-        do { _ = try await API.shared.patchMe(body); msg = "Сохранено"; error = ""; onChange() } catch { self.error = error.localizedDescription; msg = "" }
+        do { _ = try await API.shared.patchMe(body); msg = tr("Сохранено"); error = ""; onChange() } catch { self.error = error.localizedDescription; msg = "" }
     }
 
     private func add() async {

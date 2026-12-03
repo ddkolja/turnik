@@ -2,14 +2,14 @@ import SwiftUI
 
 // «Прогресс»: календарь месяца с листанием, тренировки месяца (или выбранного дня), результат сделанной тренировки.
 
-private let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.firstWeekday = 2; c.locale = Locale(identifier: "ru_RU"); return c }()
+private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.firstWeekday = 2; c.locale = AppLang.locale; return c }
 
 private func fmt(_ pattern: String) -> DateFormatter {
-    let f = DateFormatter(); f.locale = Locale(identifier: "ru_RU"); f.dateFormat = pattern; return f
+    let f = DateFormatter(); f.locale = AppLang.locale; f.dateFormat = pattern; return f
 }
-private let monthTitleFmt = fmt("LLLL yyyy")
-private let dateTimeFmt = fmt("d MMMM, HH:mm")
-private let rowFmt = fmt("d MMM, HH:mm")
+private var monthTitleFmt: DateFormatter { fmt("LLLL yyyy") }
+private var dateTimeFmt: DateFormatter { fmt("d MMMM, HH:mm") }
+private var rowFmt: DateFormatter { fmt("d MMM, HH:mm") }
 
 struct MonthProgressView: View {
     let rows: [HistoryRow]
@@ -27,14 +27,14 @@ struct MonthProgressView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Button { shift -= 1; day = nil } label: { Image(systemName: "chevron.left").frame(width: 34, height: 34) }.accessibilityLabel("Прошлый месяц").accessibilityIdentifier("cal-prev")
+                Button { shift -= 1; day = nil } label: { Image(systemName: "chevron.left").frame(width: 34, height: 34) }.accessibilityLabel(tr("Прошлый месяц")).accessibilityIdentifier("cal-prev")
                 Spacer()
                 Text(monthTitleFmt.string(from: first).capitalized).font(.system(size: 17, weight: .heavy)).accessibilityIdentifier("cal-title")
                 Spacer()
-                Button { shift += 1; day = nil } label: { Image(systemName: "chevron.right").frame(width: 34, height: 34) }.disabled(shift >= 0).accessibilityLabel("Следующий месяц").accessibilityIdentifier("cal-next")
+                Button { shift += 1; day = nil } label: { Image(systemName: "chevron.right").frame(width: 34, height: 34) }.disabled(shift >= 0).accessibilityLabel(tr("Следующий месяц")).accessibilityIdentifier("cal-next")
             }.foregroundStyle(.white)
             HStack {
-                ForEach(["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"], id: \.self) { Text($0).frame(maxWidth: .infinity).font(.system(size: 11, weight: .bold)).foregroundStyle(T.textSecondary) }
+                ForEach([tr("Пн"), tr("Вт"), tr("Ср"), tr("Чт"), tr("Пт"), tr("Сб"), tr("Вс")], id: \.self) { Text($0).frame(maxWidth: .infinity).font(.system(size: 11, weight: .bold)).foregroundStyle(T.textSecondary) }
             }
             let cols = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
             LazyVGrid(columns: cols, spacing: 4) {
@@ -44,14 +44,14 @@ struct MonthProgressView: View {
             }
             Text(summary).font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("cal-summary")
             if shown.isEmpty {
-                Text(day == nil ? "В этом месяце тренировок нет" : "В этот день тренировок нет").foregroundStyle(T.textSecondary).font(.subheadline).accessibilityIdentifier("month-empty")
+                Text(day == nil ? tr("В этом месяце тренировок нет") : tr("В этот день тренировок нет")).foregroundStyle(T.textSecondary).font(.subheadline).accessibilityIdentifier("month-empty")
             }
             ForEach(Array(shown.enumerated()), id: \.element.id) { n, r in
                 NavigationLink { SessionResultView(row: r) } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(r.workoutName ?? "Тренировка").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                            Text("\(rowFmt.string(from: r.startedAt)) · \(durationText(r.durationSec))" + (r.kcal.map { " · \($0) ккал" } ?? "")).font(.caption).foregroundStyle(T.textSecondary)
+                            Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                            Text("\(rowFmt.string(from: r.startedAt)) · \(durationText(r.durationSec))" + (r.kcal.map { tf(" · %@ ккал", $0) } ?? "")).font(.caption).foregroundStyle(T.textSecondary)
                         }
                         Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
                     }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
@@ -63,7 +63,7 @@ struct MonthProgressView: View {
 
     private var summary: String {
         let d = byDay.count
-        return d == 0 ? "Активных дней нет" : "\(d) \(plural(d, "активный день", "активных дня", "активных дней")) · \(inMonth.count) \(plural(inMonth.count, "тренировка", "тренировки", "тренировок")) · \(minutes) мин"
+        return d == 0 ? tr("Активных дней нет") : tf("%@ %@ · %@ %@ · %@ мин", d, plural(d, tr("активный день"), tr("активных дня"), tr("активных дней")), inMonth.count, plural(inMonth.count, tr("тренировка"), tr("тренировки"), tr("тренировок")), minutes)
     }
 
     private func cell(_ d: Int) -> some View {
@@ -76,7 +76,7 @@ struct MonthProgressView: View {
                 .foregroundStyle(n > 0 ? .white : T.textSecondary)
                 .background(n > 0 ? T.accent.opacity(selected ? 1 : 0.7) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(isToday ? T.accent : Color.clear, lineWidth: 1.5))
-        }.buttonStyle(.plain).accessibilityIdentifier("cal-day-\(d)").accessibilityValue(n > 0 ? "тренировок: \(n)" : "")
+        }.buttonStyle(.plain).accessibilityIdentifier("cal-day-\(d)").accessibilityValue(n > 0 ? tf("тренировок: %@", n) : "")
     }
 }
 
@@ -88,26 +88,26 @@ struct SessionResultView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(row.workoutName ?? "Тренировка").font(.system(size: 24, weight: .heavy)).accessibilityIdentifier("session-title")
+                Text(row.workoutName ?? tr("Тренировка")).font(.system(size: 24, weight: .heavy)).accessibilityIdentifier("session-title")
                 Text(dateTimeFmt.string(from: row.startedAt)).foregroundStyle(T.textSecondary).accessibilityIdentifier("session-date")
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    stat("ВРЕМЯ", String(format: "%d:%02d", row.durationSec / 60, row.durationSec % 60), "session-time")
-                    stat("УПРАЖНЕНИЙ", "\(done.count)", "session-count")
-                    stat("ККАЛ", row.kcal.map { $0 > 0 ? "\($0)" : "—" } ?? "—", "session-kcal")
-                    stat("ПУЛЬС", row.hrAvg.map { "\($0)" } ?? "—", "session-hr")
+                    stat(tr("ВРЕМЯ"), String(format: "%d:%02d", row.durationSec / 60, row.durationSec % 60), "session-time")
+                    stat(tr("УПРАЖНЕНИЙ"), "\(done.count)", "session-count")
+                    stat(tr("ККАЛ"), row.kcal.map { $0 > 0 ? "\($0)" : "—" } ?? "—", "session-kcal")
+                    stat(tr("ПУЛЬС"), row.hrAvg.map { "\($0)" } ?? "—", "session-hr")
                 }
-                if row.exercises.isEmpty { Text("Без упражнений основной части").foregroundStyle(T.textSecondary) }
+                if row.exercises.isEmpty { Text(tr("Без упражнений основной части")).foregroundStyle(T.textSecondary) }
                 ForEach(Array(row.exercises.enumerated()), id: \.offset) { n, x in
                     HStack(alignment: .firstTextBaseline) {
                         Text(x.name).foregroundStyle((x.skipped ?? false) ? T.textSecondary : .white).strikethrough(x.skipped ?? false)
                         Spacer()
-                        Text((x.skipped ?? false) ? "пропущено" : line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
+                        Text((x.skipped ?? false) ? tr("пропущено") : line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
                     }.font(.system(size: 15)).padding(.vertical, 4).accessibilityElement(children: .combine).accessibilityIdentifier("session-ex-\(n)")
                     Divider().overlay(T.border)
                 }
             }.padding(16)
         }
-        .background(T.bg.ignoresSafeArea()).navigationTitle("Тренировка").navigationBarTitleDisplayMode(.inline)
+        .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Тренировка")).navigationBarTitleDisplayMode(.inline)
     }
 
     private func stat(_ t: String, _ v: String, _ id: String) -> some View {
@@ -120,6 +120,6 @@ struct SessionResultView: View {
     private func line(_ x: HistoryExerciseRow) -> String {
         let reps = x.reps.map(String.init).joined(separator: " · ")
         guard let top = x.weights.filter({ $0 > 0 }).max() else { return reps }
-        return reps + " · " + (top.rounded() == top ? "\(Int(top))" : String(format: "%.1f", top)) + " кг"
+        return reps + " · " + (top.rounded() == top ? "\(Int(top))" : String(format: "%.1f", top)) + tr(" кг")
     }
 }

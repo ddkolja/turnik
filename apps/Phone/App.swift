@@ -4,7 +4,8 @@ import TurnikEngine
 
 @main struct TurnikApp: App {
     @StateObject private var model = Model()
-    var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(.dark).tint(T.accent) } }
+    @AppStorage(AppLang.key) private var lang = ""   // смена языка пересобирает весь интерфейс
+    var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(.dark).tint(T.accent).environment(\.locale, AppLang.locale).id(lang) } }
 }
 
 struct RootView: View {
@@ -13,6 +14,10 @@ struct RootView: View {
 
     var body: some View {
         content.onReceive(NotificationCenter.default.publisher(for: .turnikUnauthorized)) { _ in loggedIn = false }
+            .task(id: loggedIn) {   // язык интерфейса — из профиля, как на сайте
+                guard loggedIn, let me = try? await API.shared.me() else { return }
+                AppLang.code = me.locale
+            }
     }
 
     @ViewBuilder private var content: some View {
@@ -39,10 +44,10 @@ struct LoginView: View {
         VStack(spacing: 14) {
             Spacer()
             Text("TURNIK").font(.system(size: 40, weight: .black, design: .rounded)).tracking(3).foregroundStyle(T.accent)
-            Text("Тренировки на турнике и брусьях").font(.subheadline).foregroundStyle(T.textSecondary).padding(.bottom, 12)
-            if creating { field { TextField("Имя", text: $name).textInputAutocapitalization(.words).accessibilityIdentifier("login-name") } }
-            field { TextField("Почта", text: $email).textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled().accessibilityIdentifier("login-email") }
-            field { SecureField("Пароль", text: $password).keyboardType(.asciiCapable).accessibilityIdentifier("login-password") }
+            Text(tr("Тренировки на турнике и брусьях")).font(.subheadline).foregroundStyle(T.textSecondary).padding(.bottom, 12)
+            if creating { field { TextField(tr("Имя"), text: $name).textInputAutocapitalization(.words).accessibilityIdentifier("login-name") } }
+            field { TextField(tr("Почта"), text: $email).textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled().accessibilityIdentifier("login-email") }
+            field { SecureField(tr("Пароль"), text: $password).keyboardType(.asciiCapable).accessibilityIdentifier("login-password") }
             Button {
                 busy = true
                 Task {
@@ -55,10 +60,10 @@ struct LoginView: View {
                     busy = false
                 }
             } label: {
-                Text(busy ? "Подождите…" : creating ? "Создать аккаунт" : "Войти").font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                Text(busy ? tr("Подождите…") : creating ? tr("Создать аккаунт") : tr("Войти")).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).padding(.vertical, 15).background(T.accent, in: RoundedRectangle(cornerRadius: 12))
             }.disabled(busy || email.isEmpty || password.isEmpty).accessibilityIdentifier("login-button")
-            Button(creating ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Создать") { creating.toggle(); error = "" }
+            Button(creating ? tr("Уже есть аккаунт? Войти") : tr("Нет аккаунта? Создать")) { creating.toggle(); error = "" }
                 .font(.subheadline).foregroundStyle(T.textSecondary).accessibilityIdentifier("login-mode")
             SocialButtons(onDone: onDone, onError: { error = $0 })
             Text(error).foregroundStyle(.red).font(.caption).multilineTextAlignment(.center).accessibilityIdentifier("login-error")
@@ -105,13 +110,13 @@ struct WorkoutsView: View {
         NavigationStack {
             List {
                 Section {
-                    navCard("Программы", "план на недели", "calendar", id: "nav-programs") { ProgramsView(m: m) }
-                    navCard("Комплексы упражнений", "ролики", "play.rectangle", id: "nav-complexes") { ComplexesView() }
-                    navCard("Тренировки пользователей", "каталог сообщества", "person.2", id: "nav-users") { ComingSoonView(icon: "person.2", title: "Тренировки пользователей", text: "Тренировки сообщества переносятся из старого приложения.") }
-                    navCard("Разминки и заминки", "свои наборы", "figure.flexibility", id: "nav-routines") { RoutinesHubView(m: m) }
+                    navCard(tr("Программы"), tr("план на недели"), "calendar", id: "nav-programs") { ProgramsView(m: m) }
+                    navCard(tr("Комплексы упражнений"), tr("ролики"), "play.rectangle", id: "nav-complexes") { ComplexesView() }
+                    navCard(tr("Тренировки пользователей"), tr("каталог сообщества"), "person.2", id: "nav-users") { ComingSoonView(icon: "person.2", title: tr("Тренировки пользователей"), text: tr("Тренировки сообщества переносятся из старого приложения.")) }
+                    navCard(tr("Разминки и заминки"), tr("свои наборы"), "figure.flexibility", id: "nav-routines") { RoutinesHubView(m: m) }
                     HStack(spacing: 10) {
-                        miniCard("Сумма", "цель на подходы", "sum", id: "nav-volume") { ComingSoonView(icon: "sum", title: "Сумма", text: "Цель на подходы переносится из старого приложения.") }
-                        miniCard("Внести", "вписать результат", "square.and.pencil", id: "nav-log") { ComingSoonView(icon: "square.and.pencil", title: "Внести", text: "Ручной ввод результата переносится из старого приложения.") }
+                        miniCard(tr("Сумма"), tr("цель на подходы"), "sum", id: "nav-volume") { ComingSoonView(icon: "sum", title: tr("Сумма"), text: tr("Цель на подходы переносится из старого приложения.")) }
+                        miniCard(tr("Внести"), tr("вписать результат"), "square.and.pencil", id: "nav-log") { ComingSoonView(icon: "square.and.pencil", title: tr("Внести"), text: tr("Ручной ввод результата переносится из старого приложения.")) }
                     }
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)).listRowSeparator(.hidden)
                 filters.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
@@ -121,12 +126,12 @@ struct WorkoutsView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                                if w.own { Text("моя").font(.system(size: 10, weight: .heavy)).padding(.horizontal, 6).padding(.vertical, 2)
+                                if w.own { Text(tr("моя")).font(.system(size: 10, weight: .heavy)).padding(.horizontal, 6).padding(.vertical, 2)
                                     .background(T.accent.opacity(0.18), in: Capsule()).foregroundStyle(T.accent) }
                             }
                             HStack(spacing: 10) {
-                                Label("\(w.durationMinutes) мин", systemImage: "clock")
-                                Label("сложность \(w.difficulty)", systemImage: "flame.fill").foregroundStyle(T.accent)
+                                Label(tf("%@ мин", w.durationMinutes), systemImage: "clock")
+                                Label(tf("сложность %@", w.difficulty), systemImage: "flame.fill").foregroundStyle(T.accent)
                             }.font(.caption).foregroundStyle(T.textSecondary)
                         }
                     }.accessibilityIdentifier("workout-\(w.slug)")
@@ -134,48 +139,48 @@ struct WorkoutsView: View {
                     Button { toggleFav(w.id) } label: {
                         Image(systemName: favs.contains(w.id) ? "heart.fill" : "heart").font(.system(size: 19))
                             .foregroundStyle(favs.contains(w.id) ? Color(red: 1, green: 0.30, blue: 0.43) : T.textSecondary).frame(width: 40, height: 40)
-                    }.buttonStyle(.plain).accessibilityLabel("В избранное").accessibilityIdentifier("wfav-\(w.slug)")
+                    }.buttonStyle(.plain).accessibilityLabel(tr("В избранное")).accessibilityIdentifier("wfav-\(w.slug)")
                     }
                     .contextMenu {
                         if w.own {
-                            Button { editing = EditTarget(id: w.id) } label: { Label("Изменить", systemImage: "pencil") }
-                            Button(role: .destructive) { removing = w } label: { Label("Удалить", systemImage: "trash") }
+                            Button { editing = EditTarget(id: w.id) } label: { Label(tr("Изменить"), systemImage: "pencil") }
+                            Button(role: .destructive) { removing = w } label: { Label(tr("Удалить"), systemImage: "trash") }
                         }
                         Button { Task { do { try await API.shared.copyWorkout(id: w.id); await reload() } catch { self.error = error.localizedDescription } } } label: {
-                            Label("Сделать копию", systemImage: "plus.square.on.square")
+                            Label(tr("Сделать копию"), systemImage: "plus.square.on.square")
                         }
                     }
                     .swipeActions(edge: .trailing) {
                         if w.own {
-                            Button(role: .destructive) { removing = w } label: { Label("Удалить", systemImage: "trash") }
-                            Button { editing = EditTarget(id: w.id) } label: { Label("Изменить", systemImage: "pencil") }.tint(T.accent)
+                            Button(role: .destructive) { removing = w } label: { Label(tr("Удалить"), systemImage: "trash") }
+                            Button { editing = EditTarget(id: w.id) } label: { Label(tr("Изменить"), systemImage: "pencil") }.tint(T.accent)
                         }
                     }
                     .listRowBackground(T.surface).listRowSeparatorTint(T.border)
                 }
                 if filtered.isEmpty && error.isEmpty {
-                    Text(onlyMine && rows.contains(where: \.own) == false ? "Своих тренировок пока нет. Нажмите «+»." : "Ничего не найдено")
+                    Text(onlyMine && rows.contains(where: \.own) == false ? tr("Своих тренировок пока нет. Нажмите «+».") : tr("Ничего не найдено"))
                         .foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("workouts-empty")
                 }
             }
             .accessibilityIdentifier("workouts-list")
             .scrollContentBackground(.hidden).background(T.bg)
             .searchable(text: $query)
-            .navigationTitle("Тренировки")
+            .navigationTitle(tr("Тренировки"))
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button("Выйти", action: onLogout).accessibilityIdentifier("logout") }
+                ToolbarItem(placement: .topBarLeading) { Button(tr("Выйти"), action: onLogout).accessibilityIdentifier("logout") }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { editing = EditTarget(id: nil) } label: { Image(systemName: "plus") }.accessibilityIdentifier("workout-new")
                 }
             }
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red).accessibilityIdentifier("error") } }
             .sheet(item: $editing) { t in WorkoutEditor(workoutId: t.id) { Task { await reload() } } }
-            .confirmationDialog("Удалить тренировку?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-                Button("Удалить", role: .destructive) {
+            .confirmationDialog(tr("Удалить тренировку?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                Button(tr("Удалить"), role: .destructive) {
                     if let w = removing { Task { do { try await API.shared.deleteWorkout(id: w.id); await reload() } catch { self.error = error.localizedDescription } } }
                     removing = nil
                 }
-                Button("Отмена", role: .cancel) { removing = nil }
+                Button(tr("Отмена"), role: .cancel) { removing = nil }
             } message: { Text(removing?.nameRu ?? "") }
             .task { await reload() }
             .refreshable { await reload() }
@@ -209,11 +214,11 @@ struct WorkoutsView: View {
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("Все", !onlyMine && !onlyFav, id: "filter-all") { onlyMine = false; onlyFav = false }
-                chip("Мои", onlyMine, id: "filter-mine") { onlyMine = true }
-                chip("Избранное", onlyFav, id: "filter-fav") { onlyFav.toggle() }
+                chip(tr("Все"), !onlyMine && !onlyFav, id: "filter-all") { onlyMine = false; onlyFav = false }
+                chip(tr("Мои"), onlyMine, id: "filter-mine") { onlyMine = true }
+                chip(tr("Избранное"), onlyFav, id: "filter-fav") { onlyFav.toggle() }
                 Rectangle().fill(T.border).frame(width: 1, height: 18)
-                chip("Любая", level == 0, id: "level-0") { level = 0 }
+                chip(tr("Любая"), level == 0, id: "level-0") { level = 0 }
                 ForEach(1...5, id: \.self) { l in chip("\(l) ★", level == l, id: "level-\(l)") { level = l } }
             }
         }
@@ -237,6 +242,6 @@ struct WorkoutsView: View {
 @MainActor func startWorkout(_ m: Model, id: String, title: String) async throws {
     let d = try await API.shared.planData(id: id)
     m.planTitle = title
-    guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: "план не разобран"]) }
+    guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
     m.act(.started)
 }

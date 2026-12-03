@@ -18,7 +18,7 @@ struct WorkoutScreenModel {
     var stage = false            // разминка или заминка
     var round = 1, totalRounds = 1
     var resting = false          // отдых или заставка этапа
-    var restTitle = "ОТДЫХ"
+    var restTitle = tr("ОТДЫХ")
     var paused = false
     var name = ""
     var value = 0                // секунды или повторы
@@ -40,7 +40,7 @@ struct WorkoutScreenModel {
     var nextReps = 0
     var upcoming: [(name: String, count: String)] = []   // что дальше (телефон: список справа от названия)
     var tint: Color { resting && !stage ? T.good : phaseTint }
-    var phaseTint: Color { phaseLabel.hasPrefix("РАЗМ") ? T.warn : phaseLabel.hasPrefix("ЗАМ") ? T.cooldown : T.accent }
+    var phaseTint: Color { phaseLabel.hasPrefix(tr("РАЗМ")) ? T.warn : phaseLabel.hasPrefix(tr("ЗАМ")) ? T.cooldown : T.accent }
 }
 
 extension Model {
@@ -54,16 +54,16 @@ extension Model {
         let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         m.paused = state.status == .paused
         m.stage = s.phase != .main
-        m.phaseLabel = s.phase == .warmup ? "РАЗМИНКА" : s.phase == .cooldown ? "ЗАМИНКА" : "ОСНОВНАЯ"
+        m.phaseLabel = s.phase == .warmup ? tr("РАЗМИНКА") : s.phase == .cooldown ? tr("ЗАМИНКА") : tr("ОСНОВНАЯ")
         m.round = s.setIndex; m.totalRounds = s.phase == .main ? s.totalSets : 1
         m.resting = phase == .rest || phase == .intro
-        m.restTitle = phase == .intro ? m.phaseLabel : "ОТДЫХ"
+        m.restTitle = phase == .intro ? m.phaseLabel : tr("ОТДЫХ")
         m.name = s.name
         m.isTime = m.resting || s.type == .time
         // что дальше: на отдыхе — повтор того же шага (накопительная цель) или следующий по плану; на заставке — этот шаг
         let repeating = (s.targetReps ?? 0) > state.targetDone && s.targetReps != nil
         let next: PlanStep? = phase == .intro ? s : (repeating ? s : (i + 1 < plan.count ? plan[i + 1] : nil))
-        m.nextName = m.resting ? (next?.name ?? "Финиш") : (i + 1 < plan.count ? plan[i + 1].name : "")
+        m.nextName = m.resting ? (next?.name ?? tr("Финиш")) : (i + 1 < plan.count ? plan[i + 1].name : "")
         if m.resting { m.value = remaining }
         else if s.type == .time { m.value = Int((state.phaseRemaining ?? Double(s.duration)).rounded(.up)) }
         else { m.value = reps; if let r = state.phaseRemaining { m.timeLeft = Int(r.rounded(.up)) } }
@@ -74,8 +74,8 @@ extension Model {
         m.heartRate = heartRate; m.kcal = kcal
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
         let shown = m.resting ? (next ?? s) : s
-        if let side = shown.side { m.sideLabel = side == .left ? "ЛЕВАЯ" : "ПРАВАЯ" }
-        if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = "подход \(n) из \(t)" }
+        if let side = shown.side { m.sideLabel = side == .left ? tr("ЛЕВАЯ") : tr("ПРАВАЯ") }
+        if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = tf("подход %@ из %@", n, t) }
         m.weight = weightKg; m.canWeigh = s.phase == .main && !m.resting
         m.canGoBack = !state.results.isEmpty && phase != .done
         if phase == .rest {
@@ -86,7 +86,7 @@ extension Model {
         if from < plan.count {
             m.upcoming = (from..<min(plan.count, from + 3)).map { j in
                 let p = plan[j]
-                return (p.name, p.type == .time ? "\(p.duration) с" : p.reps > 0 ? "\(state.repsOverrides[j] ?? p.reps)" : "")
+                return (p.name, p.type == .time ? tf("%@ с", p.duration) : p.reps > 0 ? "\(state.repsOverrides[j] ?? p.reps)" : "")
             }
         }
         return m
@@ -179,14 +179,14 @@ struct WorkoutScreen: View {
         .foregroundStyle(.white)
         .animation(.easeInOut(duration: 0.35), value: m.resting)
         .animation(.easeInOut(duration: 0.35), value: m.paused)
-        .confirmationDialog("Завершить тренировку?", isPresented: $askFinish, titleVisibility: .visible) {
-            Button("Завершить тренировку") { onFinish?() }
-            Button("Отмена", role: .cancel) {}
-        } message: { Text("Засчитаем сделанное (калории по факту).") }
-        .confirmationDialog("Выйти без сохранения?", isPresented: $askExit, titleVisibility: .visible) {
-            Button("Выйти без сохранения", role: .destructive) { onExit?() }
-            Button("Отмена", role: .cancel) {}
-        } message: { Text("Ничего не запишется в историю и профиль.") }
+        .confirmationDialog(tr("Завершить тренировку?"), isPresented: $askFinish, titleVisibility: .visible) {
+            Button(tr("Завершить тренировку")) { onFinish?() }
+            Button(tr("Отмена"), role: .cancel) {}
+        } message: { Text(tr("Засчитаем сделанное (калории по факту).")) }
+        .confirmationDialog(tr("Выйти без сохранения?"), isPresented: $askExit, titleVisibility: .visible) {
+            Button(tr("Выйти без сохранения"), role: .destructive) { onExit?() }
+            Button(tr("Отмена"), role: .cancel) {}
+        } message: { Text(tr("Ничего не запишется в историю и профиль.")) }
     }
 
     // MARK: Левый верхний угол — в строке с часами
@@ -210,13 +210,13 @@ struct WorkoutScreen: View {
         if m.paused {
             HStack(spacing: 4 * ui) {
                 Image(systemName: "pause.fill").font(.system(size: 10 * ui, weight: .heavy))
-                Text("ПАУЗА").font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
+                Text(tr("ПАУЗА")).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
                 Text(mmss(m.elapsed)).font(.system(size: 13 * ui, weight: .bold)).monospacedDigit().foregroundStyle(T.dim)
             }.foregroundStyle(T.accent).fixedSize()
         } else if m.totalRounds > 1 && !m.stage {
             HStack(spacing: 3 * ui) {
                 Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11 * ui, weight: .bold))
-                Text("КРУГ \(m.round)/\(m.totalRounds)").font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
+                Text(tf("КРУГ %@/%@", m.round, m.totalRounds)).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
             }.foregroundStyle(T.accent).fixedSize()
         } else if !m.resting {
             Text(m.phaseLabel).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
@@ -258,7 +258,7 @@ struct WorkoutScreen: View {
             if m.isTime {
                 Text("\(m.value)").font(.system(size: 58 * k, weight: .heavy, design: .rounded))
                     .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
-                Text(plural(m.value, "СЕКУНДА", "СЕКУНДЫ", "СЕКУНД"))
+                Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД")))
                     .font(.system(size: max(8, 10 * k), weight: .heavy)).tracking(1).foregroundStyle(T.label)
             } else {
                 if m.timeLeft >= 0 {
@@ -266,9 +266,9 @@ struct WorkoutScreen: View {
                         .foregroundStyle(m.timeLeft <= 0 ? T.label : T.time)
                 }
                 HStack(spacing: 8 * ui) {
-                    if let step = onRepsStep { circleButton("minus", size: max(22, 34 * k), id: "reps-minus", label: "Меньше повторений") { step(-1) } }
+                    if let step = onRepsStep { circleButton("minus", size: max(22, 34 * k), id: "reps-minus", label: tr("Меньше повторений")) { step(-1) } }
                     repsNumber(k)
-                    if let step = onRepsStep { circleButton("plus", size: max(22, 34 * k), id: "reps-plus", label: "Больше повторений") { step(1) } }
+                    if let step = onRepsStep { circleButton("plus", size: max(22, 34 * k), id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
                 }
             }
         }
@@ -312,10 +312,10 @@ struct WorkoutScreen: View {
         let frac = min(1, max(0, Double(m.value) / Double(total)))
         return VStack(spacing: 3 * k) {
             Text(m.restTitle).font(.system(size: 13 * k, weight: .black)).tracking(2 * k)
-                .foregroundStyle(m.stage && m.restTitle != "ОТДЫХ" ? m.phaseTint : T.good).padding(.top, 12 * ui)
+                .foregroundStyle(m.stage && m.restTitle != tr("ОТДЫХ") ? m.phaseTint : T.good).padding(.top, 12 * ui)
             ZStack(alignment: .bottom) {
                 HalfArc(frac: 1).stroke(T.track, style: StrokeStyle(lineWidth: 8 * k, lineCap: .round))
-                HalfArc(frac: frac).stroke(m.restTitle == "ОТДЫХ" ? T.good : m.phaseTint, style: StrokeStyle(lineWidth: 8 * k, lineCap: .round))
+                HalfArc(frac: frac).stroke(m.restTitle == tr("ОТДЫХ") ? T.good : m.phaseTint, style: StrokeStyle(lineWidth: 8 * k, lineCap: .round))
                 Text("\(m.value)").font(.system(size: 30 * k, weight: .black, design: .rounded)).monospacedDigit()
                     .minimumScaleFactor(0.6).lineLimit(1).accessibilityIdentifier("rest-value")
             }.frame(width: 98 * k, height: 56 * k)
@@ -355,11 +355,11 @@ struct WorkoutScreen: View {
                     .shadow(color: tint.opacity(0.55), radius: 7, y: 1)
                     .foregroundStyle(.white)
             }
-            .buttonStyle(.borderless).accessibilityIdentifier("next").accessibilityLabel(check ? "Сделал" : m.resting ? "Пропустить ожидание" : "Засчитать и дальше").modifier(PrimaryActionGesture())
+            .buttonStyle(.borderless).accessibilityIdentifier("next").accessibilityLabel(check ? tr("Сделал") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше")).modifier(PrimaryActionGesture())
             Button { haptic(.click); onPause() } label: {
                 Image(systemName: "pause.fill").font(.system(size: 14 * ui, weight: .bold)).frame(width: side, height: side)
                     .background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.16), lineWidth: 1))
-            }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier("pause").accessibilityLabel("Пауза")
+            }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
         }
     }
 
@@ -372,14 +372,14 @@ struct WorkoutScreen: View {
         }
         .frame(height: 5 * ui).padding(.horizontal, 2 * ui)
         .animation(.easeInOut(duration: 0.25), value: m.progress)
-        .accessibilityElement().accessibilityLabel("\(m.stepNo) из \(m.totalSteps)").accessibilityIdentifier("progress")
+        .accessibilityElement().accessibilityLabel(tf("%@ из %@", m.stepNo, m.totalSteps)).accessibilityIdentifier("progress")
     }
 
     // MARK: Пауза — отдельный экран
 
     private var pauseScreen: some View {
         let position = m.totalSteps > 0
-            ? (m.totalRounds > 1 ? "КРУГ \(m.round)/\(m.totalRounds) · \(m.stepNo) из \(m.totalSteps)" : "\(m.stepNo) из \(m.totalSteps)") : ""
+            ? (m.totalRounds > 1 ? tf("КРУГ %@/%@ · %@ из %@", m.round, m.totalRounds, m.stepNo, m.totalSteps) : tf("%@ из %@", m.stepNo, m.totalSteps)) : ""
         let current = m.resting && !m.nextName.isEmpty ? m.nextName : m.name
         let share = m.totalSteps > 0 ? min(1, Double(m.stepNo) / Double(m.totalSteps)) : m.progress
         return ScrollView {
@@ -400,7 +400,7 @@ struct WorkoutScreen: View {
                 Button { haptic(.start); onPause() } label: {
                     HStack(spacing: 6 * ui) {
                         Image(systemName: "play.fill").font(.system(size: 14 * ui, weight: .heavy))
-                        Text("ПРОДОЛЖИТЬ").font(.system(size: 15 * ui, weight: .heavy))
+                        Text(tr("ПРОДОЛЖИТЬ")).font(.system(size: 15 * ui, weight: .heavy))
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 13 * ui)
                     .background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
@@ -413,24 +413,24 @@ struct WorkoutScreen: View {
                     Button { askFinish = true } label: {
                         HStack(spacing: 5 * ui) {
                             Image(systemName: "flag.checkered").font(.system(size: 12 * ui, weight: .bold))
-                            Text("Завершить тренировку").font(.system(size: 13 * ui, weight: .bold))
+                            Text(tr("Завершить тренировку")).font(.system(size: 13 * ui, weight: .bold))
                         }
                         .frame(maxWidth: .infinity).padding(.vertical, 10 * ui)
                         .background(T.card, in: RoundedRectangle(cornerRadius: 11 * ui))
                         .overlay(RoundedRectangle(cornerRadius: 11 * ui).stroke(Color.white.opacity(0.14), lineWidth: 1))
                     }.buttonStyle(.borderless).accessibilityIdentifier("finish")
-                    Text("Засчитаем сделанное (калории по факту).").font(.system(size: 10 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)
+                    Text(tr("Засчитаем сделанное (калории по факту).")).font(.system(size: 10 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)
                 }
                 if onExit != nil {
                     Button { askExit = true } label: {
                         HStack(spacing: 5 * ui) {
                             Image(systemName: "xmark").font(.system(size: 11 * ui, weight: .bold))
-                            Text("Выйти без сохранения").font(.system(size: 13 * ui, weight: .bold))
+                            Text(tr("Выйти без сохранения")).font(.system(size: 13 * ui, weight: .bold))
                         }
                         .foregroundStyle(T.dim).frame(maxWidth: .infinity).padding(.vertical, 10 * ui)
                         .overlay(RoundedRectangle(cornerRadius: 11 * ui).stroke(Color.white.opacity(0.14), lineWidth: 1))
                     }.buttonStyle(.borderless).accessibilityIdentifier("discard")
-                    Text("Ничего не запишется в историю и профиль.").font(.system(size: 10 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)
+                    Text(tr("Ничего не запишется в историю и профиль.")).font(.system(size: 10 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)
                 }
             }.padding(.horizontal, 4 * ui)
         }
@@ -438,9 +438,9 @@ struct WorkoutScreen: View {
 
     private var summary: some View {
         VStack(spacing: 6 * ui) {
-            HStack(spacing: 6 * ui) { cell(mmss(m.elapsed), "время", .white); cell("\(m.doneCount)", "сделано", T.good) }
-            HStack(spacing: 6 * ui) { cell("\(m.leftCount)", "осталось", .white); cell(m.heartRate > 0 ? "\(m.heartRate)" : "—", "пульс", T.heart) }
-            if m.kcal > 0 { cell("\(m.kcal)", "ккал", T.time) }
+            HStack(spacing: 6 * ui) { cell(mmss(m.elapsed), tr("время"), .white); cell("\(m.doneCount)", tr("сделано"), T.good) }
+            HStack(spacing: 6 * ui) { cell("\(m.leftCount)", tr("осталось"), .white); cell(m.heartRate > 0 ? "\(m.heartRate)" : "—", tr("пульс"), T.heart) }
+            if m.kcal > 0 { cell("\(m.kcal)", tr("ккал"), T.time) }
         }
     }
 
@@ -490,24 +490,24 @@ struct SummaryScreen: View {
         let sm = m.state.summary
         ScrollView {
             VStack(spacing: 8 * ui) {
-                Text("ГОТОВО").font(.system(size: 11 * ui, weight: .heavy)).tracking(1.4).foregroundStyle(T.accent).accessibilityIdentifier("status")
+                Text(tr("ГОТОВО")).font(.system(size: 11 * ui, weight: .heavy)).tracking(1.4).foregroundStyle(T.accent).accessibilityIdentifier("status")
                 if !m.planTitle.isEmpty { Text(m.planTitle).font(.system(size: 15 * ui, weight: .bold)).multilineTextAlignment(.center).lineLimit(2) }
                 HStack(spacing: 4 * ui) {
-                    Metric(value: mmss(Int(sm.duration)), label: "время", size: 18, id: "summary-duration")
-                    Metric(value: "\(sm.main.count)", label: "упражнений", color: T.good, size: 18)
-                    Metric(value: m.kcal > 0 ? "\(m.kcal)" : "—", label: "ккал", color: T.time, size: 18)
+                    Metric(value: mmss(Int(sm.duration)), label: tr("время"), size: 18, id: "summary-duration")
+                    Metric(value: "\(sm.main.count)", label: tr("упражнений"), color: T.good, size: 18)
+                    Metric(value: m.kcal > 0 ? "\(m.kcal)" : "—", label: tr("ккал"), color: T.time, size: 18)
                 }.card()
                 if let v = m.session.vitals, v.hrAvg > 0 {
                     HStack(spacing: 4 * ui) {
-                        Metric(value: "\(v.hrAvg)", label: "пульс средний", color: T.heart, size: 18, id: "summary-hr-avg")
-                        Metric(value: "\(v.hrMax)", label: "пульс макс.", color: T.heart, size: 18, id: "summary-hr-max")
+                        Metric(value: "\(v.hrAvg)", label: tr("пульс средний"), color: T.heart, size: 18, id: "summary-hr-avg")
+                        Metric(value: "\(v.hrMax)", label: tr("пульс макс."), color: T.heart, size: 18, id: "summary-hr-max")
                     }.card()
                 }
                 VStack(spacing: 6 * ui) {
                     ForEach(Array(sm.main.enumerated()), id: \.offset) { _, r in
                         HStack {
                             Text(r.name).lineLimit(2); Spacer()
-                            Text(r.reps > 0 ? "\(r.reps)" : "\(r.seconds) с").bold().monospacedDigit()
+                            Text(r.reps > 0 ? "\(r.reps)" : tf("%@ с", r.seconds)).bold().monospacedDigit()
                         }.font(.system(size: 12 * ui, weight: .semibold))
                     }
                 }.card().accessibilityIdentifier("summary-list")
@@ -515,7 +515,7 @@ struct SummaryScreen: View {
                     Text(m.submitNote).font(.system(size: 10 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center).accessibilityIdentifier("submit-note")
                 }
                 Button { haptic(.success); m.act(.summaryDismissed) } label: {
-                    Text("Готово").font(.system(size: 15 * ui, weight: .bold)).foregroundStyle(.white)
+                    Text(tr("Готово")).font(.system(size: 15 * ui, weight: .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 12 * ui).background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
                 }.buttonStyle(.borderless).accessibilityIdentifier("done").modifier(PrimaryActionGesture())
             }.padding(.horizontal, 4 * ui).padding(.top, 4 * ui)
@@ -533,12 +533,12 @@ struct IdleScreen: View {
         VStack(spacing: 8 * ui) {
             Spacer()
             Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 22 * ui)).foregroundStyle(T.accent)
-            Text(m.state.status == .idle ? "Тренировка не начата" : m.state.status == .discarded ? "Выход без записи" : "Тренировка закрыта")
+            Text(m.state.status == .idle ? tr("Тренировка не начата") : m.state.status == .discarded ? tr("Выход без записи") : tr("Тренировка закрыта"))
                 .font(.system(size: 14 * ui, weight: .bold)).multilineTextAlignment(.center).accessibilityIdentifier("status")
-            Text("Выберите тренировку на телефоне").font(.system(size: 11 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)
+            Text(tr("Выберите тренировку на телефоне")).font(.system(size: 11 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)
             Spacer()
             Button { m.act(.started) } label: {
-                Text(m.state.status == .idle ? "Старт" : "Новая").font(.system(size: 15 * ui, weight: .bold)).foregroundStyle(.white)
+                Text(m.state.status == .idle ? tr("Старт") : tr("Новая")).font(.system(size: 15 * ui, weight: .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).padding(.vertical, 12 * ui).background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
             }.buttonStyle(.borderless).accessibilityIdentifier(m.state.status == .idle ? "start" : "new").modifier(PrimaryActionGesture())
         }.padding(.horizontal, 8 * ui)
@@ -554,7 +554,7 @@ struct DebugFooter: View {
     @ObservedObject var m: Model
     var body: some View {
         VStack(spacing: 0) {
-            Text("сеанс Health: \(m.healthText)").accessibilityIdentifier("health")
+            Text(tf("сеанс Health: %@", m.healthText)).accessibilityIdentifier("health")
             Text(m.planNote).accessibilityIdentifier("plan-note")
             Button { m.debugInjectVitals() } label: { Color.white.opacity(0.02).frame(width: 60, height: 22) }.accessibilityIdentifier("debug-vitals")
         }.font(.system(size: 8)).foregroundStyle(.gray).padding(.bottom, 1)

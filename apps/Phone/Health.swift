@@ -12,18 +12,18 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
         store.workoutSessionMirroringStartHandler = { [weak self] s in
             s.delegate = self
             self?.mirrored = s
-            self?.alive = true; self?.real = "зеркало получено"
+            self?.alive = true; self?.real = tr("зеркало получено")
         }
     }
     override var isAlive: Bool { alive && (mirrored != nil || true) }
 
     override func end(save: Bool) {
         alive = false; closedWorkout = current()
-        lastEnd = save ? "закрыт с записью" : "закрыт без записи"
+        lastEnd = save ? tr("закрыт с записью") : tr("закрыт без записи")
         mirrored?.end(); mirrored = nil
     }
     func workoutSession(_ ws: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {
-        real = "зеркало: \(to.rawValue)"
+        real = tf("зеркало: %@", to.rawValue)
         if to == .ended { alive = false; mirrored = nil }
     }
     func workoutSession(_ ws: HKWorkoutSession, didFailWithError error: Error) {}
