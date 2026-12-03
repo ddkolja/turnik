@@ -245,6 +245,16 @@ func (fakeCatalog) ListWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListWorko
 	return []sqlcgen.ListWorkoutsForUserRow{{NameRu: "Тренировка"}}, nil
 }
 
+func (fakeCatalog) QuickWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error) {
+	cat := "Силовая"
+	return []sqlcgen.ListQuickWorkoutsRow{{ID: uuid.MustParse("01234567-89ab-7def-8123-0000000000aa"), NameRu: "Быстрая", DurationMinutes: 15, CategoryRu: &cat, Exercises: 5}}, nil
+}
+func (fakeCatalog) AchievementDefs(context.Context) ([]sqlcgen.ListAchievementDefsRow, error) {
+	return []sqlcgen.ListAchievementDefsRow{
+		{Slug: "first_workout", NameRu: "Первая тренировка", DescriptionRu: "Завершите тренировку", IconEmoji: "🎯", ConditionType: "workouts_completed", ConditionValue: 1},
+		{Slug: "ten_workouts", NameRu: "Десять тренировок", DescriptionRu: "Десять", IconEmoji: "🔟", ConditionType: "workouts_completed", ConditionValue: 10},
+	}, nil
+}
 func (fakeCatalog) ListExercises(context.Context, uuid.UUID) ([]sqlcgen.ListExercisesForUserRow, error) {
 	return []sqlcgen.ListExercisesForUserRow{
 		{ID: uuid.MustParse(exOK), NameRu: "Подтягивания", Category: "STRENGTH", MuscleGroupPrimary: "BACK", Difficulty: 3, ExerciseType: "REPS", MuscleGroupsSecondary: []string{"ARMS"}, ImageUrls: []string{"/exercises/pull_ups/0.jpg"}, DescriptionRu: "Тянемся к перекладине."},

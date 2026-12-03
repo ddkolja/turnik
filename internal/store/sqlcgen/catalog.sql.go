@@ -575,6 +575,52 @@ func (q *Queries) LeaveUserProgram(ctx context.Context, arg LeaveUserProgramPara
 	return err
 }
 
+const listAchievementDefs = `-- name: ListAchievementDefs :many
+SELECT slug, name_ru, name_en, description_ru, description_en, icon_emoji, condition_type, condition_value
+FROM achievements
+ORDER BY condition_type, condition_value
+`
+
+type ListAchievementDefsRow struct {
+	Slug           string  `json:"slug"`
+	NameRu         string  `json:"nameRu"`
+	NameEn         string  `json:"nameEn"`
+	DescriptionRu  string  `json:"descriptionRu"`
+	DescriptionEn  *string `json:"descriptionEn"`
+	IconEmoji      string  `json:"iconEmoji"`
+	ConditionType  string  `json:"conditionType"`
+	ConditionValue int32   `json:"conditionValue"`
+}
+
+func (q *Queries) ListAchievementDefs(ctx context.Context) ([]ListAchievementDefsRow, error) {
+	rows, err := q.db.Query(ctx, listAchievementDefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAchievementDefsRow
+	for rows.Next() {
+		var i ListAchievementDefsRow
+		if err := rows.Scan(
+			&i.Slug,
+			&i.NameRu,
+			&i.NameEn,
+			&i.DescriptionRu,
+			&i.DescriptionEn,
+			&i.IconEmoji,
+			&i.ConditionType,
+			&i.ConditionValue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listComplexes = `-- name: ListComplexes :many
 SELECT id, title, video_url, note, kind FROM video_complexes ORDER BY sort_order, created_at DESC, id
 `
@@ -938,6 +984,54 @@ func (q *Queries) ListPrograms(ctx context.Context) ([]ListProgramsRow, error) {
 			&i.DurationWeeks,
 			&i.Goal,
 			&i.ImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listQuickWorkouts = `-- name: ListQuickWorkouts :many
+SELECT w.id, w.name_ru, w.name_en, w.duration_minutes, c.name_ru AS category_ru, c.name_en AS category_en,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+FROM workouts w
+LEFT JOIN workout_categories c ON c.id = w.category_id
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+ORDER BY w.is_featured DESC, w.difficulty ASC, w.name_ru, w.id
+LIMIT 8
+`
+
+type ListQuickWorkoutsRow struct {
+	ID              uuid.UUID `json:"id"`
+	NameRu          string    `json:"nameRu"`
+	NameEn          string    `json:"nameEn"`
+	DurationMinutes int32     `json:"durationMinutes"`
+	CategoryRu      *string   `json:"categoryRu"`
+	CategoryEn      *string   `json:"categoryEn"`
+	Exercises       int32     `json:"exercises"`
+}
+
+func (q *Queries) ListQuickWorkouts(ctx context.Context, ownerUserID *uuid.UUID) ([]ListQuickWorkoutsRow, error) {
+	rows, err := q.db.Query(ctx, listQuickWorkouts, ownerUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListQuickWorkoutsRow
+	for rows.Next() {
+		var i ListQuickWorkoutsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.NameEn,
+			&i.DurationMinutes,
+			&i.CategoryRu,
+			&i.CategoryEn,
+			&i.Exercises,
 		); err != nil {
 			return nil, err
 		}

@@ -122,3 +122,31 @@ func (s *Service) ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen
 	}
 	return list, nil
 }
+
+// QuickWorkouts — до восьми тренировок для ленты на главной: сначала избранные, затем по сложности.
+func (s *Service) QuickWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error) {
+	var list []sqlcgen.ListQuickWorkoutsRow
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		var err error
+		list, err = q.ListQuickWorkouts(ctx, &userID)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("быстрые тренировки: %w", err)
+	}
+	return list, nil
+}
+
+// AchievementDefs — каталог достижений.
+func (s *Service) AchievementDefs(ctx context.Context) ([]sqlcgen.ListAchievementDefsRow, error) {
+	var list []sqlcgen.ListAchievementDefsRow
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		var err error
+		list, err = q.ListAchievementDefs(ctx)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("достижения: %w", err)
+	}
+	return list, nil
+}

@@ -66,6 +66,7 @@ type Querier interface {
 	LatestWeightEntry(ctx context.Context, userID uuid.UUID) (LatestWeightEntryRow, error)
 	LeaveUserProgram(ctx context.Context, arg LeaveUserProgramParams) error
 	LikePost(ctx context.Context, arg LikePostParams) error
+	ListAchievementDefs(ctx context.Context) ([]ListAchievementDefsRow, error)
 	ListComments(ctx context.Context, postID uuid.UUID) ([]ListCommentsRow, error)
 	ListComplexes(ctx context.Context) ([]ListComplexesRow, error)
 	ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error)
@@ -82,6 +83,7 @@ type Querier interface {
 	ListProgramDays(ctx context.Context, programID uuid.UUID) ([]ListProgramDaysRow, error)
 	ListProgramWeekNumbers(ctx context.Context, programID uuid.UUID) ([]int32, error)
 	ListPrograms(ctx context.Context) ([]ListProgramsRow, error)
+	ListQuickWorkouts(ctx context.Context, ownerUserID *uuid.UUID) ([]ListQuickWorkoutsRow, error)
 	ListRoutineItems(ctx context.Context, routineID uuid.UUID) ([]ListRoutineItemsRow, error)
 	ListRoutinesByType(ctx context.Context, type_ string) ([]ListRoutinesByTypeRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
