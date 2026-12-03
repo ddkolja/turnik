@@ -155,31 +155,27 @@ struct HistoryView: View {
 }
 
 struct StatsView: View {
-    @State private var s: StatsData?
+    @State private var p: ProgressData?
     @State private var rows: [HistoryRow] = []
     @State private var error = ""
-
-    private static let weekday: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "ru_RU"); f.dateFormat = "EEEEEE"; return f
-    }()
-    private static let parse: DateFormatter = {
-        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = .current; return f
-    }()
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    if let s {
-                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                            tile("Тренировок", "\(s.workouts)", "figure.strengthtraining.traditional", id: "stat-workouts")
-                            tile("Серия", s.streakDays > 0 ? "\(s.streakDays) \(plural(s.streakDays, "день", "дня", "дней"))" : "—", "flame.fill", id: "stat-streak")
-                            tile("Время", durationText(s.totalSec), "clock", id: "stat-time")
-                            tile("Калории", "\(s.kcal)", "bolt.heart.fill", id: "stat-kcal")
-                        }
-                        tile("Повторений", "\(s.reps)", "repeat", id: "stat-reps")
-                        week(s)
+                    if let p {
+                        TodayRing(p: p)
                         MonthProgressView(rows: rows)
+                        ProgressTiles(p: p)
+                        WeightDiary(w: p.weight, onAdd: { kg in
+                            do { try await API.shared.addWeight(kg); await load() } catch { self.error = error.localizedDescription }
+                        }, onDelete: { id in
+                            do { try await API.shared.deleteWeight(id); await load() } catch { self.error = error.localizedDescription }
+                        })
+                        HeatmapCard(weeks: p.heatmap)
+                        StreakCard(s: p.streak)
+                        RecordsGrid(records: p.records)
+                        LevelCard(l: p.level)
                     } else if error.isEmpty { ProgressView().padding(.top, 40) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.padding(16)
@@ -190,30 +186,7 @@ struct StatsView: View {
     }
 
     private func load() async {
-        do { s = try await API.shared.stats(); error = "" } catch { self.error = error.localizedDescription }
+        do { p = try await API.shared.progress(); error = "" } catch { self.error = error.localizedDescription }
         rows = (try? await API.shared.history()) ?? rows
-    }
-
-    private func tile(_ title: String, _ value: String, _ icon: String, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label(title, systemImage: icon).font(.system(size: 12, weight: .bold)).foregroundStyle(T.textSecondary)
-            Text(value).font(.system(size: 24, weight: .black)).monospacedDigit().accessibilityIdentifier(id)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading).padding(14)
-        .background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
-    }
-
-    private func week(_ s: StatsData) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("ПОСЛЕДНИЕ 7 ДНЕЙ").font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
-            Chart(s.week) { d in
-                BarMark(x: .value("День", Self.parse.date(from: d.day).map { Self.weekday.string(from: $0) } ?? d.day),
-                        y: .value("Минут", Double(d.seconds) / 60))
-                    .foregroundStyle(d.workouts > 0 ? T.accent : T.border).cornerRadius(5)
-            }
-            .chartYAxis { AxisMarks(position: .leading) { _ in AxisValueLabel().foregroundStyle(T.textSecondary) } }
-            .frame(height: 160).accessibilityIdentifier("stat-week")
-        }
-        .padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
     }
 }

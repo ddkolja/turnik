@@ -21,6 +21,7 @@
 		2D47218DBCB6C243118CB788 /* warmup_start.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 716B656C5C2346ED0F4D35EE /* warmup_start.m4a */; };
 		33EB5C36EEFC2AED8D3500A8 /* paused.m4a in Resources */ = {isa = PBXBuildFile; fileRef = AAEFEEFC4A35CF370D112204 /* paused.m4a */; };
 		347AAC7CB9E65B33A39CE82E /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
+		37B3CEEF74416AABED54B2F1 /* ProgressExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD864137A7DC4E30DDE44D4E /* ProgressExtras.swift */; };
 		39A0F0B8051F35602B93497E /* cooldown_start.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 3425BC43EB690257B91FF9CE /* cooldown_start.m4a */; };
 		3A821458E9B4EA90D7904659 /* PhonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */; };
 		3FCE469038DBD9C56A40D949 /* ProgramsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4ACAF60381D199E7F537CA6 /* ProgramsView.swift */; };
@@ -110,6 +111,7 @@
 		B6D2CB8B0837106AF903B0D1 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
 		B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEditor.swift; sourceTree = "<group>"; };
 		BA129C7D851D9D0A06EBEC3C /* num2.m4a */ = {isa = PBXFileReference; path = num2.m4a; sourceTree = "<group>"; };
+		CD864137A7DC4E30DDE44D4E /* ProgressExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressExtras.swift; sourceTree = "<group>"; };
 		D28918655964D002A079BB05 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		DC144406434FF80B3D6293F9 /* SocialLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialLogin.swift; sourceTree = "<group>"; };
 		DC29946518ABE1BE27051ED6 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
@@ -213,6 +215,7 @@
 				039F5699051C758C0D78F580 /* MainTabs.swift */,
 				DC29946518ABE1BE27051ED6 /* ProfileView.swift */,
 				B4ACAF60381D199E7F537CA6 /* ProgramsView.swift */,
+				CD864137A7DC4E30DDE44D4E /* ProgressExtras.swift */,
 				830D6008158ACE4C368CD79A /* ProgressMonth.swift */,
 				455B2D5F96480ACD85682238 /* RoutinesView.swift */,
 				DC144406434FF80B3D6293F9 /* SocialLogin.swift */,
@@ -356,6 +359,7 @@
 				F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */,
 				0DE1E488A5B405933E9A1079 /* ProfileView.swift in Sources */,
 				3FCE469038DBD9C56A40D949 /* ProgramsView.swift in Sources */,
+				37B3CEEF74416AABED54B2F1 /* ProgressExtras.swift in Sources */,
 				04B6DDB5914C9D513F0021CF /* ProgressMonth.swift in Sources */,
 				2A73880A58229E97A5DD824D /* RoutinesView.swift in Sources */,
 				631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */,

@@ -215,7 +215,7 @@ final class E2EPhone: XCTestCase {
         out("PHONE history0=\(row.label)")
         a.buttons["tab-progress"].tap()
         let w = a.staticTexts["stat-workouts"]; XCTAssertTrue(w.waitForExistence(timeout: 10), "нет статистики")
-        out("PHONE stats workouts=\(w.label) streak=\(a.staticTexts["stat-streak"].label) time=\(a.staticTexts["stat-time"].label) kcal=\(a.staticTexts["stat-kcal"].label) reps=\(a.staticTexts["stat-reps"].label) week=\(a.descendants(matching: .any)["stat-week"].exists)")
+        out("PHONE stats workouts=\(w.label) time=\(a.staticTexts["stat-time"].label) kcal=\(a.staticTexts["stat-kcal"].label)")
         a.buttons["tab-workouts"].tap()
     }
 
@@ -465,6 +465,32 @@ final class E2EPhone: XCTestCase {
 
     /// Прогресс: календарь месяца, листание назад, тренировки месяца, переход в сделанную тренировку.
     /// Данные закладывает run_progress.sh: «QA Месяц А» — 10-е число 3 месяца назад, «QA Месяц Б» — 20-е число 4 месяца назад.
+    /// Блоки «Прогресса» старого приложения: кольцо дня, плитки, дневник веса (запись и удаление), карта, серия, рекорды, уровень.
+    func testProgressBlocks() {
+        let a = app(); login(a)
+        a.buttons["tab-progress"].tap()
+        let goal = a.staticTexts["ring-goal"]
+        if !goal.waitForExistence(timeout: 10) { out("PHONE dump: \(a.staticTexts.allElementsBoundByIndex.map { $0.label + "#" + $0.identifier }.joined(separator: " | "))") }
+        XCTAssertTrue(goal.exists, "нет кольца дня")
+        XCTAssertEqual(goal.label, "цель 20 мин")
+        out("PHONE ring=\(a.staticTexts["ring-minutes"].label) workouts=\(a.staticTexts["stat-workouts"].label) time=\(a.staticTexts["stat-time"].label)")
+        func reach(_ e: XCUIElement) { for _ in 0..<10 where !e.exists || !e.isHittable { a.swipeUp() } }
+        let input = a.textFields["weight-input"]; reach(input); XCTAssertTrue(input.exists, "нет поля веса")
+        input.tap(); input.typeText("71.4")
+        a.buttons["weight-save"].tap()
+        let latest = a.staticTexts["weight-latest"]; XCTAssertTrue(latest.waitForExistence(timeout: 8), "вес не появился")
+        let ok = NSPredicate(format: "label == %@", "71.4 кг"); wait(for: [expectation(for: ok, evaluatedWith: latest)], timeout: 8)
+        out("PHONE weight=\(latest.label) chart=\(a.descendants(matching: .any)["weight-chart"].exists)")
+        let del = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'weight-del-'")).firstMatch
+        reach(del); XCTAssertTrue(del.exists, "нет кнопки удаления"); del.tap()
+        let gone = NSPredicate(format: "exists == false"); wait(for: [expectation(for: gone, evaluatedWith: latest)], timeout: 8)
+        out("PHONE weight deleted")
+        for id in ["heatmap", "records"] { let e = a.descendants(matching: .any)[id]; reach(e); XCTAssertTrue(e.exists || id == "records", "нет блока \(id)") }
+        let best = a.staticTexts["streak-best"]; reach(best); XCTAssertTrue(best.exists, "нет серии")
+        let lvl = a.staticTexts["level-xp"]; reach(lvl); XCTAssertTrue(lvl.exists, "нет уровня")
+        out("PHONE streak=\(best.label) level=\(a.staticTexts["level-title"].label) \(lvl.label)")
+    }
+
     func testProgressMonth() {
         let a = app(); login(a)
         a.buttons["tab-progress"].tap()

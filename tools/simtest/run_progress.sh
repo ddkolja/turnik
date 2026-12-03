@@ -18,4 +18,7 @@ xcrun simctl terminate $P net.dieza.turnik2 2>/dev/null; xcrun simctl uninstall 
 xcrun simctl launch $P net.dieza.turnik2 >/dev/null; sleep 3
 xcodebuild test-without-building -project TurnikSim.xcodeproj -derivedDataPath /tmp/tsim -scheme TurnikSimUITests -destination "id=$P" -only-testing:TurnikSimUITests/E2EPhone/testProgressMonth > /tmp/w.log 2>&1
 grep -E "error:|Executed 1 " /tmp/w.log | cut -c1-300 | head -4; grep PHONE /tmp/w.log | cut -c1-220
+xcrun simctl terminate $P net.dieza.turnik2 2>/dev/null; xcrun simctl launch $P net.dieza.turnik2 >/dev/null; sleep 3
+xcodebuild test-without-building -project TurnikSim.xcodeproj -derivedDataPath /tmp/tsim -scheme TurnikSimUITests -destination "id=$P" -only-testing:TurnikSimUITests/E2EPhone/testProgressBlocks > /tmp/w.log 2>&1
+echo "== testProgressBlocks"; grep -E "error:|Executed 1 " /tmp/w.log | cut -c1-300 | head -4; grep PHONE /tmp/w.log | cut -c1-220
 CLEAN
