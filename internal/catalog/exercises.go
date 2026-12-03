@@ -66,7 +66,7 @@ type WorkoutRef struct {
 func (s *Service) Exercise(ctx context.Context, userID, id uuid.UUID) (ExerciseDetail, error) {
 	var d ExerciseDetail
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
-		r, err := q.GetExerciseVisible(ctx, sqlcgen.GetExerciseVisibleParams{UserID: userID, ID: id})
+		r, err := q.GetExerciseVisible(ctx, sqlcgen.GetExerciseVisibleParams{TermUser: userID, ID: id})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrExerciseNotFound
 		}
@@ -273,7 +273,7 @@ func (s *Service) ToggleFavorite(ctx context.Context, userID uuid.UUID, kind Fav
 			if err != nil || n > 0 {
 				return err
 			}
-			if _, err := q.GetExerciseVisible(ctx, sqlcgen.GetExerciseVisibleParams{UserID: userID, ID: id}); errors.Is(err, pgx.ErrNoRows) {
+			if _, err := q.GetExerciseVisible(ctx, sqlcgen.GetExerciseVisibleParams{TermUser: userID, ID: id}); errors.Is(err, pgx.ErrNoRows) {
 				return ErrExerciseNotFound
 			} else if err != nil {
 				return err

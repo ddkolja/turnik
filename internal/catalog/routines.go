@@ -107,7 +107,7 @@ func (s *Service) routineRows(ctx context.Context, userID, id uuid.UUID) (sqlcge
 		if head, err = q.GetRoutineForUser(ctx, sqlcgen.GetRoutineForUserParams{ID: id, OwnerUserID: &userID}); err != nil {
 			return err
 		}
-		rows, err = q.ListRoutineItems(ctx, id)
+		rows, err = q.ListRoutineItems(ctx, sqlcgen.ListRoutineItemsParams{RoutineID: id, TermUser: userID})
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {

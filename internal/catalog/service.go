@@ -71,7 +71,7 @@ func (s *Service) Plan(ctx context.Context, userID, workoutID uuid.UUID) (PlanIn
 		if err != nil {
 			return err
 		}
-		rows, err := q.ListWorkoutPlanRows(ctx, workoutID)
+		rows, err := q.ListWorkoutPlanRows(ctx, sqlcgen.ListWorkoutPlanRowsParams{WorkoutID: workoutID, TermUser: userID})
 		if err != nil {
 			return err
 		}

@@ -12,7 +12,7 @@ ORDER BY name_ru, id;
 
 -- name: ListWorkoutPlanRows :many
 SELECT we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase,
-       e.id AS exercise_id, e.name_ru, e.name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
+       e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
        e.per_side, e.side_mode, e.is_weighted
 FROM workout_exercises we
 JOIN exercises e ON e.id = we.exercise_id
@@ -20,20 +20,20 @@ WHERE we.workout_id = $1
 ORDER BY we.order_index, we.id;
 
 -- name: ListExercisesForUser :many
-SELECT id, slug, name_ru, name_en, name_ru_alt, name_en_alt, category, muscle_group_primary, muscle_groups_secondary, difficulty,
-       exercise_type, default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id,
-       description_ru, image_urls
-FROM exercises
-WHERE is_active AND (owner_user_id IS NULL OR owner_user_id = $1)
-ORDER BY name_ru, id;
+SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
+       e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
+       e.description_ru, e.image_urls
+FROM exercises e
+WHERE e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(term_user))
+ORDER BY e.name_ru, e.id;
 
 -- name: GetExerciseVisible :one
-SELECT id, slug, name_ru, name_en, name_ru_alt, name_en_alt, category, muscle_group_primary, muscle_groups_secondary, difficulty,
-       exercise_type, default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id,
-       description_ru, description_en, tips_ru, tips_en, image_urls, video_url, video_start_sec, video_end_sec,
-       EXISTS (SELECT 1 FROM user_favorite_exercises f WHERE f.exercise_id = exercises.id AND f.user_id = $1)::boolean AS favorite
-FROM exercises
-WHERE id = $2 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $1);
+SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
+       e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
+       e.description_ru, e.description_en, e.tips_ru, e.tips_en, e.image_urls, e.video_url, e.video_start_sec, e.video_end_sec,
+       EXISTS (SELECT 1 FROM user_favorite_exercises f WHERE f.exercise_id = e.id AND f.user_id = sqlc.arg(term_user))::boolean AS favorite
+FROM exercises e
+WHERE e.id = sqlc.arg(id) AND e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(term_user));
 
 -- name: ListExerciseEquipment :many
 SELECT q.slug, q.name_ru, q.name_en
@@ -78,10 +78,10 @@ SELECT EXISTS (SELECT 1 FROM workouts WHERE id = $2 AND NOT is_archived AND (own
 
 -- name: ListWorkoutItems :many
 SELECT we.id, we.exercise_id, we.order_index, we.sets, we.reps, we.duration_sec, we.rest_sec, we.phase,
-       e.name_ru, e.exercise_type
+       CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, e.exercise_type
 FROM workout_exercises we
 JOIN exercises e ON e.id = we.exercise_id
-WHERE we.workout_id = $1
+WHERE we.workout_id = sqlc.arg(workout_id)
 ORDER BY we.order_index, we.id;
 
 -- name: FirstWorkoutCategory :one
@@ -177,7 +177,7 @@ ORDER BY COALESCE(r.subgroup, ''), r.sort_order, r.name_ru, r.id;
 SELECT id, type, name_ru, total_sec FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2);
 
 -- name: ListRoutineItems :many
-SELECT i.id, i.duration_sec, e.id AS exercise_id, e.name_ru, e.name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
+SELECT i.id, i.duration_sec, e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
        e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec
 FROM routine_items i JOIN exercises e ON e.id = i.exercise_id
 WHERE i.routine_id = $1 ORDER BY i.order_index, i.id;
@@ -249,6 +249,7 @@ SELECT ru, en FROM (
   UNION ALL SELECT name_ru, name_en FROM exercises
   UNION ALL SELECT description_ru, description_en FROM exercises
   UNION ALL SELECT tips_ru, tips_en FROM exercises
+  UNION ALL SELECT name_ru_alt, name_en_alt FROM exercises
   UNION ALL SELECT name_ru, name_en FROM programs
   UNION ALL SELECT description_ru, description_en FROM programs
   UNION ALL SELECT name_ru, name_en FROM routines

@@ -148,3 +148,61 @@ func TestTranslations_PairsFromCatalogSkipUntranslated(t *testing.T) {
 		t.Fatalf("«английское» название на русском не годится: %v", m)
 	}
 }
+
+// Терминология «Фитнес»: вместо воркаут-названий показываются альтернативные — в каталоге, карточке, составе тренировки и плане.
+// У пользователя в режиме «Воркаут» (по умолчанию) и у упражнений без альтернативы названия прежние.
+func TestTerminology_FitnessShowsAlternativeNames(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	exec := func(sql string, args ...any) {
+		if _, err := f.pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	exec(`UPDATE exercises SET name_ru_alt = 'Тяга к груди', name_en_alt = 'Lat pulldown' WHERE slug = 'pull'`)
+	exec(`INSERT INTO user_profiles (user_id, terminology_mode) VALUES ($1, 'fitness') ON CONFLICT (user_id) DO UPDATE SET terminology_mode = 'fitness'`, f.owner)
+
+	names := func(user uuid.UUID) map[string]string {
+		list, err := f.svc.ListExercises(ctx, user)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]string{}
+		for _, e := range list {
+			m[e.Slug] = e.NameRu
+		}
+		return m
+	}
+	if n := names(f.owner); n["pull"] != "Тяга к груди" || n["skin"] != "Skin the Cat" {
+		t.Fatalf("каталог в режиме «Фитнес»: %v", n)
+	}
+	if n := names(f.other); n["pull"] != "Подтягивания" {
+		t.Fatalf("каталог в режиме «Воркаут»: %v", n)
+	}
+
+	var pull uuid.UUID
+	if err := f.pool.QueryRow(ctx, `SELECT id FROM exercises WHERE slug = 'pull'`).Scan(&pull); err != nil {
+		t.Fatal(err)
+	}
+	if d, err := f.svc.Exercise(ctx, f.owner, pull); err != nil || d.NameRu != "Тяга к груди" || d.NameEn != "Lat pulldown" {
+		t.Fatalf("карточка: %+v (err %v)", d, err)
+	}
+	if d, err := f.svc.Workout(ctx, f.owner, f.system); err != nil || !hasItem(d.Items, "Тяга к груди") {
+		t.Fatalf("состав тренировки: %+v (err %v)", d.Items, err)
+	}
+	if p, err := f.svc.Plan(ctx, f.owner, f.system); err != nil || p.Main[0].Exercise.NameRu != "Тяга к груди" {
+		t.Fatalf("план: %+v (err %v)", p.Main, err)
+	}
+	if p, err := f.svc.Plan(ctx, f.other, f.system); err != nil || p.Main[0].Exercise.NameRu != "Подтягивания" {
+		t.Fatalf("план в режиме «Воркаут»: %+v (err %v)", p.Main, err)
+	}
+}
+
+func hasItem(items []catalog.ItemView, name string) bool {
+	for _, i := range items {
+		if i.NameRu == name {
+			return true
+		}
+	}
+	return false
+}

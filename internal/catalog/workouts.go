@@ -262,7 +262,7 @@ func (s *Service) Workout(ctx context.Context, userID, id uuid.UUID) (WorkoutDet
 		if w.IsArchived {
 			return pgx.ErrNoRows
 		}
-		rows, err := q.ListWorkoutItems(ctx, id)
+		rows, err := q.ListWorkoutItems(ctx, sqlcgen.ListWorkoutItemsParams{WorkoutID: id, TermUser: userID})
 		if err != nil {
 			return err
 		}
@@ -288,7 +288,7 @@ func (s *Service) ListExercises(ctx context.Context, userID uuid.UUID) ([]sqlcge
 	var list []sqlcgen.ListExercisesForUserRow
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
 		var err error
-		list, err = q.ListExercisesForUser(ctx, &userID)
+		list, err = q.ListExercisesForUser(ctx, userID)
 		return err
 	})
 	if err != nil {
