@@ -25,6 +25,20 @@ func (q *Queries) AddFavoriteExercise(ctx context.Context, arg AddFavoriteExerci
 	return err
 }
 
+const addFavoriteProgram = `-- name: AddFavoriteProgram :exec
+INSERT INTO user_favorite_programs (user_id, program_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddFavoriteProgramParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ProgramID uuid.UUID `json:"programId"`
+}
+
+func (q *Queries) AddFavoriteProgram(ctx context.Context, arg AddFavoriteProgramParams) error {
+	_, err := q.db.Exec(ctx, addFavoriteProgram, arg.UserID, arg.ProgramID)
+	return err
+}
+
 const addFavoriteWorkout = `-- name: AddFavoriteWorkout :exec
 INSERT INTO user_favorite_workouts (user_id, workout_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
 `
@@ -72,6 +86,20 @@ func (q *Queries) DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkou
 	return err
 }
 
+const endOtherActivePrograms = `-- name: EndOtherActivePrograms :exec
+UPDATE user_programs SET status = 'ABANDONED', completed_at = now() WHERE user_id = $1 AND status = 'ACTIVE' AND program_id <> $2
+`
+
+type EndOtherActiveProgramsParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ProgramID uuid.UUID `json:"programId"`
+}
+
+func (q *Queries) EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error {
+	_, err := q.db.Exec(ctx, endOtherActivePrograms, arg.UserID, arg.ProgramID)
+	return err
+}
+
 const exerciseUsable = `-- name: ExerciseUsable :one
 SELECT exercise_type FROM exercises WHERE id = $1 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2)
 `
@@ -97,6 +125,27 @@ func (q *Queries) FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error) {
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const getActiveUserProgram = `-- name: GetActiveUserProgram :one
+SELECT current_week, current_day FROM user_programs WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE' ORDER BY started_at DESC LIMIT 1
+`
+
+type GetActiveUserProgramParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ProgramID uuid.UUID `json:"programId"`
+}
+
+type GetActiveUserProgramRow struct {
+	CurrentWeek int32 `json:"currentWeek"`
+	CurrentDay  int32 `json:"currentDay"`
+}
+
+func (q *Queries) GetActiveUserProgram(ctx context.Context, arg GetActiveUserProgramParams) (GetActiveUserProgramRow, error) {
+	row := q.db.QueryRow(ctx, getActiveUserProgram, arg.UserID, arg.ProgramID)
+	var i GetActiveUserProgramRow
+	err := row.Scan(&i.CurrentWeek, &i.CurrentDay)
+	return i, err
 }
 
 const getExerciseVisible = `-- name: GetExerciseVisible :one
@@ -171,6 +220,48 @@ func (q *Queries) GetExerciseVisible(ctx context.Context, arg GetExerciseVisible
 		&i.VideoUrl,
 		&i.VideoStartSec,
 		&i.VideoEndSec,
+		&i.Favorite,
+	)
+	return i, err
+}
+
+const getProgram = `-- name: GetProgram :one
+SELECT id, slug, name_ru, name_en, description_ru, difficulty, duration_weeks, goal, image_url,
+       EXISTS (SELECT 1 FROM user_favorite_programs f WHERE f.program_id = programs.id AND f.user_id = $1)::boolean AS favorite
+FROM programs WHERE id = $2 AND is_active
+`
+
+type GetProgramParams struct {
+	UserID uuid.UUID `json:"userId"`
+	ID     uuid.UUID `json:"id"`
+}
+
+type GetProgramRow struct {
+	ID            uuid.UUID `json:"id"`
+	Slug          string    `json:"slug"`
+	NameRu        string    `json:"nameRu"`
+	NameEn        string    `json:"nameEn"`
+	DescriptionRu string    `json:"descriptionRu"`
+	Difficulty    int32     `json:"difficulty"`
+	DurationWeeks int32     `json:"durationWeeks"`
+	Goal          *string   `json:"goal"`
+	ImageUrl      *string   `json:"imageUrl"`
+	Favorite      bool      `json:"favorite"`
+}
+
+func (q *Queries) GetProgram(ctx context.Context, arg GetProgramParams) (GetProgramRow, error) {
+	row := q.db.QueryRow(ctx, getProgram, arg.UserID, arg.ID)
+	var i GetProgramRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.NameRu,
+		&i.NameEn,
+		&i.DescriptionRu,
+		&i.Difficulty,
+		&i.DurationWeeks,
+		&i.Goal,
+		&i.ImageUrl,
 		&i.Favorite,
 	)
 	return i, err
@@ -364,6 +455,20 @@ func (q *Queries) InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemPa
 	return err
 }
 
+const leaveUserProgram = `-- name: LeaveUserProgram :exec
+UPDATE user_programs SET status = 'ABANDONED', completed_at = now() WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE'
+`
+
+type LeaveUserProgramParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ProgramID uuid.UUID `json:"programId"`
+}
+
+func (q *Queries) LeaveUserProgram(ctx context.Context, arg LeaveUserProgramParams) error {
+	_, err := q.db.Exec(ctx, leaveUserProgram, arg.UserID, arg.ProgramID)
+	return err
+}
+
 const listExerciseEquipment = `-- name: ListExerciseEquipment :many
 SELECT q.slug, q.name_ru, q.name_en
 FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id
@@ -492,6 +597,30 @@ func (q *Queries) ListFavoriteExerciseIDs(ctx context.Context, userID uuid.UUID)
 	return items, nil
 }
 
+const listFavoriteProgramIDs = `-- name: ListFavoriteProgramIDs :many
+SELECT program_id FROM user_favorite_programs WHERE user_id = $1 ORDER BY created_at, program_id
+`
+
+func (q *Queries) ListFavoriteProgramIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listFavoriteProgramIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var program_id uuid.UUID
+		if err := rows.Scan(&program_id); err != nil {
+			return nil, err
+		}
+		items = append(items, program_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFavoriteWorkoutIDs = `-- name: ListFavoriteWorkoutIDs :many
 SELECT workout_id FROM user_favorite_workouts WHERE user_id = $1 ORDER BY created_at, workout_id
 `
@@ -509,6 +638,125 @@ func (q *Queries) ListFavoriteWorkoutIDs(ctx context.Context, userID uuid.UUID) 
 			return nil, err
 		}
 		items = append(items, workout_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProgramDays = `-- name: ListProgramDays :many
+SELECT pw.week_number, pd.day_number, pd.is_rest_day, w.id AS workout_id, w.name_ru AS workout_name, w.duration_minutes,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+FROM program_weeks pw
+JOIN program_days pd ON pd.week_id = pw.id
+LEFT JOIN workouts w ON w.id = pd.workout_id AND NOT w.is_archived
+WHERE pw.program_id = $1
+ORDER BY pw.week_number, pd.day_number
+`
+
+type ListProgramDaysRow struct {
+	WeekNumber      int32      `json:"weekNumber"`
+	DayNumber       int32      `json:"dayNumber"`
+	IsRestDay       bool       `json:"isRestDay"`
+	WorkoutID       *uuid.UUID `json:"workoutId"`
+	WorkoutName     *string    `json:"workoutName"`
+	DurationMinutes *int32     `json:"durationMinutes"`
+	Exercises       int32      `json:"exercises"`
+}
+
+func (q *Queries) ListProgramDays(ctx context.Context, programID uuid.UUID) ([]ListProgramDaysRow, error) {
+	rows, err := q.db.Query(ctx, listProgramDays, programID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProgramDaysRow
+	for rows.Next() {
+		var i ListProgramDaysRow
+		if err := rows.Scan(
+			&i.WeekNumber,
+			&i.DayNumber,
+			&i.IsRestDay,
+			&i.WorkoutID,
+			&i.WorkoutName,
+			&i.DurationMinutes,
+			&i.Exercises,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listProgramWeekNumbers = `-- name: ListProgramWeekNumbers :many
+SELECT week_number FROM program_weeks WHERE program_id = $1 ORDER BY week_number
+`
+
+func (q *Queries) ListProgramWeekNumbers(ctx context.Context, programID uuid.UUID) ([]int32, error) {
+	rows, err := q.db.Query(ctx, listProgramWeekNumbers, programID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var week_number int32
+		if err := rows.Scan(&week_number); err != nil {
+			return nil, err
+		}
+		items = append(items, week_number)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPrograms = `-- name: ListPrograms :many
+SELECT id, slug, name_ru, name_en, description_ru, difficulty, duration_weeks, goal, image_url
+FROM programs WHERE is_active ORDER BY difficulty, name_ru, id
+`
+
+type ListProgramsRow struct {
+	ID            uuid.UUID `json:"id"`
+	Slug          string    `json:"slug"`
+	NameRu        string    `json:"nameRu"`
+	NameEn        string    `json:"nameEn"`
+	DescriptionRu string    `json:"descriptionRu"`
+	Difficulty    int32     `json:"difficulty"`
+	DurationWeeks int32     `json:"durationWeeks"`
+	Goal          *string   `json:"goal"`
+	ImageUrl      *string   `json:"imageUrl"`
+}
+
+func (q *Queries) ListPrograms(ctx context.Context) ([]ListProgramsRow, error) {
+	rows, err := q.db.Query(ctx, listPrograms)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListProgramsRow
+	for rows.Next() {
+		var i ListProgramsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Slug,
+			&i.NameRu,
+			&i.NameEn,
+			&i.DescriptionRu,
+			&i.Difficulty,
+			&i.DurationWeeks,
+			&i.Goal,
+			&i.ImageUrl,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -739,6 +987,17 @@ func (q *Queries) ListWorkoutsWithExercise(ctx context.Context, arg ListWorkouts
 	return items, nil
 }
 
+const programExists = `-- name: ProgramExists :one
+SELECT EXISTS (SELECT 1 FROM programs WHERE id = $1 AND is_active)::boolean
+`
+
+func (q *Queries) ProgramExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, programExists, id)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const removeFavoriteExercise = `-- name: RemoveFavoriteExercise :execrows
 DELETE FROM user_favorite_exercises WHERE user_id = $1 AND exercise_id = $2
 `
@@ -750,6 +1009,23 @@ type RemoveFavoriteExerciseParams struct {
 
 func (q *Queries) RemoveFavoriteExercise(ctx context.Context, arg RemoveFavoriteExerciseParams) (int64, error) {
 	result, err := q.db.Exec(ctx, removeFavoriteExercise, arg.UserID, arg.ExerciseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeFavoriteProgram = `-- name: RemoveFavoriteProgram :execrows
+DELETE FROM user_favorite_programs WHERE user_id = $1 AND program_id = $2
+`
+
+type RemoveFavoriteProgramParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ProgramID uuid.UUID `json:"programId"`
+}
+
+func (q *Queries) RemoveFavoriteProgram(ctx context.Context, arg RemoveFavoriteProgramParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeFavoriteProgram, arg.UserID, arg.ProgramID)
 	if err != nil {
 		return 0, err
 	}
@@ -771,6 +1047,20 @@ func (q *Queries) RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteW
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const startUserProgram = `-- name: StartUserProgram :exec
+INSERT INTO user_programs (user_id, program_id, status) VALUES ($1, $2, 'ACTIVE')
+`
+
+type StartUserProgramParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ProgramID uuid.UUID `json:"programId"`
+}
+
+func (q *Queries) StartUserProgram(ctx context.Context, arg StartUserProgramParams) error {
+	_, err := q.db.Exec(ctx, startUserProgram, arg.UserID, arg.ProgramID)
+	return err
 }
 
 const updateOwnWorkout = `-- name: UpdateOwnWorkout :one

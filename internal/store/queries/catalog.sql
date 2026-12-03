@@ -113,3 +113,48 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
 
 -- name: ExerciseUsable :one
 SELECT exercise_type FROM exercises WHERE id = $1 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2);
+
+-- name: ListPrograms :many
+SELECT id, slug, name_ru, name_en, description_ru, difficulty, duration_weeks, goal, image_url
+FROM programs WHERE is_active ORDER BY difficulty, name_ru, id;
+
+-- name: GetProgram :one
+SELECT id, slug, name_ru, name_en, description_ru, difficulty, duration_weeks, goal, image_url,
+       EXISTS (SELECT 1 FROM user_favorite_programs f WHERE f.program_id = programs.id AND f.user_id = $1)::boolean AS favorite
+FROM programs WHERE id = $2 AND is_active;
+
+-- name: ListProgramDays :many
+SELECT pw.week_number, pd.day_number, pd.is_rest_day, w.id AS workout_id, w.name_ru AS workout_name, w.duration_minutes,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+FROM program_weeks pw
+JOIN program_days pd ON pd.week_id = pw.id
+LEFT JOIN workouts w ON w.id = pd.workout_id AND NOT w.is_archived
+WHERE pw.program_id = $1
+ORDER BY pw.week_number, pd.day_number;
+
+-- name: ListProgramWeekNumbers :many
+SELECT week_number FROM program_weeks WHERE program_id = $1 ORDER BY week_number;
+
+-- name: GetActiveUserProgram :one
+SELECT current_week, current_day FROM user_programs WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE' ORDER BY started_at DESC LIMIT 1;
+
+-- name: EndOtherActivePrograms :exec
+UPDATE user_programs SET status = 'ABANDONED', completed_at = now() WHERE user_id = $1 AND status = 'ACTIVE' AND program_id <> $2;
+
+-- name: StartUserProgram :exec
+INSERT INTO user_programs (user_id, program_id, status) VALUES ($1, $2, 'ACTIVE');
+
+-- name: LeaveUserProgram :exec
+UPDATE user_programs SET status = 'ABANDONED', completed_at = now() WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE';
+
+-- name: ProgramExists :one
+SELECT EXISTS (SELECT 1 FROM programs WHERE id = $1 AND is_active)::boolean;
+
+-- name: ListFavoriteProgramIDs :many
+SELECT program_id FROM user_favorite_programs WHERE user_id = $1 ORDER BY created_at, program_id;
+
+-- name: RemoveFavoriteProgram :execrows
+DELETE FROM user_favorite_programs WHERE user_id = $1 AND program_id = $2;
+
+-- name: AddFavoriteProgram :exec
+INSERT INTO user_favorite_programs (user_id, program_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;

@@ -247,6 +247,8 @@ func (s *Service) Favorites(ctx context.Context, userID uuid.UUID, kind FavKind)
 			ids, err = q.ListFavoriteExerciseIDs(ctx, userID)
 		case FavWorkout:
 			ids, err = q.ListFavoriteWorkoutIDs(ctx, userID)
+		case FavProgram:
+			ids, err = q.ListFavoriteProgramIDs(ctx, userID)
 		default:
 			return invalid("неизвестный вид избранного %q", kind)
 		}
@@ -292,10 +294,24 @@ func (s *Service) ToggleFavorite(ctx context.Context, userID uuid.UUID, kind Fav
 			}
 			on = true
 			return q.AddFavoriteWorkout(ctx, sqlcgen.AddFavoriteWorkoutParams{UserID: userID, WorkoutID: id})
+		case FavProgram:
+			n, err := q.RemoveFavoriteProgram(ctx, sqlcgen.RemoveFavoriteProgramParams{UserID: userID, ProgramID: id})
+			if err != nil || n > 0 {
+				return err
+			}
+			ok, err := q.ProgramExists(ctx, id)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return ErrProgramNotFound
+			}
+			on = true
+			return q.AddFavoriteProgram(ctx, sqlcgen.AddFavoriteProgramParams{UserID: userID, ProgramID: id})
 		}
 		return invalid("неизвестный вид избранного %q", kind)
 	})
-	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrExerciseNotFound) || errors.Is(err, ErrInvalid) {
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrExerciseNotFound) || errors.Is(err, ErrProgramNotFound) || errors.Is(err, ErrInvalid) {
 		return false, err
 	}
 	if err != nil {

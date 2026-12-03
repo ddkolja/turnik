@@ -16,7 +16,7 @@ func (a *api) exerciseReply(w http.ResponseWriter, what string, err error) bool 
 	switch {
 	case err == nil:
 		return false
-	case errors.Is(err, catalog.ErrExerciseNotFound), errors.Is(err, catalog.ErrNotFound):
+	case errors.Is(err, catalog.ErrExerciseNotFound), errors.Is(err, catalog.ErrNotFound), errors.Is(err, catalog.ErrProgramNotFound):
 		httpError(w, http.StatusNotFound, "не найдено")
 	case errors.Is(err, catalog.ErrInvalid):
 		httpError(w, http.StatusUnprocessableEntity, err.Error())
@@ -80,6 +80,8 @@ func favKind(w http.ResponseWriter, r *http.Request) (catalog.FavKind, bool) {
 		return catalog.FavExercise, true
 	case "workouts":
 		return catalog.FavWorkout, true
+	case "programs":
+		return catalog.FavProgram, true
 	}
 	httpError(w, http.StatusNotFound, "неизвестный вид избранного")
 	return "", false
@@ -120,4 +122,53 @@ func (a *api) toggleFavorite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]bool{"favorited": on})
+}
+
+// Программы: каталог, карточка, начать и бросить.
+
+func (a *api) listPrograms(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	list, err := a.Catalog.ListPrograms(r.Context(), p.User.ID)
+	if a.exerciseReply(w, "список программ", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (a *api) getProgram(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "программы")
+	if !ok {
+		return
+	}
+	d, err := a.Catalog.Program(r.Context(), p.User.ID, id)
+	if a.exerciseReply(w, "программа", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (a *api) joinProgram(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "программы")
+	if !ok {
+		return
+	}
+	j, err := a.Catalog.JoinProgram(r.Context(), p.User.ID, id)
+	if a.exerciseReply(w, "начало программы", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, j)
+}
+
+func (a *api) leaveProgram(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "программы")
+	if !ok {
+		return
+	}
+	if a.exerciseReply(w, "выход из программы", a.Catalog.LeaveProgram(r.Context(), p.User.ID, id)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

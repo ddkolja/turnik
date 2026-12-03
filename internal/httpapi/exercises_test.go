@@ -90,7 +90,7 @@ func TestFavoritesAPI(t *testing.T) {
 			t.Fatalf("%s список: %d %s", kind, w.Code, w.Body)
 		}
 	}
-	if w := do(h, "GET", "/v1/favorites/programs", "", hdr); w.Code != 404 {
+	if w := do(h, "GET", "/v1/favorites/zal", "", hdr); w.Code != 404 {
 		t.Fatalf("неизвестный вид: %d", w.Code)
 	}
 	if w := do(h, "POST", "/v1/favorites/exercises", `{"id":"`+exOK+`"}`, hdr); w.Code != 200 || !strings.Contains(w.Body.String(), `"favorited":true`) {

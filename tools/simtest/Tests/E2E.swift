@@ -363,4 +363,55 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(row.exists, "в «Дневнике» нет избранной тренировки")
         out("PHONE diary favorite row visible")
     }
+
+    /// Программы: каталог, карточка, начать → прогресс → избранное → покинуть.
+    func testPrograms() {
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let nav = a.buttons["nav-programs"]; XCTAssertTrue(nav.waitForExistence(timeout: 10), "нет перехода «Программы»"); nav.tap()
+        let card = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'program-' AND NOT identifier BEGINSWITH 'program-d'")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "каталог программ пуст")
+        let name = String(card.identifier.dropFirst(8))
+        out("PHONE program=\(name)")
+        let heart = a.buttons["pfav-\(name)"]; if heart.exists { heart.tap(); sleep(1) }
+        card.tap()
+        XCTAssertTrue(a.staticTexts["program-title"].waitForExistence(timeout: 8), "нет карточки программы")
+        XCTAssertTrue(a.staticTexts["program-description"].exists)
+        let join = a.buttons["program-join"]; XCTAssertTrue(join.waitForExistence(timeout: 5)); join.tap()
+        let prog = a.staticTexts["program-progress"]; XCTAssertTrue(prog.waitForExistence(timeout: 8), "после «Начать» нет прогресса")
+        out("PHONE progress=\(prog.label)")
+        XCTAssertTrue(prog.label.contains("Неделя 1"))
+        a.buttons["week-tab-2"].tap(); sleep(1)
+        XCTAssertTrue(a.buttons["day-2-1"].exists || a.staticTexts["День отдыха и восстановления"].exists, "нет дней второй недели")
+        // оставляем программу начатой: проверим в базе, затем покинем отдельным шагом
+    }
+
+    func testProgramsLeave() {
+        let a = app(); login(a)
+        if !a.buttons["program-leave"].waitForExistence(timeout: 3) {
+            a.buttons["tab-workouts"].tap()
+            if a.buttons["nav-programs"].waitForExistence(timeout: 3) { a.buttons["nav-programs"].tap() }
+            let card = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'program-' AND NOT identifier BEGINSWITH 'program-d'")).firstMatch
+            if card.waitForExistence(timeout: 5) { card.tap() }
+        }
+        let leave = a.buttons["program-leave"]; XCTAssertTrue(leave.waitForExistence(timeout: 8), "программа не начата"); leave.tap()
+        a.buttons["Покинуть"].firstMatch.tap(); sleep(1)
+        let confirm = a.sheets.buttons["Покинуть"]; if confirm.exists { confirm.tap() }
+        XCTAssertTrue(a.buttons["program-join"].waitForExistence(timeout: 8), "после выхода нет кнопки «Начать»")
+    }
+
+
+    /// Экран «Избранное»: три вкладки с отмеченным (отмечено заранее в базе скриптом run_favscreen.sh).
+    func testFavoritesScreen() {
+        let a = app(); login(a)
+        a.buttons["tab-diary"].tap()
+        let all = a.buttons["diary-all-favorites"]
+        for _ in 0..<12 where !all.exists || !all.isHittable { a.swipeUp() }
+        XCTAssertTrue(all.exists, "нет перехода «Всё избранное»"); all.tap()
+        XCTAssertTrue(a.segmentedControls["fav-tabs"].waitForExistence(timeout: 8) || a.buttons["Тренировки 1"].waitForExistence(timeout: 3), "нет вкладок избранного")
+        out("PHONE fav tabs=\(a.buttons.allElementsBoundByIndex.map { $0.label }.filter { $0.contains(" 1") || $0.contains(" 0") }.joined(separator: "|"))")
+        XCTAssertTrue(a.buttons["Тренировки 1"].exists, "нет отмеченной тренировки")
+        a.buttons["Программы 1"].tap(); XCTAssertFalse(a.staticTexts["fav-empty"].exists, "программы пусты")
+        a.buttons["Упражнения 1"].tap(); XCTAssertFalse(a.staticTexts["fav-empty"].exists, "упражнения пусты")
+    }
 }

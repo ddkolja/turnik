@@ -106,6 +106,8 @@ struct HistoryView: View {
                     }
                 } header: { Text("Законченные тренировки").accessibilityIdentifier("diary-done") }
                 Section {
+                    NavigationLink { FavoritesView(m: m) } label: { Label("Всё избранное", systemImage: "heart").foregroundStyle(Color(red: 1, green: 0.30, blue: 0.43)).font(.system(size: 15, weight: .bold)) }
+                        .listRowBackground(T.surface).accessibilityIdentifier("diary-all-favorites")
                     ForEach(favRows) { w in diaryRow(w, id: "diary-fav-\(w.slug)") }
                     if loaded && favRows.isEmpty { Text("Пока ничего не отмечено сердечком").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-fav-empty") }
                 } header: { Text("Избранное").accessibilityIdentifier("diary-favorites") }

@@ -104,6 +104,16 @@ struct WorkoutsView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section {
+                    navCard("Программы", "план на недели", "calendar", id: "nav-programs") { ProgramsView(m: m) }
+                    navCard("Комплексы упражнений", "ролики", "play.rectangle", id: "nav-complexes") { ComingSoonView(icon: "play.rectangle", title: "Комплексы упражнений", text: "Ролики с комплексами переносятся из старого приложения.") }
+                    navCard("Тренировки пользователей", "каталог сообщества", "person.2", id: "nav-users") { ComingSoonView(icon: "person.2", title: "Тренировки пользователей", text: "Тренировки сообщества переносятся из старого приложения.") }
+                    navCard("Разминки и заминки", "свои наборы", "figure.flexibility", id: "nav-routines") { ComingSoonView(icon: "figure.flexibility", title: "Разминки и заминки", text: "Рутины переносятся из старого приложения.") }
+                    HStack(spacing: 10) {
+                        miniCard("Сумма", "цель на подходы", "sum", id: "nav-volume") { ComingSoonView(icon: "sum", title: "Сумма", text: "Цель на подходы переносится из старого приложения.") }
+                        miniCard("Внести", "вписать результат", "square.and.pencil", id: "nav-log") { ComingSoonView(icon: "square.and.pencil", title: "Внести", text: "Ручной ввод результата переносится из старого приложения.") }
+                    }
+                }.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)).listRowSeparator(.hidden)
                 filters.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                 ForEach(filtered) { w in
                     HStack(spacing: 8) {
@@ -172,6 +182,30 @@ struct WorkoutsView: View {
         }
     }
 
+    private func navCard<D: View>(_ title: String, _ sub: String, _ icon: String, id: String, @ViewBuilder _ dest: @escaping () -> D) -> some View {
+        NavigationLink { dest() } label: {
+            HStack(spacing: 11) {
+                Image(systemName: icon).foregroundStyle(T.accent).frame(width: 24)
+                Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                Spacer()
+                Text(sub).font(.system(size: 12, weight: .semibold)).foregroundStyle(T.textSecondary)
+            }
+        }.accessibilityIdentifier(id).listRowBackground(T.surface)
+    }
+
+    private func miniCard<D: View>(_ title: String, _ sub: String, _ icon: String, id: String, @ViewBuilder _ dest: @escaping () -> D) -> some View {
+        NavigationLink { dest() } label: {
+            HStack(spacing: 9) {
+                Image(systemName: icon).foregroundStyle(T.accent)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
+                    Text(sub).font(.system(size: 11)).foregroundStyle(T.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }.padding(13).frame(maxWidth: .infinity).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
+        }.buttonStyle(.plain).accessibilityIdentifier(id)
+    }
+
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
@@ -198,9 +232,11 @@ struct WorkoutsView: View {
 }
 
 /// Загрузить план тренировки и запустить её (из «Тренировок» и «Дневника»).
-@MainActor func startWorkout(_ m: Model, _ w: WorkoutRow) async throws {
-    let d = try await API.shared.planData(id: w.id)
-    m.planTitle = w.nameRu
+@MainActor func startWorkout(_ m: Model, _ w: WorkoutRow) async throws { try await startWorkout(m, id: w.id, title: w.nameRu) }
+
+@MainActor func startWorkout(_ m: Model, id: String, title: String) async throws {
+    let d = try await API.shared.planData(id: id)
+    m.planTitle = title
     guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: "план не разобран"]) }
     m.act(.started)
 }
