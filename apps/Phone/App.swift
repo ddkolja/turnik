@@ -83,6 +83,7 @@ struct WorkoutsView: View {
     @State private var favs: Set<String> = []
     @State private var level = 0                    // 0 — любая сложность
     @State private var editing: EditTarget?
+    @State private var showVolume = false
     @State private var removing: WorkoutRow?
 
     private struct EditTarget: Identifiable { let id: String?; var key: String { id ?? "new" } }
@@ -170,10 +171,14 @@ struct WorkoutsView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(tr("Выйти"), action: onLogout).accessibilityIdentifier("logout") }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { editing = EditTarget(id: nil) } label: { Image(systemName: "plus") }.accessibilityIdentifier("workout-new")
+                    HStack(spacing: 14) {
+                        Button { showVolume = true } label: { Text(tr("Сумма")) }.accessibilityIdentifier("workout-volume")
+                        Button { editing = EditTarget(id: nil) } label: { Image(systemName: "plus") }.accessibilityIdentifier("workout-new")
+                    }
                 }
             }
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red).accessibilityIdentifier("error") } }
+            .fullScreenCover(isPresented: $showVolume) { VolumeView { showVolume = false } }
             .sheet(item: $editing) { t in WorkoutEditor(workoutId: t.id) { Task { await reload() } } }
             .confirmationDialog(tr("Удалить тренировку?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
                 Button(tr("Удалить"), role: .destructive) {

@@ -59,6 +59,7 @@
 		E0FCDF7DD103140F1C40CB35 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3891252BC791973B12A57C0D /* FavoritesView.swift */; };
 		E87B527E7D4215056CE61B40 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
 		F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */; };
+		FFA666D42B60F7EE90C0E0DA /* VolumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3389DCCA70B49EFC675B38F3 /* VolumeView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -91,6 +92,7 @@
 		10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreens.swift; sourceTree = "<group>"; };
 		1CA4347A0D70B3B475535A30 /* Turnik.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Turnik.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		2EA741A273C2996285F32F36 /* resumed.m4a */ = {isa = PBXFileReference; path = resumed.m4a; sourceTree = "<group>"; };
+		3389DCCA70B49EFC675B38F3 /* VolumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeView.swift; sourceTree = "<group>"; };
 		3425BC43EB690257B91FF9CE /* cooldown_start.m4a */ = {isa = PBXFileReference; path = cooldown_start.m4a; sourceTree = "<group>"; };
 		3891252BC791973B12A57C0D /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
 		4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurnikWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -228,6 +230,7 @@
 				830D6008158ACE4C368CD79A /* ProgressMonth.swift */,
 				455B2D5F96480ACD85682238 /* RoutinesView.swift */,
 				DC144406434FF80B3D6293F9 /* SocialLogin.swift */,
+				3389DCCA70B49EFC675B38F3 /* VolumeView.swift */,
 				B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */,
 			);
 			path = Phone;
@@ -387,6 +390,7 @@
 				2A73880A58229E97A5DD824D /* RoutinesView.swift in Sources */,
 				631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */,
 				A098F964D4538909E0DE41A7 /* Theme.swift in Sources */,
+				FFA666D42B60F7EE90C0E0DA /* VolumeView.swift in Sources */,
 				DEF97B6A50C59D95845F6E95 /* WorkoutEditor.swift in Sources */,
 				D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */,
 			);

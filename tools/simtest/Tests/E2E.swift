@@ -270,6 +270,25 @@ final class E2EPhone: XCTestCase {
         XCTAssertEqual(a.buttons["tab-workouts"].label, "Тренировки", "обратно на русский не переключилось")
     }
 
+    /// «Сумма»: цель 100, три подхода (30+30+40) — остаток 0, запись уходит в историю с названием «100 …».
+    func testSumma() {
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let open = a.buttons["workout-volume"]; XCTAssertTrue(open.waitForExistence(timeout: 8), "нет кнопки «Сумма»"); open.tap()
+        let pick = a.buttons["vol-pick"]; XCTAssertTrue(pick.waitForExistence(timeout: 5), "нет выбора упражнения"); pick.tap()
+        let row = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vol-ex-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "упражнение не нашлось"); row.tap()
+        let start = a.buttons["vol-start"]; XCTAssertTrue(start.waitForExistence(timeout: 5)); XCTAssertTrue(start.isEnabled, "старт недоступен после выбора")
+        a.buttons["vol-goal-100"].tap(); start.tap()
+        let draft = a.textFields["vol-draft"]; XCTAssertTrue(draft.waitForExistence(timeout: 5), "нет поля ввода подхода")
+        for n in ["30", "30", "40"] { draft.tap(); draft.typeText(n); a.buttons["vol-add"].tap(); sleep(1) }
+        let left = a.staticTexts["vol-left"]; XCTAssertEqual(left.label, "0", "остаток после 30+30+40 из 100")
+        out("PHONE volume stat=\(a.staticTexts["vol-stat"].label)")
+        a.buttons["vol-save"].tap()
+        XCTAssertTrue(a.buttons["vol-saved"].waitForExistence(timeout: 8), "запись не подтвердилась")
+        a.buttons["vol-close"].tap()
+    }
+
     func testProfile() {
         let a = app()
         if a.buttons["logout"].waitForExistence(timeout: 2) == false && a.buttons["tab-profile"].waitForExistence(timeout: 2) == false {
