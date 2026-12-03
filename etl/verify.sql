@@ -59,6 +59,45 @@ SELECT 'по пользователю ' || o.name || ': сессий / секу�
          + (SELECT count(*) FROM session_exercises x JOIN workout_sessions s ON s.id = x.session_id WHERE s.user_id = u.id)
 FROM old.users o JOIN users u ON u.legacy_id = o.id;
 
+-- 6. Прогресс, соцсеть, программы, избранное, залы
+INSERT INTO checks
+SELECT t.name, t.o, t.n FROM (VALUES
+  ('achievements: строк', (SELECT count(*) FROM old.achievements)::numeric, (SELECT count(*) FROM achievements)::numeric),
+  ('achievement_unlocks: строк', (SELECT count(*) FROM old.achievement_unlocks)::numeric, (SELECT count(*) FROM achievement_unlocks)::numeric),
+  ('body_measurements: строк', (SELECT count(*) FROM old.body_measurements)::numeric, (SELECT count(*) FROM body_measurements)::numeric),
+  ('daily_activity: строк', (SELECT count(*) FROM old.daily_activity)::numeric, (SELECT count(*) FROM daily_activity)::numeric),
+  ('challenges: строк', (SELECT count(*) FROM old.challenges)::numeric, (SELECT count(*) FROM challenges)::numeric),
+  ('user_challenges: строк', (SELECT count(*) FROM old.user_challenges)::numeric, (SELECT count(*) FROM user_challenges)::numeric),
+  ('programs: строк', (SELECT count(*) FROM old.programs)::numeric, (SELECT count(*) FROM programs)::numeric),
+  ('program_weeks: строк', (SELECT count(*) FROM old.program_weeks)::numeric, (SELECT count(*) FROM program_weeks)::numeric),
+  ('program_days: строк', (SELECT count(*) FROM old.program_days)::numeric, (SELECT count(*) FROM program_days)::numeric),
+  ('user_programs: строк', (SELECT count(*) FROM old.user_programs)::numeric, (SELECT count(*) FROM user_programs)::numeric),
+  ('user_favorite_exercises: строк', (SELECT count(*) FROM old.user_favorite_exercises)::numeric, (SELECT count(*) FROM user_favorite_exercises)::numeric),
+  ('user_favorite_workouts: строк', (SELECT count(*) FROM old.user_favorite_workouts)::numeric, (SELECT count(*) FROM user_favorite_workouts)::numeric),
+  ('user_favorite_programs: строк', (SELECT count(*) FROM old.user_favorite_programs)::numeric, (SELECT count(*) FROM user_favorite_programs)::numeric),
+  ('user_equipment: строк', (SELECT count(*) FROM old.user_equipment)::numeric, (SELECT count(*) FROM user_equipment)::numeric),
+  ('user_gyms: строк', (SELECT count(*) FROM old.user_gyms)::numeric, (SELECT count(*) FROM user_gyms)::numeric),
+  ('user_gym_items: строк', (SELECT count(*) FROM old.user_gym_items)::numeric, (SELECT count(*) FROM user_gym_items)::numeric),
+  ('user_workout_versions: строк', (SELECT count(*) FROM old.user_workout_versions)::numeric, (SELECT count(*) FROM user_workout_versions)::numeric),
+  ('workout_progress: строк', (SELECT count(*) FROM old.workout_progress)::numeric, (SELECT count(*) FROM workout_progress)::numeric),
+  ('social_posts: строк', (SELECT count(*) FROM old.social_posts)::numeric, (SELECT count(*) FROM social_posts)::numeric),
+  ('post_media: строк', (SELECT count(*) FROM old.post_media)::numeric, (SELECT count(*) FROM post_media)::numeric),
+  ('post_likes: строк', (SELECT count(*) FROM old.post_likes)::numeric, (SELECT count(*) FROM post_likes)::numeric),
+  ('post_comments: строк', (SELECT count(*) FROM old.post_comments)::numeric, (SELECT count(*) FROM post_comments)::numeric),
+  ('post_views: строк', (SELECT count(*) FROM old.post_views)::numeric, (SELECT count(*) FROM post_views)::numeric),
+  ('post_reports: строк', (SELECT count(*) FROM old.post_reports)::numeric, (SELECT count(*) FROM post_reports)::numeric),
+  ('user_follows: строк', (SELECT count(*) FROM old.user_follows)::numeric, (SELECT count(*) FROM user_follows)::numeric),
+  ('user_blocks: строк', (SELECT count(*) FROM old.user_blocks)::numeric, (SELECT count(*) FROM user_blocks)::numeric),
+  ('video_complexes: строк', (SELECT count(*) FROM old.video_complexes)::numeric, (SELECT count(*) FROM video_complexes)::numeric),
+  ('user_devices: строк', (SELECT count(*) FROM old.user_devices)::numeric, (SELECT count(*) FROM user_devices)::numeric),
+  ('diag_log: строк', (SELECT count(*) FROM old.diag_log)::numeric, (SELECT count(*) FROM diag_log)::numeric),
+  ('workout_starts: строк (минус сирота)', (SELECT count(*) FROM old.workout_starts o WHERE EXISTS (SELECT 1 FROM old.workouts w WHERE w.id = o."workoutId"))::numeric, (SELECT count(*) FROM workout_starts)::numeric),
+  ('diag_log: сумма id', (SELECT coalesce(sum(id),0) FROM old.diag_log)::numeric, (SELECT coalesce(sum(id),0) FROM diag_log)::numeric),
+  ('body_measurements: сумма веса', (SELECT coalesce(sum(weight),0) FROM old.body_measurements)::numeric, (SELECT coalesce(sum(weight_kg),0) FROM body_measurements)::numeric),
+  ('daily_activity: сумма шагов', (SELECT coalesce(sum(steps),0) FROM old.daily_activity)::numeric, (SELECT coalesce(sum(steps),0) FROM daily_activity)::numeric),
+  ('social_posts: сумма лайков', (SELECT coalesce(sum("likesCount"),0) FROM old.social_posts)::numeric, (SELECT coalesce(sum(likes_count),0) FROM social_posts)::numeric)
+) AS t(name, o, n);
+
 SELECT name, old_val, new_val, CASE WHEN old_val IS NOT DISTINCT FROM new_val THEN 'ok' ELSE 'РАСХОЖДЕНИЕ' END AS result FROM checks ORDER BY name;
 
 DO $$

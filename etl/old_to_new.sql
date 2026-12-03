@@ -133,4 +133,92 @@ JOIN workout_sessions s ON s.legacy_id = x."sessionId"
 JOIN exercises e ON e.legacy_id = x."exerciseId"
 LEFT JOIN exercises oe ON oe.legacy_id = x."originalExerciseId";
 
+
+-- 6. Прогресс, соцсеть, программы, избранное, залы -----------------------------------------------
+INSERT INTO achievements (legacy_id, slug, name_ru, name_en, description_ru, description_en, icon_emoji, xp_reward, category, condition_type, condition_value)
+SELECT id, slug, "nameRu", "nameEn", "descriptionRu", "descriptionEn", "iconEmoji", "xpReward", category::text, "conditionType", "conditionValue" FROM old.achievements;
+INSERT INTO achievement_unlocks (legacy_id, user_id, achievement_id, unlocked_at)
+SELECT o.id, u.id, a.id, o."unlockedAt" AT TIME ZONE 'UTC' FROM old.achievement_unlocks o
+JOIN users u ON u.legacy_id = o."userId" JOIN achievements a ON a.legacy_id = o."achievementId";
+
+INSERT INTO body_measurements (legacy_id, user_id, measured_at, weight_kg, chest_cm, waist_cm, hips_cm, bicep_left_cm, bicep_right_cm,
+                               thigh_left_cm, thigh_right_cm, photo_url, notes)
+SELECT o.id, u.id, o.date AT TIME ZONE 'UTC', o.weight, o.chest, o.waist, o.hips, o."bicepLeft", o."bicepRight", o."thighLeft", o."thighRight", o."photoUrl", o.notes
+FROM old.body_measurements o JOIN users u ON u.legacy_id = o."userId";
+
+INSERT INTO daily_activity (legacy_id, user_id, day, steps, calories, updated_at)
+SELECT o.id, u.id, o.date, o.steps, o.calories, o."updatedAt" AT TIME ZONE 'UTC' FROM old.daily_activity o JOIN users u ON u.legacy_id = o."userId";
+
+INSERT INTO challenges (legacy_id, slug, name_ru, name_en, description_ru, description_en, image_url, target_value, target_metric, exercise_id,
+                        duration_days, xp_reward, is_active, start_date, end_date)
+SELECT o.id, o.slug, o."nameRu", o."nameEn", o."descriptionRu", o."descriptionEn", o."imageUrl", o."targetValue", o."targetMetric", e.id,
+       o."durationDays", o."xpReward", o."isActive", o."startDate" AT TIME ZONE 'UTC', o."endDate" AT TIME ZONE 'UTC'
+FROM old.challenges o LEFT JOIN exercises e ON e.legacy_id = o."exerciseId";
+INSERT INTO user_challenges (legacy_id, user_id, challenge_id, progress, started_at, completed_at, status)
+SELECT o.id, u.id, c.id, o.progress, o."startedAt" AT TIME ZONE 'UTC', o."completedAt" AT TIME ZONE 'UTC', o.status::text
+FROM old.user_challenges o JOIN users u ON u.legacy_id = o."userId" JOIN challenges c ON c.legacy_id = o."challengeId";
+
+INSERT INTO programs (legacy_id, slug, name_ru, name_en, description_ru, description_en, difficulty, duration_weeks, goal, image_url, is_active)
+SELECT id, slug, "nameRu", "nameEn", "descriptionRu", "descriptionEn", difficulty, "durationWeeks", goal::text, "imageUrl", "isActive" FROM old.programs;
+INSERT INTO program_weeks (legacy_id, program_id, week_number)
+SELECT o.id, p.id, o."weekNumber" FROM old.program_weeks o JOIN programs p ON p.legacy_id = o."programId";
+INSERT INTO program_days (legacy_id, week_id, day_number, workout_id, is_rest_day)
+SELECT o.id, w.id, o."dayNumber", k.id, o."isRestDay" FROM old.program_days o
+JOIN program_weeks w ON w.legacy_id = o."weekId" LEFT JOIN workouts k ON k.legacy_id = o."workoutId";
+INSERT INTO user_programs (legacy_id, user_id, program_id, started_at, current_week, current_day, completed_at, status)
+SELECT o.id, u.id, p.id, o."startedAt" AT TIME ZONE 'UTC', o."currentWeek", o."currentDay", o."completedAt" AT TIME ZONE 'UTC', o.status::text
+FROM old.user_programs o JOIN users u ON u.legacy_id = o."userId" JOIN programs p ON p.legacy_id = o."programId";
+
+INSERT INTO user_favorite_exercises (user_id, exercise_id, created_at)
+SELECT u.id, e.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.user_favorite_exercises o JOIN users u ON u.legacy_id = o."userId" JOIN exercises e ON e.legacy_id = o."exerciseId";
+INSERT INTO user_favorite_workouts (user_id, workout_id, created_at)
+SELECT u.id, w.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.user_favorite_workouts o JOIN users u ON u.legacy_id = o."userId" JOIN workouts w ON w.legacy_id = o."workoutId";
+INSERT INTO user_favorite_programs (user_id, program_id, created_at)
+SELECT u.id, p.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.user_favorite_programs o JOIN users u ON u.legacy_id = o."userId" JOIN programs p ON p.legacy_id = o."programId";
+INSERT INTO user_equipment (user_id, equipment_id, created_at)
+SELECT u.id, q.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.user_equipment o JOIN users u ON u.legacy_id = o."userId" JOIN equipment q ON q.legacy_id = o."equipmentId";
+
+INSERT INTO user_gyms (legacy_id, user_id, name, kind, is_active, created_at, updated_at)
+SELECT o.id, u.id, o.name, o.kind, o."isActive", o."createdAt" AT TIME ZONE 'UTC', o."updatedAt" AT TIME ZONE 'UTC' FROM old.user_gyms o JOIN users u ON u.legacy_id = o."userId";
+INSERT INTO user_gym_items (gym_id, exercise_id)
+SELECT g.id, e.id FROM old.user_gym_items o JOIN user_gyms g ON g.legacy_id = o."gymId" JOIN exercises e ON e.legacy_id = o."exerciseId";
+
+INSERT INTO user_workout_versions (legacy_id, user_id, workout_id, data, updated_at)
+SELECT o.id, u.id, w.id, o.data, o."updatedAt" AT TIME ZONE 'UTC' FROM old.user_workout_versions o JOIN users u ON u.legacy_id = o."userId" JOIN workouts w ON w.legacy_id = o."workoutId";
+INSERT INTO workout_progress (legacy_id, user_id, workout_id, snapshot, started_at, updated_at)
+SELECT o.id, u.id, w.id, o.snapshot, o."startedAt" AT TIME ZONE 'UTC', o."updatedAt" AT TIME ZONE 'UTC' FROM old.workout_progress o JOIN users u ON u.legacy_id = o."userId" JOIN workouts w ON w.legacy_id = o."workoutId";
+-- Старт, указывающий на удалённую тренировку, не переносится (1 запись на копии 2026-11-28): ссылаться ему не на что.
+INSERT INTO workout_starts (legacy_id, user_id, workout_id, started_at)
+SELECT o.id, u.id, w.id, o."startedAt" AT TIME ZONE 'UTC' FROM old.workout_starts o JOIN workouts w ON w.legacy_id = o."workoutId" LEFT JOIN users u ON u.legacy_id = o."userId";
+
+INSERT INTO social_posts (legacy_id, user_id, post_type, content, workout_session_id, achievement_id, likes_count, comments_count, views_count,
+                          is_hidden, hidden_reason, image_url, video_url, image_w, image_h, visibility, created_at)
+SELECT o.id, u.id, o."postType"::text, o.content, s.id, a.id, o."likesCount", o."commentsCount", o."viewsCount", o."isHidden", o."hiddenReason",
+       o."imageUrl", o."videoUrl", o."imageW", o."imageH", o.visibility, o."createdAt" AT TIME ZONE 'UTC'
+FROM old.social_posts o JOIN users u ON u.legacy_id = o."userId"
+LEFT JOIN workout_sessions s ON s.legacy_id = o."workoutSessionId" LEFT JOIN achievements a ON a.legacy_id = o."achievementId";
+INSERT INTO post_media (legacy_id, post_id, kind, url, poster_url, width, height, duration_sec, bytes, order_index, created_at)
+SELECT o.id, p.id, o.kind, o.url, o."posterUrl", o.width, o.height, o."durationSec", o.bytes, o."orderIndex", o."createdAt" AT TIME ZONE 'UTC'
+FROM old.post_media o JOIN social_posts p ON p.legacy_id = o."postId";
+INSERT INTO post_likes (post_id, user_id, created_at)
+SELECT p.id, u.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.post_likes o JOIN social_posts p ON p.legacy_id = o."postId" JOIN users u ON u.legacy_id = o."userId";
+INSERT INTO post_comments (legacy_id, post_id, user_id, content, created_at)
+SELECT o.id, p.id, u.id, o.content, o."createdAt" AT TIME ZONE 'UTC' FROM old.post_comments o JOIN social_posts p ON p.legacy_id = o."postId" JOIN users u ON u.legacy_id = o."userId";
+INSERT INTO post_views (legacy_id, post_id, user_id, created_at)
+SELECT o.id, p.id, u.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.post_views o JOIN social_posts p ON p.legacy_id = o."postId" JOIN users u ON u.legacy_id = o."userId";
+INSERT INTO post_reports (legacy_id, post_id, user_id, reason, created_at)
+SELECT o.id, p.id, u.id, o.reason, o."createdAt" AT TIME ZONE 'UTC' FROM old.post_reports o JOIN social_posts p ON p.legacy_id = o."postId" JOIN users u ON u.legacy_id = o."userId";
+INSERT INTO user_follows (follower_id, following_id, created_at)
+SELECT a.id, b.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.user_follows o JOIN users a ON a.legacy_id = o."followerId" JOIN users b ON b.legacy_id = o."followingId";
+INSERT INTO user_blocks (user_id, blocked_id, created_at)
+SELECT a.id, b.id, o."createdAt" AT TIME ZONE 'UTC' FROM old.user_blocks o JOIN users a ON a.legacy_id = o."userId" JOIN users b ON b.legacy_id = o."blockedId";
+
+INSERT INTO video_complexes (legacy_id, title, video_url, note, sort_order, kind, created_at)
+SELECT id, title, "videoUrl", note, "sortOrder", kind, "createdAt" AT TIME ZONE 'UTC' FROM old.video_complexes;
+INSERT INTO user_devices (legacy_id, user_id, kind, name, source, last_seen_at, created_at)
+SELECT o.id, u.id, o.kind::text, o.name, o.source::text, o."lastSeenAt", o."createdAt" FROM old.user_devices o JOIN users u ON u.legacy_id = o."userId";
+-- Диагностический журнал: у записей удалённых пользователей user_id становится NULL (47 на копии 2026-11-28).
+INSERT INTO diag_log (id, at, event, user_id, data)
+SELECT o.id, o.at, o.event, u.id, o.data FROM old.diag_log o LEFT JOIN users u ON u.legacy_id = o."userId";
+
 COMMIT;
