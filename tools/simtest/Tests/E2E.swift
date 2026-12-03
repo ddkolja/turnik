@@ -32,12 +32,13 @@ final class E2EPhone: XCTestCase {
 
     func testFinishAndDone() {
         let a = app()
-        let f = a.buttons["finish"]; XCTAssertTrue(f.waitForExistence(timeout: 8)); scrollTo(f); f.tap()
+        if a.buttons["pause"].waitForExistence(timeout: 3) { a.buttons["pause"].tap(); sleep(1) }
+        let f = a.buttons["finish"]; XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap()
         XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
         sleep(2)
         let note = a.staticTexts["submit-note"].exists ? a.staticTexts["submit-note"].label : "-"
         out("PHONE summary=\(a.staticTexts["summary-duration"].label) note=\(note)")
-        let d = a.buttons["done"]; scrollTo(d); d.tap(); sleep(1)
+        let d = a.buttons["done"]; XCTAssertTrue(d.waitForExistence(timeout: 5)); d.tap(); sleep(1)
         out("PHONE after-done list=\(a.buttons["logout"].waitForExistence(timeout: 5)) note=\(note)")
     }
 }

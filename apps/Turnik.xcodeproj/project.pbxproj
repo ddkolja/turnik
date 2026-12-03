@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
 		1666B52A0C07651C6DD4E937 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
 		18BC5E3F23B9C76AAE8BAB94 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28918655964D002A079BB05 /* App.swift */; };
 		347AAC7CB9E65B33A39CE82E /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
@@ -17,6 +18,7 @@
 		B99C2441ED6AD43CD18A986D /* Health.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918A6B510F153D39A3FACBB5 /* Health.swift */; };
 		BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
 		BFC9AD707A8ED3DD3F5BD087 /* TurnikWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
 		E0EACD1385389E498F74222C /* TurnikEngine in Frameworks */ = {isa = PBXBuildFile; productRef = B33669165872327D3193E5D0 /* TurnikEngine */; };
 		E87B527E7D4215056CE61B40 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
 /* End PBXBuildFile section */
@@ -46,6 +48,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreens.swift; sourceTree = "<group>"; };
 		1CA4347A0D70B3B475535A30 /* Turnik.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Turnik.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurnikWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		918A6B510F153D39A3FACBB5 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
@@ -130,6 +133,7 @@
 			children = (
 				A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */,
 				9713EEA98AA5BD00ACB501F5 /* Model.swift */,
+				10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -221,6 +225,7 @@
 				9E665B7D4E00F99844C398C3 /* Health.swift in Sources */,
 				BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */,
 				1666B52A0C07651C6DD4E937 /* Model.swift in Sources */,
+				D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -232,6 +237,7 @@
 				B99C2441ED6AD43CD18A986D /* Health.swift in Sources */,
 				347AAC7CB9E65B33A39CE82E /* Link.swift in Sources */,
 				E87B527E7D4215056CE61B40 /* Model.swift in Sources */,
+				142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
