@@ -3,7 +3,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -17,28 +16,46 @@ import (
 	"github.com/ddkolja/turnik-next/internal/account"
 	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik-next/internal/config"
 	"github.com/ddkolja/turnik-next/internal/httpapi"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/store"
 )
 
 func main() {
-	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	log := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level(os.Getenv("LOG_LEVEL"))}))
 	if err := run(log); err != nil {
 		log.Error("сервер остановлен с ошибкой", "err", err)
 		os.Exit(1)
 	}
 }
 
+// level — уровень журнала до разбора файлов (чтобы ошибки настроек тоже писались); по умолчанию info.
+func level(v string) slog.Level {
+	var l slog.Level
+	if l.UnmarshalText([]byte(v)) != nil {
+		return slog.LevelInfo
+	}
+	return l
+}
+
+// existing: явно указанный путь возвращается как есть (его отсутствие — ошибка), стандартный — только если файл есть.
+func existing(explicit, std string) string {
+	if explicit != "" {
+		return explicit
+	}
+	if _, err := os.Stat(std); err == nil {
+		return std
+	}
+	return ""
+}
+
 func run(log *slog.Logger) error {
-	dsn, secret := os.Getenv("DATABASE_URL"), os.Getenv("JWT_SECRET")
-	if dsn == "" || secret == "" {
-		return errors.New("нужны переменные DATABASE_URL и JWT_SECRET")
+	cfg, err := config.Load(existing(os.Getenv("CONFIG_FILE"), "config.yaml"), existing(os.Getenv("ENV_FILE"), ".env"), os.Getenv)
+	if err != nil {
+		return fmt.Errorf("настройки: %w", err)
 	}
-	addr := os.Getenv("ADDR")
-	if addr == "" {
-		addr = ":8080"
-	}
+	dsn, secret, addr := cfg.DatabaseURL, cfg.JWTSecret, cfg.Addr
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -57,7 +74,7 @@ func run(log *slog.Logger) error {
 		Addr: addr,
 		Handler: httpapi.New(httpapi.Deps{
 			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: catalog.NewService(st),
-			Signer: auth.NewSigner([]byte(secret)), Secure: os.Getenv("COOKIE_SECURE") == "1", Log: log,
+			Signer: auth.NewSigner([]byte(secret)), Secure: cfg.CookieSecure, Log: log,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

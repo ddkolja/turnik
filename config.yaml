@@ -1,0 +1,4 @@
+# Несекретные настройки сервера. Секреты (DATABASE_URL, JWT_SECRET) — только в .env или окружении.
+addr: ":8080"
+cookie_secure: false   # в проде true (cookie только по HTTPS)
+log_level: info        # debug | info | warn | error
