@@ -161,6 +161,7 @@ func New(d Deps) http.Handler {
 	a := &api{d}
 	r := chi.NewRouter()
 	r.Use(a.accessLog)
+	r.Use(a.localize)
 	a.webRoutes(r)
 	a.mountMedia(r)
 	if a.Uploads != nil {

@@ -79,9 +79,14 @@ func TestWeb_LoginFlow(t *testing.T) {
 	if ok.Code != http.StatusSeeOther || ok.Header().Get("Location") != "/" {
 		t.Fatalf("вход: %d → %q", ok.Code, ok.Header().Get("Location"))
 	}
-	c := ok.Result().Cookies()
-	if len(c) == 0 || c[0].Name != "session_token" || !c[0].HttpOnly {
-		t.Fatalf("cookie входа: %+v", c)
+	var sess *http.Cookie
+	for _, c := range ok.Result().Cookies() {
+		if c.Name == "session_token" {
+			sess = c
+		}
+	}
+	if sess == nil || !sess.HttpOnly {
+		t.Fatalf("cookie входа: %+v", ok.Result().Cookies())
 	}
 }
 

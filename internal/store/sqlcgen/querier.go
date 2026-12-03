@@ -89,6 +89,8 @@ type Querier interface {
 	ListRoutinesByType(ctx context.Context, type_ string) ([]ListRoutinesByTypeRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
+	// Пары «русский текст → английский» из каталога для перевода сайта; без перевода и с русским «английским» — пропускаются.
+	ListTranslations(ctx context.Context) ([]ListTranslationsRow, error)
 	ListUserGymItems(ctx context.Context, dollar_1 []uuid.UUID) ([]UserGymItem, error)
 	ListUserGyms(ctx context.Context, userID uuid.UUID) ([]ListUserGymsRow, error)
 	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)

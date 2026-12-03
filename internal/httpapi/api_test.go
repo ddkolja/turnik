@@ -29,6 +29,11 @@ func (fakeAccounts) LoginEmail(_ context.Context, email, password string) (sqlcg
 	if email == "ivan@example.com" && password == "ok" {
 		return testUser, nil
 	}
+	if email == "en@example.com" && password == "ok" { // человек с английским интерфейсом
+		u := testUser
+		u.Locale = "en"
+		return u, nil
+	}
 	return sqlcgen.User{}, account.ErrInvalidCredentials
 }
 func (fakeAccounts) ResolveUser(_ context.Context, ref string) (sqlcgen.User, error) {

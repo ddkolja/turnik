@@ -1208,6 +1208,53 @@ func (q *Queries) ListRoutinesByType(ctx context.Context, type_ string) ([]ListR
 	return items, nil
 }
 
+const listTranslations = `-- name: ListTranslations :many
+SELECT ru, en FROM (
+  SELECT name_ru AS ru, name_en AS en FROM workouts
+  UNION ALL SELECT description_ru, description_en FROM workouts
+  UNION ALL SELECT name_ru, name_en FROM exercises
+  UNION ALL SELECT description_ru, description_en FROM exercises
+  UNION ALL SELECT tips_ru, tips_en FROM exercises
+  UNION ALL SELECT name_ru, name_en FROM programs
+  UNION ALL SELECT description_ru, description_en FROM programs
+  UNION ALL SELECT name_ru, name_en FROM routines
+  UNION ALL SELECT name_ru, name_en FROM workout_categories
+  UNION ALL SELECT name_ru, name_en FROM equipment
+  UNION ALL SELECT name_ru, name_en FROM achievements
+  UNION ALL SELECT description_ru, description_en FROM achievements
+  UNION ALL SELECT name_ru, name_en FROM challenges
+  UNION ALL SELECT description_ru, description_en FROM challenges
+) t
+WHERE ru IS NOT NULL AND en IS NOT NULL AND ru <> '' AND en <> '' AND ru <> en AND en !~ '[А-Яа-яЁё]'
+GROUP BY ru, en
+`
+
+type ListTranslationsRow struct {
+	Ru string `json:"ru"`
+	En string `json:"en"`
+}
+
+// Пары «русский текст → английский» из каталога для перевода сайта; без перевода и с русским «английским» — пропускаются.
+func (q *Queries) ListTranslations(ctx context.Context) ([]ListTranslationsRow, error) {
+	rows, err := q.db.Query(ctx, listTranslations)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTranslationsRow
+	for rows.Next() {
+		var i ListTranslationsRow
+		if err := rows.Scan(&i.Ru, &i.En); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserGymItems = `-- name: ListUserGymItems :many
 SELECT gym_id, exercise_id FROM user_gym_items WHERE gym_id = ANY($1::uuid[]) ORDER BY gym_id, exercise_id
 `

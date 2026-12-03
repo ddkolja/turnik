@@ -1,0 +1,880 @@
+{
+ "ui": {
+  "сложность": "difficulty",
+  "пульс": "heart rate",
+  "день": "day",
+  "дня": "days",
+  "дней": "days",
+  "день подряд": "day in a row",
+  "дня подряд": "days in a row",
+  "дней подряд": "days in a row",
+  "Лёгкий": "Easy",
+  "повт": "reps",
+  "Найти": "Search",
+  "Мои": "Mine",
+  "моя": "mine",
+  "Всё, что ты уже сделал": "Everything you have done so far",
+  "цель 20 мин": "goal 20 min",
+  "Всего времени": "Total time",
+  "Калории": "Calories",
+  "Дневник веса": "Weight diary",
+  "Серия": "Streak",
+  "Лучшая серия ·": "Best streak ·",
+  "До 7 дней": "To 7 days",
+  "Уровень 1": "Level 1",
+  "Записей веса пока нет": "No weight entries yet",
+  "Без упражнений основной части": "No main-part exercises",
+  "Привет, QA Проверка!": "Hi, QA Проверка!",
+  "Готовы к тренировке?": "Ready to train?",
+  "Опыт": "Experience",
+  "Подключите «Здоровье» — вес и пульс будут сами": "Connect Health — weight and heart rate will come by themselves",
+  "Умные весы отдадут вес, часы — пульс. Расход посчитается по измерениям, а не по среднему.": "A smart scale provides weight, a watch provides heart rate. Energy spent is calculated from measurements, not from averages.",
+  "Ответьте на несколько вопросов — подберём план под вас →": "Answer a few questions and we will pick a plan for you →",
+  "Разминки и практики — Turnik": "Warm-ups and practices — Turnik",
+  "Разминки и практики": "Warm-ups and practices",
+  "Наборы упражнений по таймеру": "Timed exercise sets",
+  "Фото профиля": "Profile photo",
+  "· можно несколько": "· you can choose several",
+  "Свободные дни серию не рвут: отдых входит в план.": "Rest days do not break the streak: rest is part of the plan.",
+  "Не подключён": "Not connected",
+  "Только в приложении": "In the app only",
+  "Вместе с аккаунтом навсегда удалятся вся история тренировок, замеры тела, избранное, серия и опыт. Отменить это будет невозможно.": "Your whole workout history, body measurements, favorites, streak and experience will be deleted together with the account. This cannot be undone.",
+  "Я понимаю, что это необратимо": "I understand this cannot be undone",
+  "Фото или видео (до 4)": "Photo or video (up to 4)",
+  "через API": "via API",
+  "Название по-английски (необязательно)": "Name in English (optional)",
+  "Силовое": "Strength",
+  "Гибкость": "Flexibility",
+  "Дополнительные группы": "Additional groups",
+  "Сложность (1–5)": "Difficulty (1–5)",
+  "Описание": "Description",
+  "Создать": "Create",
+  "Ты ещё не добавил тренировки в избранное": "You have not added any workouts to favorites yet",
+  "Программы · 0": "Programs · 0",
+  "Ты ещё не добавил программы в избранное": "You have not added any programs to favorites yet",
+  "Упражнения · 0": "Exercises · 0",
+  "Ты ещё не добавил упражнения в избранное": "You have not added any exercises to favorites yet",
+  "+ Своё": "+ Custom",
+  "По умолчанию:": "Default:",
+  "Подробнее и тренировки с этим упражнением →": "Details and workouts with this exercise →",
+  "Программы тренировок на недели вперёд": "Workout programs for weeks ahead",
+  "Средний": "Intermediate",
+  "Продвинутый": "Advanced",
+  "← Упражнения": "← Exercises",
+  "Распевки и упражнения по типам голоса": "Vocal warm-ups and exercises by voice type",
+  "Вход — Turnik": "Sign in — Turnik",
+  "Вход": "Sign in",
+  "Почта": "Email",
+  "← Профиль": "← Profile",
+  "← Мои площадки": "← My locations",
+  "Зал, турники во дворе, площадка в парке — у каждого места свой набор. Отметь, что там есть: при подборе упражнений можно учитывать только то, что рядом.": "A gym, bars in the yard, a playground in the park — each place has its own set. Mark what is there: when picking exercises only what is nearby can be taken into account.",
+  "комплексов": "routines",
+  "комплекса": "routines",
+  "комплекс": "routine",
+  "наборов": "sets",
+  "набора": "sets",
+  "набор": "set",
+  "типов голоса": "voice types",
+  "типа голоса": "voice types",
+  "тип голоса": "voice type",
+  "упражнений": "exercises",
+  "Подбор программы — Turnik": "Program picker — Turnik",
+  "Подбор программы": "Program picker",
+  "Чего хотите достичь?": "What do you want to achieve?",
+  "Можно выбрать несколько": "You can choose several",
+  "Как выглядите сейчас?": "How do you look now?",
+  "Худой": "Skinny",
+  "Мало веса, мышечной массы почти нет": "Low weight, almost no muscle mass",
+  "Обычный": "Average",
+  "Среднее телосложение, есть живот": "Average build, some belly",
+  "Плотный": "Stocky",
+  "Коренастый, мышцы есть, жир тоже": "Stocky, there is muscle and fat too",
+  "Лишний вес": "Overweight",
+  "Значительный лишний вес": "Significant excess weight",
+  "К чему идёте?": "What are you aiming for?",
+  "Подтянутый": "Toned",
+  "Нет лишнего, виден контур мышц": "Nothing extra, muscle outline is visible",
+  "Спортивный": "Athletic",
+  "Явные мышцы, спортивная форма": "Clear muscles, athletic shape",
+  "Мощное мускулистое тело": "Powerful muscular body",
+  "Мощный": "Powerful",
+  "Максимальный объём и сила": "Maximum size and strength",
+  "Какие мышцы в фокусе?": "Which muscles are in focus?",
+  "Есть травмы или ограничения?": "Any injuries or limitations?",
+  "Программа исключит упражнения с нагрузкой на эти зоны": "The program will exclude exercises that load these areas",
+  "Спина / поясница": "Back / lower back",
+  "Колени": "Knees",
+  "Плечи / локти": "Shoulders / elbows",
+  "Ограничений нет": "No limitations",
+  "Ваш уровень подготовки?": "What is your fitness level?",
+  "Почти не тренировался раньше": "Hardly trained before",
+  "Иногда тренируюсь, есть базовая форма": "Train sometimes, have basic fitness",
+  "Тренируюсь регулярно, нагрузка высокая": "Train regularly, high load",
+  "Работали с отягощениями?": "Have you worked with weights?",
+  "Никогда": "Never",
+  "Пробовал, но забросил": "Tried but gave up",
+  "Тренируюсь регулярно": "Train regularly",
+  "Отжимания за один подход": "Push-ups in one set",
+  "Меньше 12": "Fewer than 12",
+  "Больше 20": "More than 20",
+  "Не знаю": "Don’t know",
+  "Подтягивания за один подход": "Pull-ups in one set",
+  "Больше 10": "More than 10",
+  "Где тренируетесь?": "Where do you train?",
+  "Дома / на улице": "At home / outdoors",
+  "Со своим весом и турником, без зала": "Bodyweight and a pull-up bar, no gym",
+  "В зале": "At the gym",
+  "Полный доступ к оборудованию": "Full access to equipment",
+  "Сколько раз в неделю готовы тренироваться?": "How many times a week can you train?",
+  "2 раза": "2 times",
+  "Минимальный рабочий режим": "Minimum working routine",
+  "3 раза": "3 times",
+  "Оптимально для большинства": "Optimal for most people",
+  "4–5 раз": "4–5 times",
+  "Серьёзный объём": "Serious volume",
+  "Каждый день": "Every day",
+  "Максимальная отдача": "Maximum output",
+  "Сколько часов спите?": "How many hours do you sleep?",
+  "Меньше 5 часов": "Less than 5 hours",
+  "5–6 часов": "5–6 hours",
+  "7–8 часов": "7–8 hours",
+  "Больше 8 часов": "More than 8 hours",
+  "Как сейчас питаетесь?": "How do you eat now?",
+  "3 раза в день стабильно": "3 steady meals a day",
+  "Хаотично, когда успею": "Chaotically, whenever I can",
+  "Часто пропускаю приёмы пищи": "I often skip meals",
+  "Контролирую питание / считаю калории": "I control my diet / count calories",
+  "Как часто алкоголь?": "How often do you drink alcohol?",
+  "Не употребляю": "I don’t drink",
+  "По праздникам": "On holidays",
+  "Раз в неделю": "Once a week",
+  "Чаще раза в неделю": "More than once a week",
+  "Уровень стресса?": "Stress level?",
+  "Всё спокойно": "All calm",
+  "Иногда напрягает": "Sometimes stressful",
+  "Постоянно на взводе": "Constantly on edge",
+  "Выгораю": "Burning out",
+  "Когда хотите увидеть первый результат?": "When do you want to see the first result?",
+  "Через 2 недели": "In 2 weeks",
+  "Первые изменения заметны уже в зеркале": "First changes are already visible in the mirror",
+  "Через месяц": "In a month",
+  "Видно на фото, в одежде": "Visible in photos and in clothes",
+  "Чем раньше, тем лучше": "The sooner the better",
+  "Времени уже потеряно достаточно": "Enough time has already been lost",
+  "Ради чего это нужно?": "What is it for?",
+  "Хочу выглядеть лучше": "I want to look better",
+  "Хочу быть сильнее физически": "I want to be physically stronger",
+  "Здоровье и самочувствие": "Health and well-being",
+  "Уверенность в себе": "Self-confidence",
+  "Доказать себе, что могу": "Prove to myself that I can",
+  "Ваш пол?": "Your gender?",
+  "Без него калории не считаются — формула расхода разная": "Without it calories are not counted — the energy formula differs",
+  "Дата рождения?": "Date of birth?",
+  "Без неё калории не считаются — возраст входит в формулу": "Without it calories are not counted — age is part of the formula",
+  "Ваш рост?": "Your height?",
+  "Нужен для расчёта программы и показателей": "Needed to calculate the program and indicators",
+  "см": "cm",
+  "Ваш вес сейчас?": "Your weight now?",
+  "Главное для расчёта расхода: он прямо пропорционален массе тела": "The key input for energy spent: it is directly proportional to body mass",
+  "Целевой вес?": "Target weight?",
+  "К какому весу хотите прийти": "The weight you want to reach",
+  "‹ Назад": "‹ Back",
+  "Политика конфиденциальности — Turnik": "Privacy Policy — Turnik",
+  "Политика конфиденциальности": "Privacy Policy",
+  "Обновлено: 5 сентября 2026": "Updated: September 5, 2026",
+  "Turnik — приложение для тренировок с собственным весом. Здесь честно написано, какие данные приложение собирает, зачем и что с ними можно сделать. Всё, что ниже, описывает приложение таким, какое оно есть сейчас, а не таким, каким планируется.": "Turnik is a bodyweight workout app. This page says honestly what data the app collects, why, and what you can do with it. Everything below describes the app as it is now, not as it is planned to be.",
+  "Кто обрабатывает данные": "Who processes the data",
+  "— оператор сервиса Turnik и оператор персональных данных по смыслу GDPR.": "— the operator of the Turnik service and the personal data controller under the GDPR.",
+  "Kihnu tn 16-49, Tallinn 13913, Эстония.": "Kihnu tn 16-49, Tallinn 13913, Estonia.",
+  "Связь:": "Contact:",
+  "в Telegram.": "on Telegram.",
+  "1. Что собирается": "1. What is collected",
+  "Без входа в аккаунт": "Without signing in",
+  "Каталогом тренировок и упражнений можно пользоваться без регистрации. В этом режиме на сервер не уходит ничего, что позволяло бы тебя опознать. Настройки (язык, тема, звук, фильтры) и незавершённая тренировка хранятся в памяти самого браузера или приложения на твоём устройстве и никуда не отправляются.": "You can use the catalog of workouts and exercises without registering. In this mode nothing that could identify you is sent to the server. Settings (language, theme, sound, filters) and an unfinished workout are kept in the memory of your browser or app on your device and are not sent anywhere.",
+  "вход через Apple: постоянный идентификатор от Apple и почта. Если при входе выбрать «Скрыть e-mail», Apple выдаёт пересылочный адрес — настоящей почты приложение не видит. Имя Apple передаёт только один раз, при самом первом входе;": "Sign in with Apple: a permanent identifier from Apple and an email. If you choose “Hide My Email”, Apple gives a relay address — the app never sees your real email. Apple passes the name only once, on the very first sign-in;",
+  "вход через Telegram: идентификатор Telegram, имя, username, ссылка на аватар;": "Sign in with Telegram: Telegram identifier, name, username, avatar link;",
+  "либо адрес электронной почты и пароль — пароль хранится только в виде хеша.": "or an email address and password — the password is stored only as a hash.",
+  "Профиль — только то, что ты введёшь сам": "Profile — only what you enter yourself",
+  "пол, возраст или дата рождения, рост, текущий и желаемый вес;": "gender, age or date of birth, height, current and target weight;",
+  "цель тренировок, уровень подготовки, уровень активности, где занимаешься;": "training goal, fitness level, activity level, where you train;",
+  "доступный инвентарь.": "available equipment.",
+  "Ни одно из этих полей не обязательно. Вес нужен только для расчёта калорий.": "None of these fields is required. Weight is needed only to calculate calories.",
+  "какие тренировки пройдены, когда и сколько длились;": "which workouts were completed, when and how long they lasted;",
+  "повторы, подходы, время и вес отягощения по каждому упражнению;": "reps, sets, time and weight for each exercise;",
+  "расчётные калории, опыт, уровень, серия дней.": "calculated calories, experience, level, day streak.",
+  "Замеры тела": "Body measurements",
+  "Если ты ведёшь дневник — вес, обхваты (грудь, талия, бёдра, руки, ноги) и заметки к ним. Раздел полностью необязательный.": "If you keep a diary — weight, girths (chest, waist, hips, arms, legs) and notes. This section is entirely optional.",
+  "Данные «Здоровья» (Apple Health / Health Connect)": "Health data (Apple Health / Health Connect)",
+  "Только в приложении для телефона и только после того, как ты сам нажмёшь «Подключить» и подтвердишь доступ в системном окне. Запрашиваются шаги, активные калории, тренировки, пульс и вес.": "Only in the phone app and only after you tap “Connect” yourself and confirm access in the system dialog. Steps, active calories, workouts, heart rate and weight are requested.",
+  "Что из этого": "What of it",
+  "сохраняется в твоём аккаунте на сервере": "is saved in your account on the server",
+  "шаги и активные калории за день": "steps and active calories per day",
+  "— только итог за сутки, по одному числу на день. Нужны кольцам активности в календаре «Прогресса»: без них не видно дни, когда тренировки не было, а ты много ходил;": "— only the daily total, one number per day. Needed for the activity rings in the Progress calendar: without them you cannot see days with no workout when you walked a lot;",
+  "вес": "weight",
+  "— последнее взвешивание попадает в дневник веса и в расчёт калорий, как если бы ты вписал его руками.": "— the latest weigh-in goes into the weight diary and the calorie calculation, as if you had typed it in by hand.",
+  "Пульс и подробные записи тренировок из «Здоровья» на сервер не отправляются: пульс показывается во время занятия и остаётся на устройстве. В обратную сторону приложение записывает в «Здоровье» завершённую тренировку — время, калории и вид активности, чтобы занятие попало в кольца активности Apple.": "Heart rate and detailed workout records from Health are not sent to the server: heart rate is shown during the session and stays on the device. In the other direction the app writes a finished workout to Health — time, calories and activity type — so the session counts toward Apple’s activity rings.",
+  "Данные «Здоровья» не используются для рекламы и не передаются третьим лицам. Доступ можно отозвать в любой момент в настройках iOS («Здоровье» → «Доступ приложений») или Android, а всё сохранённое уходит вместе с аккаунтом при его удалении.": "Health data is not used for advertising and is not shared with third parties. You can revoke access at any time in iOS settings (Health → Apps) or Android, and everything saved is deleted together with the account.",
+  "2. Чего нет": "2. What is not there",
+  "В приложении нет рекламы, нет рекламных идентификаторов и нет систем аналитики и слежения — ни Google Analytics, ни Яндекс.Метрики, ни каких-либо других. Данные не продаются и не передаются рекламодателям или брокерам данных. Профилирование для рекламы не ведётся.": "The app has no ads, no advertising identifiers and no analytics or tracking systems — no Google Analytics, no Yandex.Metrica, none at all. Data is not sold or passed to advertisers or data brokers. No profiling for advertising is done.",
+  "Используется одна техническая cookie —": "One technical cookie is used —",
+  ". Она нужна, чтобы ты оставался в аккаунте, живёт 30 дней, недоступна скриптам страницы и передаётся только по защищённому соединению. Рекламных и аналитических cookie нет.": ". It keeps you signed in, lives for 30 days, is not available to page scripts and is sent only over a secure connection. There are no advertising or analytics cookies.",
+  "4. Зачем это нужно": "4. Why it is needed",
+  "показывать твою историю, прогресс, серию и сравнение с прошлым разом;": "to show your history, progress, streak and comparison with last time;",
+  "считать калории по твоему весу — без веса расчёт будет приблизительным;": "to calculate calories from your weight — without weight the calculation would be approximate;",
+  "подбирать тренировки под цель, уровень и доступный инвентарь;": "to pick workouts for your goal, level and available equipment;",
+  "держать тебя в аккаунте между заходами.": "to keep you signed in between visits.",
+  "Правовое основание по GDPR — исполнение договора с тобой (работа сервиса) и твоё согласие для необязательных данных: замеров тела и данных «Здоровья».": "The legal basis under the GDPR is performance of the contract with you (running the service) and your consent for optional data: body measurements and Health data.",
+  "5. Кому передаются данные": "5. Who receives the data",
+  "— только при входе через Apple: подтверждает, что аккаунт твой. Действует политика конфиденциальности Apple.": "— only when signing in with Apple: confirms the account is yours. Apple’s privacy policy applies.",
+  "— только при входе через Telegram: подтверждает, что аккаунт твой. Действует политика Telegram.": "— only when signing in with Telegram: confirms the account is yours. Telegram’s policy applies.",
+  "— доставка сайта и защита от атак; обрабатывает сетевые запросы, включая IP-адрес.": "— site delivery and attack protection; processes network requests, including the IP address.",
+  "Хостинг сервера": "Server hosting",
+  "— на нём работают приложение и база данных.": "— the app and the database run on it.",
+  "Больше никому. Никаких рекламных сетей и трекеров.": "No one else. No ad networks and no trackers.",
+  "6. Где и сколько хранится": "6. Where and how long it is stored",
+  "Данные лежат в базе PostgreSQL на арендованном сервере, доступ к нему есть только у владельца приложения. Они хранятся, пока существует твой аккаунт. Удалишь аккаунт — удалятся и они.": "Data lives in a PostgreSQL database on a rented server that only the app owner can access. It is stored as long as your account exists. Delete the account and it is deleted too.",
+  "7. Твои права": "7. Your rights",
+  "получить копию своих данных;": "get a copy of your data;",
+  "исправить неверное — почти всё правится прямо в профиле;": "correct what is wrong — almost everything can be edited right in the profile;",
+  "удалить аккаунт вместе со всей историей;": "delete the account together with the whole history;",
+  "отозвать согласие на «Здоровье» — в настройках телефона;": "withdraw consent for Health — in the phone settings;",
+  "пожаловаться в надзорный орган по защите данных своей страны.": "complain to the data protection authority of your country.",
+  "8. Как удалить аккаунт": "8. How to delete the account",
+  "Профиль → Удалить аккаунт.": "Profile → Delete account.",
+  "Аккаунт, история тренировок, замеры, избранное и профиль удаляются сразу и безвозвратно — не «через 30 дней», а в тот же момент. Резервные копии перезаписываются в течение 30 дней.": "The account, workout history, measurements, favorites and profile are deleted immediately and irreversibly — not “in 30 days”, but at the same moment. Backups are overwritten within 30 days.",
+  "Тренировки, которые ты сам составил, остаются в общем каталоге, но теряют твоё авторство. Если нужно удалить и их — сделай это до удаления аккаунта.": "Workouts you created stay in the shared catalog but lose your authorship. If you need to delete them too, do it before deleting the account.",
+  "9. Дети": "9. Children",
+  "Приложение не предназначено для детей младше 16 лет и специально их данные не собирает. Если такие данные попали в сервис — напиши, и они будут удалены.": "The app is not intended for children under 16 and does not knowingly collect their data. If such data got into the service, write to us and it will be deleted.",
+  "10. Изменения": "10. Changes",
+  "Если политика изменится, дата вверху страницы обновится. Существенные изменения будут показаны в приложении.": "If the policy changes, the date at the top of the page will be updated. Significant changes will be shown in the app.",
+  "11. Связь": "11. Contact",
+  "По вопросам о данных пиши туда — это самый быстрый способ.": "For questions about data write there — it is the fastest way.",
+  "Обновлено: 25 октября 2026": "Updated: October 25, 2026",
+  "Это правила пользования приложением Turnik. Начав им пользоваться, ты с ними соглашаешься. Написано человеческим языком, без петита.": "These are the rules for using the Turnik app. By starting to use it you agree to them. Written in plain language, no fine print.",
+  "Кто отвечает за сервис": "Who is responsible for the service",
+  "— владелец и оператор сервиса Turnik.": "— the owner and operator of the Turnik service.",
+  "1. Здоровье важнее программы": "1. Health matters more than the program",
+  "Turnik — это дневник и помощник, а не врач и не тренер. Приложение не ставит диагнозов и не назначает лечения. Если есть болезни сердца и сосудов, травмы, операции, высокое давление, беременность или тебе меньше 16 лет — посоветуйся с врачом, прежде чем заниматься по любой программе отсюда.": "Turnik is a diary and a helper, not a doctor and not a coach. The app does not diagnose or prescribe treatment. If you have heart or vascular disease, injuries, surgeries, high blood pressure, pregnancy, or you are under 16 — consult a doctor before following any program from here.",
+  "Во время занятия ориентируйся на самочувствие, а не на число на экране. Боль, резкое головокружение, потемнение в глазах, сбой дыхания — повод прекратить подход и отдохнуть. Веса, повторы и круги ты выбираешь сам и занимаешься под свою ответственность.": "During a session go by how you feel, not by the number on the screen. Pain, sudden dizziness, darkening of vision, trouble breathing — stop the set and rest. You choose weights, reps and rounds yourself and train at your own responsibility.",
+  "2. Аккаунт": "2. Account",
+  "Каталогом тренировок и плеером можно пользоваться без регистрации.": "You can use the workout catalog and the player without registering.",
+  "Аккаунт нужен, чтобы хранить историю, прогресс и свои тренировки.": "An account is needed to keep history, progress and your own workouts.",
+  "Аккаунт у тебя один и только твой: не передавай доступ другим.": "You have one account and it is yours alone: do not give access to others.",
+  "Удалить аккаунт можно в любой момент: Профиль → Удалить аккаунт. История, замеры и профиль уходят сразу.": "You can delete the account at any time: Profile → Delete account. History, measurements and profile are deleted immediately.",
+  "3. Что публикуют пользователи": "3. What users publish",
+  "В разделе «Лента» люди выкладывают записи о своих тренировках, а в каталог можно выпустить собственную тренировку. За то, что ты публикуешь, отвечаешь ты.": "In the Feed section people post about their workouts, and you can release your own workout to the catalog. You are responsible for what you publish.",
+  "К оскорбительному содержимому отношение нулевое.": "Zero tolerance for abusive content.",
+  "Запрещено публиковать:": "It is forbidden to publish:",
+  "оскорбления, травлю, угрозы и разжигание вражды;": "insults, bullying, threats and incitement of hatred;",
+  "порнографию и любые материалы сексуального характера;": "pornography and any sexual material;",
+  "насилие, жестокость, призывы навредить себе или другим;": "violence, cruelty, calls to harm yourself or others;",
+  "рекламу запрещённых веществ, допинга и «чудо-курсов»;": "advertising of banned substances, doping and “miracle courses”;",
+  "спам, мошенничество и чужие персональные данные;": "spam, fraud and other people’s personal data;",
+  "чужие тексты, фотографии и видео без права их публиковать.": "other people’s texts, photos and videos without the right to publish them.",
+  "4. Как это модерируется": "4. How this is moderated",
+  "Пожаловаться.": "Report.",
+  "У каждой записи есть кнопка жалобы. Жалобы разбираются в течение 24 часов: запись либо удаляется, либо остаётся с ответом.": "Every post has a report button. Reports are reviewed within 24 hours: the post is either removed or stays with a reply.",
+  "Заблокировать.": "Block.",
+  "Любого человека можно заблокировать — его записи и комментарии пропадут из твоей ленты.": "You can block anyone — their posts and comments will disappear from your feed.",
+  "Удаление и блокировка аккаунта.": "Account removal and ban.",
+  "Записи, нарушающие эти правила, удаляются, а при повторах аккаунт блокируется без возврата.": "Posts that break these rules are removed, and for repeated violations the account is banned without return.",
+  "Написать напрямую:": "Write directly:",
+  "5. Чей здесь контент": "5. Whose content this is",
+  "Тексты тренировок, описания упражнений, озвучка и оформление принадлежат M1D OÜ. Программы известных тренеров и авторов приведены как общеизвестные схемы с указанием источника в описании тренировки; права на сами книги и методики остаются у их авторов.": "Workout texts, exercise descriptions, voice-over and design belong to M1D OÜ. Programs of well-known coaches and authors are given as well-known schemes with the source named in the workout description; rights to the books and methods themselves remain with their authors.",
+  "То, что опубликовал ты, остаётся твоим. Выкладывая это в приложении, ты разрешаешь показывать это другим пользователям Turnik — и только для этого.": "What you publish remains yours. By posting it in the app you allow it to be shown to other Turnik users — and only for that.",
+  "6. Деньги": "6. Money",
+  "Приложение бесплатное: без рекламы, без подписок и без встроенных покупок. Если это когда-нибудь изменится, условия будут обновлены заранее, а уже сделанное останется доступным.": "The app is free: no ads, no subscriptions and no in-app purchases. If this ever changes, the terms will be updated in advance and what you already have will stay available.",
+  "7. Что мы не обещаем": "7. What we do not promise",
+  "Сервис предоставляется «как есть». Мы стараемся, чтобы он работал без перебоев и ничего не терял, но не гарантируем бесперебойной работы, а также конкретного результата от тренировок: он зависит от тебя, сна, питания и ещё десятка вещей.": "The service is provided “as is”. We try to keep it running without interruptions and without losing anything, but we do not guarantee uninterrupted operation or any specific result from training: it depends on you, sleep, nutrition and a dozen other things.",
+  "8. Изменения правил": "8. Changes to the rules",
+  "Правила могут меняться — дата наверху всегда показывает последнюю редакцию. Существенные изменения объявляются в приложении.": "The rules may change — the date at the top always shows the latest revision. Significant changes are announced in the app.",
+  "9. Право и споры": "9. Law and disputes",
+  "К этим условиям применяется право Эстонской Республики. Сначала пробуем решить спор перепиской — так быстрее для всех.": "These terms are governed by the law of the Republic of Estonia. We first try to settle a dispute by correspondence — it is faster for everyone.",
+  "Что-то не работает, пропал звук, сбилась тренировка или есть предложение — напиши. Отвечает живой человек, а не робот.": "Something does not work, sound is gone, a workout got messed up, or you have a suggestion — write to us. A real person answers, not a robot.",
+  "Написать в Telegram: @turnikappbot": "Write on Telegram: @turnikappbot",
+  "Чтобы разобраться быстрее, приложи: что делал, что ожидал увидеть, что увидел, модель телефона и, если можно, снимок экрана.": "To sort it out faster, include: what you did, what you expected to see, what you saw, your phone model and, if possible, a screenshot.",
+  "Частые вопросы": "Frequently asked questions",
+  "Пропал звук во время тренировки": "Sound disappeared during a workout",
+  "Нажми на значок динамика в плеере — он включает и выключает звук. Если звука всё равно нет: проверь, что на телефоне не включён бесшумный режим, и что громкость прибавлена": "Tap the speaker icon in the player — it turns sound on and off. If there is still no sound: check that the phone is not in silent mode and that the volume is turned up",
+  "во время": "during",
+  "тренировки, а не до неё — iOS регулирует громкость отдельно для каждого приложения.": "the workout, not before it — iOS controls volume separately for each app.",
+  "Приложение мешает музыке": "The app interferes with music",
+  "Turnik не останавливает музыку: голос звучит поверх неё, а музыка на это время тише. Если музыка всё-таки прервалась — напиши, что именно играло и в какой момент.": "Turnik does not stop music: the voice plays over it and the music gets quieter for that time. If the music was still interrupted, write what exactly was playing and at what moment.",
+  "Тренировка идёт не так, как написано": "The workout runs differently from what is written",
+  "В карточке тренировки можно поменять формат — круговая, подходы, на максимум, на время, AMRAP, EMOM. Выбранный формат запоминается для этой тренировки. Отдых между упражнениями меняется там же.": "On the workout card you can change the format — circuit, sets, max reps, for time, AMRAP, EMOM. The chosen format is remembered for that workout. Rest between exercises is changed there too.",
+  "Не сохранился результат": "The result was not saved",
+  "Завершённые тренировки лежат в разделе": "Finished workouts are in the",
+  ". Если тренировка оборвалась, при следующем заходе приложение предложит её продолжить. Пропала запись — напиши, когда это было, и я посмотрю по базе.": "section. If a workout was cut off, the app will offer to resume it on the next visit. If a record is missing, write when it happened and I will check the database.",
+  "Как удалить аккаунт": "How to delete the account",
+  "→ в самом низу настроек красная кнопка «Удалить аккаунт». Удаляется сразу и безвозвратно, вместе со всей историей. Подробности — в": "→ at the very bottom of the settings there is a red “Delete account” button. It is deleted immediately and irreversibly, together with the whole history. Details are in the",
+  "политике конфиденциальности": "privacy policy",
+  "Тренировки платные?": "Are workouts paid?",
+  "платные?": "Is it paid?",
+  "Нет. Весь каталог тренировок и все функции бесплатны, покупок внутри приложения нет.": "No. The whole workout catalog and all features are free, there are no in-app purchases.",
+  "Кто отвечает за приложение": "Who is responsible for the app",
+  ", Kihnu tn 16-49, Tallinn 13913, Эстония.": ", Kihnu tn 16-49, Tallinn 13913, Estonia.",
+  "Важно про здоровье": "Important about health",
+  "Turnik — не медицинский сервис. Расчёт калорий приблизительный, а тренировки не заменяют консультацию врача. Если есть травмы, боли или хронические болезни — сначала к врачу, потом на турник.": "Turnik is not a medical service. The calorie calculation is approximate and workouts do not replace a doctor’s consultation. If you have injuries, pain or chronic diseases — see a doctor first, then go to the bar.",
+  "Как считается расход — Turnik": "How energy spent is calculated — Turnik",
+  "Как считается расход": "How energy spent is calculated",
+  "Здесь нет «примерно» и «в среднем». Расход считается одним способом — по пульсу. Нечем считать — приложение ставит прочерк и говорит почему, а не рисует красивое число.": "There is no “roughly” or “on average” here. Energy spent is calculated one way — from heart rate. If there is nothing to calculate from, the app shows a dash and says why instead of drawing a nice-looking number.",
+  "Правило первое: нет пульса — нет цифры": "Rule one: no heart rate — no number",
+  "Расход считается только по": "Energy spent is calculated only from",
+  "пульсу": "heart rate",
+  "и только когда известны": "and only when you know your",
+  "вес, дата рождения и пол": "weight, date of birth and gender",
+  ". Нет чего-то одного из четырёх — расход не считается нигде: ни во время тренировки, ни в истории, ни в итогах, ни в «Здоровье».": ". If any one of the four is missing, energy spent is not calculated anywhere: not during the workout, not in history, not in summaries, not in Health.",
+  "Почему так. Пульс — единственное, что меряет напряжение именно этого человека именно сейчас. Вес нужен потому, что расход прямо пропорционален массе тела: для 60 и 95 кг он отличается в полтора раза. Возраст и пол входят в формулу. Подставлять вместо них «среднего человека 70 кг, 30 лет» — значит показывать чужие цифры.": "Why. Heart rate is the only thing that measures the effort of this particular person right now. Weight is needed because energy spent is directly proportional to body mass: for 60 and 95 kg it differs by a factor of one and a half. Age and gender are part of the formula. Substituting “an average person, 70 kg, 30 years old” for them would mean showing someone else’s numbers.",
+  "Сама формула": "The formula itself",
+  "Формула Кейтеля (Keytel et al., 2005, Journal of Sports Sciences) — та же, по которой считают спортивные часы:": "The Keytel formula (Keytel et al., 2005, Journal of Sports Sciences) — the same one sports watches use:",
+  "мужчины: кДж/мин = −55.0969 + 0.6309 × ЧСС + 0.1988 × вес + 0.2017 × возраст": "men: kJ/min = −55.0969 + 0.6309 × HR + 0.1988 × weight + 0.2017 × age",
+  "женщины: кДж/мин = −20.4022 + 0.4472 × ЧСС − 0.1263 × вес + 0.0740 × возраст": "women: kJ/min = −20.4022 + 0.4472 × HR − 0.1263 × weight + 0.0740 × age",
+  "ккал = кДж / 4.184": "kcal = kJ / 4.184",
+  "Пульс берётся с Apple Watch или другого браслета — напрямую во время тренировки либо через «Здоровье». Замер старше минуты в счёт не идёт: пульс за минуту успевает измениться, и считать по устаревшему значению значит опять угадывать.": "Heart rate comes from an Apple Watch or another band — directly during the workout or via Health. A reading older than a minute does not count: heart rate changes within a minute, and calculating from a stale value would be guessing again.",
+  "Расход прибавляется по реально прошедшему времени, а не по числу сработавших таймеров. Телефон в кармане засыпает вместе со страницей — раньше из-за этого полтора часа тренировки превращались в пятнадцать минут. Теперь после пробуждения счёт догоняет сам.": "Energy spent is added according to the time that actually passed, not the number of timers that fired. A phone in a pocket falls asleep together with the page — this used to turn an hour and a half of training into fifteen minutes. Now the count catches up by itself after waking.",
+  "Чего мы не делаем": "What we do not do",
+  "Не подставляем средний вес и средний возраст. Не округляем вверх, чтобы число выглядело приятнее. Не учитываем дожигание после тренировки — явление реальное, но измерить его нечем, а придумывать мы не станем.": "We do not substitute an average weight or average age. We do not round up to make the number look nicer. We do not count the afterburn after a workout — it is real, but there is nothing to measure it with, and we will not make it up.",
+  "И не считаем расход без пульса — никакими окольными путями. Раньше их было два, оба убраны:": "And we do not calculate energy spent without heart rate — by any roundabout way. There used to be two, both removed:",
+  "Таблицы тяжести движений (MET).": "Movement intensity tables (MET).",
+  "«Подтягивание 8.0, приседание 5.0, растяжка 2.3» — справочник Айнсворта. Числа честные, но это средняя тяжесть у среднего человека. Сколько сил потратили вы, таблица не знает.": "“Pull-up 8.0, squat 5.0, stretching 2.3” — Ainsworth’s compendium. The numbers are honest, but this is average intensity for an average person. The table does not know how much effort you spent.",
+  "Расчёт по механике повторов.": "Calculation from rep mechanics.",
+  "Масса × амплитуда × повторы, делённое на КПД мышц. Физика верная, но КПД 0.22 — средняя мышца, а доля веса тела в движении взята из исследования на других людях. Опять получалось число про среднего.": "Mass × range of motion × reps, divided by muscle efficiency. The physics is right, but an efficiency of 0.22 is an average muscle, and the share of body weight in the movement comes from a study on other people. Again the number was about an average person.",
+  "У практик — разминки, заминки, растяжки, дыхательной гимнастики, зарядки, распевок — цифры убраны совсем. Раньше там стояло «≈ минуты × 2.5»: это не расчёт, а коэффициент, одинаковый для всех людей и всех движений. Наденете часы — расход появится и для практики.": "For practices — warm-ups, cool-downs, stretching, breathing exercises, morning exercises, vocal warm-ups — the numbers are gone completely. There used to be “≈ minutes × 2.5”: that is not a calculation but a coefficient the same for all people and all movements. Put on a watch and energy spent will appear for practices too.",
+  "Источники": "Sources",
+  "Указать свои данные": "Enter your data",
+  "Вместе с аккаунтом навсегда удалятся вся история тренировок, замеры тела, избранное, серия и опыт. Отменить это будет нельзя. Тренировки, которые ты сам составил, останутся в каталоге, но без твоего имени.": "Your whole workout history, body measurements, favorites, streak and experience will be deleted forever together with the account. This cannot be undone. Workouts you created yourself will stay in the catalog, but without your name.",
+  "Зал, турники во дворе, площадка в парке — у каждого места свой набор. Отметь, что там есть: при подборе упражнений можно оставить только то, что доступно на активной площадке.": "A gym, bars in the yard, a playground in the park — each place has its own set. Mark what is there: when picking exercises you can keep only what is available at the active location.",
+  "English": "English",
+  "Русский": "Русский"
+ },
+ "templates": [
+  [
+   [
+    "сложность ",
+    ""
+   ],
+   [
+    "difficulty ",
+    ""
+   ]
+  ],
+  [
+   [
+    "пульс ",
+    ""
+   ],
+   [
+    "heart rate ",
+    ""
+   ]
+  ],
+  [
+   [
+    "",
+    " упр."
+   ],
+   [
+    "",
+    " ex."
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " нед."
+   ],
+   [
+    "",
+    " wk"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " дн."
+   ],
+   [
+    "",
+    " d."
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " ккал"
+   ],
+   [
+    "",
+    " kcal"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    "ч"
+   ],
+   [
+    "",
+    "h"
+   ]
+  ],
+  [
+   [
+    "",
+    " повт"
+   ],
+   [
+    "",
+    " reps"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " тренировок"
+   ],
+   [
+    "",
+    " workouts"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Январь ",
+    ""
+   ],
+   [
+    "January ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Февраль ",
+    ""
+   ],
+   [
+    "February ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Март ",
+    ""
+   ],
+   [
+    "March ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Апрель ",
+    ""
+   ],
+   [
+    "April ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Май ",
+    ""
+   ],
+   [
+    "May ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Июнь ",
+    ""
+   ],
+   [
+    "June ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Июль ",
+    ""
+   ],
+   [
+    "July ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Август ",
+    ""
+   ],
+   [
+    "August ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Сентябрь ",
+    ""
+   ],
+   [
+    "September ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Октябрь ",
+    ""
+   ],
+   [
+    "October ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Ноябрь ",
+    ""
+   ],
+   [
+    "November ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Декабрь ",
+    ""
+   ],
+   [
+    "December ",
+    ""
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " тренировка"
+   ],
+   [
+    "",
+    " workout"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " тренировки"
+   ],
+   [
+    "",
+    " workouts"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " тренировок"
+   ],
+   [
+    "",
+    " workouts"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " активный день"
+   ],
+   [
+    "",
+    " active day"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " активных дня"
+   ],
+   [
+    "",
+    " active days"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " активных дней"
+   ],
+   [
+    "",
+    " active days"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " комплекс"
+   ],
+   [
+    "",
+    " routine"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " комплекса"
+   ],
+   [
+    "",
+    " routines"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " комплексов"
+   ],
+   [
+    "",
+    " routines"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " набор"
+   ],
+   [
+    "",
+    " set"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " набора"
+   ],
+   [
+    "",
+    " sets"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " наборов"
+   ],
+   [
+    "",
+    " sets"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " тип голоса"
+   ],
+   [
+    "",
+    " voice type"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " типа голоса"
+   ],
+   [
+    "",
+    " voice types"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " типов голоса"
+   ],
+   [
+    "",
+    " voice types"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " упражнение"
+   ],
+   [
+    "",
+    " exercise"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " упражнения"
+   ],
+   [
+    "",
+    " exercises"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "",
+    " упражнений"
+   ],
+   [
+    "",
+    " exercises"
+   ],
+   [
+    "num"
+   ]
+  ],
+  [
+   [
+    "Привет, ",
+    "!"
+   ],
+   [
+    "Hi, ",
+    "!"
+   ]
+  ],
+  [
+   [
+    "",
+    " дн. подряд"
+   ],
+   [
+    "",
+    " day streak"
+   ]
+  ],
+  [
+   [
+    "",
+    " дней подряд"
+   ],
+   [
+    "",
+    " days in a row"
+   ]
+  ]
+ ]
+}

@@ -240,3 +240,24 @@ FROM workouts w
 LEFT JOIN workout_categories c ON c.id = w.category_id
 WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
 ORDER BY w.name_ru, w.id;
+
+-- name: ListTranslations :many
+-- Пары «русский текст → английский» из каталога для перевода сайта; без перевода и с русским «английским» — пропускаются.
+SELECT ru, en FROM (
+  SELECT name_ru AS ru, name_en AS en FROM workouts
+  UNION ALL SELECT description_ru, description_en FROM workouts
+  UNION ALL SELECT name_ru, name_en FROM exercises
+  UNION ALL SELECT description_ru, description_en FROM exercises
+  UNION ALL SELECT tips_ru, tips_en FROM exercises
+  UNION ALL SELECT name_ru, name_en FROM programs
+  UNION ALL SELECT description_ru, description_en FROM programs
+  UNION ALL SELECT name_ru, name_en FROM routines
+  UNION ALL SELECT name_ru, name_en FROM workout_categories
+  UNION ALL SELECT name_ru, name_en FROM equipment
+  UNION ALL SELECT name_ru, name_en FROM achievements
+  UNION ALL SELECT description_ru, description_en FROM achievements
+  UNION ALL SELECT name_ru, name_en FROM challenges
+  UNION ALL SELECT description_ru, description_en FROM challenges
+) t
+WHERE ru IS NOT NULL AND en IS NOT NULL AND ru <> '' AND en <> '' AND ru <> en AND en !~ '[А-Яа-яЁё]'
+GROUP BY ru, en;

@@ -310,6 +310,7 @@ func (a *api) webLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	a.EmailLimiter.Reset(emailKey)
+	a.setLocaleCookie(w, user.Locale)
 	token, err := a.Signer.Sign(refFor(user), auth.KindSession)
 	if err != nil {
 		a.Log.Error("выпуск токена (сайт)", "err", err)

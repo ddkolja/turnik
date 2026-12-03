@@ -128,3 +128,23 @@ func TestListWorkouts_SystemAndOwnOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestTranslations_PairsFromCatalogSkipUntranslated(t *testing.T) {
+	f := setup(t)
+	m, err := f.svc.Translations(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m["Подтягивания"] != "Pull-ups" || m["К"] != "C" {
+		t.Fatalf("нет пар из каталога: %v", m)
+	}
+	if _, ok := m["Skin the Cat"]; ok {
+		t.Fatalf("запись без перевода (то же самое слово) не нужна: %v", m)
+	}
+	if _, err := f.pool.Exec(context.Background(), "UPDATE exercises SET name_en = 'Подтягивания' WHERE slug = 'pull'"); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ = f.svc.Translations(context.Background()); m["Подтягивания"] == "Подтягивания" {
+		t.Fatalf("«английское» название на русском не годится: %v", m)
+	}
+}

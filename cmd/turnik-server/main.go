@@ -18,6 +18,7 @@ import (
 	"github.com/ddkolja/turnik-next/internal/catalog"
 	"github.com/ddkolja/turnik-next/internal/config"
 	"github.com/ddkolja/turnik-next/internal/httpapi"
+	"github.com/ddkolja/turnik-next/internal/i18n"
 	"github.com/ddkolja/turnik-next/internal/profile"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/social"
@@ -73,10 +74,12 @@ func run(log *slog.Logger) error {
 	}
 
 	st := store.New(pool)
+	cat := catalog.NewService(st)
+	go refreshTranslations(ctx, log, cat)
 	srv := &http.Server{
 		Addr: addr,
 		Handler: httpapi.New(httpapi.Deps{
-			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: catalog.NewService(st), Social: social.NewService(st), Profiles: profile.NewService(st),
+			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: cat, Social: social.NewService(st), Profiles: profile.NewService(st),
 			Signer: auth.NewSigner([]byte(secret)), Secure: cfg.CookieSecure, Log: log,
 			TelegramBotToken: cfg.TelegramBotToken, TelegramBotUsername: cfg.TelegramBotUsername,
 			Apple: appleVerifier(cfg), AppleBundleIDs: cfg.AppleBundleIDs, AppleServicesID: cfg.AppleServicesID,
@@ -108,4 +111,22 @@ func appleVerifier(cfg config.Config) httpapi.AppleVerifier {
 		return nil
 	}
 	return &auth.AppleVerifier{}
+}
+
+// refreshTranslations держит английские названия каталога для сайта свежими: сразу при старте и затем раз в десять минут.
+func refreshTranslations(ctx context.Context, log *slog.Logger, cat *catalog.Service) {
+	t := time.NewTicker(10 * time.Minute)
+	defer t.Stop()
+	for {
+		if m, err := cat.Translations(ctx); err != nil {
+			log.Error("переводы каталога", "err", err)
+		} else {
+			i18n.SetCatalog(m)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }

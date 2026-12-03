@@ -38,7 +38,7 @@ var (
 	placeOpts = []opt{{"HOME", "Дома / улица"}, {"GYM", "Зал"}}
 	themeOpts = []opt{{"SYSTEM", "Системная"}, {"LIGHT", "Светлая"}, {"DARK", "Тёмная"}}
 	termOpts  = []opt{{"workout", "Воркаут"}, {"fitness", "Фитнес"}}
-	langOpts  = []opt{{"ru", "Рус"}, {"en", "Eng"}}
+	langOpts  = []opt{{"ru", "Русский"}, {"en", "English"}}
 )
 
 func num(f *float64) string {
@@ -196,6 +196,9 @@ func (a *api) webProfileSave(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		a.profileFormFail(w, r, "правка профиля", err)
 		return
+	}
+	if l := r.PostForm.Get("locale"); l != "" {
+		a.setLocaleCookie(w, l)
 	}
 	http.Redirect(w, r, "/me?saved=1", http.StatusSeeOther)
 }

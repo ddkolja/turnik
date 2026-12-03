@@ -164,3 +164,21 @@ func (s *Service) RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcge
 	}
 	return list, nil
 }
+
+// Translations — пары «русский текст → английский» всего каталога (названия, описания, подсказки) для перевода сайта.
+// Если у одного русского текста несколько английских вариантов, берётся любой из них: такое бывает только у дублей.
+func (s *Service) Translations(ctx context.Context) (map[string]string, error) {
+	var rows []sqlcgen.ListTranslationsRow
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) (e error) {
+		rows, e = q.ListTranslations(ctx)
+		return e
+	})
+	if err != nil {
+		return nil, fmt.Errorf("переводы каталога: %w", err)
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.Ru] = r.En
+	}
+	return out, nil
+}
