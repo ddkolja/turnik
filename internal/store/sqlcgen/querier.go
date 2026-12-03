@@ -12,12 +12,16 @@ import (
 
 type Querier interface {
 	ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutParams) (int64, error)
+	CountFinishedSessions(ctx context.Context, userID uuid.UUID) (int32, error)
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error)
 	CreateUser(ctx context.Context, displayName string) (User, error)
+	DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasurementParams) (int64, error)
 	DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error
+	DeleteUserHard(ctx context.Context, id uuid.UUID) error
 	ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error)
 	FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error)
 	GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error)
+	GetProfileRow(ctx context.Context, id uuid.UUID) (GetProfileRowRow, error)
 	GetSessionByClientKey(ctx context.Context, arg GetSessionByClientKeyParams) (WorkoutSession, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
@@ -30,12 +34,16 @@ type Querier interface {
 	InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error
 	InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error
 	InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error)
+	InsertWeightEntry(ctx context.Context, arg InsertWeightEntryParams) (uuid.UUID, error)
 	InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemParams) error
+	LatestWeightEntry(ctx context.Context, userID uuid.UUID) (LatestWeightEntryRow, error)
 	ListExercisesForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListExercisesForUserRow, error)
 	ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error)
 	ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error)
+	ListIdentitiesOfUser(ctx context.Context, userID uuid.UUID) ([]ListIdentitiesOfUserRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
+	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)
 	ListWorkoutItems(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutItemsRow, error)
 	ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutPlanRowsRow, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
@@ -43,6 +51,10 @@ type Querier interface {
 	SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error)
 	SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error)
 	UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutParams) (Workout, error)
+	UpdateUserBasics(ctx context.Context, arg UpdateUserBasicsParams) error
+	UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryParams) error
+	UpsertProfile(ctx context.Context, arg UpsertProfileParams) error
+	WeightEntryOnOrAfter(ctx context.Context, arg WeightEntryOnOrAfterParams) (uuid.UUID, error)
 }
 
 var _ Querier = (*Queries)(nil)

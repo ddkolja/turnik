@@ -18,6 +18,7 @@ import (
 	"github.com/ddkolja/turnik-next/internal/account"
 	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik-next/internal/profile"
 	"github.com/ddkolja/turnik-next/internal/ratelimit"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
@@ -35,6 +36,16 @@ type Accounts interface {
 	RevokeTokens(ctx context.Context, userID uuid.UUID) error
 	RegisterEmail(ctx context.Context, displayName, email, password string) (sqlcgen.User, error)
 	Register(ctx context.Context, in account.RegisterInput) (sqlcgen.User, error)
+}
+
+// Profiles — профиль, настройки, вес, удаление учётки.
+type Profiles interface {
+	Get(ctx context.Context, id uuid.UUID) (profile.Profile, error)
+	Update(ctx context.Context, id uuid.UUID, u profile.Update, now time.Time) (profile.Profile, error)
+	AddWeight(ctx context.Context, id uuid.UUID, kg float64, now time.Time, loc *time.Location) (profile.WeightResult, error)
+	Weights(ctx context.Context, id uuid.UUID, limit int32) ([]profile.WeightEntry, error)
+	DeleteMeasurement(ctx context.Context, userID uuid.UUID, id string) error
+	DeleteAccount(ctx context.Context, id uuid.UUID) error
 }
 
 type Sessions interface {
@@ -58,6 +69,7 @@ type Deps struct {
 	Accounts Accounts
 	Sessions Sessions
 	Catalog  Catalog
+	Profiles Profiles
 	Signer   *auth.Signer
 	Secure   bool // cookie только по HTTPS (в проде true)
 	Log      *slog.Logger
@@ -125,6 +137,12 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/workouts/{id}", a.getWorkout)
 		r.With(a.authenticated).Put("/workouts/{id}", a.updateWorkout)
 		r.With(a.authenticated).Delete("/workouts/{id}", a.deleteWorkout)
+		r.With(a.authenticated).Get("/me", a.getMe)
+		r.With(a.authenticated).Patch("/me", a.patchMe)
+		r.With(a.authenticated).Delete("/me", a.deleteMe)
+		r.With(a.authenticated).Get("/weight", a.listWeight)
+		r.With(a.authenticated).Post("/weight", a.addWeight)
+		r.With(a.authenticated).Delete("/weight/{id}", a.deleteWeight)
 	})
 	return r
 }

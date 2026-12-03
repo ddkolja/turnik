@@ -18,6 +18,7 @@ import (
 	"github.com/ddkolja/turnik-next/internal/catalog"
 	"github.com/ddkolja/turnik-next/internal/config"
 	"github.com/ddkolja/turnik-next/internal/httpapi"
+	"github.com/ddkolja/turnik-next/internal/profile"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/store"
 )
@@ -73,7 +74,7 @@ func run(log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: addr,
 		Handler: httpapi.New(httpapi.Deps{
-			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: catalog.NewService(st),
+			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: catalog.NewService(st), Profiles: profile.NewService(st),
 			Signer: auth.NewSigner([]byte(secret)), Secure: cfg.CookieSecure, Log: log,
 			TelegramBotToken: cfg.TelegramBotToken, TelegramBotUsername: cfg.TelegramBotUsername,
 			Apple: appleVerifier(cfg), AppleBundleIDs: cfg.AppleBundleIDs, AppleServicesID: cfg.AppleServicesID,
