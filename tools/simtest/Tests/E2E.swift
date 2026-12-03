@@ -44,4 +44,35 @@ final class E2EPhone: XCTestCase {
         let d = a.buttons["done"]; XCTAssertTrue(d.waitForExistence(timeout: 5)); d.tap(); sleep(1)
         out("PHONE after-done list=\(a.buttons["logout"].waitForExistence(timeout: 5)) note=\(note)")
     }
+
+    /// Новые кнопки телефонного плеера: ввод числа, ±10 с в упражнении, ±15 с на отдыхе. Запускать на идущей тренировке.
+    func testAdjustAndEdit() {
+        let a = app()
+        func num(_ id: String) -> Int { Int(a.descendants(matching: .any)[id].label) ?? -1 }
+        // дойти до упражнения на повторы
+        for _ in 0..<6 where !a.buttons["reps-plus"].exists { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
+        XCTAssertTrue(a.buttons["reps-plus"].waitForExistence(timeout: 5), "не нашли упражнение на повторы")
+        let before = num("reps"); a.buttons["reps-plus"].tap(); sleep(1)
+        XCTAssertEqual(num("reps"), before + 1, "кнопка + не меняет повторы")
+        a.descendants(matching: .any)["reps"].tap()
+        let input = a.textFields["reps-input"]; XCTAssertTrue(input.waitForExistence(timeout: 3), "нет поля ввода числа")
+        input.typeText("23"); a.buttons["reps-input-done"].tap(); sleep(1)
+        XCTAssertEqual(num("reps"), 23, "ввод числа не применился")
+        out("PHONE reps before=\(before) typed=23 shown=\(num("reps"))")
+        let plus = a.buttons["time-plus"]
+        if plus.exists {
+            let t0 = a.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9]{2}")).allElementsBoundByIndex.map(\.label)
+            plus.tap(); sleep(1)
+            let t1 = a.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9]{2}")).allElementsBoundByIndex.map(\.label)
+            out("PHONE times before=\(t0) after=\(t1)")
+        }
+        a.buttons["next"].tap(); sleep(1)
+        let rp = a.buttons["rest-plus"]
+        if rp.waitForExistence(timeout: 3) {
+            let r0 = num("rest-value"); rp.tap(); sleep(1); let r1 = num("rest-value")
+            XCTAssertGreaterThan(r1, r0 + 10, "+15 не удлинило отдых: \(r0) → \(r1)")
+            a.buttons["rest-minus"].tap(); sleep(1)
+            out("PHONE rest \(r0) → \(r1) → \(num("rest-value"))")
+        }
+    }
 }

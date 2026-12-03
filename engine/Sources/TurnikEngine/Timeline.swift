@@ -149,6 +149,13 @@ struct Timeline {
         }
     }
 
+    /// Подгонка длительности отдыха или упражнения с таймером. Остаток не опускается ниже секунды.
+    mutating func adjustTime(by delta: Int, at t: TimeInterval) {
+        guard phase == .rest || phase == .exercise, let d = duration else { return }
+        let elapsed = t - phaseStart
+        duration = max(elapsed + 1, d + TimeInterval(delta))
+    }
+
     func remaining(at t: TimeInterval) -> TimeInterval? {
         guard let d = duration else { return nil }
         return max(0, phaseStart + d - t)

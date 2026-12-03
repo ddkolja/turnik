@@ -40,6 +40,7 @@ enum Wire {
             case .resumed: d["k"] = "resumed"
             case .stepCompleted(let r): d["k"] = "step"; d["reps"] = r
             case .phaseSkipped: d["k"] = "skip"
+            case .timeAdjusted(let s): d["k"] = "adj"; d["reps"] = s
             case .finished: d["k"] = "finished"
             case .discarded: d["k"] = "discarded"
             case .summaryDismissed: d["k"] = "dismissed"
@@ -64,6 +65,7 @@ enum Wire {
             case "resumed": kind = .resumed
             case "step": kind = .stepCompleted(reps: d["reps"] as? Int ?? 0)
             case "skip": kind = .phaseSkipped
+            case "adj": kind = .timeAdjusted(seconds: d["reps"] as? Int ?? 0)
             case "finished": kind = .finished
             case "discarded": kind = .discarded
             case "dismissed": kind = .summaryDismissed

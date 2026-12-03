@@ -23,6 +23,12 @@ struct PhonePlayer: View {
     var onNext: () -> Void
     var onPause: () -> Void
     var onRepsStep: ((Int) -> Void)?
+    var onRepsSet: ((Int) -> Void)?
+    var onAdjust: ((Int) -> Void)?
+
+    @State private var editing = false
+    @State private var draft = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -120,20 +126,61 @@ struct PhonePlayer: View {
             if m.isTime {
                 Text("\(m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit().accessibilityIdentifier("reps")
                 Text(plural(m.value, "СЕКУНДА", "СЕКУНДЫ", "СЕКУНД")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
+                HStack(spacing: 10) { adjust("−10с", -10, id: "time-minus"); adjust("+10с", 10, id: "time-plus") }.padding(.top, 4)
             } else {
                 if m.timeLeft >= 0 {
-                    Text(mmss(m.timeLeft)).font(.system(size: 24, weight: .heavy)).monospacedDigit().tracking(0.5)
-                        .foregroundStyle(m.timeLeft <= 0 ? Color(red: 0.54, green: 0.55, blue: 0.58) : P.orange)
+                    HStack(spacing: 10) {
+                        adjust("−10с", -10, id: "time-minus")
+                        Text(mmss(m.timeLeft)).font(.system(size: 24, weight: .heavy)).monospacedDigit().tracking(0.5)
+                            .foregroundStyle(m.timeLeft <= 0 ? Color(red: 0.54, green: 0.55, blue: 0.58) : P.orange).frame(minWidth: 66)
+                        adjust("+10с", 10, id: "time-plus")
+                    }.padding(.bottom, 4)
                 }
                 HStack(spacing: 18) {
                     if let step = onRepsStep { stepper("minus", id: "reps-minus", label: "Меньше повторений") { step(-1) } }
-                    Text("\(m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit()
-                        .frame(minWidth: 90).accessibilityIdentifier("reps")
+                    repsValue
                     if let step = onRepsStep { stepper("plus", id: "reps-plus", label: "Больше повторений") { step(1) } }
                 }
                 Text("ПОВТОРЕНИЙ").font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
             }
         }
+    }
+
+    /// Число повторов: нажатие открывает ввод, как в старом плеере («Нажми, чтобы ввести число»).
+    @ViewBuilder private var repsValue: some View {
+        if editing {
+            TextField("\(m.value)", text: $draft).keyboardType(.numberPad).focused($focused)
+                .multilineTextAlignment(.center).font(.system(size: 51, weight: .black)).frame(width: 130)
+                .padding(.vertical, 2).background(P.bg2, in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(P.accent, lineWidth: 2))
+                .accessibilityIdentifier("reps-input")
+                .onChange(of: draft) { _, v in let d = v.filter(\.isNumber); if d != v { draft = d } }
+                .onSubmit(commit)
+                .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Готово", action: commit).accessibilityIdentifier("reps-input-done") } }
+        } else {
+            Text("\(m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit()
+                .frame(minWidth: 90).accessibilityIdentifier("reps")
+                .onTapGesture { draft = ""; editing = true; focused = true }
+        }
+    }
+
+    private func commit() {
+        if let n = Int(draft), n >= 0 { onRepsSet?(n) }
+        editing = false; focused = false
+    }
+
+    private func adjust(_ title: String, _ delta: Int, id: String) -> some View {
+        Button { haptic(.click); onAdjust?(delta) } label: {
+            Text(title).font(.system(size: 13, weight: .heavy)).padding(.horizontal, 12).padding(.vertical, 6)
+                .background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.border, lineWidth: 1.5))
+        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(delta > 0 ? "Плюс \(delta) секунд" : "Минус \(-delta) секунд")
+    }
+
+    private func adjustRest(_ title: String, _ delta: Int, id: String) -> some View {
+        Button { haptic(.click); onAdjust?(delta) } label: {
+            Text(title).font(.system(size: 16, weight: .heavy)).padding(.horizontal, 24).padding(.vertical, 12)
+                .background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.accent, lineWidth: 2))
+        }.foregroundStyle(P.accent).accessibilityIdentifier(id)
     }
 
     private func stepper(_ icon: String, id: String, label: String, _ action: @escaping () -> Void) -> some View {
@@ -174,6 +221,7 @@ struct PhonePlayer: View {
                     }
                 }.padding(.top, 6)
             }
+            HStack(spacing: 14) { adjustRest("−15 с", -15, id: "rest-minus"); adjustRest("+15 с", 15, id: "rest-plus") }.padding(.top, 10)
         }.frame(maxWidth: .infinity)
     }
 

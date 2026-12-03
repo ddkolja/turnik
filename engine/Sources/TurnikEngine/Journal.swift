@@ -55,6 +55,7 @@ public final class Journal: @unchecked Sendable {
         case .resumed: k = "resumed"
         case .stepCompleted(let r): k = "stepCompleted"; reps = r
         case .phaseSkipped: k = "phaseSkipped"
+        case .timeAdjusted(let s): k = "timeAdjusted"; reps = s
         case .finished: k = "finished"
         case .discarded: k = "discarded"
         case .summaryDismissed: k = "summaryDismissed"
@@ -70,6 +71,7 @@ public final class Journal: @unchecked Sendable {
         case "resumed": kind = .resumed
         case "stepCompleted": kind = .stepCompleted(reps: r.reps ?? 0)
         case "phaseSkipped": kind = .phaseSkipped
+        case "timeAdjusted": kind = .timeAdjusted(seconds: r.reps ?? 0)
         case "finished": kind = .finished
         case "discarded": kind = .discarded
         case "summaryDismissed": kind = .summaryDismissed

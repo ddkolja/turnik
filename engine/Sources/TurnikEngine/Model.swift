@@ -44,6 +44,8 @@ public enum EventKind: Sendable, Equatable {
     case stepCompleted(reps: Int)
     /// Человек пропустил ожидание: заставку этапа или отдых. В упражнении и на паузе не действует.
     case phaseSkipped
+    /// Подгонка времени текущего отдыха или упражнения с таймером: «+15 с», «−10 с». Остаток не меньше секунды.
+    case timeAdjusted(seconds: Int)
     case finished, discarded, summaryDismissed
 }
 

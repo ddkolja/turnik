@@ -96,7 +96,7 @@ enum SubmitBody {
               let end = events.first(where: { $0.kind == .finished })?.at else { return nil }
         func name(_ k: EventKind) -> String {
             switch k {
-            case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"
+            case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"; case .timeAdjusted: "timeAdjusted"
             case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
             }
         }

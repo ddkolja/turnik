@@ -139,7 +139,8 @@ func TestSubmit_AcceptsPhaseSkippedEvent(t *testing.T) {
 	in.Events = []sessions.Event{
 		{ID: uuid.New(), Seq: 1, Type: "started", At: t0(0)},
 		{ID: uuid.New(), Seq: 2, Type: "phaseSkipped", At: t0(3)},
-		{ID: uuid.New(), Seq: 3, Type: "finished", At: t0(60)},
+		{ID: uuid.New(), Seq: 3, Type: "timeAdjusted", At: t0(9)},
+		{ID: uuid.New(), Seq: 4, Type: "finished", At: t0(60)},
 	}
 	if _, err := svc.Submit(ctx, uid, in); err != nil {
 		t.Fatalf("приём с phaseSkipped: %v", err)

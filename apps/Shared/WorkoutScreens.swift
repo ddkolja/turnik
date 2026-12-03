@@ -94,7 +94,9 @@ struct WorkoutView: View {
                     PhonePlayer(m: m.screenModel(), title: title,
                                 onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
                                 onPause: { m.act(.paused) },
-                                onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil)
+                                onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
+                                onRepsSet: { m.setReps($0) },
+                                onAdjust: { m.act(.timeAdjusted(seconds: $0)) })
                 } else { pausedScreen }
                 #else
                 pausedScreen

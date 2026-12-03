@@ -219,3 +219,49 @@ struct SkipWaitTests {
         #expect(s.phase == .exercise); #expect(s.stepIndex == 0)
     }
 }
+
+@Suite("Подгонка времени")
+struct AdjustTimeTests {
+    @Test("+15 на отдыхе удлиняет отдых, −15 укорачивает")
+    func rest() {
+        let p = [repsStep("a", rest: 60), repsStep("b")]
+        let base = start + [ev(2, .phaseSkipped, 1), ev(3, .stepCompleted(reps: 10), 5)]
+        #expect(run(p, base, now: 10).phaseRemaining == 55)
+        #expect(run(p, base + [ev(4, .timeAdjusted(seconds: 15), 10)], now: 10).phaseRemaining == 70)
+        #expect(run(p, base + [ev(4, .timeAdjusted(seconds: -15), 10)], now: 10).phaseRemaining == 40)
+    }
+
+    @Test("отдых нельзя сократить до отрицательного: остаётся хотя бы секунда")
+    func restFloor() {
+        let p = [repsStep("a", rest: 20), repsStep("b")]
+        let evs = start + [ev(2, .phaseSkipped, 1), ev(3, .stepCompleted(reps: 10), 5), ev(4, .timeAdjusted(seconds: -60), 8)]
+        let s = run(p, evs, now: 8)
+        #expect(s.phase == .rest); #expect(s.phaseRemaining == 1)
+    }
+
+    @Test("±10 с в упражнении на время меняет оставшееся время")
+    func exercise() {
+        let p = [timeStep("a", sec: 30)]
+        let evs = start + [ev(2, .phaseSkipped, 0), ev(3, .timeAdjusted(seconds: 10), 5)]
+        #expect(run(p, evs, now: 5).phaseRemaining == 35)
+    }
+
+    @Test("на заставке, на паузе и в упражнении без таймера подгонка не действует")
+    func ignored() {
+        let p = [timeStep("a", sec: 30)]
+        #expect(run(p, start + [ev(2, .timeAdjusted(seconds: 10), 3)], now: 3).phaseRemaining == 12)   // заставка 15 − 3
+        let paused = start + [ev(2, .phaseSkipped, 0), ev(3, .paused, 5), ev(4, .timeAdjusted(seconds: 10), 6)]
+        #expect(run(p, paused, now: 6).phaseRemaining == 25)
+        let manual = [repsStep("m")]   // основная часть, повторы, автоперехода нет
+        let s = run(manual, start + [ev(2, .phaseSkipped, 0), ev(3, .timeAdjusted(seconds: 10), 5)], now: 5)
+        #expect(s.phaseRemaining == nil)
+    }
+
+    @Test("повтор события не удлиняет дважды")
+    func idempotent() {
+        let p = [repsStep("a", rest: 60), repsStep("b")]
+        let adj = ev(4, .timeAdjusted(seconds: 15), 10)
+        let evs = start + [ev(2, .phaseSkipped, 1), ev(3, .stepCompleted(reps: 10), 5), adj, adj]
+        #expect(run(p, evs, now: 10).phaseRemaining == 70)
+    }
+}
