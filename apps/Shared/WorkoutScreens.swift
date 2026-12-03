@@ -228,9 +228,9 @@ struct WorkoutScreen: View {
                         .foregroundStyle(m.timeLeft <= 0 ? T.label : T.time)
                 }
                 HStack(spacing: 8 * ui) {
-                    if let step = onRepsStep { circleButton("minus", size: max(22, 34 * k), id: "reps-minus") { step(-1) } }
+                    if let step = onRepsStep { circleButton("minus", size: max(22, 34 * k), id: "reps-minus", label: "Меньше повторений") { step(-1) } }
                     repsNumber(k)
-                    if let step = onRepsStep { circleButton("plus", size: max(22, 34 * k), id: "reps-plus") { step(1) } }
+                    if let step = onRepsStep { circleButton("plus", size: max(22, 34 * k), id: "reps-plus", label: "Больше повторений") { step(1) } }
                 }
             }
         }
@@ -317,11 +317,11 @@ struct WorkoutScreen: View {
                     .shadow(color: tint.opacity(0.55), radius: 7, y: 1)
                     .foregroundStyle(.white)
             }
-            .buttonStyle(.borderless).accessibilityIdentifier("next").modifier(PrimaryActionGesture())
+            .buttonStyle(.borderless).accessibilityIdentifier("next").accessibilityLabel(check ? "Сделал" : m.resting ? "Пропустить ожидание" : "Засчитать и дальше").modifier(PrimaryActionGesture())
             Button { haptic(.click); onPause() } label: {
                 Image(systemName: "pause.fill").font(.system(size: 14 * ui, weight: .bold)).frame(width: side, height: side)
                     .background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.16), lineWidth: 1))
-            }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier("pause")
+            }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier("pause").accessibilityLabel("Пауза")
         }
     }
 
@@ -413,11 +413,11 @@ struct WorkoutScreen: View {
         }.frame(maxWidth: .infinity).padding(.vertical, 8 * ui).background(T.card, in: RoundedRectangle(cornerRadius: 11 * ui))
     }
 
-    private func circleButton(_ icon: String, size: CGFloat, id: String, _ action: @escaping () -> Void) -> some View {
+    private func circleButton(_ icon: String, size: CGFloat, id: String, label: String, _ action: @escaping () -> Void) -> some View {
         Button { haptic(.click); action() } label: {
             Image(systemName: icon).font(.system(size: size * 0.45, weight: .heavy)).frame(width: size, height: size)
                 .background(T.card, in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1.5))
-        }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier(id)
+        }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier(id).accessibilityLabel(label)
     }
 }
 
