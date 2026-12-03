@@ -79,6 +79,31 @@ final class API: @unchecked Sendable {
         TokenStore.token = t
     }
 
+    /// Какие входы включены на сервере.
+    struct AuthConfig { var telegramBotId = "", appleNative = false }
+    func authConfig() async -> AuthConfig {
+        guard let d = try? await call("GET", "v1/auth/config"), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return AuthConfig() }
+        return AuthConfig(telegramBotId: j["telegramBotId"] as? String ?? "", appleNative: j["appleNative"] as? Bool ?? false)
+    }
+
+    private func storeToken(_ d: Data) throws {
+        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
+        TokenStore.token = t
+    }
+
+    /// Вход через Apple: identityToken из iOS; имя Apple отдаёт только при первом входе.
+    func loginApple(identityToken: String, givenName: String?, familyName: String?) async throws {
+        var b: [String: String] = ["identityToken": identityToken]
+        if let g = givenName { b["givenName"] = g }
+        if let f = familyName { b["familyName"] = f }
+        try storeToken(try await call("POST", "v1/auth/apple", body: try JSONSerialization.data(withJSONObject: b)))
+    }
+
+    /// Вход через Telegram: подписанные поля из ответа Telegram (подпись проверяет сервер).
+    func loginTelegram(json: Data) async throws {
+        try storeToken(try await call("POST", "v1/auth/telegram", body: json))
+    }
+
     func get(_ path: String) async throws -> Data { try await call("GET", path) }
 
     func workouts() async throws -> [WorkoutRow] {

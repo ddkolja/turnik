@@ -118,6 +118,7 @@ func (a *api) webAuth(next http.HandlerFunc) http.Handler {
 func (a *api) webRoutes(r chi.Router) {
 	r.Get("/login", a.webLoginPage)
 	r.Get("/login/telegram", a.webTelegram)
+	r.Get("/login/telegram-app", a.webTelegramApp)
 	r.Get("/api/auth/apple/start", a.webAppleStart)
 	r.Post("/api/auth/apple/callback", a.webAppleCallback)
 	r.Post("/login", a.webLogin)

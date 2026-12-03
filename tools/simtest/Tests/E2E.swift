@@ -235,4 +235,19 @@ final class E2EPhone: XCTestCase {
         sleep(2)
         a.buttons["done"].tap()
     }
+
+    /// Выход → на экране входа есть «Войти через Telegram», если сервер его включил; Apple — только если включён на сервере.
+    func testSocialButtons() {
+        let a = app()
+        if a.buttons["logout"].waitForExistence(timeout: 3) { a.buttons["logout"].tap() }
+        XCTAssertTrue(a.textFields["login-email"].waitForExistence(timeout: 8), "нет экрана входа")
+        let tg = a.buttons["login-telegram"].waitForExistence(timeout: 6)
+        out("PHONE social telegram=\(tg) apple=\(a.buttons["login-apple"].exists)")
+        XCTAssertTrue(tg, "кнопки Telegram нет, хотя сервер его включил")
+        // вернуть вход, чтобы остальные тесты шли как раньше
+        let e = a.textFields["login-email"]; e.tap(); e.typeText("qa@local.test")
+        let p = a.secureTextFields["login-password"]; p.tap(); sleep(1); p.typeText("qapass123")
+        a.buttons["login-button"].tap()
+        XCTAssertTrue(a.buttons["logout"].waitForExistence(timeout: 10), "после входа нет списка")
+    }
 }

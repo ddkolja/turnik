@@ -242,3 +242,10 @@ func TestSocial_LoginPageButtons(t *testing.T) {
 		t.Fatalf("нет пояснения ошибки: %s", msg)
 	}
 }
+
+func TestSocial_TelegramAppReturnPage(t *testing.T) {
+	w := get(socialServer(t, true), "/login/telegram-app", "")
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `turnik2://telegram"+location.hash`) {
+		t.Fatalf("страница возврата: %d %s", w.Code, w.Body)
+	}
+}

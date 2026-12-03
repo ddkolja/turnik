@@ -1,4 +1,5 @@
 import SwiftUI
+import AuthenticationServices
 import TurnikEngine
 
 @main struct TurnikApp: App {
@@ -64,6 +65,7 @@ struct LoginView: View {
             }.disabled(busy || email.isEmpty || password.isEmpty).accessibilityIdentifier("login-button")
             Button(creating ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Создать") { creating.toggle(); error = "" }
                 .font(.subheadline).foregroundStyle(T.textSecondary).accessibilityIdentifier("login-mode")
+            SocialButtons(onDone: onDone, onError: { error = $0 })
             Text(error).foregroundStyle(.red).font(.caption).multilineTextAlignment(.center).accessibilityIdentifier("login-error")
             Spacer()
         }.padding(.horizontal, 24).background(T.bg.ignoresSafeArea())

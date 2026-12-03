@@ -32,7 +32,7 @@
 | Восстановление пароля | /recover | ❌ |
 | Журнал активности | /log | ❌ |
 | Вход: почта | /login | ✅ |
-| Вход: Telegram, Apple | /api/auth/telegram*, /apple* | ❌ → в работе |
+| Вход: Telegram, Apple | /api/auth/telegram*, /apple* | 🟡 сервер, сайт и телефон готовы; с настоящими Telegram/Apple не проверялся (нужны токен бота и ключ Apple); фото из Telegram не сохраняется |
 | Устройства, Apple Health, часы (watch/*) | /api/devices, /api/health, /api/watch/* | 🟡 часы по новому протоколу; старые ручки не нужны |
 | Админка (аналитика, архив, пересчёт ккал) | /admin* | ❌ |
 | Юридические страницы, поддержка | /privacy, /terms, /support | ❌ |

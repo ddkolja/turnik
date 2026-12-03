@@ -22,6 +22,7 @@
 		4449A99513D7AF3CACAC6A73 /* num3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = E4059077CA4603BDB360755E /* num3.m4a */; };
 		4972102C64D883856231B460 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8B1F45307B551AB51BD823 /* App.swift */; };
 		5440CF4141D46F9FA0937EA6 /* num1.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 71666EC9F6A2E7995046859E /* num1.m4a */; };
+		631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC144406434FF80B3D6293F9 /* SocialLogin.swift */; };
 		63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
 		6796689D3D66733F6E2D259E /* TurnikEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 34687D7544763551384E61C3 /* TurnikEngine */; };
 		7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
@@ -93,6 +94,7 @@
 		B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEditor.swift; sourceTree = "<group>"; };
 		BA129C7D851D9D0A06EBEC3C /* num2.m4a */ = {isa = PBXFileReference; path = num2.m4a; sourceTree = "<group>"; };
 		D28918655964D002A079BB05 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		DC144406434FF80B3D6293F9 /* SocialLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialLogin.swift; sourceTree = "<group>"; };
 		E4059077CA4603BDB360755E /* num3.m4a */ = {isa = PBXFileReference; path = num3.m4a; sourceTree = "<group>"; };
 		EF8B1F45307B551AB51BD823 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		F4CE6571507A6920845C71E1 /* num5.m4a */ = {isa = PBXFileReference; path = num5.m4a; sourceTree = "<group>"; };
@@ -183,6 +185,7 @@
 				D28918655964D002A079BB05 /* App.swift */,
 				B6D2CB8B0837106AF903B0D1 /* Health.swift */,
 				73CDD06771F15D73621BFB11 /* HistoryStats.swift */,
+				DC144406434FF80B3D6293F9 /* SocialLogin.swift */,
 				B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */,
 			);
 			path = Phone;
@@ -315,6 +318,7 @@
 				1666B52A0C07651C6DD4E937 /* Model.swift in Sources */,
 				D13442106A3958098239BFDD /* PhonePause.swift in Sources */,
 				F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */,
+				631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */,
 				A098F964D4538909E0DE41A7 /* Theme.swift in Sources */,
 				DEF97B6A50C59D95845F6E95 /* WorkoutEditor.swift in Sources */,
 				D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */,

@@ -296,3 +296,11 @@ func (a *api) webAppleCallback(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: appleStateCookie, Value: "", Path: "/", MaxAge: -1, Secure: true, HttpOnly: true, SameSite: http.SameSiteNoneMode})
 	http.Redirect(w, r, o+"/", http.StatusSeeOther)
 }
+
+// webTelegramApp — страница возврата после входа Telegram в приложении: Telegram отдаёт подписанные поля
+// во фрагменте адреса (#tgAuthResult=...), на сервер он не попадает, поэтому страница сама передаёт его обратно в приложение.
+func (a *api) webTelegramApp(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write([]byte(`<!doctype html><meta charset="utf-8"><title>Telegram</title><body style="background:#0a0a0f;color:#fff;font-family:-apple-system,sans-serif;text-align:center;padding-top:30vh">Возвращаемся в приложение…<script>location.replace("turnik2://telegram"+location.hash)</script>`))
+}
