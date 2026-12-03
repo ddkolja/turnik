@@ -50,6 +50,7 @@ enum Wire {
         case .snapshot(let s): return ["t": "snap", "status": "\(s.status)", "seq": s.lastSeq]
         case .journalRequest(let a): return ["t": "req", "after": a]
         case .journal(let es): return ["t": "journal", "es": es.map(ev)]
+        case .plan(let d): return ["t": "plan", "d": d]
         }
     }
     static func decode(_ d: [String: Any]) -> Message? {
@@ -75,6 +76,7 @@ enum Wire {
             return .snapshot(Snapshot(status: st, lastSeq: d["seq"] as? Int ?? 0))
         case "req": return .journalRequest(afterSeq: d["after"] as? Int ?? 0)
         case "journal": return .journal(((d["es"] as? [[String: Any]]) ?? []).compactMap(ev))
+        case "plan": return (d["d"] as? Data).map(Message.plan)
         default: return nil
         }
     }

@@ -19,27 +19,70 @@ class HealthFlag: NSObject, HealthControl {
 final class Model: ObservableObject {
     @Published var state = WorkoutState()
     @Published var healthText = "нет"
-    let session: Session
+    @Published var planTitle = ""
+    @Published var submitNote = ""
+    /// Диагностика приёма плана (видна на экране): что пришло и разобралось ли.
+    @Published var planNote = "план: свой"
+    private(set) var session: Session
+    private(set) var planInput: PlanInput?
+    private var planData: Data?
     let link = Link()
     let health: HealthFlag = PlatformHealth()
+    private let journal: Journal
+    private let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     private var timer: Timer?
 
     init() {
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let plan = Model.samplePlan()
-        // Одна тренировка на оба устройства: id фиксирован, пока нет плана с сервера.
-        let journal = try! Journal(url: dir.appendingPathComponent("journal.jsonl"))
-        session = Session(plan: plan, journal: journal)
-        health.current = { [session] in session.currentWorkout }
-        session.transport = link
-        session.health = health
-        link.onMessage = { [weak self] m in Task { @MainActor in try? self?.session.receive(m); self?.refresh() } }
+        journal = try! Journal(url: docs.appendingPathComponent("journal.jsonl"))
+        if let d = try? Data(contentsOf: docs.appendingPathComponent("plan.json")), let input = try? JSONDecoder().decode(PlanInput.self, from: d) {
+            planInput = input
+            planData = d
+            session = Session(plan: buildPlan(input), journal: journal)
+        } else {
+            session = Session(plan: Model.samplePlan(), journal: journal)
+        }
+        wire()
+        link.onMessage = { [weak self] m in Task { @MainActor in self?.receive(m) } }
         link.onActivated = { [weak self] in Task { @MainActor in
             guard let s = self else { return }
+            // План мог потеряться, пока второе устройство было закрыто: повторяем при каждом контакте.
+            #if os(iOS)
+            if let d = s.planData { s.link.send(.plan(d)) }
+            #endif
             s.link.send(.snapshot(s.session.snapshot)); try? s.session.settle(); s.refresh() } }
         link.start()
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
+    }
+
+    private func wire() {
+        health.current = { [weak self] in self?.session.currentWorkout }
+        session.transport = link
+        session.health = health
+    }
+
+    private func receive(_ m: Message) {
+        if case .plan(let d) = m {
+            planNote = install(planData: d, broadcast: false) ? "план: получен \(d.count) Б" : "план: получен \(d.count) Б, не разобран"
+            return
+        }
+        try? session.receive(m)
+        refresh()
+    }
+
+    /// Поставить план тренировки (с сервера через телефон или присланный телефоном).
+    @discardableResult
+    func install(planData: Data, broadcast: Bool) -> Bool {
+        guard let input = try? JSONDecoder().decode(PlanInput.self, from: planData) else { return false }
+        if planData == self.planData { return true }   // тот же план повторно — ничего не менять
+        self.planData = planData
+        try? planData.write(to: docs.appendingPathComponent("plan.json"), options: .atomic)
+        planInput = input
+        session = Session(plan: buildPlan(input), journal: journal)
+        wire()
+        if broadcast { link.send(.plan(planData)) }
+        refresh()
+        return true
     }
 
     /// Пока плана с сервера нет — настоящая сборка `buildPlan` из тестового набора (разминка со Skin the Cat, основная, стороны).
@@ -66,28 +109,48 @@ final class Model: ObservableObject {
         if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }
         #endif
         healthText = (health.alive ? "жив" : health.lastEnd) + " · HK: " + health.real
+        #if os(iOS)
+        submitIfFinished()
+        #endif
     }
 
     func act(_ k: EventKind) {
-        #if os(iOS)
-        // На телефоне своего сеанса нет, пока часы не подключены: он зеркальный.
-        #endif
         try? session.perform(k)
         if k == .started { health.alive = true; health.lastEnd = "—"; health.start() }
         refresh()
     }
 
+    #if os(iOS)
+    /// Результат на сервер — один раз на тренировку (повтор безопасен: сервер идемпотентен по client_key).
+    private var submitting = Set<UUID>()
+    private func submitIfFinished() {
+        guard state.status == .finished || state.status == .closed, let w = session.currentWorkout,
+              !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !submitting.contains(w),
+              let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId) else { return }
+        submitting.insert(w)
+        Task { @MainActor in
+            defer { submitting.remove(w) }
+            do {
+                try await API.shared.submit(body)
+                UserDefaults.standard.set(true, forKey: "submitted.\(w)")
+                submitNote = "Сохранено на сервере"
+            } catch { submitNote = "На сервер не ушло: \(error.localizedDescription)" }
+        }
+    }
+    #endif
 }
 
 struct WorkoutView: View {
-    @StateObject private var m = Model()
+    @ObservedObject var m: Model
     let title: String
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
                 Text(title).font(.caption)
+                if !m.planTitle.isEmpty { Text(m.planTitle).font(.caption2) }
                 Text(label(m.state.status)).font(.headline).accessibilityIdentifier("status")
                 Text("сеанс Health: \(m.healthText)").font(.caption2).accessibilityIdentifier("health")
+                Text(m.planNote).font(.caption2).accessibilityIdentifier("plan-note")
                 if m.state.status == .running || m.state.status == .paused {
                     Text(m.stepTitle).font(.title3).accessibilityIdentifier("step")
                     Text("\(m.state.completedSteps + 1) из \(m.session.plan.count)").font(.caption2).accessibilityIdentifier("progress")
@@ -111,7 +174,9 @@ struct WorkoutView: View {
                     btn("Продолжить", "resume") { m.act(.resumed) }
                     btn("Завершить", "finish") { m.act(.finished) }
                     btn("Выйти без сохранения", "discard") { m.act(.discarded) }
-                case .finished: btn("Готово", "done") { m.act(.summaryDismissed) }
+                case .finished:
+                    btn("Готово", "done") { m.act(.summaryDismissed) }
+                    if !m.submitNote.isEmpty { Text(m.submitNote).font(.caption2).accessibilityIdentifier("submit-note") }
                 case .discarded, .closed: btn("Новая", "new") { m.act(.started) }
                 }
             }.padding()

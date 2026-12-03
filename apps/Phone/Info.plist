@@ -18,10 +18,17 @@
 	<string>1.0</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Пульс и калории тренировки</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Запись тренировки в Здоровье</string>
+	<key>TurnikServerURL</key>
+	<string>http://127.0.0.1:18080</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>processing</string>

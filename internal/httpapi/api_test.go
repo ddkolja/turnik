@@ -87,6 +87,10 @@ func TestLogin(t *testing.T) {
 	if c, err := signer.Verify(cookie.Value); err != nil || c.UserID != testUser.ID.String() || c.Kind != auth.KindSession {
 		t.Fatalf("в cookie не токен сессии этого пользователя: %+v %v", c, err)
 	}
+	var body struct{ Token string }
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || body.Token != cookie.Value {
+		t.Fatalf("приложениям токен нужен и в теле ответа, совпадающий с cookie: %q / %q (%v)", body.Token, cookie.Value, err)
+	}
 	if w := do(h, "POST", "/v1/auth/login", `{"email":"ivan@example.com","password":"bad"}`, nil); w.Code != 401 {
 		t.Fatalf("неверный пароль: код %d, ждали 401", w.Code)
 	}

@@ -8,7 +8,7 @@ targets:
   Turnik:
     type: application
     platform: iOS
-    sources: [Phone/App.swift, Phone/Health.swift, Shared]
+    sources: [Phone/App.swift, Phone/API.swift, Phone/Health.swift, Shared]
     entitlements:
       path: Phone/Turnik.entitlements
       properties: {com.apple.developer.healthkit: true}
@@ -19,6 +19,8 @@ targets:
         NSHealthUpdateUsageDescription: Запись тренировки в Здоровье
         UILaunchScreen: {}
         UIBackgroundModes: [processing]
+        TurnikServerURL: http://127.0.0.1:18080
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
     dependencies:
       - package: TurnikEngine
       - target: TurnikWatch

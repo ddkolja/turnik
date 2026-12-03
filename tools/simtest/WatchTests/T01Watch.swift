@@ -19,4 +19,7 @@ final class T01Watch: XCTestCase {
         for _ in 0..<3 where !a.buttons["done"].isHittable { a.swipeUp() }
         tap("done"); out("WATCH status=\(a.staticTexts["status"].label)") }
     func testReport2() { let a = app(); out("WATCH status=\(a.staticTexts["status"].label) dur=\(a.staticTexts["summary-duration"].exists ? a.staticTexts["summary-duration"].label : "-")") }
+    func testStepTitle() { let a = app()
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 10), "на часах нет шага")
+        out("WATCH note=\(a.staticTexts["plan-note"].label) step=\(a.staticTexts["step"].label) progress=\(a.staticTexts["progress"].label) status=\(a.staticTexts["status"].label)") }
 }

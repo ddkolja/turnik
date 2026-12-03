@@ -132,7 +132,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 	}
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: a.Secure,
 		SameSite: http.SameSiteLaxMode, MaxAge: int((30 * 24 * time.Hour).Seconds())})
-	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "displayName": user.DisplayName})
+	writeJSON(w, http.StatusOK, map[string]any{"id": user.ID, "displayName": user.DisplayName, "token": token})
 }
 
 // watchToken выпускает пропуск часов; сам пропуск часов новых пропусков выпускать не может.

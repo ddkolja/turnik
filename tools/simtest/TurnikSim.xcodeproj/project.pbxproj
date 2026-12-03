@@ -10,6 +10,7 @@
 		26CF04E4C0C2DF73B658EFFC /* Login2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFFB81CC7092B9B89FBAF13 /* Login2.swift */; };
 		2BA417FF0D1C83B6206C6598 /* WatchDump.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BB6E6D41DE44149CD2D1CD /* WatchDump.swift */; };
 		4251C9AF4E892AA424CDB160 /* Scenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33E78523BFE59598CB2D3AD1 /* Scenario.swift */; };
+		87ED6F40CE9D299D7E369F81 /* E2E.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF513E16251470D90943545 /* E2E.swift */; };
 		8B11BE39AF7B3DB7186D8BA9 /* WatchExplore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04B9A38D02675260C94CD79C /* WatchExplore.swift */; };
 		9AE5572E040C8B8D591E1588 /* T01Watch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E8BC00F74D58AD3F779BB1 /* T01Watch.swift */; };
 		A4CB34331FE7DBDCB5ED2BBB /* T01Auth.swift in Sources */ = {isa = PBXBuildFile; fileRef = C102264CFC6AB406563FCD23 /* T01Auth.swift */; };
@@ -34,6 +35,7 @@
 		C102264CFC6AB406563FCD23 /* T01Auth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01Auth.swift; sourceTree = "<group>"; };
 		E8914A4060996768EA426B67 /* Explore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Explore.swift; sourceTree = "<group>"; };
 		F64112893A54B276EC11C12F /* Dump.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Dump.swift; sourceTree = "<group>"; };
+		FFF513E16251470D90943545 /* E2E.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = E2E.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -59,6 +61,7 @@
 			isa = PBXGroup;
 			children = (
 				F64112893A54B276EC11C12F /* Dump.swift */,
+				FFF513E16251470D90943545 /* E2E.swift */,
 				E8914A4060996768EA426B67 /* Explore.swift */,
 				34C9F0A2FA0462209DC2853A /* Login.swift */,
 				4EFFB81CC7092B9B89FBAF13 /* Login2.swift */,
@@ -158,6 +161,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E1700BC44AE3CAAD7C9FF517 /* Dump.swift in Sources */,
+				87ED6F40CE9D299D7E369F81 /* E2E.swift in Sources */,
 				D30761F3710D47E4C6D90F3E /* Explore.swift in Sources */,
 				F9DB122AC408818272B687B4 /* Login.swift in Sources */,
 				26CF04E4C0C2DF73B658EFFC /* Login2.swift in Sources */,

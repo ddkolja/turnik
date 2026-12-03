@@ -1,0 +1,107 @@
+import Foundation
+import Security
+import TurnikEngine
+
+/// Токен входа в Keychain (не в UserDefaults).
+enum TokenStore {
+    private static var q: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "net.dieza.turnik2.token"] }
+    static var token: String? {
+        get {
+            var r: AnyObject?
+            var query = q; query[kSecReturnData as String] = true; query[kSecMatchLimit as String] = kSecMatchLimitOne
+            guard SecItemCopyMatching(query as CFDictionary, &r) == errSecSuccess, let d = r as? Data else { return nil }
+            return String(data: d, encoding: .utf8)
+        }
+        set {
+            SecItemDelete(q as CFDictionary)
+            guard let v = newValue, let d = v.data(using: .utf8) else { return }
+            var add = q; add[kSecValueData as String] = d
+            SecItemAdd(add as CFDictionary, nil)
+        }
+    }
+}
+
+struct WorkoutRow: Decodable, Identifiable, Hashable {
+    let id: String
+    let slug: String
+    let nameRu: String
+    let difficulty: Int
+    let durationMinutes: Int
+    let workoutType: String
+}
+
+struct APIError: LocalizedError {
+    let status: Int, message: String
+    var errorDescription: String? { message }
+}
+
+final class API: @unchecked Sendable {
+    static let shared = API()
+    /// Адрес сервера: ключ TurnikServerURL в Info.plist (для отладки — локальный сервер).
+    var base: URL { URL(string: (Bundle.main.object(forInfoDictionaryKey: "TurnikServerURL") as? String) ?? "http://127.0.0.1:8080")! }
+
+    private func call(_ method: String, _ path: String, body: Data? = nil) async throws -> Data {
+        var r = URLRequest(url: base.appendingPathComponent(path)); r.httpMethod = method; r.httpBody = body
+        r.timeoutInterval = 15
+        if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        let (d, resp) = try await URLSession.shared.data(for: r)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else {
+            let msg = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["error"] as? String ?? "HTTP \(code)"
+            throw APIError(status: code, message: msg)
+        }
+        return d
+    }
+
+    func login(email: String, password: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["email": email, "password": password])
+        let d = try await call("POST", "v1/auth/login", body: body)
+        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
+        TokenStore.token = t
+    }
+
+    func workouts() async throws -> [WorkoutRow] {
+        try JSONDecoder().decode([WorkoutRow].self, from: try await call("GET", "v1/workouts"))
+    }
+
+    /// Сырой JSON входа плана: его же получат часы.
+    func planData(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/plan") }
+
+    func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body) }
+}
+
+/// Тело POST /v1/sync/sessions: итог из движка + журнал событий.
+enum SubmitBody {
+    static func make(session: Session, state: WorkoutState, workoutId: String?) -> Data? {
+        let events = session.events
+        guard let w = session.currentWorkout,
+              let start = events.first(where: { $0.kind == .started })?.at,
+              let end = events.first(where: { $0.kind == .finished })?.at else { return nil }
+        func name(_ k: EventKind) -> String {
+            switch k {
+            case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"
+            case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
+            }
+        }
+        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        // Упражнения: только основные, подходы одного упражнения — в одну строку.
+        var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:]
+        for r in state.results where r.phase == .main {
+            if reps[r.id] == nil { order.append(r.id); names[r.id] = r.name }
+            reps[r.id, default: []].append(r.reps)
+        }
+        let exercises: [[String: Any]] = order.map { id in
+            var d: [String: Any] = ["name": names[id] ?? "", "sets": reps[id]?.count ?? 0, "reps": reps[id] ?? []]
+            if let ex = session.plan.first(where: { $0.id == id })?.exerciseId, UUID(uuidString: ex) != nil { d["exerciseId"] = ex }
+            return d
+        }
+        var body: [String: Any] = [
+            "clientKey": w.uuidString, "status": "finished", "startedAt": iso.string(from: start), "finishedAt": iso.string(from: end),
+            "durationSec": Int(state.summary.duration), "planVersion": 1, "deviceOrigin": "phone", "exercises": exercises,
+            "events": events.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
+        ]
+        if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
+        return try? JSONSerialization.data(withJSONObject: body)
+    }
+}

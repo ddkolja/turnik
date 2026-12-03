@@ -40,6 +40,8 @@ public struct PlanItem: Codable, Sendable, Equatable {
 }
 
 public struct PlanInput: Codable, Sendable, Equatable {
+    /// Тренировка каталога (для отправки результата на сервер).
+    public var workoutId: String?
     public var main: [PlanItem]
     public var cycles: Int
     public var cycleRestSec: Int

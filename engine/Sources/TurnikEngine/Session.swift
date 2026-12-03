@@ -6,6 +6,8 @@ public enum Message: Sendable, Equatable {
     case snapshot(Snapshot)
     case journalRequest(afterSeq: Int)
     case journal([Event])
+    /// План тренировки (JSON входа сборки плана): движок его не разбирает, им занимается приложение.
+    case plan(Data)
 }
 
 public protocol Transport: AnyObject, Sendable {
@@ -39,6 +41,9 @@ public final class Session: @unchecked Sendable {
         guard let w = currentWorkout else { return [] }
         return journal.events.filter { $0.workout == w }
     }
+    /// События текущей тренировки (для отправки на сервер).
+    public var events: [Event] { currentEvents() }
+
     public func state() -> WorkoutState { reduce(plan: plan, events: currentEvents(), now: now(), options: options) }
     public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq) }
 
@@ -72,6 +77,7 @@ public final class Session: @unchecked Sendable {
         case .snapshot(let s): try settle(remote: s)
         case .journalRequest(let after): transport?.send(.journal(journal.events(after: after)))
         case .journal(let es): for e in es { try journal.append(e) }; try settle()
+        case .plan: break   // план ставит приложение: сессия создаётся уже с планом
         }
     }
 

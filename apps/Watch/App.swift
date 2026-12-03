@@ -1,2 +1,5 @@
 import SwiftUI
-@main struct TurnikWatchApp: App { var body: some Scene { WindowGroup { WorkoutView(title: "Часы") } } }
+@main struct TurnikWatchApp: App {
+    @StateObject private var model = Model()
+    var body: some Scene { WindowGroup { WorkoutView(m: model, title: "Часы") } }
+}
