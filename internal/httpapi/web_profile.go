@@ -200,6 +200,9 @@ func (a *api) webProfileSave(w http.ResponseWriter, r *http.Request) {
 	if l := r.PostForm.Get("locale"); l != "" {
 		a.setLocaleCookie(w, l)
 	}
+	if t := r.PostForm.Get("theme"); t != "" {
+		a.setThemeCookie(w, t)
+	}
 	http.Redirect(w, r, "/me?saved=1", http.StatusSeeOther)
 }
 

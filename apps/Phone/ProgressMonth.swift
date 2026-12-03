@@ -32,7 +32,7 @@ struct MonthProgressView: View {
                 Text(monthTitleFmt.string(from: first).capitalized).font(.system(size: 17, weight: .heavy)).accessibilityIdentifier("cal-title")
                 Spacer()
                 Button { shift += 1; day = nil } label: { Image(systemName: "chevron.right").frame(width: 34, height: 34) }.disabled(shift >= 0).accessibilityLabel(tr("Следующий месяц")).accessibilityIdentifier("cal-next")
-            }.foregroundStyle(.white)
+            }.foregroundStyle(T.text)
             HStack {
                 ForEach([tr("Пн"), tr("Вт"), tr("Ср"), tr("Чт"), tr("Пт"), tr("Сб"), tr("Вс")], id: \.self) { Text($0).frame(maxWidth: .infinity).font(.system(size: 11, weight: .bold)).foregroundStyle(T.textSecondary) }
             }
@@ -50,7 +50,7 @@ struct MonthProgressView: View {
                 NavigationLink { SessionResultView(row: r) } label: {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                            Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text)
                             Text("\(rowFmt.string(from: r.startedAt)) · \(durationText(r.durationSec))" + (r.kcal.map { tf(" · %@ ккал", $0) } ?? "")).font(.caption).foregroundStyle(T.textSecondary)
                         }
                         Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
@@ -99,7 +99,7 @@ struct SessionResultView: View {
                 if row.exercises.isEmpty { Text(tr("Без упражнений основной части")).foregroundStyle(T.textSecondary) }
                 ForEach(Array(row.exercises.enumerated()), id: \.offset) { n, x in
                     HStack(alignment: .firstTextBaseline) {
-                        Text(x.name).foregroundStyle((x.skipped ?? false) ? T.textSecondary : .white).strikethrough(x.skipped ?? false)
+                        Text(x.name).foregroundStyle((x.skipped ?? false) ? T.textSecondary : T.text).strikethrough(x.skipped ?? false)
                         Spacer()
                         Text((x.skipped ?? false) ? tr("пропущено") : line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
                     }.font(.system(size: 15)).padding(.vertical, 4).accessibilityElement(children: .combine).accessibilityIdentifier("session-ex-\(n)")

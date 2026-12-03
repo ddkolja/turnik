@@ -1,8 +1,11 @@
 {{define "layout"}}<!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark light">
+<script>document.documentElement.setAttribute("data-theme",(document.cookie.match(/(?:^|; )theme=(light|dark|system)/)||[])[1]||"system")</script>
 <title>{{.Title}} — Turnik</title>
 <style>
 :root{--bg:#0a0a0f;--card:#1a1a24;--border:#2a2a36;--text:#f0f0f5;--dim:#98989f;--accent:#ff6b35;--good:#2ed573}
+[data-theme="light"]{--bg:#ffffff;--card:#f5f5f7;--border:#e5e5ea;--text:#1a1a2e;--dim:#6b6b80;color-scheme:light}
+@media (prefers-color-scheme: light){[data-theme="system"]{--bg:#ffffff;--card:#f5f5f7;--border:#e5e5ea;--text:#1a1a2e;--dim:#6b6b80;color-scheme:light}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
 a{color:inherit;text-decoration:none}main{max-width:760px;margin:0 auto;padding:16px}
 header{border-bottom:1px solid var(--border)}header .in{max-width:760px;margin:0 auto;padding:12px 16px;display:flex;align-items:center;gap:18px}

@@ -183,6 +183,7 @@ func (a *api) appleNative(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) setSessionCookie(w http.ResponseWriter, user sqlcgen.User) bool {
 	a.setLocaleCookie(w, user.Locale)
+	a.setThemeCookie(w, user.Theme)
 	token, err := a.Signer.Sign(refFor(user), auth.KindSession)
 	if err != nil {
 		a.Log.Error("выпуск токена (сайт)", "err", err)

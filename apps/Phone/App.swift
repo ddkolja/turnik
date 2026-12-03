@@ -5,7 +5,8 @@ import TurnikEngine
 @main struct TurnikApp: App {
     @StateObject private var model = Model()
     @AppStorage(AppLang.key) private var lang = ""   // смена языка пересобирает весь интерфейс
-    var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(.dark).tint(T.accent).environment(\.locale, AppLang.locale).id(lang) } }
+    @AppStorage(AppTheme.key) private var theme = "SYSTEM"
+    var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(AppTheme.scheme(theme)).tint(T.accent).environment(\.locale, AppLang.locale).id(lang) } }
 }
 
 struct RootView: View {
@@ -17,6 +18,7 @@ struct RootView: View {
             .task(id: loggedIn) {   // язык интерфейса — из профиля, как на сайте
                 guard loggedIn, let me = try? await API.shared.me() else { return }
                 AppLang.code = me.locale
+                AppTheme.code = me.theme
             }
     }
 
@@ -25,7 +27,7 @@ struct RootView: View {
         else if m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
             MainTabs(m: m) { TokenStore.token = nil; loggedIn = false }
         }
-        else { WorkoutView(m: m, title: "iPhone") }
+        else { WorkoutView(m: m, title: "iPhone").preferredColorScheme(.dark) }   // идущая тренировка всегда тёмная
     }
 }
 
@@ -126,7 +128,7 @@ struct WorkoutsView: View {
                     Button { start(w) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
-                                Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                                Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text)
                                 if w.own { Text(tr("моя")).font(.system(size: 10, weight: .heavy)).padding(.horizontal, 6).padding(.vertical, 2)
                                     .background(T.accent.opacity(0.18), in: Capsule()).foregroundStyle(T.accent) }
                             }
@@ -196,7 +198,7 @@ struct WorkoutsView: View {
         NavigationLink { dest() } label: {
             HStack(spacing: 11) {
                 Image(systemName: icon).foregroundStyle(T.accent).frame(width: 24)
-                Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                Text(title).font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
                 Spacer()
                 Text(sub).font(.system(size: 12, weight: .semibold)).foregroundStyle(T.textSecondary)
             }
@@ -208,7 +210,7 @@ struct WorkoutsView: View {
             HStack(spacing: 9) {
                 Image(systemName: icon).foregroundStyle(T.accent)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 14, weight: .heavy)).foregroundStyle(.white)
+                    Text(title).font(.system(size: 14, weight: .heavy)).foregroundStyle(T.text)
                     Text(sub).font(.system(size: 11)).foregroundStyle(T.textSecondary)
                 }
                 Spacer(minLength: 0)

@@ -314,6 +314,7 @@ func (a *api) webLogin(w http.ResponseWriter, r *http.Request) {
 	}
 	a.EmailLimiter.Reset(emailKey)
 	a.setLocaleCookie(w, user.Locale)
+	a.setThemeCookie(w, user.Theme)
 	token, err := a.Signer.Sign(refFor(user), auth.KindSession)
 	if err != nil {
 		a.Log.Error("выпуск токена (сайт)", "err", err)

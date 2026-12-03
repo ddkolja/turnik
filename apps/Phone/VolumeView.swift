@@ -51,7 +51,7 @@ struct VolumeView: View {
                     .font(.subheadline).foregroundStyle(T.textSecondary)
                 Button { picking = true } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(pickedId.isEmpty ? tr("Выбрать упражнение") : pickedName).font(.headline).foregroundStyle(.white)
+                        Text(pickedId.isEmpty ? tr("Выбрать упражнение") : pickedName).font(.headline).foregroundStyle(T.text)
                         Text(pickedId.isEmpty ? tr("отжимания, подтягивания, приседания…") : tr("нажми, чтобы поменять")).font(.caption).foregroundStyle(T.textSecondary)
                     }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
                         .background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border))
@@ -78,7 +78,7 @@ struct VolumeView: View {
     private var picker: some View {
         NavigationStack {
             List(filtered) { e in
-                Button { pickedId = e.id; pickedName = e.nameRu; picking = false } label: { Text(e.nameRu).foregroundStyle(.white) }
+                Button { pickedId = e.id; pickedName = e.nameRu; picking = false } label: { Text(e.nameRu).foregroundStyle(T.text) }
                     .listRowBackground(T.surface).accessibilityIdentifier("vol-ex-\(e.id)")
             }
             .scrollContentBackground(.hidden).background(T.bg)
@@ -104,7 +104,7 @@ struct VolumeView: View {
                     Text(clock(Int(now.timeIntervalSince(startedAt)))).font(.subheadline.weight(.heavy).monospacedDigit()).foregroundStyle(T.textSecondary)
                 }.padding(.horizontal, 16).padding(.top, 8)
                 VStack(spacing: 4) {
-                    Text("\(left)").font(.system(size: 84, weight: .heavy)).foregroundStyle(left > 0 ? Color.white : T.good)
+                    Text("\(left)").font(.system(size: 84, weight: .heavy)).foregroundStyle(left > 0 ? T.text : T.good)
                         .minimumScaleFactor(0.5).accessibilityIdentifier("vol-left")
                     Text(left > 0 ? tf("осталось из %@", goal) : tf("цель взята: %@", goal)).font(.system(size: 12, weight: .heavy)).foregroundStyle(T.textSecondary)
                     ProgressView(value: Double(min(done, goal)), total: Double(max(1, goal))).tint(T.accent).padding(.vertical, 8)
@@ -135,7 +135,7 @@ struct VolumeView: View {
                 Button { Task { await save() } } label: {
                     Text(saved ? tr("Записано в историю") : saving ? tr("Сохраняю…") : tr("Закончить и записать")).font(.headline)
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(saved ? T.good : Color.white, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(saved ? Color.white : T.bg)
+                        .background(saved ? T.good : T.text, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(saved ? Color.white : T.bg)
                 }.disabled(sets.isEmpty || saving || saved).padding(16).accessibilityIdentifier(saved ? "vol-saved" : "vol-save")
             }
         }

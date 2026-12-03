@@ -44,6 +44,7 @@ final class TelegramLogin: NSObject, ASWebAuthenticationPresentationContextProvi
 
 /// Кнопки «Войти через Apple / Telegram»: показываются только если сервер включил способ входа.
 struct SocialButtons: View {
+    @Environment(\.colorScheme) private var scheme
     var onDone: () -> Void
     var onError: (String) -> Void
     @State private var cfg = API.AuthConfig()
@@ -63,7 +64,7 @@ struct SocialButtons: View {
                             catch { onError(error.localizedDescription) }
                         }
                     }
-                }.signInWithAppleButtonStyle(.white).frame(height: 50).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("login-apple")
+                }.signInWithAppleButtonStyle(scheme == .dark ? .white : .black).frame(height: 50).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("login-apple")
             }
             if !cfg.telegramBotId.isEmpty {
                 Button {

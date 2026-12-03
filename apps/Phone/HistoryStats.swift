@@ -84,7 +84,7 @@ struct HistoryView: View {
                     DisclosureGroup {
                         ForEach(r.exercises, id: \.self) { x in
                             HStack(alignment: .firstTextBaseline) {
-                                Text(x.name).foregroundStyle(.white)
+                                Text(x.name).foregroundStyle(T.text)
                                 Spacer()
                                 Text(line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
                             }.font(.system(size: 13))
@@ -138,7 +138,7 @@ struct HistoryView: View {
         Button { Task { do { try await startWorkout(m, w) } catch { self.error = error.localizedDescription } } } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text)
                     Text(tf("%@ мин • сложность %@", w.durationMinutes, w.difficulty)).font(.caption).foregroundStyle(T.textSecondary)
                 }
                 Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)

@@ -207,7 +207,7 @@ struct ExercisePicker: View {
                 ForEach(shown) { x in
                     Button { onPick(x); dismiss() } label: {
                         HStack {
-                            Text(x.nameRu).foregroundStyle(.white)
+                            Text(x.nameRu).foregroundStyle(T.text)
                             Spacer()
                             Text(x.exerciseType == "TIME" ? tr("на время") : tr("повторы")).font(.caption).foregroundStyle(T.textSecondary)
                         }

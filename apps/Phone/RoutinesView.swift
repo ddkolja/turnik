@@ -130,7 +130,7 @@ struct PracticeListView: View {
                     ForEach(g.1) { r in
                         NavigationLink { RoutineDetailView(m: m, id: r.id) } label: {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(r.name + (r.isDefault ? " ★" : "")).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                                Text(r.name + (r.isDefault ? " ★" : "")).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
                                 Text(tf("%@ упр. · %@ мин", r.items, max(1, (r.totalSec + 30) / 60))).font(.caption).foregroundStyle(T.textSecondary)
                             }
                         }.listRowBackground(T.surface).accessibilityIdentifier("routine-\(r.name)")
@@ -159,7 +159,7 @@ struct RoutineDetailView: View {
                     Button { open = it } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(it.name).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                                Text(it.name).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
                                 Text(tf("%@ сек", it.durationSec) + (it.perSide ? tr(" · на каждую сторону") : "")).font(.caption).foregroundStyle(T.textSecondary)
                             }
                             Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)

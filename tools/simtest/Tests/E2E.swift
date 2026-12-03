@@ -289,6 +289,19 @@ final class E2EPhone: XCTestCase {
         a.buttons["vol-close"].tap()
     }
 
+    /// Тема профиля: «Светлая» переключает интерфейс на светлую схему, «Системная» возвращает (симулятор в тёмной).
+    func testTheme() {
+        let a = app(); login(a)
+        a.buttons["tab-profile"].tap()
+        let light = a.buttons["theme-LIGHT"]; scrollTo(light); light.tap(); sleep(2)
+        let probe = a.otherElements["scheme-probe"]; scrollTo(probe)
+        out("PHONE theme light -> \(probe.value ?? "?")")
+        XCTAssertEqual(probe.value as? String, "light", "светлая тема не применилась")
+        let dark = a.buttons["theme-DARK"]; scrollTo(dark); dark.tap(); sleep(2)
+        XCTAssertEqual(a.otherElements["scheme-probe"].value as? String, "dark", "тёмная тема не применилась")
+        let sys = a.buttons["theme-SYSTEM"]; scrollTo(sys); sys.tap(); sleep(1)
+    }
+
     func testProfile() {
         let a = app()
         if a.buttons["logout"].waitForExistence(timeout: 2) == false && a.buttons["tab-profile"].waitForExistence(timeout: 2) == false {

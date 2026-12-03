@@ -20,11 +20,23 @@ enum T {
     static let dim = Color.white.opacity(0.55)
     static let faint = Color.white.opacity(0.30)
     static let card = Color.white.opacity(0.10)
-    // Поверхности телефона (--bg-primary, --bg-card, --border-color, --text-secondary тёмной темы)
-    static let bg = Color(red: 0.039, green: 0.039, blue: 0.059)      // #0a0a0f
-    static let surface = Color(red: 0.102, green: 0.102, blue: 0.141) // #1a1a24
-    static let border = Color(red: 0.165, green: 0.165, blue: 0.212)  // #2a2a36
-    static let textSecondary = Color(red: 0.596, green: 0.596, blue: 0.651) // #9898a6
+    // Поверхности телефона: тёмная и светлая палитры из старого приложения (globals.css), переключаются темой профиля.
+    #if os(iOS)
+    private static func pair(_ dark: (Double, Double, Double), _ light: (Double, Double, Double)) -> Color {
+        Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: dark.0, green: dark.1, blue: dark.2, alpha: 1) : UIColor(red: light.0, green: light.1, blue: light.2, alpha: 1) })
+    }
+    static let bg = pair((0.039, 0.039, 0.059), (1, 1, 1))                         // #0a0a0f / #ffffff
+    static let surface = pair((0.102, 0.102, 0.141), (0.961, 0.961, 0.969))        // #1a1a24 / #f5f5f7
+    static let border = pair((0.165, 0.165, 0.212), (0.898, 0.898, 0.918))         // #2a2a36 / #e5e5ea
+    static let textSecondary = pair((0.596, 0.596, 0.651), (0.420, 0.420, 0.502))  // #9898a6 / #6b6b80
+    static let text = pair((0.941, 0.941, 0.961), (0.102, 0.102, 0.180))           // #f0f0f5 / #1a1a2e
+    #else
+    static let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
+    static let surface = Color(red: 0.102, green: 0.102, blue: 0.141)
+    static let border = Color(red: 0.165, green: 0.165, blue: 0.212)
+    static let textSecondary = Color(red: 0.596, green: 0.596, blue: 0.651)
+    static let text = Color.white
+    #endif
 }
 
 #if os(watchOS)
@@ -80,4 +92,14 @@ struct Metric: View {
             Text(label.uppercased()).font(.system(size: 9 * ui, weight: .bold)).tracking(0.6).foregroundStyle(T.dim)
         }.frame(maxWidth: .infinity)
     }
+}
+
+/// Тема интерфейса из профиля (SYSTEM | LIGHT | DARK); идущая тренировка всегда тёмная, как в старом приложении.
+enum AppTheme {
+    static let key = "turnik.theme"
+    static var code: String {
+        get { UserDefaults.standard.string(forKey: key) ?? "SYSTEM" }
+        set { if UserDefaults.standard.string(forKey: key) != newValue { UserDefaults.standard.set(newValue, forKey: key) } }
+    }
+    static func scheme(_ code: String) -> ColorScheme? { code == "LIGHT" ? .light : code == "DARK" ? .dark : nil }
 }

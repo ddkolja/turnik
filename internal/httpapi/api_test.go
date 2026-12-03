@@ -29,6 +29,11 @@ func (fakeAccounts) LoginEmail(_ context.Context, email, password string) (sqlcg
 	if email == "ivan@example.com" && password == "ok" {
 		return testUser, nil
 	}
+	if email == "light@example.com" && password == "ok" { // человек со светлой темой
+		u := testUser
+		u.Theme = "LIGHT"
+		return u, nil
+	}
 	if email == "en@example.com" && password == "ok" { // человек с английским интерфейсом
 		u := testUser
 		u.Locale = "en"

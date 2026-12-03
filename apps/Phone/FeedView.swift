@@ -163,7 +163,7 @@ struct FeedView: View {
             HStack(spacing: 10) {
                 Text(String(p.author.name.prefix(1)).uppercased()).font(.system(size: 15, weight: .heavy)).frame(width: 36, height: 36).background(T.border, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(p.author.name).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                    Text(p.author.name).font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
                     Text(ago(p.createdAt)).font(.caption).foregroundStyle(T.textSecondary)
                 }
                 Spacer()
@@ -175,7 +175,7 @@ struct FeedView: View {
                     }
                 } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36).contentShape(Rectangle()) }.accessibilityIdentifier("post-menu-\(postTag(p))")
             }
-            if let c = p.content, !c.isEmpty { Text(c).font(.system(size: 15)).foregroundStyle(.white).accessibilityIdentifier("post-text-\(postTag(p))") }
+            if let c = p.content, !c.isEmpty { Text(c).font(.system(size: 15)).foregroundStyle(T.text).accessibilityIdentifier("post-text-\(postTag(p))") }
             ForEach(p.media) { m in
                 if m.kind == "PHOTO", let u = URL(string: m.url, relativeTo: API.shared.base) {
                     AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Rectangle().fill(T.border) }
@@ -254,8 +254,8 @@ struct CommentsSheet: View {
                 ForEach(items) { c in
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(c.author.name).font(.system(size: 13, weight: .bold)).foregroundStyle(.white)
-                            Text(c.content).font(.system(size: 15)).foregroundStyle(.white).accessibilityIdentifier("comment-\(c.content)")
+                            Text(c.author.name).font(.system(size: 13, weight: .bold)).foregroundStyle(T.text)
+                            Text(c.content).font(.system(size: 15)).foregroundStyle(T.text).accessibilityIdentifier("comment-\(c.content)")
                         }
                         Spacer()
                         if c.isMine { Button { Task { await run { try await API.shared.deleteComment(post.id, c.id) } } } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityIdentifier("comment-del-\(c.content)") }

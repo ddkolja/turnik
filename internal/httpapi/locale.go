@@ -32,6 +32,19 @@ func (a *api) setLocaleCookie(w http.ResponseWriter, locale string) {
 	http.SetCookie(w, &http.Cookie{Name: localeCookie, Value: locale, Path: "/", Secure: a.Secure, SameSite: http.SameSiteLaxMode, MaxAge: 365 * 24 * 3600})
 }
 
+const themeCookie = "theme"
+
+// setThemeCookie запоминает тему профиля (light | dark | system): макет читает её до отрисовки, чтобы не мигало.
+func (a *api) setThemeCookie(w http.ResponseWriter, theme string) {
+	switch strings.ToLower(theme) {
+	case "light", "dark":
+		theme = strings.ToLower(theme)
+	default:
+		theme = "system"
+	}
+	http.SetCookie(w, &http.Cookie{Name: themeCookie, Value: theme, Path: "/", Secure: a.Secure, SameSite: http.SameSiteLaxMode, MaxAge: 365 * 24 * 3600})
+}
+
 func (a *api) localize(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !wantsEnglish(r) {

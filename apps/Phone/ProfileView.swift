@@ -141,7 +141,7 @@ private struct Badge: View {
     let text: String; var on = false
     var body: some View {
         Text(text).font(.system(size: 13, weight: .semibold)).padding(.horizontal, 10).padding(.vertical, 4)
-            .background((on ? T.good.opacity(0.15) : Color.white.opacity(0.08)), in: Capsule()).foregroundStyle(on ? T.good : T.textSecondary)
+            .background((on ? T.good.opacity(0.15) : T.text.opacity(0.08)), in: Capsule()).foregroundStyle(on ? T.good : T.textSecondary)
     }
 }
 
@@ -149,6 +149,7 @@ private struct Badge: View {
 
 struct ProfileView: View {
     var onLogout: () -> Void
+    @Environment(\.colorScheme) private var scheme
     @State private var p: ProfileData?
     @State private var error = ""
     @State private var editing = false
@@ -185,7 +186,7 @@ struct ProfileView: View {
     }
 
     private func load() async {
-        do { p = try await API.shared.me(); if let l = p?.locale { AppLang.code = l }; error = "" } catch { self.error = error.localizedDescription }
+        do { p = try await API.shared.me(); if let l = p?.locale { AppLang.code = l }; if let t = p?.theme { AppTheme.code = t }; error = "" } catch { self.error = error.localizedDescription }
     }
 
     private func deleteAccount() async {
@@ -197,6 +198,7 @@ struct ProfileView: View {
     private func save(_ f: [String: Any]) {
         let body = profilePatch(f)
         if let l = f["locale"] as? String { AppLang.code = l }
+        if let t = f["theme"] as? String { AppTheme.code = t }
         Task { do { p = try await API.shared.patchMe(body); error = "" } catch { self.error = error.localizedDescription; await load() } }
     }
 
@@ -284,6 +286,7 @@ struct ProfileView: View {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 12) { Image(systemName: "circle.lefthalf.filled").foregroundStyle(T.textSecondary).frame(width: 24); Text(tr("Тема оформления")).font(.system(size: 16, weight: .medium)) }
                 Chips(options: Labels.themes, isOn: { p.theme == $0 }, tap: { save(["theme": $0]) }, idPrefix: "theme-")
+                    .overlay { Color.clear.accessibilityElement().accessibilityIdentifier("scheme-probe").accessibilityValue(scheme == .dark ? "dark" : "light").allowsHitTesting(false) }
             }.padding(.horizontal, 14).padding(.vertical, 13)
             Divider().overlay(T.border)
             VStack(alignment: .leading, spacing: 8) {

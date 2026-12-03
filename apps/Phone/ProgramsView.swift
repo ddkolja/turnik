@@ -84,7 +84,7 @@ struct ProgramsView: View {
                 }.padding(14)
             }
             .overlay(alignment: .topLeading) {
-                Text(tf("%@ нед. • %@", p.durationWeeks, ProgramLabels.difficulty[p.difficulty] ?? "\(p.difficulty)/5")).font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
+                Text(tf("%@ нед. • %@", p.durationWeeks, ProgramLabels.difficulty[p.difficulty] ?? "\(p.difficulty)/5")).font(.system(size: 12, weight: .bold)).foregroundStyle(T.text)
                     .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.45), in: Capsule()).padding(12)
             }
             .clipShape(RoundedRectangle(cornerRadius: 20)).contentShape(RoundedRectangle(cornerRadius: 20))
@@ -193,7 +193,7 @@ struct ProgramDetailView: View {
                     Button { Task { do { try await startWorkout(m, id: w.id, title: w.name) } catch { self.error = error.localizedDescription } } } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(w.name).font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+                                Text(w.name).font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
                                 Text(tf("%@ мин • %@ упр.", w.minutes, w.exercises)).font(.caption).foregroundStyle(T.textSecondary)
                             }
                             Spacer(); Image(systemName: "play.fill").foregroundStyle(T.accent)

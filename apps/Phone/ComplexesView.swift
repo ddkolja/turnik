@@ -30,7 +30,7 @@ struct ComplexesView: View {
             ForEach(shown) { c in
                 NavigationLink { ComplexDetailView(item: c) } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(c.title).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                        Text(c.title).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
                         if !c.note.isEmpty { Text(c.note).font(.caption).foregroundStyle(T.textSecondary).lineLimit(1) }
                     }
                 }.listRowBackground(T.surface).accessibilityIdentifier("cx-\(c.title)")

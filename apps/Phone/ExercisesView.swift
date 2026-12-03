@@ -281,7 +281,7 @@ struct ExerciseBody: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(l).font(.system(size: 11)).foregroundStyle(T.textSecondary)
             Text(v).font(.system(size: 14, weight: .bold))
-        }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(T.text.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 

@@ -46,7 +46,7 @@ struct GymView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(p.name).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+                            Text(p.name).font(.system(size: 17, weight: .heavy)).foregroundStyle(T.text)
                             Text("\(p.kind == "STREET" ? tr("площадка") : tr("зал")) · \(p.exerciseIds.count) \(plural(p.exerciseIds.count, tr("снаряд"), tr("снаряда"), tr("снарядов")))").font(.caption).foregroundStyle(T.textSecondary)
                         }
                         Spacer()
