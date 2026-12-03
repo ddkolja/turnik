@@ -568,6 +568,21 @@ final class E2EPhone: XCTestCase {
         a.buttons["onb-close"].tap()
     }
 
+    /// Шаги из «Здоровья» приходят с сервера и рисуются в календаре: у дня появляется значение «шагов: N».
+    func testActivitySteps() {
+        let a = app(); login(a)
+        a.buttons["tab-progress"].tap()
+        let title = a.staticTexts["cal-title"]
+        for _ in 0..<8 where !title.exists || !title.isHittable { a.swipeUp() }
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "нет календаря месяца")
+        let today = Calendar.current.component(.day, from: Date())
+        let btn = a.buttons["cal-day-\(today)"]
+        let ok = NSPredicate(format: "value CONTAINS 'шагов: 12000'")
+        expectation(for: ok, evaluatedWith: btn); waitForExpectations(timeout: 10)
+        out("PHONE today=\(btn.value as? String ?? "")")
+        XCTAssertTrue((btn.value as? String ?? "").contains("шагов: 12000"))
+    }
+
     func testProgressMonth() {
         let a = app(); login(a)
         a.buttons["tab-progress"].tap()

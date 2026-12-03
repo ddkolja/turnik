@@ -310,7 +310,9 @@ struct ProfileView: View {
             Divider().overlay(T.border)
             Row(icon: "apple.logo", title: "Apple") { Badge(text: p.appleLinked ? tr("Подключено") : tr("Не подключён"), on: p.appleLinked) }.accessibilityIdentifier("integration-apple")
             Divider().overlay(T.border)
-            Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Не подключено"), on: p.healthLinked) }.accessibilityIdentifier("integration-health")
+            Button { Task { await ActivitySync.shared.connect(); await load() } } label: {
+                Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Подключить"), on: p.healthLinked) }
+            }.buttonStyle(.plain).accessibilityIdentifier("integration-health")
         }
         Card(label: tr("О приложении")) {
             Row(icon: "info.circle", title: tr("Версия")) { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0").foregroundStyle(T.textSecondary) }

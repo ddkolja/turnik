@@ -32,6 +32,7 @@
 		4865A7F3D64F35F9836B8E80 /* en.json in Resources */ = {isa = PBXBuildFile; fileRef = 58EF783D1A1CDA7E26765A27 /* en.json */; };
 		4972102C64D883856231B460 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8B1F45307B551AB51BD823 /* App.swift */; };
 		5440CF4141D46F9FA0937EA6 /* num1.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 71666EC9F6A2E7995046859E /* num1.m4a */; };
+		62B935195B54AC53D8D640D0 /* ActivitySync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C7BD8D94B697765946F20A /* ActivitySync.swift */; };
 		631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC144406434FF80B3D6293F9 /* SocialLogin.swift */; };
 		63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
 		6796689D3D66733F6E2D259E /* TurnikEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 34687D7544763551384E61C3 /* TurnikEngine */; };
@@ -117,6 +118,7 @@
 		AAEFEEFC4A35CF370D112204 /* paused.m4a */ = {isa = PBXFileReference; path = paused.m4a; sourceTree = "<group>"; };
 		B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */ = {isa = PBXFileReference; path = num4.m4a; sourceTree = "<group>"; };
 		B4ACAF60381D199E7F537CA6 /* ProgramsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgramsView.swift; sourceTree = "<group>"; };
+		B5C7BD8D94B697765946F20A /* ActivitySync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivitySync.swift; sourceTree = "<group>"; };
 		B6D2CB8B0837106AF903B0D1 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
 		B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEditor.swift; sourceTree = "<group>"; };
 		BA129C7D851D9D0A06EBEC3C /* num2.m4a */ = {isa = PBXFileReference; path = num2.m4a; sourceTree = "<group>"; };
@@ -213,6 +215,7 @@
 		A91D216D526B9C57A984F57B /* Phone */ = {
 			isa = PBXGroup;
 			children = (
+				B5C7BD8D94B697765946F20A /* ActivitySync.swift */,
 				A90BD4093B11F0E6CE469F04 /* API.swift */,
 				D28918655964D002A079BB05 /* App.swift */,
 				E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */,
@@ -367,6 +370,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AB25DAAB04CB4DE72848DD19 /* API.swift in Sources */,
+				62B935195B54AC53D8D640D0 /* ActivitySync.swift in Sources */,
 				18BC5E3F23B9C76AAE8BAB94 /* App.swift in Sources */,
 				89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */,
 				21B5E65F6EC0CD6D4364C032 /* Cues.swift in Sources */,

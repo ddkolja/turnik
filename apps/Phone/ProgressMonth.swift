@@ -15,6 +15,7 @@ struct MonthProgressView: View {
     let rows: [HistoryRow]
     @State private var shift = 0
     @State private var day: Int?
+    @ObservedObject private var activity = ActivitySync.shared
 
     private var first: Date { cal.date(byAdding: .month, value: shift, to: cal.date(from: cal.dateComponents([.year, .month], from: Date()))!)! }
     private var daysInMonth: Int { cal.range(of: .day, in: .month, for: first)!.count }
@@ -59,11 +60,29 @@ struct MonthProgressView: View {
             }
         }
         .padding(14).background(T.surface.opacity(0.4), in: RoundedRectangle(cornerRadius: 16))
+        .task { await activity.refresh() }
     }
 
     private var summary: String {
         let d = byDay.count
         return d == 0 ? tr("Активных дней нет") : tf("%@ %@ · %@ %@ · %@ мин", d, plural(d, tr("активный день"), tr("активных дня"), tr("активных дней")), inMonth.count, plural(inMonth.count, tr("тренировка"), tr("тренировки"), tr("тренировок")), minutes)
+    }
+
+    private func steps(_ d: Int) -> Int {
+        guard let date = cal.date(byAdding: .day, value: d - 1, to: first) else { return 0 }
+        return activity.days[ActivitySync.key(date)]?.steps ?? 0
+    }
+    /// Полоска шагов дня под числом: заполнена на долю цели, полная — цель достигнута.
+    @ViewBuilder private func stepsBar(_ d: Int) -> some View {
+        let s = steps(d)
+        if s > 0 {
+            GeometryReader { g in
+                Capsule().fill(Color.green.opacity(s >= activity.stepGoal ? 1 : 0.6)).frame(width: g.size.width * min(1, CGFloat(s) / CGFloat(max(1, activity.stepGoal))), height: 3)
+            }.frame(height: 3).padding(.horizontal, 6).padding(.bottom, 3)
+        }
+    }
+    private func dayValue(_ d: Int, _ n: Int) -> String {
+        [n > 0 ? tf("тренировок: %@", n) : "", steps(d) > 0 ? tf("шагов: %@", steps(d)) : ""].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     private func cell(_ d: Int) -> some View {
@@ -76,7 +95,8 @@ struct MonthProgressView: View {
                 .foregroundStyle(n > 0 ? .white : T.textSecondary)
                 .background(n > 0 ? T.accent.opacity(selected ? 1 : 0.7) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(isToday ? T.accent : Color.clear, lineWidth: 1.5))
-        }.buttonStyle(.plain).accessibilityIdentifier("cal-day-\(d)").accessibilityValue(n > 0 ? tf("тренировок: %@", n) : "")
+                .overlay(alignment: .bottom) { stepsBar(d) }
+        }.buttonStyle(.plain).accessibilityIdentifier("cal-day-\(d)").accessibilityValue(dayValue(d, n))
     }
 }
 
