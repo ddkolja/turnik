@@ -86,6 +86,7 @@ func New(d Deps) http.Handler {
 	}
 	a := &api{d}
 	r := chi.NewRouter()
+	r.Use(a.accessLog)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)
@@ -507,4 +508,22 @@ func (a *api) stats(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, st)
+}
+
+// statusRecorder запоминает код ответа для журнала запросов.
+type statusRecorder struct {
+	http.ResponseWriter
+	code int
+}
+
+func (s *statusRecorder) WriteHeader(c int) { s.code = c; s.ResponseWriter.WriteHeader(c) }
+
+// accessLog пишет по строке на запрос: метод, путь (без query — там бывают токены и имена), код, время.
+func (a *api) accessLog(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{ResponseWriter: w, code: http.StatusOK}
+		next.ServeHTTP(rec, r)
+		a.Log.Info("запрос", "method", r.Method, "path", r.URL.Path, "status", rec.code, "ms", time.Since(start).Milliseconds())
+	})
 }

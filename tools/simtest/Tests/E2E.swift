@@ -144,10 +144,12 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(first.waitForExistence(timeout: 8), "каталог упражнений пуст"); first.tap()
         XCTAssertTrue(a.buttons["editor-save"].waitForExistence(timeout: 3)); XCTAssertTrue(a.buttons["editor-save"].isEnabled, "после упражнения сохранить нельзя")
         a.buttons["editor-save"].tap()
+        sleep(3)
+        out("PHONE after-save save-exists=\(a.buttons["editor-save"].exists) label=\(a.buttons["editor-save"].exists ? a.buttons["editor-save"].label : "-") err=\(a.staticTexts["editor-error"].exists ? a.staticTexts["editor-error"].label : "-")")
         XCTAssertTrue(a.buttons["workout-new"].waitForExistence(timeout: 8))
         a.buttons["filter-mine"].tap(); sleep(1)
         let row = a.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 8), "созданной тренировки нет в «Мои»")
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "созданной тренировки нет в «Мои»: \(a.buttons.allElementsBoundByIndex.map { $0.label }.dropFirst(10).prefix(8)) editorErr=\(a.staticTexts["editor-error"].exists ? a.staticTexts["editor-error"].label : "-") err=\(a.staticTexts["error"].exists ? a.staticTexts["error"].label : "-") empty=\(a.staticTexts["workouts-empty"].exists)")
         out("PHONE created \(name)")
         row.swipeLeft(); sleep(1)
         a.buttons["Изменить"].firstMatch.tap()
@@ -196,5 +198,24 @@ final class E2EPhone: XCTestCase {
         sleep(2)
         XCTAssertFalse(a.buttons.matching(NSPredicate(format: "label CONTAINS %@", "(копия)")).firstMatch.exists, "копия не удалилась")
         a.buttons["filter-all"].tap()
+    }
+
+    /// Вкладки «История» и «Статистика» после входа.
+    func testHistoryAndStats() {
+        let a = app()
+        if a.tabBars.firstMatch.waitForExistence(timeout: 3) == false {
+            let e = a.textFields["login-email"]; XCTAssertTrue(e.waitForExistence(timeout: 8), "нет экрана входа")
+            e.tap(); e.typeText("qa@local.test")
+            let p = a.secureTextFields["login-password"]; p.tap(); sleep(2); p.typeText("qapass123")
+            a.buttons["login-button"].tap()
+        }
+        a.tabBars.buttons["История"].tap()
+        let row = a.staticTexts["Дьявольский микс"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "в истории пусто: \(a.staticTexts["history-empty"].exists ? "пустая" : "нет данных")")
+        out("PHONE history0=\(row.label)")
+        a.tabBars.buttons["Статистика"].tap()
+        let w = a.staticTexts["stat-workouts"]; XCTAssertTrue(w.waitForExistence(timeout: 10), "нет статистики")
+        out("PHONE stats workouts=\(w.label) streak=\(a.staticTexts["stat-streak"].label) time=\(a.staticTexts["stat-time"].label) kcal=\(a.staticTexts["stat-kcal"].label) reps=\(a.staticTexts["stat-reps"].label) week=\(a.descendants(matching: .any)["stat-week"].exists)")
+        a.tabBars.buttons["Тренировки"].tap()
     }
 }

@@ -16,7 +16,14 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         if !loggedIn { LoginView { loggedIn = true } }
-        else if m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded { WorkoutsView(m: m) { TokenStore.token = nil; loggedIn = false } }
+        else if m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
+            TabView {
+                WorkoutsView(m: m) { TokenStore.token = nil; loggedIn = false }
+                    .tabItem { Label("Тренировки", systemImage: "figure.strengthtraining.traditional") }
+                HistoryView().tabItem { Label("История", systemImage: "clock.arrow.circlepath") }
+                StatsView().tabItem { Label("Статистика", systemImage: "chart.bar.fill") }
+            }
+        }
         else { WorkoutView(m: m, title: "iPhone") }
     }
 }

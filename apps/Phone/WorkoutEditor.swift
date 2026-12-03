@@ -116,6 +116,7 @@ struct WorkoutEditor: View {
     var body: some View {
         NavigationStack {
             Form {
+                if !e.error.isEmpty { Section { Text(e.error).foregroundStyle(.red).accessibilityIdentifier("editor-error") } }
                 Section("Название") {
                     TextField("Например, «Утро на турнике»", text: $e.name).accessibilityIdentifier("editor-name")
                 }
@@ -141,7 +142,6 @@ struct WorkoutEditor: View {
                             .accessibilityIdentifier("editor-add-\(code)")
                     }
                 }
-                if !e.error.isEmpty { Section { Text(e.error).foregroundStyle(.red).accessibilityIdentifier("editor-error") } }
             }
             .scrollContentBackground(.hidden).background(T.bg)
             .navigationTitle(e.workoutId == nil ? "Новая тренировка" : "Правка").navigationBarTitleDisplayMode(.inline)

@@ -47,7 +47,8 @@ final class API: @unchecked Sendable {
     var base: URL { URL(string: (Bundle.main.object(forInfoDictionaryKey: "TurnikServerURL") as? String) ?? "http://127.0.0.1:8080")! }
 
     private func call(_ method: String, _ path: String, body: Data? = nil) async throws -> Data {
-        var r = URLRequest(url: base.appendingPathComponent(path)); r.httpMethod = method; r.httpBody = body
+        // не appendingPathComponent: он экранирует «?»
+        var r = URLRequest(url: URL(string: path, relativeTo: base)!.absoluteURL); r.httpMethod = method; r.httpBody = body
         r.timeoutInterval = 15
         if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
@@ -77,6 +78,8 @@ final class API: @unchecked Sendable {
         guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
         TokenStore.token = t
     }
+
+    func get(_ path: String) async throws -> Data { try await call("GET", path) }
 
     func workouts() async throws -> [WorkoutRow] {
         try JSONDecoder().decode([WorkoutRow].self, from: try await call("GET", "v1/workouts"))

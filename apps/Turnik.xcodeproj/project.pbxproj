@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
 		1666B52A0C07651C6DD4E937 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
+		1696435A35CDCFE3B4C89E34 /* HistoryStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73CDD06771F15D73621BFB11 /* HistoryStats.swift */; };
 		18BC5E3F23B9C76AAE8BAB94 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28918655964D002A079BB05 /* App.swift */; };
 		18DC95F0B3A27518B4BCAE01 /* resumed.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 2EA741A273C2996285F32F36 /* resumed.m4a */; };
 		21B5E65F6EC0CD6D4364C032 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
@@ -77,6 +78,7 @@
 		6243CAFBE71F54B09F440CEC /* Cues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cues.swift; sourceTree = "<group>"; };
 		71666EC9F6A2E7995046859E /* num1.m4a */ = {isa = PBXFileReference; path = num1.m4a; sourceTree = "<group>"; };
 		716B656C5C2346ED0F4D35EE /* warmup_start.m4a */ = {isa = PBXFileReference; path = warmup_start.m4a; sourceTree = "<group>"; };
+		73CDD06771F15D73621BFB11 /* HistoryStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStats.swift; sourceTree = "<group>"; };
 		7E69EE90F2DB5C5BE589590F /* go.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = go.wav; sourceTree = "<group>"; };
 		8A095391EF2D7E60A12E3D35 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		918A6B510F153D39A3FACBB5 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
@@ -180,6 +182,7 @@
 				A90BD4093B11F0E6CE469F04 /* API.swift */,
 				D28918655964D002A079BB05 /* App.swift */,
 				B6D2CB8B0837106AF903B0D1 /* Health.swift */,
+				73CDD06771F15D73621BFB11 /* HistoryStats.swift */,
 				B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */,
 			);
 			path = Phone;
@@ -307,6 +310,7 @@
 				18BC5E3F23B9C76AAE8BAB94 /* App.swift in Sources */,
 				21B5E65F6EC0CD6D4364C032 /* Cues.swift in Sources */,
 				9E665B7D4E00F99844C398C3 /* Health.swift in Sources */,
+				1696435A35CDCFE3B4C89E34 /* HistoryStats.swift in Sources */,
 				BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */,
 				1666B52A0C07651C6DD4E937 /* Model.swift in Sources */,
 				D13442106A3958098239BFDD /* PhonePause.swift in Sources */,

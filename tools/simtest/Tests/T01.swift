@@ -28,6 +28,8 @@ final class T01Phone: XCTestCase {
         tap("finish"); confirm(a, "Завершить тренировку")
         out("PHONE status=\(status()) dur=\(app().staticTexts["summary-duration"].label)") }
     func testI_newDump() { let a = app(); a.buttons["workout-new"].tap(); sleep(3); try? a.debugDescription.write(toFile: "/tmp/sim_phone_tree.txt", atomically: true, encoding: .utf8) }
+    func testJ_historyDump() { let a = app(); a.tabBars.buttons["История"].tap(); sleep(4); out(a.staticTexts.allElementsBoundByIndex.map { $0.label }.joined(separator: " | ")) }
+    func testK_tabs() { let a = app(); sleep(2); let t = a.tabBars.count; let btn = a.buttons.allElementsBoundByIndex.map { $0.label }.joined(separator: "|"); out("tabBars=\(t) buttons=\(btn)") }
     func testH_dump() { try? app().debugDescription.write(toFile: "/tmp/sim_phone_tree.txt", atomically: true, encoding: .utf8) }
     func testG_report2() { let a = app(); out("PHONE status=\(status()) dur=\(a.staticTexts["summary-duration"].exists ? a.staticTexts["summary-duration"].label : "-")") }
 }
