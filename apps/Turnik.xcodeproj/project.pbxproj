@@ -10,14 +10,27 @@
 		142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
 		1666B52A0C07651C6DD4E937 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
 		18BC5E3F23B9C76AAE8BAB94 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = D28918655964D002A079BB05 /* App.swift */; };
+		18DC95F0B3A27518B4BCAE01 /* resumed.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 2EA741A273C2996285F32F36 /* resumed.m4a */; };
+		21B5E65F6EC0CD6D4364C032 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
+		2847B329D9D6D58111C4CEF8 /* num5.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F4CE6571507A6920845C71E1 /* num5.m4a */; };
+		2D47218DBCB6C243118CB788 /* warmup_start.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 716B656C5C2346ED0F4D35EE /* warmup_start.m4a */; };
+		33EB5C36EEFC2AED8D3500A8 /* paused.m4a in Resources */ = {isa = PBXBuildFile; fileRef = AAEFEEFC4A35CF370D112204 /* paused.m4a */; };
 		347AAC7CB9E65B33A39CE82E /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
+		39A0F0B8051F35602B93497E /* cooldown_start.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 3425BC43EB690257B91FF9CE /* cooldown_start.m4a */; };
 		3A821458E9B4EA90D7904659 /* PhonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */; };
+		4449A99513D7AF3CACAC6A73 /* num3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = E4059077CA4603BDB360755E /* num3.m4a */; };
 		4972102C64D883856231B460 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8B1F45307B551AB51BD823 /* App.swift */; };
+		5440CF4141D46F9FA0937EA6 /* num1.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 71666EC9F6A2E7995046859E /* num1.m4a */; };
+		63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
 		6796689D3D66733F6E2D259E /* TurnikEngine in Frameworks */ = {isa = PBXBuildFile; productRef = 34687D7544763551384E61C3 /* TurnikEngine */; };
+		7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
 		8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
+		9D5911E0D272FDDCD830584A /* go.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7E69EE90F2DB5C5BE589590F /* go.wav */; };
 		9E665B7D4E00F99844C398C3 /* Health.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D2CB8B0837106AF903B0D1 /* Health.swift */; };
 		A098F964D4538909E0DE41A7 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A095391EF2D7E60A12E3D35 /* Theme.swift */; };
 		AB25DAAB04CB4DE72848DD19 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90BD4093B11F0E6CE469F04 /* API.swift */; };
+		AFE03B8CFD3468EAD256AF0D /* num2.m4a in Resources */ = {isa = PBXBuildFile; fileRef = BA129C7D851D9D0A06EBEC3C /* num2.m4a */; };
+		B7758AA2770C9F3A5B1E075E /* num4.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */; };
 		B99C2441ED6AD43CD18A986D /* Health.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918A6B510F153D39A3FACBB5 /* Health.swift */; };
 		BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
 		BFC9AD707A8ED3DD3F5BD087 /* TurnikWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -57,16 +70,28 @@
 		06698FB56E71D46CB41C5F90 /* PhonePause.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePause.swift; sourceTree = "<group>"; };
 		10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreens.swift; sourceTree = "<group>"; };
 		1CA4347A0D70B3B475535A30 /* Turnik.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Turnik.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		2EA741A273C2996285F32F36 /* resumed.m4a */ = {isa = PBXFileReference; path = resumed.m4a; sourceTree = "<group>"; };
+		3425BC43EB690257B91FF9CE /* cooldown_start.m4a */ = {isa = PBXFileReference; path = cooldown_start.m4a; sourceTree = "<group>"; };
 		4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurnikWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		6243CAFBE71F54B09F440CEC /* Cues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cues.swift; sourceTree = "<group>"; };
+		71666EC9F6A2E7995046859E /* num1.m4a */ = {isa = PBXFileReference; path = num1.m4a; sourceTree = "<group>"; };
+		716B656C5C2346ED0F4D35EE /* warmup_start.m4a */ = {isa = PBXFileReference; path = warmup_start.m4a; sourceTree = "<group>"; };
+		7E69EE90F2DB5C5BE589590F /* go.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = go.wav; sourceTree = "<group>"; };
 		8A095391EF2D7E60A12E3D35 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		918A6B510F153D39A3FACBB5 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
 		9713EEA98AA5BD00ACB501F5 /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
 		A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlayer.swift; sourceTree = "<group>"; };
 		A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
+		A5370C77CE29AFCC4CF11998 /* tick.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = tick.wav; sourceTree = "<group>"; };
 		A90BD4093B11F0E6CE469F04 /* API.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = API.swift; sourceTree = "<group>"; };
+		AAEFEEFC4A35CF370D112204 /* paused.m4a */ = {isa = PBXFileReference; path = paused.m4a; sourceTree = "<group>"; };
+		B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */ = {isa = PBXFileReference; path = num4.m4a; sourceTree = "<group>"; };
 		B6D2CB8B0837106AF903B0D1 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
+		BA129C7D851D9D0A06EBEC3C /* num2.m4a */ = {isa = PBXFileReference; path = num2.m4a; sourceTree = "<group>"; };
 		D28918655964D002A079BB05 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		E4059077CA4603BDB360755E /* num3.m4a */ = {isa = PBXFileReference; path = num3.m4a; sourceTree = "<group>"; };
 		EF8B1F45307B551AB51BD823 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		F4CE6571507A6920845C71E1 /* num5.m4a */ = {isa = PBXFileReference; path = num5.m4a; sourceTree = "<group>"; };
 		FD4254BD104CCEC6A8749C3E /* engine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = engine; path = ../engine; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
@@ -104,6 +129,7 @@
 				183F94DA93A2CAED1DEC5D3F /* Packages */,
 				A91D216D526B9C57A984F57B /* Phone */,
 				DB139CDF3B1F2F29FF5805FC /* Shared */,
+				65C40D5A46ACA761D9A20693 /* Sounds */,
 				A34DBB31FA6D887C862919FB /* Watch */,
 				359D58481D2B3DAFC4931D86 /* Products */,
 			);
@@ -116,6 +142,25 @@
 				4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		65C40D5A46ACA761D9A20693 /* Sounds */ = {
+			isa = PBXGroup;
+			children = (
+				3425BC43EB690257B91FF9CE /* cooldown_start.m4a */,
+				7E69EE90F2DB5C5BE589590F /* go.wav */,
+				71666EC9F6A2E7995046859E /* num1.m4a */,
+				BA129C7D851D9D0A06EBEC3C /* num2.m4a */,
+				E4059077CA4603BDB360755E /* num3.m4a */,
+				B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */,
+				F4CE6571507A6920845C71E1 /* num5.m4a */,
+				AAEFEEFC4A35CF370D112204 /* paused.m4a */,
+				2EA741A273C2996285F32F36 /* resumed.m4a */,
+				A5370C77CE29AFCC4CF11998 /* tick.wav */,
+				716B656C5C2346ED0F4D35EE /* warmup_start.m4a */,
+			);
+			name = Sounds;
+			path = Phone/Sounds;
 			sourceTree = "<group>";
 		};
 		A34DBB31FA6D887C862919FB /* Watch */ = {
@@ -140,6 +185,7 @@
 		DB139CDF3B1F2F29FF5805FC /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				6243CAFBE71F54B09F440CEC /* Cues.swift */,
 				A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */,
 				9713EEA98AA5BD00ACB501F5 /* Model.swift */,
 				06698FB56E71D46CB41C5F90 /* PhonePause.swift */,
@@ -158,6 +204,7 @@
 			buildConfigurationList = DF51AD5532C1BD4D021B9547 /* Build configuration list for PBXNativeTarget "Turnik" */;
 			buildPhases = (
 				9F3F303F438BC7FF3F734D3C /* Sources */,
+				6FCE52CFE9DE65014FC79A69 /* Resources */,
 				004B8B2C44A9CCCE5DD93A94 /* Frameworks */,
 				230339EAAE88C8CDED57764F /* Embed Watch Content */,
 			);
@@ -227,6 +274,27 @@
 		};
 /* End PBXProject section */
 
+/* Begin PBXResourcesBuildPhase section */
+		6FCE52CFE9DE65014FC79A69 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				39A0F0B8051F35602B93497E /* cooldown_start.m4a in Resources */,
+				9D5911E0D272FDDCD830584A /* go.wav in Resources */,
+				5440CF4141D46F9FA0937EA6 /* num1.m4a in Resources */,
+				AFE03B8CFD3468EAD256AF0D /* num2.m4a in Resources */,
+				4449A99513D7AF3CACAC6A73 /* num3.m4a in Resources */,
+				B7758AA2770C9F3A5B1E075E /* num4.m4a in Resources */,
+				2847B329D9D6D58111C4CEF8 /* num5.m4a in Resources */,
+				33EB5C36EEFC2AED8D3500A8 /* paused.m4a in Resources */,
+				18DC95F0B3A27518B4BCAE01 /* resumed.m4a in Resources */,
+				7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */,
+				2D47218DBCB6C243118CB788 /* warmup_start.m4a in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		9F3F303F438BC7FF3F734D3C /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -234,6 +302,7 @@
 			files = (
 				AB25DAAB04CB4DE72848DD19 /* API.swift in Sources */,
 				18BC5E3F23B9C76AAE8BAB94 /* App.swift in Sources */,
+				21B5E65F6EC0CD6D4364C032 /* Cues.swift in Sources */,
 				9E665B7D4E00F99844C398C3 /* Health.swift in Sources */,
 				BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */,
 				1666B52A0C07651C6DD4E937 /* Model.swift in Sources */,
@@ -249,6 +318,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4972102C64D883856231B460 /* App.swift in Sources */,
+				63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */,
 				B99C2441ED6AD43CD18A986D /* Health.swift in Sources */,
 				347AAC7CB9E65B33A39CE82E /* Link.swift in Sources */,
 				E87B527E7D4215056CE61B40 /* Model.swift in Sources */,

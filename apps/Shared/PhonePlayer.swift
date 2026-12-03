@@ -27,6 +27,7 @@ struct PhonePlayer: View {
     var onAdjust: ((Int) -> Void)?
     var onWeight: ((Double) -> Void)?
 
+    @AppStorage("soundOn") private var sound = true
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -67,7 +68,10 @@ struct PhonePlayer: View {
                 Text(mmss(m.elapsed)).font(.system(size: 22.4, weight: .black)).monospacedDigit().tracking(1)
             }
             Spacer()
-            Color.clear.frame(width: 38, height: 38)
+            Button { sound.toggle(); haptic(.click) } label: {
+                Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 20, weight: .bold))
+                    .foregroundStyle(sound ? P.gray : P.accent).frame(width: 38, height: 38)
+            }.accessibilityIdentifier("sound").accessibilityLabel(sound ? "Выключить звук" : "Включить звук")
         }.padding(.horizontal, 16).padding(.vertical, 12)
     }
 

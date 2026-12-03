@@ -147,6 +147,9 @@ final class Model: ObservableObject {
             let i = session.plan.firstIndex(where: { $0.id == r.id }) ?? state.stepIndex
             resultWeights.append(exerciseWeights[weightKey(i)] ?? 0)
         }
+        #if os(iOS)
+        Cues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
+        #endif
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)
         if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }
