@@ -564,6 +564,41 @@ final class E2EPhone: XCTestCase {
         out("PHONE feed ok")
     }
 
+    /// Пост с фото из библиотеки: системный выбор → загрузка на сервер → фото видно в ленте (файл и базу проверяет run_upload.sh).
+    func testFeedPostWithPhoto() {
+        let a = app(); login(a); openFeed(a)
+        a.buttons["feed-attach"].tap() // без клавиатуры: иначе она остаётся поверх выбора
+        // системный выбор фото: снимок, добавленный в библиотеку симулятора скриптом (simctl addmedia)
+        let cell = a.images.matching(identifier: "PXGGridLayout-Info").firstMatch
+        XCTAssertTrue(cell.waitForExistence(timeout: 30), "системный выбор не показал фото")
+        // пикер вне процесса приложения: ждём, пока лист встанет на место, и жмём на фото, пока «Готово» не станет доступной
+        let done = a.buttons["Готово"]
+        var chosen = false
+        sleep(2) // лист пикера выезжает с анимацией
+        for _ in 0..<5 where !chosen {
+            cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2)
+            chosen = done.exists && done.isEnabled
+        }
+        XCTAssertTrue(chosen, "фото не выбралось в системном выборе")
+        done.tap()
+        XCTAssertTrue(a.staticTexts["feed-attach-count"].waitForExistence(timeout: 30), "вложение не загрузилось")
+        XCTAssertEqual(a.staticTexts["feed-attach-count"].label, "Вложений: 1")
+        let f = a.textFields["feed-text"]; f.tap(); f.typeText("QA фото пост")
+        a.buttons["feed-send"].tap()
+        XCTAssertTrue(a.staticTexts["post-text-QA фото пост"].waitForExistence(timeout: 10), "пост не появился")
+        XCTAssertTrue(a.images["post-photo-QA фото пост"].waitForExistence(timeout: 10), "фото не показалось в посте")
+        out("PHONE photo post ok")
+    }
+
+    func testFeedDeletePhotoPost() {
+        let a = app(); login(a); openFeed(a)
+        let m = a.buttons["post-menu-QA фото пост"]
+        XCTAssertTrue(m.waitForExistence(timeout: 10), "нет меню поста")
+        m.tap(); sleep(1)
+        let del = a.buttons["Удалить"]; XCTAssertTrue(del.waitForExistence(timeout: 5), "нет «Удалить»"); del.tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: a.staticTexts["post-text-QA фото пост"]); waitForExpectations(timeout: 10)
+    }
+
     /// Удалить свой пост через меню; чужой пост — жалоба и блокировка не нужны для проверки здесь (в БД).
     func testFeedDelete() {
         let a = app(); login(a); openFeed(a)

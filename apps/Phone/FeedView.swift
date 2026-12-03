@@ -1,9 +1,11 @@
 import SwiftUI
+import PhotosUI
+import AVKit
 
 // Лента сообщества (перенос /community): посты, лайки, комментарии, жалобы, блокировки.
 
 struct FeedAuthor: Decodable, Hashable { let id: String, name: String }
-struct FeedMedia: Decodable, Identifiable, Hashable { let id: String, kind: String, url: String }
+struct FeedMedia: Decodable, Identifiable, Hashable { let id: String, kind: String, url: String, posterUrl: String? }
 struct FeedPost: Decodable, Identifiable, Hashable {
     let id: String
     let content: String?
@@ -42,9 +44,33 @@ private let feedDecoder: JSONDecoder = {
 
 extension API {
     func feed(tab: String) async throws -> [FeedPost] { try feedDecoder.decode(PostsReply.self, from: try await get("v1/posts?tab=\(tab)")).posts }
-    func createPost(text: String, video: String, friends: Bool) async throws {
-        let b: [String: Any] = ["content": text, "videoUrl": video, "visibility": friends ? "FRIENDS" : "PUBLIC"]
+    func createPost(text: String, video: String, friends: Bool, media: [Data] = []) async throws {
+        let b: [String: Any] = ["content": text, "videoUrl": video, "visibility": friends ? "FRIENDS" : "PUBLIC", "media": media.compactMap { try? JSONSerialization.jsonObject(with: $0) }]
         _ = try await send("POST", "v1/posts", body: try JSONSerialization.data(withJSONObject: b))
+    }
+    /// Загрузка фото или видео: тело формы собирается во временном файле, чтобы не держать видео в памяти.
+    /// Возвращает JSON вложения — его же передаём в createPost.
+    func upload(file: URL, mime: String) async throws -> Data {
+        let boundary = "turnik-\(UUID().uuidString)"
+        let body = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".multipart")
+        defer { try? FileManager.default.removeItem(at: body) }
+        FileManager.default.createFile(atPath: body.path, contents: nil)
+        let out = try FileHandle(forWritingTo: body), src = try FileHandle(forReadingFrom: file)
+        try out.write(contentsOf: Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(file.lastPathComponent)\"\r\nContent-Type: \(mime)\r\n\r\n".utf8))
+        while let chunk = try src.read(upToCount: 1 << 20), !chunk.isEmpty { try out.write(contentsOf: chunk) }
+        try out.write(contentsOf: Data("\r\n--\(boundary)--\r\n".utf8))
+        try out.close(); try src.close()
+        var r = URLRequest(url: URL(string: "v1/uploads", relativeTo: base)!.absoluteURL)
+        r.httpMethod = "POST"; r.timeoutInterval = 600
+        r.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        let (d, resp) = try await URLSession.shared.upload(for: r, fromFile: body)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else {
+            let msg = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["error"] as? String ?? "HTTP \(code)"
+            throw APIError(status: code, message: msg)
+        }
+        return d
     }
     func deletePost(_ id: String) async throws { _ = try await send("DELETE", "v1/posts/\(id)", body: nil) }
     func likePost(_ id: String) async throws -> (Bool, Int) {
@@ -65,6 +91,19 @@ private func ago(_ d: Date) -> String {
     return f.localizedString(for: d, relativeTo: Date())
 }
 
+/// Видео из библиотеки: копируем во временный файл, не читая в память.
+struct PickedVideo: Transferable {
+    let url: URL
+    static var transferRepresentation: some TransferRepresentation {
+        FileRepresentation(contentType: .movie) { SentTransferredFile($0.url) } importing: { received in
+            let ext = received.file.pathExtension.isEmpty ? "mov" : received.file.pathExtension
+            let dst = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + ext)
+            try FileManager.default.copyItem(at: received.file, to: dst)
+            return PickedVideo(url: dst)
+        }
+    }
+}
+
 struct FeedView: View {
     @State private var tab = "all"
     @State private var posts: [FeedPost] = []
@@ -75,6 +114,9 @@ struct FeedView: View {
     @State private var friendsOnly = false
     @State private var sending = false
     @State private var commenting: FeedPost?
+    @State private var picked: [PhotosPickerItem] = []
+    @State private var attachments: [Data] = []
+    @State private var uploading = false
 
     var body: some View {
         NavigationStack {
@@ -90,6 +132,7 @@ struct FeedView: View {
             .navigationTitle("Сообщество").navigationBarTitleDisplayMode(.large)
             .refreshable { await load() }
             .task(id: tab) { await load() }
+            .onChange(of: picked) { _, items in Task { await upload(items) } }
             .sheet(item: $commenting) { p in CommentsSheet(post: p) { Task { await load() } } }
         }
     }
@@ -99,9 +142,17 @@ struct FeedView: View {
             TextField("Чем поделишься? Расскажи о тренировке…", text: $text, axis: .vertical).lineLimit(2...5).accessibilityIdentifier("feed-text")
             TextField("Ссылка на ролик (Instagram или YouTube)", text: $video).textInputAutocapitalization(.never).autocorrectionDisabled().font(.footnote).accessibilityIdentifier("feed-video")
             HStack {
+                PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .any(of: [.images, .videos])) {
+                    Label("Фото или видео", systemImage: "photo.on.rectangle").font(.footnote)
+                }.accessibilityIdentifier("feed-attach")
+                if !attachments.isEmpty { Text("Вложений: \(attachments.count)").font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("feed-attach-count") }
+                if uploading { ProgressView().accessibilityIdentifier("feed-uploading") }
+                if !attachments.isEmpty { Button("Убрать") { attachments = []; picked = [] }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("feed-attach-clear") }
+            }
+            HStack {
                 Toggle("Только друзьям", isOn: $friendsOnly).font(.footnote).accessibilityIdentifier("feed-friends")
                 Button("Опубликовать") { Task { await send() } }.buttonStyle(.borderedProminent).tint(T.accent)
-                    .disabled(sending || (text.trimmingCharacters(in: .whitespaces).isEmpty && video.trimmingCharacters(in: .whitespaces).isEmpty)).accessibilityIdentifier("feed-send")
+                    .disabled(sending || uploading || (text.trimmingCharacters(in: .whitespaces).isEmpty && video.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty)).accessibilityIdentifier("feed-send")
             }
         }.padding(.vertical, 4).listRowBackground(T.surface)
     }
@@ -128,6 +179,10 @@ struct FeedView: View {
                 if m.kind == "PHOTO", let u = URL(string: m.url, relativeTo: API.shared.base) {
                     AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Rectangle().fill(T.border) }
                         .frame(maxWidth: .infinity).frame(height: 220).clipped().clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityIdentifier("post-photo-\(postTag(p))")
+                } else if m.kind == "VIDEO", let u = URL(string: m.url, relativeTo: API.shared.base) {
+                    VideoPlayer(player: AVPlayer(url: u)).frame(height: 220).clipShape(RoundedRectangle(cornerRadius: 10))
+                        .accessibilityIdentifier("post-video-\(postTag(p))")
                 }
             }
             if let e = p.videoEmbed, let u = URL(string: e.src) {
@@ -155,7 +210,28 @@ struct FeedView: View {
     }
     private func send() async {
         sending = true; defer { sending = false }
-        do { try await API.shared.createPost(text: text, video: video, friends: friendsOnly); text = ""; video = ""; friendsOnly = false; await load() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.createPost(text: text, video: video, friends: friendsOnly, media: attachments); text = ""; video = ""; friendsOnly = false; attachments = []; picked = []; await load() } catch { self.error = error.localizedDescription }
+    }
+    /// Выбранные в библиотеке файлы сразу уходят на сервер; в пост попадают готовые вложения.
+    private func upload(_ items: [PhotosPickerItem]) async {
+        guard !items.isEmpty else { return }
+        uploading = true; error = ""; attachments = []
+        defer { uploading = false }
+        for item in items {
+            var tmp: URL?
+            defer { if let t = tmp { try? FileManager.default.removeItem(at: t) } }
+            do {
+                if item.supportedContentTypes.contains(where: { $0.conforms(to: .movie) }), let v = try await item.loadTransferable(type: PickedVideo.self) {
+                    tmp = v.url
+                    attachments.append(try await API.shared.upload(file: v.url, mime: "video/quicktime"))
+                } else if let d = try await item.loadTransferable(type: Data.self) {
+                    let u = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".jpg")
+                    try d.write(to: u); tmp = u
+                    attachments.append(try await API.shared.upload(file: u, mime: "image/jpeg"))
+                }
+            } catch { self.error = error.localizedDescription; break }
+        }
+        if attachments.isEmpty && error.isEmpty { error = "Не удалось прочитать выбранный файл" }
     }
     private func like(_ p: FeedPost) async {
         guard let i = posts.firstIndex(where: { $0.id == p.id }) else { return }
