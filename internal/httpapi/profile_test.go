@@ -52,7 +52,7 @@ func profileServer(t *testing.T) (http.Handler, *fakeProfiles, string) {
 	t.Helper()
 	fp := &fakeProfiles{p: profile.Profile{ID: testUser.ID.String(), DisplayName: "Иван", Locale: "ru", Theme: "SYSTEM", TerminologyMode: "workout", WeeklyGoal: 6, StepGoal: 10000, Goals: []string{}}}
 	signer := auth.NewSigner([]byte("k"))
-	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Profiles: fp, Signer: signer})
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Social: fakeCommunity{}, Profiles: fp, Signer: signer})
 	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
 	return h, fp, tok
 }

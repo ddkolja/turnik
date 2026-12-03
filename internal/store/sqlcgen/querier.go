@@ -15,24 +15,33 @@ type Querier interface {
 	AddFavoriteExercise(ctx context.Context, arg AddFavoriteExerciseParams) error
 	AddFavoriteProgram(ctx context.Context, arg AddFavoriteProgramParams) error
 	AddFavoriteWorkout(ctx context.Context, arg AddFavoriteWorkoutParams) error
+	AddPostView(ctx context.Context, arg AddPostViewParams) error
 	AddUserGymItems(ctx context.Context, arg AddUserGymItemsParams) error
 	ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutParams) (int64, error)
+	BlockUser(ctx context.Context, arg BlockUserParams) error
 	ClearUserGymItems(ctx context.Context, gymID uuid.UUID) error
 	CountFinishedSessions(ctx context.Context, userID uuid.UUID) (int32, error)
+	CountReports(ctx context.Context, postID uuid.UUID) (int32, error)
+	CreateComment(ctx context.Context, arg CreateCommentParams) (CreateCommentRow, error)
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error)
+	CreatePost(ctx context.Context, arg CreatePostParams) (uuid.UUID, error)
 	CreateUser(ctx context.Context, displayName string) (User, error)
 	CreateUserGym(ctx context.Context, arg CreateUserGymParams) (uuid.UUID, error)
 	DeactivateUserGyms(ctx context.Context, userID uuid.UUID) error
+	DeleteComment(ctx context.Context, id uuid.UUID) error
 	DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasurementParams) (int64, error)
 	DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error
+	DeletePost(ctx context.Context, id uuid.UUID) error
 	DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error
 	DeleteUserHard(ctx context.Context, id uuid.UUID) error
 	EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error
 	ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error)
 	FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error)
 	GetActiveUserProgram(ctx context.Context, arg GetActiveUserProgramParams) (GetActiveUserProgramRow, error)
+	GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, error)
 	GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error)
 	GetExerciseVisible(ctx context.Context, arg GetExerciseVisibleParams) (GetExerciseVisibleRow, error)
+	GetPostOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetProfileRow(ctx context.Context, id uuid.UUID) (GetProfileRowRow, error)
 	GetProgram(ctx context.Context, arg GetProgramParams) (GetProgramRow, error)
 	GetRoutineForUser(ctx context.Context, arg GetRoutineForUserParams) (GetRoutineForUserRow, error)
@@ -43,6 +52,7 @@ type Querier interface {
 	GetUserByVerifiedEmail(ctx context.Context, emailNormalized *string) (User, error)
 	// Доступна системная, своя и публичная чужая; чужая личная неотличима от несуществующей.
 	GetWorkoutForUser(ctx context.Context, arg GetWorkoutForUserParams) (Workout, error)
+	HidePost(ctx context.Context, arg HidePostParams) error
 	InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error)
 	InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error
 	InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error
@@ -51,8 +61,11 @@ type Querier interface {
 	InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error)
 	InsertWeightEntry(ctx context.Context, arg InsertWeightEntryParams) (uuid.UUID, error)
 	InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemParams) error
+	IsAdmin(ctx context.Context, id uuid.UUID) (bool, error)
 	LatestWeightEntry(ctx context.Context, userID uuid.UUID) (LatestWeightEntryRow, error)
 	LeaveUserProgram(ctx context.Context, arg LeaveUserProgramParams) error
+	LikePost(ctx context.Context, arg LikePostParams) error
+	ListComments(ctx context.Context, postID uuid.UUID) ([]ListCommentsRow, error)
 	ListComplexes(ctx context.Context) ([]ListComplexesRow, error)
 	ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error)
 	ListExercisesForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListExercisesForUserRow, error)
@@ -60,9 +73,11 @@ type Querier interface {
 	ListFavoriteExerciseIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFavoriteProgramIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFavoriteWorkoutIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	ListFeed(ctx context.Context, arg ListFeedParams) ([]ListFeedRow, error)
 	ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error)
 	ListGymMachines(ctx context.Context, dollar_1 []string) ([]ListGymMachinesRow, error)
 	ListIdentitiesOfUser(ctx context.Context, userID uuid.UUID) ([]ListIdentitiesOfUserRow, error)
+	ListPostMedia(ctx context.Context, dollar_1 []uuid.UUID) ([]ListPostMediaRow, error)
 	ListProgramDays(ctx context.Context, programID uuid.UUID) ([]ListProgramDaysRow, error)
 	ListProgramWeekNumbers(ctx context.Context, programID uuid.UUID) ([]int32, error)
 	ListPrograms(ctx context.Context) ([]ListProgramsRow, error)
@@ -77,7 +92,11 @@ type Querier interface {
 	ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutPlanRowsRow, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 	ListWorkoutsWithExercise(ctx context.Context, arg ListWorkoutsWithExerciseParams) ([]ListWorkoutsWithExerciseRow, error)
+	PostExists(ctx context.Context, id uuid.UUID) (bool, error)
 	ProgramExists(ctx context.Context, id uuid.UUID) (bool, error)
+	RecountComments(ctx context.Context, postID uuid.UUID) error
+	RecountLikes(ctx context.Context, postID uuid.UUID) (int32, error)
+	RecountViews(ctx context.Context, postID uuid.UUID) error
 	RemoveFavoriteExercise(ctx context.Context, arg RemoveFavoriteExerciseParams) (int64, error)
 	RemoveFavoriteProgram(ctx context.Context, arg RemoveFavoriteProgramParams) (int64, error)
 	RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteWorkoutParams) (int64, error)
@@ -86,11 +105,14 @@ type Querier interface {
 	SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error)
 	SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error)
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error
+	UnblockUser(ctx context.Context, arg UnblockUserParams) error
+	UnlikePost(ctx context.Context, arg UnlikePostParams) (int64, error)
 	UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutParams) (Workout, error)
 	UpdateUserBasics(ctx context.Context, arg UpdateUserBasicsParams) error
 	UpdateUserGym(ctx context.Context, arg UpdateUserGymParams) (int64, error)
 	UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryParams) error
 	UpsertProfile(ctx context.Context, arg UpsertProfileParams) error
+	UpsertReport(ctx context.Context, arg UpsertReportParams) error
 	WeightEntryOnOrAfter(ctx context.Context, arg WeightEntryOnOrAfterParams) (uuid.UUID, error)
 	WorkoutVisible(ctx context.Context, arg WorkoutVisibleParams) (bool, error)
 }

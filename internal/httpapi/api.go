@@ -21,6 +21,7 @@ import (
 	"github.com/ddkolja/turnik-next/internal/profile"
 	"github.com/ddkolja/turnik-next/internal/ratelimit"
 	"github.com/ddkolja/turnik-next/internal/sessions"
+	"github.com/ddkolja/turnik-next/internal/social"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
 
@@ -52,6 +53,22 @@ type Sessions interface {
 	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
 	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
 	Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (sessions.Stats, error)
+}
+
+// Social — лента сообщества.
+type Social interface {
+	Feed(ctx context.Context, viewer uuid.UUID, tab string) ([]social.Post, error)
+	Post(ctx context.Context, viewer, id uuid.UUID) (social.Post, error)
+	CreatePost(ctx context.Context, userID uuid.UUID, in social.PostInput) (uuid.UUID, error)
+	DeletePost(ctx context.Context, userID, postID uuid.UUID) error
+	ToggleLike(ctx context.Context, userID, postID uuid.UUID) (bool, int32, error)
+	Comments(ctx context.Context, viewer, postID uuid.UUID) ([]social.Comment, error)
+	AddComment(ctx context.Context, userID, postID uuid.UUID, text string) (social.Comment, error)
+	DeleteComment(ctx context.Context, userID, postID, commentID uuid.UUID) error
+	Report(ctx context.Context, userID, postID uuid.UUID, reason string) (int, error)
+	View(ctx context.Context, userID, postID uuid.UUID) error
+	Block(ctx context.Context, userID, blocked uuid.UUID) error
+	Unblock(ctx context.Context, userID, blocked uuid.UUID) error
 }
 
 type Catalog interface {
@@ -88,6 +105,7 @@ type Deps struct {
 	Accounts Accounts
 	Sessions Sessions
 	Catalog  Catalog
+	Social   Social
 	Profiles Profiles
 	Signer   *auth.Signer
 	Secure   bool // cookie только по HTTPS (в проде true)
@@ -158,6 +176,17 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/exercises/{id}", a.getExercise)
 		r.With(a.authenticated).Get("/exercises/{id}/workouts", a.exerciseWorkouts)
 		r.With(a.authenticated).Get("/complexes", a.listComplexes)
+		r.With(a.authenticated).Get("/posts", a.feed)
+		r.With(a.authenticated).Post("/posts", a.createPost)
+		r.With(a.authenticated).Delete("/posts/{id}", a.deletePost)
+		r.With(a.authenticated).Post("/posts/{id}/like", a.likePost)
+		r.With(a.authenticated).Get("/posts/{id}/comments", a.listComments)
+		r.With(a.authenticated).Post("/posts/{id}/comments", a.addComment)
+		r.With(a.authenticated).Delete("/posts/{id}/comments/{cid}", a.deleteComment)
+		r.With(a.authenticated).Post("/posts/{id}/report", a.reportPost)
+		r.With(a.authenticated).Post("/posts/{id}/view", a.viewPost)
+		r.With(a.authenticated).Put("/users/{id}/block", a.blockUser)
+		r.With(a.authenticated).Delete("/users/{id}/block", a.unblockUser)
 		r.With(a.authenticated).Get("/gyms", a.listGyms)
 		r.With(a.authenticated).Get("/gyms/machines", a.gymMachines)
 		r.With(a.authenticated).Put("/gyms", a.saveGym)

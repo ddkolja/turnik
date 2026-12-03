@@ -1,0 +1,7 @@
+{{define "content"}}<p><a href="/community">← Сообщество</a></p>
+{{with .Post}}{{template "postcard" .}}{{end}}
+<h3>Комментарии</h3>
+{{range .Comments}}<div class="card"><div class="row"><span class="row" style="gap:10px"><span class="chip" style="width:28px;height:28px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;padding:0">{{.Initial}}</span><span><b>{{.Author.Name}}</b> <span class="dim" style="font-size:13px">{{.Ago}}</span></span></span>
+{{if .IsMine}}<form method="post" action="/community/{{$.Post.ID}}/comment/{{.ID}}/delete" style="margin:0"><button class="ghost" aria-label="Удалить">✕</button></form>{{end}}</div>
+<p style="white-space:pre-line;margin:8px 0 0">{{.Content}}</p></div>{{else}}<p class="dim">Комментариев пока нет.</p>{{end}}
+<form method="post" action="/community/{{.Post.ID}}/comment" class="row" style="gap:8px"><input name="content" maxlength="1000" placeholder="Написать комментарий" required style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--card);color:var(--text)"><button>Отправить</button></form>{{end}}

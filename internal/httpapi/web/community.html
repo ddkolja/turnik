@@ -1,0 +1,7 @@
+{{define "content"}}<h1>Сообщество</h1><p class="dim">Делись прогрессом и поддерживай других</p>
+<div class="chips" style="margin:10px 0"><a class="chip {{if eq .Tab "all"}}on{{end}}" href="/community">Все</a><a class="chip {{if eq .Tab "friends"}}on{{end}}" href="/community?tab=friends">Друзья</a></div>
+<form method="post" action="/community" class="card" style="display:flex;flex-direction:column;gap:8px">
+<textarea name="content" rows="3" maxlength="1000" placeholder="Чем поделишься? Расскажи о тренировке…" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font:inherit"></textarea>
+<input name="videoUrl" placeholder="Ссылка на ролик (Instagram или YouTube)" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+<div class="row"><label class="dim"><input type="checkbox" name="friends" value="1"> Только друзьям</label><button>Опубликовать</button></div></form>
+{{range .Posts}}{{template "postcard" .}}{{else}}<p class="dim" style="text-align:center;margin-top:24px">Пока здесь тихо. Будь первым!</p>{{end}}{{end}}

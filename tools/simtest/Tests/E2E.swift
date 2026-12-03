@@ -541,4 +541,37 @@ final class E2EPhone: XCTestCase {
     }
 
 
+
+    func openFeed(_ a: XCUIApplication) {
+        a.buttons["tab-feed"].tap()
+        XCTAssertTrue(a.textFields["feed-text"].waitForExistence(timeout: 10), "не открылась лента")
+    }
+
+    /// Лента: пост, лайк, комментарий (проверка в базе — run_feed.sh).
+    func testFeedPostLikeComment() {
+        let a = app(); login(a); openFeed(a)
+        let f = a.textFields["feed-text"]; f.tap(); f.typeText("QA пост про турник")
+        a.buttons["feed-send"].tap()
+        XCTAssertTrue(a.staticTexts["post-text-QA пост про турник"].waitForExistence(timeout: 10), "пост не появился в ленте")
+        a.buttons["post-like-QA пост про турник"].tap()
+        sleep(1)
+        a.buttons["post-comments-QA пост про турник"].tap()
+        let c = a.textFields["comment-text"]; XCTAssertTrue(c.waitForExistence(timeout: 6), "нет поля комментария")
+        c.tap(); c.typeText("QA коммент")
+        a.buttons["comment-send"].tap()
+        XCTAssertTrue(a.staticTexts["comment-QA коммент"].waitForExistence(timeout: 8), "комментарий не появился")
+        a.buttons["comments-close"].tap()
+        out("PHONE feed ok")
+    }
+
+    /// Удалить свой пост через меню; чужой пост — жалоба и блокировка не нужны для проверки здесь (в БД).
+    func testFeedDelete() {
+        let a = app(); login(a); openFeed(a)
+        let m = a.buttons["post-menu-QA пост про турник"]
+        XCTAssertTrue(m.waitForExistence(timeout: 10), "нет меню поста")
+        m.tap(); sleep(1)
+        let del = a.buttons["Удалить"]; XCTAssertTrue(del.waitForExistence(timeout: 5), "нет «Удалить»"); del.tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: a.staticTexts["post-text-QA пост про турник"]); waitForExpectations(timeout: 10)
+    }
 }

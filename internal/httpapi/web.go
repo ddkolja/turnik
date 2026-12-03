@@ -28,8 +28,12 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "gym", "gym_edit", "routines", "practice", "routine"} {
-		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine"} {
+		files := []string{"web/layout.html", "web/" + p + ".html"}
+		if strings.HasPrefix(p, "community") {
+			files = append(files, "web/postcard.html")
+		}
+		pages[p] = template.Must(template.ParseFS(webFS, files...))
 	}
 }
 
@@ -60,6 +64,10 @@ type pageData struct {
 	RtItems                           []rtItem
 	RtMin                             string
 	Cal                               calView
+	Posts                             []postCard
+	Post                              *postCard
+	Comments                          []commentCard
+	Tab                               string
 	Gyms                              []gymCard
 	GymTitle, GymName, GymID, GymKind string
 	GymGroups                         []gymGroup
@@ -167,6 +175,22 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
 	r.Method("GET", "/progress", a.webAuth(a.webStats))
 	r.Method("GET", "/history/{id}", a.webAuth(a.webSession))
+	r.Method("GET", "/community", a.webAuth(a.webCommunity))
+	r.Method("POST", "/community", a.webAuth(a.webCommunityCreate))
+	r.Method("GET", "/community/{id}", a.webAuth(a.webCommunityPost))
+	r.Method("POST", "/community/{id}/comment", a.webAuth(a.webCommunityComment))
+	r.Method("POST", "/community/{id}/comment/{cid}/delete", a.webAuth(a.webCommunityCommentDelete))
+	r.Method("POST", "/community/block/{uid}", a.webAuth(a.webCommunityBlock))
+	toFeed := func(uuid.UUID) string { return "/community" }
+	r.Method("POST", "/community/{id}/like", a.webAuth(a.webCommunityAct(toFeed, func(r *http.Request, uid, id uuid.UUID) error {
+		_, _, err := a.Social.ToggleLike(r.Context(), uid, id)
+		return err
+	})))
+	r.Method("POST", "/community/{id}/delete", a.webAuth(a.webCommunityAct(toFeed, func(r *http.Request, uid, id uuid.UUID) error { return a.Social.DeletePost(r.Context(), uid, id) })))
+	r.Method("POST", "/community/{id}/report", a.webAuth(a.webCommunityAct(toFeed, func(r *http.Request, uid, id uuid.UUID) error {
+		_, err := a.Social.Report(r.Context(), uid, id, r.PostForm.Get("reason"))
+		return err
+	})))
 	r.Method("GET", "/gym", a.webAuth(a.webGym))
 	r.Method("GET", "/gym/new", a.webAuth(a.webGymNew))
 	r.Method("POST", "/gym/save", a.webAuth(a.webGymSave))
@@ -196,7 +220,6 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("POST", "/exercises/new", a.webAuth(a.webNewExercise))
 	r.Method("GET", "/exercises/{id}", a.webAuth(a.webExercise))
 	r.Method("POST", "/exercises/{id}/favorite", a.webAuth(a.webFavoriteExercise))
-	r.Method("GET", "/community", a.webAuth(a.soonPage("community", "Лента", "Лента сообщества переносится из старого приложения.")))
 	r.Method("GET", "/me", a.webAuth(a.webProfilePage))
 	r.Method("POST", "/me", a.webAuth(a.webProfileSave))
 	r.Method("POST", "/me/weight", a.webAuth(a.webWeightAdd))
