@@ -5,12 +5,16 @@ import TurnikEngine
 // Экран паузы на телефоне — перенос из PlayerClient.tsx (блок `isPaused && !showExit && !showInfo`):
 // шапка «ПАУЗА + время», карточка «где я», «вся тренировка», «сделано», «продолжить», выходы вторым планом.
 // Не перенесено: «Свернуть — открыть профиль» (профиля в новом приложении ещё нет), «Изменить тренировку»
-// (нужен редактор — раздел тренировок), правка и удаление записи (в движке нет события правки результата).
+// (нужен редактор — раздел тренировок).
 
 struct PhonePause: View {
     @ObservedObject var m: Model
     @State private var askFinish = false
     @State private var askExit = false
+    /// Какой записанный подход правится / удаляется (номер в списке результатов движка).
+    @State private var editIndex: Int?
+    @State private var editText = ""
+    @State private var removeIndex: Int?
 
     private let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
     private let card = Color(red: 0.078, green: 0.078, blue: 0.098)
@@ -44,6 +48,15 @@ struct PhonePause: View {
             Button("Выйти без сохранения", role: .destructive) { m.act(.discarded) }
             Button("Отмена", role: .cancel) {}
         } message: { Text("Ничего не запишется в историю и профиль.") }
+        .alert("Повторы", isPresented: Binding(get: { editIndex != nil }, set: { if !$0 { editIndex = nil } })) {
+            TextField("Сколько сделано", text: $editText).keyboardType(.numberPad)
+            Button("Сохранить") { if let i = editIndex, let v = Int(editText), v > 0 { m.act(.resultEdited(index: i, reps: v)) }; editIndex = nil }
+            Button("Отмена", role: .cancel) { editIndex = nil }
+        }
+        .confirmationDialog("Удалить подход?", isPresented: Binding(get: { removeIndex != nil }, set: { if !$0 { removeIndex = nil } }), titleVisibility: .visible) {
+            Button("Удалить", role: .destructive) { if let i = removeIndex { m.act(.resultRemoved(index: i)) }; removeIndex = nil }
+            Button("Отмена", role: .cancel) { removeIndex = nil }
+        } message: { Text("Он не попадёт в итог тренировки.") }
     }
 
     private func header(_ sm: WorkoutScreenModel) -> some View {
@@ -107,22 +120,31 @@ struct PhonePause: View {
     }
 
     @ViewBuilder private var doneList: some View {
-        let done = m.state.results.filter { $0.phase == .main }
+        let done = m.state.results.enumerated().filter { $0.element.phase == .main }
         if !done.isEmpty {
             panel {
                 VStack(alignment: .leading, spacing: 8) {
-                    caption("Сделано · \(done.count)")
+                    caption("Сделано · \(done.count)").accessibilityIdentifier("done-list")
                     VStack(spacing: 6) {
-                        ForEach(Array(done.enumerated()), id: \.offset) { i, r in
+                        ForEach(Array(done.enumerated()), id: \.offset) { n, item in
+                            let (i, r) = (item.offset, item.element)
                             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("\(i + 1)").frame(minWidth: 20, alignment: .leading).foregroundStyle(tertiary)
+                                Text("\(n + 1)").frame(minWidth: 20, alignment: .leading).foregroundStyle(tertiary)
                                 Text(r.name).lineLimit(1).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
                                 Text(r.reps > 0 ? "\(r.reps)" : "\(r.seconds) с").foregroundStyle(accent).fontWeight(.black)
+                                if r.reps > 0 {
+                                    Button { editText = "\(r.reps)"; editIndex = i } label: {
+                                        Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 30, height: 26)
+                                    }.accessibilityIdentifier("done-edit-\(n)").accessibilityLabel("Изменить повторы")
+                                }
+                                Button { removeIndex = i } label: {
+                                    Image(systemName: "trash").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 30, height: 26)
+                                }.accessibilityIdentifier("done-remove-\(n)").accessibilityLabel("Удалить подход")
                             }.font(.system(size: 13.1)).monospacedDigit()
                         }
                     }
                 }
-            }.accessibilityIdentifier("done-list")
+            }
         }
     }
 

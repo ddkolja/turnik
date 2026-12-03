@@ -1,4 +1,4 @@
-h1:UjenS/n9KHbUMGK5e/sr6olGoQhTdrVJ6b93hRu6WkE=
+h1:s9eiaS7qtLKKlgjidGvvFDliR/of1xFYK+LibKVn2x8=
 20261202000001_accounts.sql h1:+RQyyAZaK024s6fMoGo4HOJP4R5p/AzNN2hhhBEEB7w=
 20261203000002_sessions.sql h1:GxX4NWMoqTT9C0IixOw2bf2oNb7hXimoG5rudip1Mzc=
 20261203000003_catalog_profile.sql h1:5WvLiNbwB2RIIPIfyFZU1VSUebQ1AVgSd/nL3w3p97w=
@@ -7,3 +7,4 @@ h1:UjenS/n9KHbUMGK5e/sr6olGoQhTdrVJ6b93hRu6WkE=
 20261203000006_token_revocation.sql h1:9k8GZMTt3Ok8AryHIuG9SyylJo0WajJ2SpSMKOgnoYc=
 20261203000007_event_phase_skipped.sql h1:Thf8p+EPq6nHRjZePYlGMzbHnYo2GhTNax9TmsGiGkQ=
 20261203000008_event_time_adjusted.sql h1:RiFCNcrn8cFBrszFV6pDwQpVgHXPioNRzZcR27MpHls=
+20261203000009_event_edits.sql h1:A1i/0htnmG+joxvQHjKpBQt7oLpj8BrdqHK3nLhTEJM=

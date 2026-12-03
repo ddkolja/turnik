@@ -4,7 +4,7 @@ import Foundation
 /// Состояние тренировки восстанавливается как `reduce(plan, journal.events, now)`.
 public final class Journal: @unchecked Sendable {
     private struct Row: Codable {
-        var id: UUID, seq: Int, at: Double, k: String, reps: Int?, w: UUID?
+        var id: UUID, seq: Int, at: Double, k: String, reps: Int?, i: Int?, w: UUID?
     }
 
     private let url: URL
@@ -47,7 +47,7 @@ public final class Journal: @unchecked Sendable {
     }
 
     private static func row(_ e: Event) -> Row {
-        var reps: Int?
+        var reps: Int?, idx: Int?
         let k: String
         switch e.kind {
         case .started: k = "started"
@@ -56,11 +56,15 @@ public final class Journal: @unchecked Sendable {
         case .stepCompleted(let r): k = "stepCompleted"; reps = r
         case .phaseSkipped: k = "phaseSkipped"
         case .timeAdjusted(let s): k = "timeAdjusted"; reps = s
+        case .stepBack: k = "stepBack"
+        case .resultEdited(let i, let r): k = "resultEdited"; idx = i; reps = r
+        case .resultRemoved(let i): k = "resultRemoved"; idx = i
+        case .plannedRepsSet(let s, let r): k = "plannedRepsSet"; idx = s; reps = r
         case .finished: k = "finished"
         case .discarded: k = "discarded"
         case .summaryDismissed: k = "summaryDismissed"
         }
-        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps, w: e.workout)
+        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps, i: idx, w: e.workout)
     }
 
     private static func event(_ r: Row) -> Event? {
@@ -72,6 +76,10 @@ public final class Journal: @unchecked Sendable {
         case "stepCompleted": kind = .stepCompleted(reps: r.reps ?? 0)
         case "phaseSkipped": kind = .phaseSkipped
         case "timeAdjusted": kind = .timeAdjusted(seconds: r.reps ?? 0)
+        case "stepBack": kind = .stepBack
+        case "resultEdited": kind = .resultEdited(index: r.i ?? -1, reps: r.reps ?? 0)
+        case "resultRemoved": kind = .resultRemoved(index: r.i ?? -1)
+        case "plannedRepsSet": kind = .plannedRepsSet(step: r.i ?? -1, reps: r.reps ?? 0)
         case "finished": kind = .finished
         case "discarded": kind = .discarded
         case "summaryDismissed": kind = .summaryDismissed

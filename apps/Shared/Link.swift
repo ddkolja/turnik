@@ -41,6 +41,10 @@ enum Wire {
             case .stepCompleted(let r): d["k"] = "step"; d["reps"] = r
             case .phaseSkipped: d["k"] = "skip"
             case .timeAdjusted(let s): d["k"] = "adj"; d["reps"] = s
+            case .stepBack: d["k"] = "back"
+            case .resultEdited(let i, let r): d["k"] = "redit"; d["i"] = i; d["reps"] = r
+            case .resultRemoved(let i): d["k"] = "rdel"; d["i"] = i
+            case .plannedRepsSet(let s, let r): d["k"] = "nreps"; d["i"] = s; d["reps"] = r
             case .finished: d["k"] = "finished"
             case .discarded: d["k"] = "discarded"
             case .summaryDismissed: d["k"] = "dismissed"
@@ -66,6 +70,10 @@ enum Wire {
             case "step": kind = .stepCompleted(reps: d["reps"] as? Int ?? 0)
             case "skip": kind = .phaseSkipped
             case "adj": kind = .timeAdjusted(seconds: d["reps"] as? Int ?? 0)
+            case "back": kind = .stepBack
+            case "redit": kind = .resultEdited(index: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)
+            case "rdel": kind = .resultRemoved(index: d["i"] as? Int ?? -1)
+            case "nreps": kind = .plannedRepsSet(step: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)
             case "finished": kind = .finished
             case "discarded": kind = .discarded
             case "dismissed": kind = .summaryDismissed

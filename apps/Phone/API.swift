@@ -97,6 +97,7 @@ enum SubmitBody {
         func name(_ k: EventKind) -> String {
             switch k {
             case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"; case .timeAdjusted: "timeAdjusted"
+            case .stepBack: "stepBack"; case .resultEdited: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"
             case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
             }
         }

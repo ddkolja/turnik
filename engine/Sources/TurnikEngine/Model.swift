@@ -46,6 +46,14 @@ public enum EventKind: Sendable, Equatable {
     case phaseSkipped
     /// Подгонка времени текущего отдыха или упражнения с таймером: «+15 с», «−10 с». Остаток не меньше секунды.
     case timeAdjusted(seconds: Int)
+    /// «Назад»: снять последний записанный результат и вернуться в то упражнение.
+    case stepBack
+    /// Правка повторов уже записанного подхода (номер — в списке результатов).
+    case resultEdited(index: Int, reps: Int)
+    /// Удаление записанного подхода.
+    case resultRemoved(index: Int)
+    /// Повторы упражнения впереди (шаг плана с номером `step`), выставленные руками, например на отдыхе.
+    case plannedRepsSet(step: Int, reps: Int)
     case finished, discarded, summaryDismissed
 }
 
@@ -126,6 +134,8 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var phaseRemaining: TimeInterval?
     /// Сумма повторов по накопительной цели текущего шага.
     public internal(set) var targetDone = 0
+    /// Повторы шагов впереди, выставленные руками: номер шага плана → повторы.
+    public internal(set) var repsOverrides: [Int: Int] = [:]
     public internal(set) var results: [StepResult] = []
     public var summary: Summary {
         var merged: [StepResult] = []

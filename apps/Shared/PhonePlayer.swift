@@ -3,7 +3,6 @@ import SwiftUI
 
 // Экран тренировки на телефоне — перенос плеера старого приложения (src/app/workout/[id]/play: player.module.css + PlayerClient.tsx).
 // Размеры: 1rem = 16 pt. Тёмная тема: --bg-primary #0a0a0f, --bg-secondary #141419, --border-color #2a2a36.
-// Не перенесено, потому что в движке этого нет: кнопки «−10с/+10с», «−15/+15» отдыха, ввод числа с клавиатуры, вес «+ кг».
 
 private enum P {
     static let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
@@ -26,6 +25,8 @@ struct PhonePlayer: View {
     var onRepsSet: ((Int) -> Void)?
     var onAdjust: ((Int) -> Void)?
     var onWeight: ((Double) -> Void)?
+    var onBack: (() -> Void)?
+    var onNextReps: ((Int, Int) -> Void)?
 
     @AppStorage("soundOn") private var sound = true
     @State private var editing = false
@@ -245,6 +246,7 @@ struct PhonePlayer: View {
             }
             if !m.sideLabel.isEmpty { pill(m.sideLabel, icon: nil, id: "side") }
             if !m.setLabel.isEmpty { Text(m.setLabel.uppercased()).font(.system(size: 12, weight: .heavy)).foregroundStyle(P.gray).accessibilityIdentifier("set") }
+            if let ni = m.nextRepsIndex { nextRepsRow(ni) }
             if !m.upcoming.isEmpty {
                 VStack(spacing: 4) {
                     ForEach(Array(m.upcoming.enumerated()), id: \.offset) { i, u in
@@ -257,12 +259,38 @@ struct PhonePlayer: View {
         }.frame(maxWidth: .infinity)
     }
 
+    /// Повторы следующего упражнения на отдыхе: «− N +» (как в старом плеере).
+    private func nextRepsRow(_ index: Int) -> some View {
+        HStack(spacing: 14) {
+            nextRepsButton("minus", m.nextReps - 1, index, id: "next-reps-minus")
+            VStack(spacing: 0) {
+                Text("\(m.nextReps)").font(.system(size: 26, weight: .black)).monospacedDigit().accessibilityIdentifier("next-reps")
+                Text("ПОВТОРОВ").font(.system(size: 10, weight: .heavy)).tracking(1.5).foregroundStyle(P.gray)
+            }.frame(minWidth: 70)
+            nextRepsButton("plus", m.nextReps + 1, index, id: "next-reps-plus")
+        }.padding(.top, 4)
+    }
+
+    private func nextRepsButton(_ icon: String, _ value: Int, _ index: Int, id: String) -> some View {
+        Button { haptic(.click); if value >= 1 { onNextReps?(index, value) } } label: {
+            Image(systemName: icon).font(.system(size: 16, weight: .heavy)).foregroundStyle(P.text)
+                .frame(width: 44, height: 44).background(P.bg2, in: Circle()).overlay(Circle().stroke(P.border, lineWidth: 1))
+        }.accessibilityIdentifier(id)
+    }
+
     // MARK: Низ
 
     private var footer: some View {
         let check = !m.resting && !m.isTime
         let tint = check ? P.green : P.accent
         return HStack {
+            Button { haptic(.click); onBack?() } label: {
+                Image(systemName: "arrow.uturn.backward").font(.system(size: 20, weight: .bold)).foregroundStyle(P.gray)
+                    .frame(width: 56, height: 56).overlay(Circle().stroke(P.border, lineWidth: 1))
+            }
+            .disabled(!m.canGoBack).opacity(m.canGoBack ? 1 : 0.3)
+            .accessibilityIdentifier("back").accessibilityLabel("Назад к сделанному")
+            Spacer()
             Button { haptic(.success); onNext() } label: {
                 Image(systemName: check ? "checkmark" : "forward.fill")
                     .font(.system(size: check ? 34 : 28, weight: .heavy)).foregroundStyle(P.text)
@@ -271,7 +299,9 @@ struct PhonePlayer: View {
             }
             .accessibilityIdentifier("next")
             .accessibilityLabel(check ? "Сделал" : m.resting ? "Пропустить ожидание" : "Засчитать и дальше")
-        }.frame(maxWidth: .infinity).padding(24).padding(.bottom, 4)
+            Spacer()
+            Color.clear.frame(width: 56, height: 56)
+        }.frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.vertical, 24).padding(.bottom, 4)
     }
 }
 

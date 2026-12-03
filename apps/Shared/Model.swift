@@ -137,7 +137,7 @@ final class Model: ObservableObject {
         let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
         if key != phaseKey {
             phaseKey = key
-            if state.stepIndex < session.plan.count { reps = session.plan[state.stepIndex].reps }
+            if state.stepIndex < session.plan.count { reps = state.repsOverrides[state.stepIndex] ?? session.plan[state.stepIndex].reps }
             restTotal = Int((state.phaseRemaining ?? 0).rounded(.up))
         }
         // Каждому новому результату — вес, который стоял в момент записи.
@@ -162,6 +162,12 @@ final class Model: ObservableObject {
 
     func act(_ k: EventKind) {
         try? session.perform(k)
+        // Веса идут в ногу с результатами: назад и удаление снимают свой вес.
+        switch k {
+        case .stepBack: if !resultWeights.isEmpty { resultWeights.removeLast() }
+        case .resultRemoved(let i): if resultWeights.indices.contains(i) { resultWeights.remove(at: i) }
+        default: break
+        }
         if k == .started { health.alive = true; health.lastEnd = "—"; health.start() }
         refresh()
     }

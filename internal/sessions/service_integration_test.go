@@ -156,6 +156,24 @@ func TestSubmit_AcceptsPhaseSkippedEvent(t *testing.T) {
 	}
 }
 
+// События правки хода (назад, правка/удаление подхода, повторы впереди) — обычные события журнала.
+func TestSubmit_AcceptsEditEvents(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	in := submission("edits-1")
+	in.Events = []sessions.Event{
+		{ID: uuid.New(), Seq: 1, Type: "started", At: t0(0)},
+		{ID: uuid.New(), Seq: 2, Type: "stepBack", At: t0(3)},
+		{ID: uuid.New(), Seq: 3, Type: "resultEdited", At: t0(4)},
+		{ID: uuid.New(), Seq: 4, Type: "resultRemoved", At: t0(5)},
+		{ID: uuid.New(), Seq: 5, Type: "plannedRepsSet", At: t0(6)},
+		{ID: uuid.New(), Seq: 6, Type: "finished", At: t0(60)},
+	}
+	if _, err := svc.Submit(ctx, uid, in); err != nil {
+		t.Fatalf("приём с событиями правки: %v", err)
+	}
+}
+
 // Вес отягощения по подходам сохраняется рядом с повторами.
 func TestSubmit_StoresWeightsPerSet(t *testing.T) {
 	svc, _, uid := setup(t)

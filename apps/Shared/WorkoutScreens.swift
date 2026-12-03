@@ -35,6 +35,9 @@ struct WorkoutScreenModel {
     var setLabel = ""            // «подход 2 из 3»
     var weight = 0.0
     var canWeigh = false         // основная часть и упражнение, не отдых
+    var canGoBack = false        // есть записанный подход, к которому можно вернуться
+    var nextRepsIndex: Int?      // на отдыхе: шаг плана, чьи повторы можно править
+    var nextReps = 0
     var upcoming: [(name: String, count: String)] = []   // что дальше (телефон: список справа от названия)
     var tint: Color { resting && !stage ? T.good : phaseTint }
     var phaseTint: Color { phaseLabel.hasPrefix("РАЗМ") ? T.warn : phaseLabel.hasPrefix("ЗАМ") ? T.cooldown : T.accent }
@@ -73,10 +76,16 @@ extension Model {
         if let side = shown.side { m.sideLabel = side == .left ? "ЛЕВАЯ" : "ПРАВАЯ" }
         if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = "подход \(n) из \(t)" }
         m.weight = weightKg; m.canWeigh = s.phase == .main && !m.resting
+        m.canGoBack = !state.results.isEmpty && phase != .done
+        if phase == .rest {
+            let ni = repeating ? i : i + 1
+            if plan.indices.contains(ni), plan[ni].type == .reps { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps }
+        }
         let from = m.resting ? i + 2 : i + 1
         if from < plan.count {
-            m.upcoming = plan[from..<min(plan.count, from + 3)].map { p in
-                (p.name, p.type == .time ? "\(p.duration) с" : p.reps > 0 ? "\(p.reps)" : "")
+            m.upcoming = (from..<min(plan.count, from + 3)).map { j in
+                let p = plan[j]
+                return (p.name, p.type == .time ? "\(p.duration) с" : p.reps > 0 ? "\(state.repsOverrides[j] ?? p.reps)" : "")
             }
         }
         return m
@@ -100,7 +109,9 @@ struct WorkoutView: View {
                                 onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
                                 onRepsSet: { m.setReps($0) },
                                 onAdjust: { m.act(.timeAdjusted(seconds: $0)) },
-                                onWeight: { m.bumpWeight($0) })
+                                onWeight: { m.bumpWeight($0) },
+                                onBack: { m.act(.stepBack) },
+                                onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) })
                 } else { PhonePause(m: m) }
                 #else
                 pausedScreen

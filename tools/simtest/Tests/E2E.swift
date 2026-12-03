@@ -82,4 +82,45 @@ final class E2EPhone: XCTestCase {
             out("PHONE rest \(r0) → \(r1) → \(num("rest-value"))")
         }
     }
+
+    /// «Назад», повторы следующего упражнения на отдыхе, правка и удаление записанного на паузе. Запускать на идущей тренировке.
+    func testBackAndEdit() {
+        let a = app()
+        func num(_ id: String) -> Int { Int(a.descendants(matching: .any)[id].label) ?? -1 }
+        for _ in 0..<6 where !a.buttons["reps-plus"].exists { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
+        XCTAssertTrue(a.buttons["reps-plus"].waitForExistence(timeout: 5), "не нашли упражнение на повторы")
+        let before = a.staticTexts["step"].label
+        a.descendants(matching: .any)["reps"].tap()
+        let input = a.textFields["reps-input"]; XCTAssertTrue(input.waitForExistence(timeout: 3))
+        input.typeText("21"); a.buttons["reps-input-done"].tap(); sleep(1)
+        a.buttons["next"].tap(); sleep(1)
+        let back = a.buttons["back"]; XCTAssertTrue(back.waitForExistence(timeout: 3) && back.isEnabled, "после «сделал» «назад» не активна")
+        back.tap(); sleep(1)
+        XCTAssertEqual(a.staticTexts["step"].label, before, "«назад» вернула не в то упражнение")
+        XCTAssertTrue(a.buttons["reps-plus"].exists, "после «назад» нет упражнения на повторы")
+        out("PHONE back ok step=\(before)")
+        a.buttons["next"].tap(); sleep(1)
+        let plus = a.buttons["next-reps-plus"]
+        if plus.waitForExistence(timeout: 3) {
+            let v0 = num("next-reps"); plus.tap(); sleep(1)
+            XCTAssertEqual(num("next-reps"), v0 + 1, "повторы следующего не меняются")
+            out("PHONE next-reps \(v0) → \(num("next-reps"))")
+        } else { out("PHONE next-reps: на этом отдыхе следующий шаг не на повторы") }
+        a.buttons["pause"].tap(); sleep(1)
+        let edit = a.buttons["done-edit-0"]; XCTAssertTrue(edit.waitForExistence(timeout: 5), "на паузе нет правки подхода")
+        edit.tap()
+        let field = a.alerts.textFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 3), "нет окна правки")
+        field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4)); field.typeText("17")
+        a.alerts.buttons["Сохранить"].tap(); sleep(1)
+        XCTAssertTrue(a.staticTexts["17"].exists, "правка не применилась")
+        out("PHONE edit ok")
+        let doneBefore = a.staticTexts["done-list"].exists ? a.staticTexts["done-list"].label : "-"
+        a.buttons["done-remove-0"].tap(); sleep(1)
+        for q in [a.sheets.buttons["Удалить"], a.alerts.buttons["Удалить"]] where q.exists { q.tap(); break }
+        sleep(1)
+        let doneAfter = a.staticTexts["done-list"].exists ? a.staticTexts["done-list"].label : "-"
+        XCTAssertNotEqual(doneAfter, doneBefore, "подход не удалился")
+        out("PHONE remove ok \(doneBefore) → \(doneAfter)")
+        a.buttons["resume"].tap()
+    }
 }

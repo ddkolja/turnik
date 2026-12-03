@@ -19,6 +19,9 @@ struct Timeline {
     /// Следующий вход в упражнение — повтор того же шага: без вступления.
     var repeating = false
     var results: [StepResult] = []
+    /// По записи на каждый результат: номер шага плана и сколько повторов ушло в накопительную цель.
+    var log: [(index: Int, accum: Int)] = []
+    var overrides: [Int: Int] = [:]
 
     init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options }
 
@@ -71,6 +74,13 @@ struct Timeline {
         return rest
     }
 
+    /// Шаг с учётом повторов, выставленных руками.
+    func effective(_ i: Int) -> PlanStep {
+        var s = plan[i]
+        if let r = overrides[i] { s.reps = r }
+        return s
+    }
+
     // MARK: переходы
 
     mutating func enterStep(_ i: Int, at t: TimeInterval) {
@@ -86,21 +96,24 @@ struct Timeline {
 
     mutating func enterExercise(_ i: Int, at t: TimeInterval) {
         step = i; phase = .exercise; phaseStart = t; repeating = false
-        duration = movesByItself(plan[i]) ? TimeInterval(planSeconds(plan[i])) : nil
+        duration = movesByItself(plan[i]) ? TimeInterval(planSeconds(effective(i))) : nil
     }
 
     mutating func finishExercise(at t: TimeInterval, reps: Int? = nil) {
-        let cur = plan[step]
+        let cur = effective(step)
         let spent = t - phaseStart
         learn(cur, spent: spent)
         let done = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : cur.reps) : 0
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: done, seconds: Int(spent.rounded())))
+        var added = 0
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
-            accum[cur.id, default: 0] += reps ?? 0
+            added = reps ?? 0
+            accum[cur.id, default: 0] += added
             repeating = accum[cur.id]! < goal
         } else {
             repeating = false
         }
+        log.append((step, added))
         let rest = restAfter(step, spent: spent)
         if rest > 0 && (step + 1 < plan.count || repeating) {
             phase = .rest; phaseStart = t; duration = TimeInterval(rest)
@@ -154,6 +167,40 @@ struct Timeline {
         guard phase == .rest || phase == .exercise, let d = duration else { return }
         let elapsed = t - phaseStart
         duration = max(elapsed + 1, d + TimeInterval(delta))
+    }
+
+    /// «Назад»: последний результат снимается, тренировка возвращается в то упражнение (без заставки).
+    mutating func goBack(at t: TimeInterval) -> Bool {
+        guard phase == .intro || phase == .exercise || phase == .rest, let last = log.popLast() else { return false }
+        let r = results.removeLast()
+        accum[r.id, default: 0] -= last.accum
+        enterExercise(last.index, at: t)
+        return true
+    }
+
+    /// Правка повторов записанного подхода. Только для упражнений на повторы.
+    mutating func editResult(_ i: Int, reps: Int) {
+        guard results.indices.contains(i), reps > 0, plan[log[i].index].type == .reps else { return }
+        let o = results[i]
+        results[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds)
+        if log[i].accum > 0 || plan[log[i].index].targetReps != nil {
+            accum[o.id, default: 0] += reps - log[i].accum
+            log[i].accum = reps
+        }
+    }
+
+    mutating func removeResult(_ i: Int) -> Bool {
+        guard results.indices.contains(i) else { return false }
+        let r = results.remove(at: i)
+        accum[r.id, default: 0] -= log.remove(at: i).accum
+        return true
+    }
+
+    /// Повторы шага впереди. Пройденные и несуществующие шаги, нулевые и нелепые числа — отвергаются.
+    mutating func setPlannedReps(step i: Int, reps: Int) {
+        let first = (phase == .rest && !repeating) ? step + 1 : step   // на отдыхе текущий шаг уже сделан
+        guard plan.indices.contains(i), i >= first, plan[i].type == .reps, (1...999).contains(reps) else { return }
+        overrides[i] = reps
     }
 
     func remaining(at t: TimeInterval) -> TimeInterval? {

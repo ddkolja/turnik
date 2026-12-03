@@ -15,6 +15,9 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         return max(0, d.timeIntervalSince(s) - state.pausedTotal)
     }
 
+    /// Время события для правок: на паузе часы стоят на моменте паузы.
+    func clock(_ d: Date) -> TimeInterval { state.status == .paused ? (pausedAt.map(active) ?? active(d)) : active(d) }
+
     for e in events.sorted(by: { ($0.seq, $0.at) < ($1.seq, $1.at) }) {
         guard seen.insert(e.id).inserted else { continue }   // повтор — игнор
         state.lastSeq = max(state.lastSeq, e.seq)
@@ -40,6 +43,14 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             tl.skipWait(at: active(e.at))
         case (.timeAdjusted(let d), .running):
             tl.adjustTime(by: d, at: active(e.at))
+        case (.stepBack, .running), (.stepBack, .paused):
+            if tl.goBack(at: clock(e.at)) { state.completedSteps = max(0, state.completedSteps - 1) }
+        case (.resultEdited(let i, let reps), .running), (.resultEdited(let i, let reps), .paused):
+            tl.editResult(i, reps: reps)
+        case (.resultRemoved(let i), .running), (.resultRemoved(let i), .paused):
+            if tl.removeResult(i) { state.completedSteps = max(0, state.completedSteps - 1) }
+        case (.plannedRepsSet(let i, let reps), .running), (.plannedRepsSet(let i, let reps), .paused):
+            tl.setPlannedReps(step: i, reps: reps)
         case (.finished, .running), (.finished, .paused):
             state.status = .finished
             endAt = e.at
@@ -62,6 +73,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
     }
 
     state.results = tl.results
+    state.repsOverrides = tl.overrides
     state.targetDone = plan.indices.contains(tl.step) ? (tl.accum[plan[tl.step].id] ?? 0) : 0
     switch state.status {
     case .running:
