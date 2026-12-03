@@ -27,13 +27,31 @@ var webFS embed.FS
 
 var pages = map[string]*template.Template{}
 
+// Мелкие помощники шаблонов для экрана «Прогресс».
+var pageFuncs = template.FuncMap{
+	"deref":      func(f *float64) float64 { return *f },
+	"ringOffset": func(fill float64) float64 { return 389.56 * (1 - fill) },
+	"min":        func(a, b int) int { return min(a, b) },
+	"freezes":    func(n int) string { return plural(n, "заморозка", "заморозки", "заморозок") },
+	"daysWord":   func(n int) string { return plural(n, "день", "дня", "дней") },
+	"streakPct":  func(cur, goal int) int { return pct(min(cur, goal), goal) },
+	"levelPct":   func(in, need int) int { return pct(in, need) },
+}
+
+func pct(a, b int) int {
+	if b <= 0 {
+		return 0
+	}
+	return min(100, a*100/b)
+}
+
 func init() {
 	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition"} {
 		files := []string{"web/layout.html", "web/" + p + ".html"}
 		if strings.HasPrefix(p, "community") {
 			files = append(files, "web/postcard.html")
 		}
-		pages[p] = template.Must(template.ParseFS(webFS, files...))
+		pages[p] = template.Must(template.New(p).Funcs(pageFuncs).ParseFS(webFS, files...))
 	}
 }
 
@@ -64,6 +82,7 @@ type pageData struct {
 	RtItems                           []rtItem
 	RtMin                             string
 	Cal                               calView
+	Prog                              progressView
 	Posts                             []postCard
 	Post                              *postCard
 	Comments                          []commentCard
@@ -440,17 +459,11 @@ func (a *api) webStats(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 		return
 	}
-	peak := 1
-	for _, d := range st.Week {
-		peak = max(peak, d.Seconds)
+	prog, err := a.buildProgress(r.Context(), u.ID, loc, a.Now())
+	if err != nil {
+		a.Log.Error("прогресс (сайт)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
 	}
-	bars := make([]bar, len(st.Week))
-	for i, d := range st.Week {
-		label := d.Day
-		if t, err := time.Parse("2006-01-02", d.Day); err == nil {
-			label = [...]string{"вс", "пн", "вт", "ср", "чт", "пт", "сб"}[t.Weekday()]
-		}
-		bars[i] = bar{On: d.Workouts > 0, Pct: d.Seconds * 100 / peak, Label: label}
-	}
-	a.render(w, 200, "stats", pageData{Title: "Прогресс", Active: "stats", User: u, S: st, Time: durText(int(st.TotalSec)), Bars: bars, Cal: a.monthView(r, u.ID, loc)})
+	a.render(w, 200, "stats", pageData{Title: "Прогресс", Active: "stats", User: u, S: st, Time: durText(int(st.TotalSec)), Prog: prog, Cal: a.monthView(r, u.ID, loc)})
 }

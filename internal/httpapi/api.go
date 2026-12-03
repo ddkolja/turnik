@@ -54,6 +54,7 @@ type Sessions interface {
 	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
 	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
 	Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (sessions.Stats, error)
+	Records(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.Record, error)
 }
 
 // Social — лента сообщества.
@@ -183,6 +184,7 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/history", a.history)
 		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/dashboard", a.dashboardAPI)
+		r.With(a.authenticated).Get("/progress", a.progressAPI)
 		r.With(a.authenticated).Get("/onboarding/questions", a.onboardingQuestions)
 		r.With(a.authenticated).Post("/onboarding", a.onboardingAPI)
 		r.With(a.authenticated).Get("/exercises", a.listExercises)

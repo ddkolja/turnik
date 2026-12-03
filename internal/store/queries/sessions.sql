@@ -50,3 +50,13 @@ WHERE s.user_id = $1 AND s.status = 'finished';
 SELECT started_at, duration_sec FROM workout_sessions
 WHERE user_id = $1 AND status = 'finished' AND started_at >= $2
 ORDER BY started_at;
+
+-- name: PersonalRecords :many
+SELECT x.name, max(r)::int AS reps
+FROM session_exercises x
+JOIN workout_sessions s ON s.id = x.session_id, unnest(x.reps) r
+WHERE s.user_id = $1 AND s.status = 'finished' AND NOT x.skipped
+GROUP BY x.name
+HAVING max(r) > 0
+ORDER BY max(r) DESC, x.name
+LIMIT $2;

@@ -48,6 +48,7 @@ type Profile struct {
 	Level               int      `json:"level"`
 	CurrentStreak       int      `json:"currentStreak"`
 	LongestStreak       int      `json:"longestStreak"`
+	StreakFreezeCount   int      `json:"streakFreezeCount"`
 	Workouts            int      `json:"workouts"`
 }
 

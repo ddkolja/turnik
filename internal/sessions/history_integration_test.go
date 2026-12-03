@@ -86,6 +86,9 @@ func TestStats_TotalsStreakAndWeek(t *testing.T) {
 	if len(st.Week) != 7 || st.Week[6].Day != "2026-12-03" || st.Week[6].Workouts != 1 || st.Week[3].Workouts != 0 {
 		t.Fatalf("неделя: %+v", st.Week)
 	}
+	if len(st.Days) != 4 || st.Days["2026-12-03"] != 1 || st.Days["2026-11-23"] != 1 {
+		t.Fatalf("дни с тренировками: %v", st.Days)
+	}
 	if st.Week[0].Day != "2026-11-27" {
 		t.Fatalf("неделя начинается %s, ждали 2026-11-27", st.Week[0].Day)
 	}
@@ -137,5 +140,38 @@ func TestHistory_MarksSkippedExercise(t *testing.T) {
 	}
 	if h[0].Exercises[0].Skipped || !h[0].Exercises[1].Skipped {
 		t.Fatalf("пропущенное упражнение должно быть помечено: %+v", h[0].Exercises)
+	}
+}
+
+func TestRecords_BestSetPerExerciseTopFour(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+	mk := func(key string, d int, ex ...sessions.Exercise) {
+		sub := onDay(key, now.AddDate(0, 0, -d), 600, 50, []int32{1}, nil)
+		sub.Exercises = ex
+		if _, err := svc.Submit(ctx, uid, sub); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mk("r1", 0, sessions.Exercise{Name: "Подтягивания", Sets: 2, Reps: []int32{8, 12}}, sessions.Exercise{Name: "Отжимания", Sets: 1, Reps: []int32{30}})
+	mk("r2", 1, sessions.Exercise{Name: "Подтягивания", Sets: 1, Reps: []int32{10}}, sessions.Exercise{Name: "Пропущено", Sets: 1, Reps: []int32{99}, Skipped: true},
+		sessions.Exercise{Name: "Приседания", Sets: 1, Reps: []int32{25}}, sessions.Exercise{Name: "Планка", Sets: 1, Reps: []int32{5}}, sessions.Exercise{Name: "Выпады", Sets: 1, Reps: []int32{2}})
+	got, err := svc.Records(ctx, uid, 4)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []sessions.Record{{Name: "Отжимания", Reps: 30}, {Name: "Приседания", Reps: 25}, {Name: "Подтягивания", Reps: 12}, {Name: "Планка", Reps: 5}}
+	if len(got) != 4 {
+		t.Fatalf("%v", got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("рекорды: %v, ждали %v", got, want)
+		}
+	}
+	other, _, uid2 := setup(t)
+	if r, _ := other.Records(ctx, uid2, 4); len(r) != 0 {
+		t.Fatalf("чужие рекорды не видны: %v", r)
 	}
 }

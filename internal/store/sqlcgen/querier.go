@@ -96,6 +96,7 @@ type Querier interface {
 	ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutPlanRowsRow, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 	ListWorkoutsWithExercise(ctx context.Context, arg ListWorkoutsWithExerciseParams) ([]ListWorkoutsWithExerciseRow, error)
+	PersonalRecords(ctx context.Context, arg PersonalRecordsParams) ([]PersonalRecordsRow, error)
 	PostExists(ctx context.Context, id uuid.UUID) (bool, error)
 	ProgramExists(ctx context.Context, id uuid.UUID) (bool, error)
 	RecountComments(ctx context.Context, postID uuid.UUID) error

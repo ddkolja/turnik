@@ -86,6 +86,8 @@ type Stats struct {
 	Reps       int64      `json:"reps"`
 	StreakDays int        `json:"streakDays"`
 	Week       []StatsDay `json:"week"`
+	// Days — сколько тренировок в каждый из последних ~6 месяцев (ГГГГ-ММ-ДД); для тепловой карты.
+	Days map[string]int `json:"days"`
 }
 
 const dayFmt = "2006-01-02"
@@ -98,7 +100,7 @@ func (s *Service) Stats(ctx context.Context, userID uuid.UUID, loc *time.Locatio
 	}
 	today := now.In(loc)
 	today = time.Date(today.Year(), today.Month(), today.Day(), 0, 0, 0, 0, loc)
-	st := Stats{Week: make([]StatsDay, 7)}
+	st := Stats{Week: make([]StatsDay, 7), Days: map[string]int{}}
 	for i := range st.Week {
 		st.Week[i].Day = today.AddDate(0, 0, i-6).Format(dayFmt)
 	}
@@ -121,6 +123,7 @@ func (s *Service) Stats(ctx context.Context, userID uuid.UUID, loc *time.Locatio
 		for _, r := range rows {
 			d := r.StartedAt.Time.In(loc).Format(dayFmt)
 			have[d] = true
+			st.Days[d]++
 			if w, ok := days[d]; ok {
 				w.Workouts++
 				w.Seconds += int(r.DurationSec)
@@ -140,4 +143,32 @@ func (s *Service) Stats(ctx context.Context, userID uuid.UUID, loc *time.Locatio
 		cur = cur.AddDate(0, 0, -1)
 	}
 	return st, nil
+}
+
+// Record — лучший подход по упражнению.
+type Record struct {
+	Name string `json:"name"`
+	Reps int    `json:"reps"`
+}
+
+// Records — личные рекорды: наибольшее число повторений в одном подходе по каждому упражнению, лучшие первыми.
+func (s *Service) Records(ctx context.Context, userID uuid.UUID, limit int32) ([]Record, error) {
+	var out []Record
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		rows, err := q.PersonalRecords(ctx, sqlcgen.PersonalRecordsParams{UserID: userID, Limit: limit})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			out = append(out, Record{Name: r.Name, Reps: int(r.Reps)})
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("рекорды: %w", err)
+	}
+	if out == nil {
+		out = []Record{}
+	}
+	return out, nil
 }

@@ -205,7 +205,7 @@ func (a *api) webWeightAdd(w http.ResponseWriter, r *http.Request) {
 		a.profileFormFail(w, r, "вес", err)
 		return
 	}
-	http.Redirect(w, r, "/me?saved=1", http.StatusSeeOther)
+	http.Redirect(w, r, backTo(r, "/me?saved=1"), http.StatusSeeOther)
 }
 
 func (a *api) webWeightDelete(w http.ResponseWriter, r *http.Request) {
@@ -216,7 +216,7 @@ func (a *api) webWeightDelete(w http.ResponseWriter, r *http.Request) {
 		a.profileFormFail(w, r, "удаление веса", err)
 		return
 	}
-	http.Redirect(w, r, "/me", http.StatusSeeOther)
+	http.Redirect(w, r, backTo(r, "/me"), http.StatusSeeOther)
 }
 
 func (a *api) webAccountDelete(w http.ResponseWriter, r *http.Request) {
@@ -267,4 +267,12 @@ func (a *api) publicPage(page, title string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		a.render(w, http.StatusOK, page, pageData{Title: title, User: a.optionalUser(r)})
 	}
+}
+
+// backTo — куда вернуться после формы: только на известные внутренние страницы, чужие адреса не принимаются.
+func backTo(r *http.Request, def string) string {
+	if n := r.PostForm.Get("next"); n == "/stats" {
+		return n
+	}
+	return def
 }

@@ -10,6 +10,7 @@ import (
 	"context"
 	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik-next/internal/profile"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 	"github.com/google/uuid"
 )
@@ -26,7 +27,7 @@ func (xssCatalog) ListWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListWorkou
 func webServer(t *testing.T) (http.Handler, string) {
 	t.Helper()
 	signer := auth.NewSigner([]byte("k"))
-	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: xssCatalog{}, Signer: signer})
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: xssCatalog{}, Profiles: &fakeProfiles{p: profile.Profile{ID: testUser.ID.String(), DisplayName: "Иван", XP: 2350, Goals: []string{}}}, Signer: signer})
 	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
 	return h, "session_token=" + tok
 }

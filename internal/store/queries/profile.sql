@@ -7,7 +7,8 @@ SELECT u.id, u.display_name, u.avatar_url, u.locale, u.theme,
        COALESCE(p.weekly_goal, 6)::int AS weekly_goal, COALESCE(p.step_goal, 10000)::int AS step_goal,
        p.health_linked_at,
        COALESCE(g.xp, 0)::int AS xp, COALESCE(g.level, 1)::int AS level,
-       COALESCE(g.current_streak, 0)::int AS current_streak, COALESCE(g.longest_streak, 0)::int AS longest_streak
+       COALESCE(g.current_streak, 0)::int AS current_streak, COALESCE(g.longest_streak, 0)::int AS longest_streak,
+       COALESCE(g.streak_freeze_count, 1)::int AS streak_freeze_count
 FROM users u
 LEFT JOIN user_profiles p ON p.user_id = u.id
 LEFT JOIN user_progress g ON g.user_id = u.id

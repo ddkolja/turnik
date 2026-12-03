@@ -1,16 +1,58 @@
-{{define "content"}}<h1>Прогресс</h1>
-<div class="grid">
-<div class="card"><div class="dim">Тренировок</div><div class="big">{{.S.Workouts}}</div></div>
-<div class="card"><div class="dim">Серия</div><div class="big">{{if .S.StreakDays}}{{.S.StreakDays}} дн.{{else}}—{{end}}</div></div>
-<div class="card"><div class="dim">Время</div><div class="big">{{.Time}}</div></div>
-<div class="card"><div class="dim">Калории</div><div class="big">{{.S.Kcal}}</div></div></div>
-<div class="card"><div class="dim">Повторений</div><div class="big">{{.S.Reps}}</div></div>
-<div class="card"><div class="dim" style="margin-bottom:10px">Последние 7 дней, минуты</div>
-<div class="bars">{{range .Bars}}<div><i class="{{if .On}}on{{end}}" style="height:{{.Pct}}%"></i>{{.Label}}</div>{{end}}</div></div>
-
+{{define "content"}}<style>
+.ring{position:relative;width:150px;height:150px;margin:6px auto}.ring svg{display:block}.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .v{font-size:30px;font-weight:900}.ring .v small{font-size:13px;font-weight:600;color:var(--dim);margin-left:3px}.ring .g{font-size:12px;color:var(--dim)}
+.heat{display:flex;gap:4px;justify-content:center}.heat div{display:flex;flex-direction:column;gap:4px}.heat i{display:block;width:16px;height:16px;border-radius:4px;background:var(--border)}
+.heat i.l1{background:rgba(255,107,53,.35)}.heat i.l2{background:rgba(255,107,53,.65)}.heat i.l3{background:var(--accent)}
+.heatl{display:flex;gap:4px;align-items:center;justify-content:flex-end;margin-top:8px;color:var(--dim);font-size:12px}.heatl i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--border)}
+.bar2{height:8px;border-radius:8px;background:var(--border);overflow:hidden;margin-top:6px}.bar2 i{display:block;height:100%;background:var(--accent);border-radius:8px}
+.rec{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+</style>
+<h1>Прогресс</h1>
+<p class="dim" style="margin-top:-6px">Всё, что ты уже сделал</p>
+{{with .Prog}}
+<div class="card" style="text-align:center"><div class="dim">Сегодня</div>
+<div class="ring"><svg width="150" height="150" viewBox="0 0 150 150"><circle cx="75" cy="75" r="62" fill="none" stroke="var(--border)" stroke-width="11"/>
+<circle cx="75" cy="75" r="62" fill="none" stroke="var(--accent)" stroke-width="11" stroke-linecap="round" stroke-dasharray="389.56" stroke-dashoffset="{{printf "%.2f" (ringOffset .TodayFill)}}" transform="rotate(-90 75 75)"/></svg>
+<div class="in"><div class="v">{{.TodayMinutes}}<small>мин</small></div><div class="g">цель {{.GoalMinutes}} мин</div></div></div></div>
+{{end}}
 <div class="card"><div class="calnav"><a href="{{.Cal.Prev}}" aria-label="Прошлый месяц">‹</a><b>{{.Cal.Title}}</b>{{if .Cal.Next}}<a href="{{.Cal.Next}}" aria-label="Следующий месяц">›</a>{{else}}<span class="off">›</span>{{end}}</div>
 <div class="cal"><b>Пн</b><b>Вт</b><b>Ср</b><b>Чт</b><b>Пт</b><b>Сб</b><b>Вс</b>{{range .Cal.Blanks}}<span></span>{{end}}
 {{range .Cal.Cells}}{{if .Href}}<a class="day on {{if .Today}}today{{end}}" href="{{.Href}}">{{.N}}</a>{{else}}<span class="day {{if .Count}}on{{end}} {{if .Today}}today{{end}}">{{.N}}</span>{{end}}{{end}}</div>
 <p class="dim">{{.Cal.Summary}}</p></div>
 {{range .Cal.Rows}}<a class="card row" href="/history/{{.ID}}"><span><b>{{.Name}}</b><div class="dim">{{.When}} · {{.Meta}}</div></span><span class="dim">›</span></a>
-{{else}}<p class="dim">{{.Cal.Empty}}</p>{{end}}{{end}}
+{{else}}<p class="dim">{{.Cal.Empty}}</p>{{end}}
+{{with .Prog}}
+<div class="grid">
+<div class="card"><div class="dim">Тренировок</div><div class="big">{{.Workouts}}</div></div>
+<div class="card"><div class="dim">Всего времени</div><div class="big">{{.Hours}}ч</div></div>
+<div class="card"><div class="dim">Калории</div><div class="big">{{if .Kcal}}{{.Kcal}}{{else}}—{{end}}</div></div></div>
+
+<h2>Дневник веса</h2>
+<div class="card">
+<div class="row"><b>{{if .Weight.Entries}}{{(index .Weight.Entries 0).Kg}} кг{{end}}</b>{{if .Weight.Delta}}{{if ne (deref .Weight.Delta) 0.0}}<span style="margin-left:auto;font-weight:700;color:{{if lt (deref .Weight.Delta) 0.0}}#2ed573{{else}}#ff6b6b{{end}}">{{if gt (deref .Weight.Delta) 0.0}}+{{end}}{{deref .Weight.Delta}}</span>{{end}}{{end}}</div>
+{{if .Weight.Entries}}<svg viewBox="0 0 320 120" width="100%" preserveAspectRatio="none" style="display:block">
+{{if .Weight.Chart.TargetY}}<line x1="12" y1="{{.Weight.Chart.TargetY}}" x2="308" y2="{{.Weight.Chart.TargetY}}" stroke="#2ed573" stroke-width="1" stroke-dasharray="4 4" opacity=".6"/>{{end}}
+{{if .Weight.Chart.Line}}<path d="{{.Weight.Chart.Line}}" fill="none" stroke="#ff6b35" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>{{end}}
+{{range .Weight.Chart.Dots}}<circle cx="{{.X}}" cy="{{.Y}}" r="3" fill="#ff6b35"/>{{end}}</svg>
+{{else}}<p class="dim" style="text-align:center">Записей веса пока нет</p>{{end}}
+<form method="post" action="/me/weight" class="row" style="gap:8px;margin-top:10px"><input type="hidden" name="next" value="/stats">
+<input name="weightKg" inputmode="decimal" placeholder="Вес, кг" style="flex:1;min-width:0"><button>Записать</button></form></div>
+{{range .Weight.Entries}}<form method="post" action="/me/weight/{{.ID}}/delete" class="row" style="padding:6px 4px"><input type="hidden" name="next" value="/stats"><span class="dim">{{.Date}}</span><span style="margin-left:auto;font-weight:600">{{.Kg}} кг</span><button class="link" aria-label="Удалить запись" style="margin-left:12px;color:#ff4757;background:none;border:0">✕</button></form>{{end}}
+
+<h2>Активность</h2>
+<div class="card"><div class="heat">{{range .Heatmap}}<div>{{range .}}<i class="{{if eq . 1}}l1{{else if eq . 2}}l2{{else if ge . 3}}l3{{end}}"></i>{{end}}</div>{{end}}</div>
+<div class="heatl">Меньше <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i> Больше</div></div>
+
+<h2>Серия</h2>
+<div class="card"><div class="row"><span class="big">{{.Streak.Current}}</span><b style="margin-left:10px">{{daysWord .Streak.Current}} подряд</b></div>
+<div class="dim" style="margin-top:6px"><b>{{.Streak.Best}}</b> Лучшая серия · <b>{{.Streak.Freeze}}</b> {{freezes .Streak.Freeze}}</div>
+<div class="row" style="margin-top:10px"><span class="dim">До {{.Streak.ToDays}} дней</span><span class="dim" style="margin-left:auto">{{min .Streak.Current .Streak.ToDays}}/{{.Streak.ToDays}}</span></div>
+<div class="bar2"><i style="width:{{streakPct .Streak.Current .Streak.ToDays}}%"></i></div></div>
+
+<h2>Личные рекорды</h2>
+{{if .Records}}<div class="rec">{{range .Records}}<div class="card"><div class="big">{{.Value}} <small class="dim">{{.Unit}}</small></div><div class="dim">{{.Label}}</div></div>{{end}}</div>
+{{else}}<p class="dim">Рекорды появятся после первых тренировок</p>{{end}}
+
+<div class="card"><div class="row"><span class="big" style="color:var(--accent)">{{.Level.Level}}</span><span style="margin-left:12px"><b>Уровень {{.Level.Level}}</b><div class="dim">{{.Level.XPInLevel}} / {{.Level.XPForNext}} XP</div></span></div>
+<div class="bar2"><i style="width:{{levelPct .Level.XPInLevel .Level.XPForNext}}%"></i></div></div>
+{{end}}{{end}}

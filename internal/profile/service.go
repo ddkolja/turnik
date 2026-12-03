@@ -43,7 +43,7 @@ func load(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (Profile, error
 		ExperienceLevel: r.ExperienceLevel, PreferredLocation: r.PreferredLocation,
 		WeeklyGoal: int(r.WeeklyGoal), StepGoal: int(r.StepGoal), HealthLinked: r.HealthLinkedAt.Valid,
 		OnboardingCompleted: r.OnboardingCompleted, XP: int(r.Xp), Level: int(r.Level),
-		CurrentStreak: int(r.CurrentStreak), LongestStreak: int(r.LongestStreak),
+		CurrentStreak: int(r.CurrentStreak), LongestStreak: int(r.LongestStreak), StreakFreezeCount: int(r.StreakFreezeCount),
 	}
 	if p.Goals == nil {
 		p.Goals = []string{}

@@ -365,6 +365,47 @@ func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID)
 	return items, nil
 }
 
+const personalRecords = `-- name: PersonalRecords :many
+SELECT x.name, max(r)::int AS reps
+FROM session_exercises x
+JOIN workout_sessions s ON s.id = x.session_id, unnest(x.reps) r
+WHERE s.user_id = $1 AND s.status = 'finished' AND NOT x.skipped
+GROUP BY x.name
+HAVING max(r) > 0
+ORDER BY max(r) DESC, x.name
+LIMIT $2
+`
+
+type PersonalRecordsParams struct {
+	UserID uuid.UUID `json:"userId"`
+	Limit  int32     `json:"limit"`
+}
+
+type PersonalRecordsRow struct {
+	Name string `json:"name"`
+	Reps int32  `json:"reps"`
+}
+
+func (q *Queries) PersonalRecords(ctx context.Context, arg PersonalRecordsParams) ([]PersonalRecordsRow, error) {
+	rows, err := q.db.Query(ctx, personalRecords, arg.UserID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PersonalRecordsRow
+	for rows.Next() {
+		var i PersonalRecordsRow
+		if err := rows.Scan(&i.Name, &i.Reps); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const sessionStartsSince = `-- name: SessionStartsSince :many
 SELECT started_at, duration_sec FROM workout_sessions
 WHERE user_id = $1 AND status = 'finished' AND started_at >= $2

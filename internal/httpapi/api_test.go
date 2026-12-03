@@ -190,7 +190,11 @@ func (f *fakeSessions) History(_ context.Context, _ uuid.UUID, limit int32) ([]s
 		Exercises: []sessions.HistoryExercise{{Name: "Подтягивания", Sets: 2, Reps: []int32{8, 7}, Weights: []float64{0, 0}}, {Name: "Отжимания", Sets: 1, Reps: []int32{}, Skipped: true}}}}, nil
 }
 func (f *fakeSessions) Stats(_ context.Context, _ uuid.UUID, loc *time.Location, _ time.Time) (sessions.Stats, error) {
-	return sessions.Stats{Workouts: 7, Week: []sessions.StatsDay{{Day: loc.String()}}}, nil
+	return sessions.Stats{Workouts: 7, TotalSec: 7200, Kcal: 640, StreakDays: 2, Week: []sessions.StatsDay{{Day: loc.String(), Workouts: 1, Seconds: 600}},
+		Days: map[string]int{time.Now().In(loc).Format("2006-01-02"): 2}}, nil
+}
+func (f *fakeSessions) Records(context.Context, uuid.UUID, int32) ([]sessions.Record, error) {
+	return []sessions.Record{{Name: "Подтягивания", Reps: 12}}, nil
 }
 
 type brokenSessions struct{}
@@ -200,6 +204,10 @@ func (brokenSessions) History(context.Context, uuid.UUID, int32) ([]sessions.His
 }
 func (brokenSessions) Stats(context.Context, uuid.UUID, *time.Location, time.Time) (sessions.Stats, error) {
 	return sessions.Stats{}, errors.New("сбой")
+}
+
+func (brokenSessions) Records(context.Context, uuid.UUID, int32) ([]sessions.Record, error) {
+	return nil, errors.New("сбой")
 }
 
 func (brokenSessions) Submit(context.Context, uuid.UUID, sessions.Submission) (sessions.Result, error) {
