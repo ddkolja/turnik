@@ -4,7 +4,8 @@ SELECT * FROM workouts
 WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility = 'PUBLIC');
 
 -- name: ListWorkoutsForUser :many
-SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility
+SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility,
+       (owner_user_id IS NOT DISTINCT FROM $1)::boolean AS own
 FROM workouts
 WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC')
 ORDER BY name_ru, id;

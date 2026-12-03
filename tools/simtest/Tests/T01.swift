@@ -27,6 +27,7 @@ final class T01Phone: XCTestCase {
         if a.buttons["pause"].waitForExistence(timeout: 3) { tap("pause") }
         tap("finish"); confirm(a, "Завершить тренировку")
         out("PHONE status=\(status()) dur=\(app().staticTexts["summary-duration"].label)") }
+    func testI_newDump() { let a = app(); a.buttons["workout-new"].tap(); sleep(3); try? a.debugDescription.write(toFile: "/tmp/sim_phone_tree.txt", atomically: true, encoding: .utf8) }
     func testH_dump() { try? app().debugDescription.write(toFile: "/tmp/sim_phone_tree.txt", atomically: true, encoding: .utf8) }
     func testG_report2() { let a = app(); out("PHONE status=\(status()) dur=\(a.staticTexts["summary-duration"].exists ? a.staticTexts["summary-duration"].label : "-")") }
 }

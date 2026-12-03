@@ -399,7 +399,8 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) 
 }
 
 const listWorkoutsForUser = `-- name: ListWorkoutsForUser :many
-SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility
+SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility,
+       (owner_user_id IS NOT DISTINCT FROM $1)::boolean AS own
 FROM workouts
 WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC')
 ORDER BY name_ru, id
@@ -416,6 +417,7 @@ type ListWorkoutsForUserRow struct {
 	CategoryID      uuid.UUID  `json:"categoryId"`
 	OwnerUserID     *uuid.UUID `json:"ownerUserId"`
 	Visibility      string     `json:"visibility"`
+	Own             bool       `json:"own"`
 }
 
 func (q *Queries) ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error) {
@@ -438,6 +440,7 @@ func (q *Queries) ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUI
 			&i.CategoryID,
 			&i.OwnerUserID,
 			&i.Visibility,
+			&i.Own,
 		); err != nil {
 			return nil, err
 		}

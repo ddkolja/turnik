@@ -123,4 +123,78 @@ final class E2EPhone: XCTestCase {
         out("PHONE remove ok \(doneBefore) → \(doneAfter)")
         a.buttons["resume"].tap()
     }
+
+    /// Раздел тренировок: создать свою, найти в «Мои», изменить название, удалить. Запускать на экране списка (после входа).
+    func testWorkoutCrud() {
+        let a = app()
+        if a.buttons["logout"].waitForExistence(timeout: 2) == false {
+            let e = a.textFields["login-email"]; XCTAssertTrue(e.waitForExistence(timeout: 8), "нет экрана входа")
+            e.tap(); e.typeText("qa@local.test")
+            let p = a.secureTextFields["login-password"]; p.tap(); sleep(2); p.typeText("qapass123")
+            a.buttons["login-button"].tap()
+        }
+        XCTAssertTrue(a.buttons["workout-new"].waitForExistence(timeout: 10), "нет кнопки «+»")
+        let name = "QA-тренировка \(Int.random(in: 100...999))"
+        let n = a.textFields["editor-name"]
+        for _ in 0..<3 where !n.exists { a.buttons["workout-new"].firstMatch.tap(); _ = n.waitForExistence(timeout: 4) }
+        XCTAssertTrue(n.exists, "редактор не открылся"); n.tap(); n.typeText(name)
+        XCTAssertFalse(a.buttons["editor-save"].isEnabled, "сохранить можно без упражнений")
+        a.buttons["editor-add-MAIN"].tap()
+        let first = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 8), "каталог упражнений пуст"); first.tap()
+        XCTAssertTrue(a.buttons["editor-save"].waitForExistence(timeout: 3)); XCTAssertTrue(a.buttons["editor-save"].isEnabled, "после упражнения сохранить нельзя")
+        a.buttons["editor-save"].tap()
+        XCTAssertTrue(a.buttons["workout-new"].waitForExistence(timeout: 8))
+        a.buttons["filter-mine"].tap(); sleep(1)
+        let row = a.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "созданной тренировки нет в «Мои»")
+        out("PHONE created \(name)")
+        row.swipeLeft(); sleep(1)
+        a.buttons["Изменить"].firstMatch.tap()
+        let en = a.textFields["editor-name"]; XCTAssertTrue(en.waitForExistence(timeout: 5), "редактор правки не открылся")
+        sleep(1); XCTAssertEqual(en.value as? String, name, "правка не подтянула название")
+        en.tap(); en.typeText(" Б"); a.buttons["editor-save"].tap()
+        let renamed = name + " Б"
+        XCTAssertTrue(a.buttons.matching(NSPredicate(format: "label CONTAINS %@", renamed)).firstMatch.waitForExistence(timeout: 8), "правка не сохранилась")
+        out("PHONE renamed \(renamed)")
+        a.buttons.matching(NSPredicate(format: "label CONTAINS %@", renamed)).firstMatch.swipeLeft(); sleep(1)
+        a.buttons["Удалить"].firstMatch.tap(); sleep(1)
+        for q in [a.sheets.buttons["Удалить"], a.alerts.buttons["Удалить"]] where q.exists { q.tap(); break }
+        sleep(2)
+        XCTAssertFalse(a.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists, "тренировка не удалилась")
+        out("PHONE deleted \(name)")
+    }
+
+    /// «Изменить тренировку» на паузе: у системной тренировки — пояснение, а не редактор. Запускать на идущей тренировке.
+    func testEditFromPause() {
+        let a = app()
+        a.buttons["pause"].tap()
+        let b = a.buttons["edit-workout"]; XCTAssertTrue(b.waitForExistence(timeout: 5), "нет кнопки «Изменить тренировку»")
+        for _ in 0..<3 where !b.isHittable { a.swipeUp() }
+        b.tap()
+        XCTAssertTrue(a.staticTexts["edit-note"].waitForExistence(timeout: 8), "нет пояснения")
+        out("PHONE edit-note=\(a.staticTexts["edit-note"].label)")
+        a.buttons["resume"].tap()
+    }
+
+    /// Копия системной тренировки появляется в «Мои» и удаляется. Запускать на экране списка.
+    func testCopyWorkout() {
+        let a = app()
+        if a.buttons["filter-all"].waitForExistence(timeout: 10) { a.buttons["filter-all"].tap() }
+        let src = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workout-' AND NOT identifier == 'workout-new'")).firstMatch
+        XCTAssertTrue(src.waitForExistence(timeout: 10), "нет исходной тренировки")
+        src.press(forDuration: 1.2)
+        let c = a.buttons["Сделать копию"]; XCTAssertTrue(c.waitForExistence(timeout: 4), "нет пункта «Сделать копию»")
+        c.tap(); sleep(2)
+        a.buttons["filter-mine"].tap(); sleep(1)
+        let row = a.buttons.matching(NSPredicate(format: "label CONTAINS %@", "(копия)")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "копии нет в «Мои»")
+        out("PHONE copy ok \(row.label)")
+        row.swipeLeft(); sleep(1)
+        a.buttons["Удалить"].firstMatch.tap(); sleep(1)
+        for q in [a.sheets.buttons["Удалить"], a.alerts.buttons["Удалить"]] where q.exists { q.tap(); break }
+        sleep(2)
+        XCTAssertFalse(a.buttons.matching(NSPredicate(format: "label CONTAINS %@", "(копия)")).firstMatch.exists, "копия не удалилась")
+        a.buttons["filter-all"].tap()
+    }
 }

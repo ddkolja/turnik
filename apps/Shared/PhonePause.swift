@@ -4,8 +4,8 @@ import TurnikEngine
 
 // Экран паузы на телефоне — перенос из PlayerClient.tsx (блок `isPaused && !showExit && !showInfo`):
 // шапка «ПАУЗА + время», карточка «где я», «вся тренировка», «сделано», «продолжить», выходы вторым планом.
-// Не перенесено: «Свернуть — открыть профиль» (профиля в новом приложении ещё нет), «Изменить тренировку»
-// (нужен редактор — раздел тренировок).
+// Не перенесено: «Свернуть — открыть профиль» (профиля в новом приложении ещё нет).
+// «Изменить тренировку» открывает редактор: правка своей тренировки действует со следующего запуска.
 
 struct PhonePause: View {
     @ObservedObject var m: Model
@@ -15,6 +15,8 @@ struct PhonePause: View {
     @State private var editIndex: Int?
     @State private var editText = ""
     @State private var removeIndex: Int?
+    @State private var editWorkout: String?
+    @State private var editNote = ""
 
     private let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
     private let card = Color(red: 0.078, green: 0.078, blue: 0.098)
@@ -35,6 +37,7 @@ struct PhonePause: View {
                 wholeWorkout
                 doneList
                 resume
+                editButton
                 exits
             }
             .frame(maxWidth: 460).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: .infinity)
@@ -156,6 +159,30 @@ struct PhonePause: View {
             }.foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 17).background(accent, in: RoundedRectangle(cornerRadius: 16))
         }.accessibilityIdentifier("resume")
     }
+
+    @ViewBuilder private var editButton: some View {
+        if let wid = m.planInput?.workoutId {
+            VStack(spacing: 6) {
+                Button {
+                    Task {
+                        do {
+                            let d = try await API.shared.workout(id: wid)
+                            if d.own { editWorkout = wid; editNote = "" } else { editNote = "Системную тренировку изменить нельзя — в списке тренировок удерживайте нажатой нужную и выберите «Сделать копию»." }
+                        } catch { editNote = error.localizedDescription }
+                    }
+                } label: {
+                    HStack(spacing: 8) { Image(systemName: "pencil").font(.system(size: 14, weight: .bold)); Text("Изменить тренировку").font(.system(size: 14.4, weight: .bold)) }
+                        .frame(maxWidth: .infinity).padding(.vertical, 13).background(card, in: RoundedRectangle(cornerRadius: 14))
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
+                }.accessibilityIdentifier("edit-workout")
+                if !editNote.isEmpty { Text(editNote).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary).multilineTextAlignment(.center).accessibilityIdentifier("edit-note") }
+            }
+            .sheet(item: Binding(get: { editWorkout.map(EditId.init) }, set: { editWorkout = $0?.id })) { t in
+                WorkoutEditor(workoutId: t.id) { editNote = "Сохранено. Изменения вступят со следующего запуска." }
+            }
+        }
+    }
+    private struct EditId: Identifiable { let id: String }
 
     private var exits: some View {
         VStack(spacing: 8) {

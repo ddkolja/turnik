@@ -28,6 +28,7 @@ struct WorkoutRow: Decodable, Identifiable, Hashable {
     let difficulty: Int
     let durationMinutes: Int
     let workoutType: String
+    let own: Bool   // тренировка моя: её можно править и удалять
 }
 
 extension Notification.Name {
@@ -83,6 +84,25 @@ final class API: @unchecked Sendable {
 
     /// Сырой JSON входа плана: его же получат часы.
     func planData(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/plan") }
+
+    func exercises() async throws -> [ExerciseRow] { try JSONDecoder().decode([ExerciseRow].self, from: try await call("GET", "v1/exercises")) }
+    func workout(id: String) async throws -> WorkoutDetail { try JSONDecoder().decode(WorkoutDetail.self, from: try await call("GET", "v1/workouts/\(id)")) }
+    func createWorkout(body: Data) async throws { _ = try await call("POST", "v1/workouts", body: body) }
+    func updateWorkout(id: String, body: Data) async throws { _ = try await call("PUT", "v1/workouts/\(id)", body: body) }
+    /// Личная копия любой доступной тренировки (чужую и системную править нельзя, копию — можно).
+    func copyWorkout(id: String) async throws {
+        let d = try await workout(id: id)
+        let rows: [[String: Any]] = d.items.map { i in
+            var r: [String: Any] = ["exerciseId": i.exerciseId, "phase": i.phase]
+            if let v = i.sets { r["sets"] = v }; if let v = i.reps { r["reps"] = v }
+            if let v = i.durationSec { r["durationSec"] = v }; if let v = i.restSec { r["restSec"] = v }
+            return r
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["name": d.name + " (копия)", "cycles": d.cycles, "cycleRestSec": d.cycleRestSec,
+                                                                "restBetweenExerciseSec": d.restBetweenExerciseSec, "items": rows])
+        try await createWorkout(body: body)
+    }
+    func deleteWorkout(id: String) async throws { _ = try await call("DELETE", "v1/workouts/\(id)") }
 
     func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body) }
 }

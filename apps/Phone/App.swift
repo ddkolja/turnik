@@ -69,36 +69,110 @@ struct WorkoutsView: View {
     @State private var rows: [WorkoutRow] = []
     @State private var query = ""
     @State private var error = ""
-    var filtered: [WorkoutRow] { query.isEmpty ? rows : rows.filter { $0.nameRu.localizedCaseInsensitiveContains(query) } }
+    @State private var onlyMine = false
+    @State private var level = 0                    // 0 — любая сложность
+    @State private var editing: EditTarget?
+    @State private var removing: WorkoutRow?
+
+    private struct EditTarget: Identifiable { let id: String?; var key: String { id ?? "new" } }
+
+    var filtered: [WorkoutRow] {
+        rows.filter { (!onlyMine || $0.own) && (level == 0 || $0.difficulty == level)
+            && (query.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(query)) }
+    }
+
+    private func reload() async { do { rows = try await API.shared.workouts(); error = "" } catch { self.error = error.localizedDescription } }
+
     var body: some View {
         NavigationStack {
-            List(filtered) { w in
-                Button {
-                    Task {
-                        do {
-                            let d = try await API.shared.planData(id: w.id)
-                            m.planTitle = w.nameRu
-                            if m.install(planData: d, broadcast: true) { m.act(.started) } else { error = "план не разобран" }
-                        } catch { self.error = error.localizedDescription }
+            List {
+                filters.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
+                ForEach(filtered) { w in
+                    Button { start(w) } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                                if w.own { Text("моя").font(.system(size: 10, weight: .heavy)).padding(.horizontal, 6).padding(.vertical, 2)
+                                    .background(T.accent.opacity(0.18), in: Capsule()).foregroundStyle(T.accent) }
+                            }
+                            HStack(spacing: 10) {
+                                Label("\(w.durationMinutes) мин", systemImage: "clock")
+                                Label("сложность \(w.difficulty)", systemImage: "flame.fill").foregroundStyle(T.accent)
+                            }.font(.caption).foregroundStyle(T.textSecondary)
+                        }
+                    }.accessibilityIdentifier("workout-\(w.slug)")
+                    .contextMenu {
+                        if w.own {
+                            Button { editing = EditTarget(id: w.id) } label: { Label("Изменить", systemImage: "pencil") }
+                            Button(role: .destructive) { removing = w } label: { Label("Удалить", systemImage: "trash") }
+                        }
+                        Button { Task { do { try await API.shared.copyWorkout(id: w.id); await reload() } catch { self.error = error.localizedDescription } } } label: {
+                            Label("Сделать копию", systemImage: "plus.square.on.square")
+                        }
                     }
-                } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
-                        HStack(spacing: 10) {
-                            Label("\(w.durationMinutes) мин", systemImage: "clock")
-                            Label("сложность \(w.difficulty)", systemImage: "flame.fill").foregroundStyle(T.accent)
-                        }.font(.caption).foregroundStyle(T.textSecondary)
+                    .swipeActions(edge: .trailing) {
+                        if w.own {
+                            Button(role: .destructive) { removing = w } label: { Label("Удалить", systemImage: "trash") }
+                            Button { editing = EditTarget(id: w.id) } label: { Label("Изменить", systemImage: "pencil") }.tint(T.accent)
+                        }
                     }
-                }.accessibilityIdentifier("workout-\(w.slug)")
-                .listRowBackground(T.surface).listRowSeparatorTint(T.border)
+                    .listRowBackground(T.surface).listRowSeparatorTint(T.border)
+                }
+                if filtered.isEmpty && error.isEmpty {
+                    Text(onlyMine && rows.contains(where: \.own) == false ? "Своих тренировок пока нет. Нажмите «+»." : "Ничего не найдено")
+                        .foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("workouts-empty")
+                }
             }
             .accessibilityIdentifier("workouts-list")
             .scrollContentBackground(.hidden).background(T.bg)
             .searchable(text: $query)
             .navigationTitle("Тренировки")
-            .toolbar { Button("Выйти", action: onLogout).accessibilityIdentifier("logout") }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button("Выйти", action: onLogout).accessibilityIdentifier("logout") }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { editing = EditTarget(id: nil) } label: { Image(systemName: "plus") }.accessibilityIdentifier("workout-new")
+                }
+            }
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red).accessibilityIdentifier("error") } }
-            .task { do { rows = try await API.shared.workouts() } catch { self.error = error.localizedDescription } }
+            .sheet(item: $editing) { t in WorkoutEditor(workoutId: t.id) { Task { await reload() } } }
+            .confirmationDialog("Удалить тренировку?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+                Button("Удалить", role: .destructive) {
+                    if let w = removing { Task { do { try await API.shared.deleteWorkout(id: w.id); await reload() } catch { self.error = error.localizedDescription } } }
+                    removing = nil
+                }
+                Button("Отмена", role: .cancel) { removing = nil }
+            } message: { Text(removing?.nameRu ?? "") }
+            .task { await reload() }
+            .refreshable { await reload() }
+        }
+    }
+
+    private var filters: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                chip("Все", !onlyMine, id: "filter-all") { onlyMine = false }
+                chip("Мои", onlyMine, id: "filter-mine") { onlyMine = true }
+                Rectangle().fill(T.border).frame(width: 1, height: 18)
+                chip("Любая", level == 0, id: "level-0") { level = 0 }
+                ForEach(1...5, id: \.self) { l in chip("\(l) ★", level == l, id: "level-\(l)") { level = l } }
+            }
+        }
+    }
+
+    private func chip(_ t: String, _ on: Bool, id: String, _ a: @escaping () -> Void) -> some View {
+        Button(action: a) {
+            Text(t).font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 6)
+                .background(on ? T.accent : T.surface, in: Capsule()).foregroundStyle(on ? .white : T.textSecondary)
+        }.buttonStyle(.plain).accessibilityIdentifier(id)
+    }
+
+    private func start(_ w: WorkoutRow) {
+        Task {
+            do {
+                let d = try await API.shared.planData(id: w.id)
+                m.planTitle = w.nameRu
+                if m.install(planData: d, broadcast: true) { m.act(.started) } else { error = "план не разобран" }
+            } catch { self.error = error.localizedDescription }
         }
     }
 }
