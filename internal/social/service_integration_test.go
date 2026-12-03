@@ -6,6 +6,8 @@ import (
 	"context"
 	"errors"
 	"os"
+	"sort"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -153,13 +155,13 @@ func TestPost_ValidationAndDelete(t *testing.T) {
 	if len(ps) != 1 || *ps[0].Content != "привет" || ps[0].Visibility != "PUBLIC" || ps[0].VideoURL == nil || ps[0].VideoEmbed == nil {
 		t.Fatalf("%+v", ps)
 	}
-	if err := f.svc.DeletePost(ctx, f.other, id); !errors.Is(err, social.ErrForbidden) {
+	if _, err := f.svc.DeletePost(ctx, f.other, id); !errors.Is(err, social.ErrForbidden) {
 		t.Fatalf("чужой пост: %v", err)
 	}
-	if err := f.svc.DeletePost(ctx, f.adm, id); err != nil { // админ может чужой
+	if _, err := f.svc.DeletePost(ctx, f.adm, id); err != nil { // админ может чужой
 		t.Fatal(err)
 	}
-	if err := f.svc.DeletePost(ctx, f.me, id); !errors.Is(err, social.ErrNotFound) {
+	if _, err := f.svc.DeletePost(ctx, f.me, id); !errors.Is(err, social.ErrNotFound) {
 		t.Fatalf("уже нет: %v", err)
 	}
 }
@@ -322,6 +324,30 @@ func TestFeed_MediaOfMigratedPost(t *testing.T) {
 	ps, _ := f.svc.Feed(ctx, f.me, "all")
 	if len(ps[0].Media) != 2 || ps[0].Media[0].Kind != "VIDEO" || ps[0].Media[1].URL != "/api/uploads/b.jpg" {
 		t.Fatalf("медиа по порядку: %+v", ps[0].Media)
+	}
+}
+
+func TestDeletePost_ReturnsItsFiles(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	id, err := f.svc.CreatePost(ctx, f.friend, social.PostInput{Media: []social.MediaInput{
+		{Kind: "PHOTO", URL: "/api/uploads/del-aa11.jpg"},
+		{Kind: "VIDEO", URL: "/api/uploads/del-bb22.mp4", PosterURL: "/api/uploads/del-bb22-p.jpg"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := f.svc.DeletePost(ctx, f.friend, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(files)
+	if got := strings.Join(files, ","); got != "del-aa11.jpg,del-bb22-p.jpg,del-bb22.mp4" {
+		t.Fatalf("файлы удалённого поста: %s", got)
+	}
+	var n int
+	if err := f.pool.QueryRow(ctx, "select count(*) from post_media where url like '%/del-%'").Scan(&n); err != nil || n != 0 {
+		t.Fatalf("строки вложений остались: %d %v", n, err)
 	}
 }
 

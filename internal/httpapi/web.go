@@ -213,7 +213,11 @@ func (a *api) webRoutes(r chi.Router) {
 		_, _, err := a.Social.ToggleLike(r.Context(), uid, id)
 		return err
 	})))
-	r.Method("POST", "/community/{id}/delete", a.webAuth(a.webCommunityAct(toFeed, func(r *http.Request, uid, id uuid.UUID) error { return a.Social.DeletePost(r.Context(), uid, id) })))
+	r.Method("POST", "/community/{id}/delete", a.webAuth(a.webCommunityAct(toFeed, func(r *http.Request, uid, id uuid.UUID) error {
+		files, err := a.Social.DeletePost(r.Context(), uid, id)
+		a.removeFiles(files)
+		return err
+	})))
 	r.Method("POST", "/community/{id}/report", a.webAuth(a.webCommunityAct(toFeed, func(r *http.Request, uid, id uuid.UUID) error {
 		_, err := a.Social.Report(r.Context(), uid, id, r.PostForm.Get("reason"))
 		return err

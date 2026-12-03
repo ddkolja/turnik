@@ -8,7 +8,10 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -170,5 +173,43 @@ func TestUploadsDisabledWithoutDir(t *testing.T) {
 	body, ct := multipartBody(t, nil, []byte("x"))
 	if w := send(h, "POST", "/v1/uploads", body, ct, hdr); w.Code != 404 {
 		t.Fatalf("без каталога загрузок: %d", w.Code)
+	}
+}
+
+// Удаление поста уносит и его файлы (в API и с сайта); чужие файлы и неверные имена не трогаются.
+func TestDeletePostRemovesItsFiles(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	dir := t.TempDir()
+	up := uploads.New(dir)
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Social: fakeCommunity{}, Signer: signer, Uploads: up})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	put := func() {
+		for _, n := range []string{"gone-1.jpg", "gone-1-thumb.jpg", "keep-2.jpg"} {
+			if err := os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	left := func() string {
+		es, _ := os.ReadDir(dir)
+		var names []string
+		for _, e := range es {
+			names = append(names, e.Name())
+		}
+		return strings.Join(names, ",")
+	}
+	put()
+	if w := do(h, "DELETE", "/v1/posts/"+postOK, "", map[string]string{"Authorization": "Bearer " + tok}); w.Code != 204 {
+		t.Fatalf("api: %d", w.Code)
+	}
+	if got := left(); got != "keep-2.jpg" {
+		t.Fatalf("после удаления через API остались: %s", got)
+	}
+	put()
+	if w := postForm(h, "/community/"+postOK+"/delete", url.Values{}, "session_token="+tok, nil); w.Code != 303 {
+		t.Fatalf("сайт: %d", w.Code)
+	}
+	if got := left(); got != "keep-2.jpg" {
+		t.Fatalf("после удаления с сайта остались: %s", got)
 	}
 }

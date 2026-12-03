@@ -268,9 +268,11 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in PostInput
 	return id, nil
 }
 
-// DeletePost: свой пост; чужие — только админ.
-func (s *Service) DeletePost(ctx context.Context, userID, postID uuid.UUID) error {
-	return s.wrap(ctx, "удаление поста", func(q *sqlcgen.Queries) error {
+// DeletePost: свой пост; чужие — только админ. Возвращает имена файлов поста (фото, ролики, обложки):
+// строки вложений удаляются вместе с постом, сами файлы удаляет вызывающий.
+func (s *Service) DeletePost(ctx context.Context, userID, postID uuid.UUID) ([]string, error) {
+	var files []string
+	err := s.wrap(ctx, "удаление поста", func(q *sqlcgen.Queries) error {
 		owner, err := q.GetPostOwner(ctx, postID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
@@ -284,8 +286,24 @@ func (s *Service) DeletePost(ctx context.Context, userID, postID uuid.UUID) erro
 				return ErrForbidden
 			}
 		}
+		media, err := q.ListPostMedia(ctx, []uuid.UUID{postID})
+		if err != nil {
+			return err
+		}
+		in := make([]MediaInput, len(media))
+		for i, m := range media {
+			in[i] = MediaInput{URL: m.Url}
+			if m.PosterUrl != nil {
+				in[i].PosterURL = *m.PosterUrl
+			}
+		}
+		files = MediaFiles(in)
 		return q.DeletePost(ctx, postID)
 	})
+	if err != nil {
+		return nil, err
+	}
+	return files, nil
 }
 
 // ToggleLike переключает лайк и возвращает итоговое состояние.

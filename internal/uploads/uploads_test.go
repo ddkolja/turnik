@@ -128,3 +128,22 @@ func TestValidName(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoveDeletesOnlyOurNames(t *testing.T) {
+	dir := t.TempDir()
+	s := New(dir)
+	outside := filepath.Join(filepath.Dir(dir), "outside-x.jpg")
+	os.WriteFile(outside, []byte("x"), 0o600)
+	defer os.Remove(outside)
+	for _, n := range []string{"a-1.jpg", "a-1-thumb.jpg", "b.mp4", "note.txt"} {
+		os.WriteFile(filepath.Join(dir, n), []byte("x"), 0o600)
+	}
+	s.Remove([]string{"a-1.jpg", "a-1-thumb.jpg", "b.mp4", "нет-такого.jpg", "../outside-x.jpg", "note.txt"})
+	es, _ := os.ReadDir(dir)
+	if len(es) != 1 || es[0].Name() != "note.txt" {
+		t.Fatalf("осталось %v, ждали только note.txt (чужое расширение и вложенные пути не удаляются)", es)
+	}
+	if _, err := os.Stat(outside); err != nil {
+		t.Fatal("файл вне каталога удалён")
+	}
+}

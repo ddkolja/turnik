@@ -62,7 +62,7 @@ type Social interface {
 	Feed(ctx context.Context, viewer uuid.UUID, tab string) ([]social.Post, error)
 	Post(ctx context.Context, viewer, id uuid.UUID) (social.Post, error)
 	CreatePost(ctx context.Context, userID uuid.UUID, in social.PostInput) (uuid.UUID, error)
-	DeletePost(ctx context.Context, userID, postID uuid.UUID) error
+	DeletePost(ctx context.Context, userID, postID uuid.UUID) ([]string, error)
 	ToggleLike(ctx context.Context, userID, postID uuid.UUID) (bool, int32, error)
 	Comments(ctx context.Context, viewer, postID uuid.UUID) ([]social.Comment, error)
 	AddComment(ctx context.Context, userID, postID uuid.UUID, text string) (social.Comment, error)

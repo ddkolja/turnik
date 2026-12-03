@@ -73,9 +73,11 @@ func (a *api) deletePost(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	if a.socialReply(w, "удаление поста", a.Social.DeletePost(r.Context(), me(r), id)) {
+	files, err := a.Social.DeletePost(r.Context(), me(r), id)
+	if a.socialReply(w, "удаление поста", err) {
 		return
 	}
+	a.removeFiles(files)
 	w.WriteHeader(http.StatusNoContent)
 }
 

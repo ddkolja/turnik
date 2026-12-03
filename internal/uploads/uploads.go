@@ -55,6 +55,15 @@ var nameRe = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*\.(jpg|mp4)$`)
 // ValidName — допустимое имя файла для раздачи (только то, что мы сами создаём).
 func ValidName(n string) bool { return nameRe.MatchString(n) }
 
+// Remove удаляет файлы по именам; чужие имена (не наш вид, вложенные пути) и отсутствующие файлы пропускаются.
+func (s *Service) Remove(names []string) {
+	for _, n := range names {
+		if ValidName(n) {
+			os.Remove(filepath.Join(s.Dir, n))
+		}
+	}
+}
+
 // Exists — файл с таким именем есть в каталоге.
 func (s *Service) Exists(name string) bool {
 	if !ValidName(name) {

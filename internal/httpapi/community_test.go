@@ -51,14 +51,14 @@ func (f fakeCommunity) CreatePost(_ context.Context, _ uuid.UUID, in social.Post
 	}
 	return uuid.MustParse(postOK), nil
 }
-func (fakeCommunity) DeletePost(_ context.Context, _, id uuid.UUID) error {
+func (fakeCommunity) DeletePost(_ context.Context, _, id uuid.UUID) ([]string, error) {
 	switch id.String() {
 	case postNone:
-		return social.ErrNotFound
+		return nil, social.ErrNotFound
 	case postFoul:
-		return social.ErrForbidden
+		return nil, social.ErrForbidden
 	}
-	return nil
+	return []string{"gone-1.jpg", "gone-1-thumb.jpg"}, nil
 }
 func (fakeCommunity) ToggleLike(_ context.Context, _, id uuid.UUID) (bool, int32, error) {
 	if id.String() == postNone {

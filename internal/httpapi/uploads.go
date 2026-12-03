@@ -104,3 +104,10 @@ func (a *api) uploadsOf(r *http.Request, hs []*multipart.FileHeader) ([]social.M
 	}
 	return out, nil
 }
+
+// removeFiles убирает файлы удалённого поста; без каталога загрузок (отключено) делать нечего.
+func (a *api) removeFiles(names []string) {
+	if a.Uploads != nil {
+		a.Uploads.Remove(names)
+	}
+}
