@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,7 +15,11 @@ import (
 
 const localeCookie = "locale"
 
+// Сайт читает cookie, приложения для телефона и часов — заголовок X-Locale.
 func wantsEnglish(r *http.Request) bool {
+	if r.Header.Get("X-Locale") == "en" {
+		return true
+	}
 	c, err := r.Cookie(localeCookie)
 	return err == nil && c.Value == "en"
 }
@@ -58,6 +63,8 @@ func (l *localeWriter) decide() {
 		l.kind = 2
 	case strings.HasPrefix(ct, "text/plain"):
 		l.kind = 3
+	case strings.HasPrefix(ct, "application/json"):
+		l.kind = 4
 	default:
 		l.kind = 1
 	}
@@ -102,6 +109,16 @@ func (l *localeWriter) finish() {
 	case 3:
 		msg := strings.TrimRight(string(body), "\n")
 		body = []byte(i18n.Error(msg) + "\n")
+	case 4:
+		body = localizeJSON(body, func(v string) string {
+			if t := i18n.Error(v); t != v {
+				return t
+			}
+			if t := i18n.Catalog(v); t != v {
+				return t
+			}
+			return i18n.T(v) // тексты, которые собирает сервер: подсказки, анкета, советы
+		})
 	}
 	if l.status == 0 {
 		l.status = http.StatusOK
@@ -109,4 +126,37 @@ func (l *localeWriter) finish() {
 	l.Header().Set("Content-Length", strconv.Itoa(len(body)))
 	l.ResponseWriter.WriteHeader(l.status)
 	l.ResponseWriter.Write(body)
+}
+
+// localizeJSON переводит все строковые значения JSON (ключи, числа и порядок значений остаются); не JSON возвращается как есть.
+func localizeJSON(body []byte, tr func(string) string) []byte {
+	dec := json.NewDecoder(bytes.NewReader(body))
+	dec.UseNumber()
+	var v any
+	if err := dec.Decode(&v); err != nil || dec.More() {
+		return body
+	}
+	var walk func(any) any
+	walk = func(x any) any {
+		switch t := x.(type) {
+		case string:
+			return tr(t)
+		case []any:
+			for i := range t {
+				t[i] = walk(t[i])
+			}
+		case map[string]any:
+			for k := range t {
+				t[k] = walk(t[k])
+			}
+		}
+		return x
+	}
+	var out bytes.Buffer
+	enc := json.NewEncoder(&out)
+	enc.SetEscapeHTML(false)
+	if err := enc.Encode(walk(v)); err != nil {
+		return body
+	}
+	return bytes.TrimRight(out.Bytes(), "\n")
 }

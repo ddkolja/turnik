@@ -68,3 +68,39 @@ func TestWebLocale_CookieSetOnLoginAndOnSave(t *testing.T) {
 		t.Fatalf("сохранение настроек: %d %+v", w.Code, c)
 	}
 }
+
+// Телефон просит английский заголовком X-Locale: названия каталога и ошибки в JSON переводятся, ключи и числа остаются.
+func TestAPILocale_JSONValuesTranslatedByHeader(t *testing.T) {
+	h, hdr, _, _ := communityServer(t)
+	_ = hdr
+	// без входа API отдаёт ошибку на русском; с заголовком — на английском
+	ru := do(h, "GET", "/v1/posts", "", nil)
+	if ru.Code != 401 {
+		t.Fatalf("%d", ru.Code)
+	}
+	en := do(h, "GET", "/v1/posts", "", map[string]string{"X-Locale": "en"})
+	if en.Code != 401 || !strings.Contains(en.Header().Get("Content-Type"), "json") {
+		t.Fatalf("%d %s", en.Code, en.Header().Get("Content-Type"))
+	}
+	if ru.Body.String() == en.Body.String() {
+		t.Fatalf("сообщение об ошибке не переведено: %s", en.Body)
+	}
+}
+
+func TestLocalizeJSON_ValuesKeysAndNumbers(t *testing.T) {
+	in := []byte(`{"nameRu":"Подтягивания","count":12345678901234567890,"nested":[{"x":"Подтягивания"},"нет такого"],"ok":true,"n":null,"f":1.50}`)
+	out := localizeJSON(in, func(s string) string {
+		if s == "Подтягивания" {
+			return "Pull-ups"
+		}
+		return s
+	})
+	for _, want := range []string{`"nameRu":"Pull-ups"`, `"x":"Pull-ups"`, `"нет такого"`, `12345678901234567890`, `"ok":true`, `"n":null`, `1.50`} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("нет %s в %s", want, out)
+		}
+	}
+	if string(localizeJSON([]byte(`не json`), func(s string) string { return "x" })) != "не json" {
+		t.Error("не-JSON должен остаться как есть")
+	}
+}
