@@ -267,6 +267,34 @@ func (q *Queries) GetProgram(ctx context.Context, arg GetProgramParams) (GetProg
 	return i, err
 }
 
+const getRoutineForUser = `-- name: GetRoutineForUser :one
+SELECT id, type, name_ru, total_sec FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2)
+`
+
+type GetRoutineForUserParams struct {
+	ID          uuid.UUID  `json:"id"`
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+}
+
+type GetRoutineForUserRow struct {
+	ID       uuid.UUID `json:"id"`
+	Type     string    `json:"type"`
+	NameRu   string    `json:"nameRu"`
+	TotalSec int32     `json:"totalSec"`
+}
+
+func (q *Queries) GetRoutineForUser(ctx context.Context, arg GetRoutineForUserParams) (GetRoutineForUserRow, error) {
+	row := q.db.QueryRow(ctx, getRoutineForUser, arg.ID, arg.OwnerUserID)
+	var i GetRoutineForUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Type,
+		&i.NameRu,
+		&i.TotalSec,
+	)
+	return i, err
+}
+
 const getWorkoutForUser = `-- name: GetWorkoutForUser :one
 SELECT id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason FROM workouts
 WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility = 'PUBLIC')
@@ -802,6 +830,115 @@ func (q *Queries) ListPrograms(ctx context.Context) ([]ListProgramsRow, error) {
 	return items, nil
 }
 
+const listRoutineItems = `-- name: ListRoutineItems :many
+SELECT i.id, i.duration_sec, e.id AS exercise_id, e.name_ru, e.name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
+       e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec
+FROM routine_items i JOIN exercises e ON e.id = i.exercise_id
+WHERE i.routine_id = $1 ORDER BY i.order_index, i.id
+`
+
+type ListRoutineItemsRow struct {
+	ID                 uuid.UUID `json:"id"`
+	DurationSec        int32     `json:"durationSec"`
+	ExerciseID         uuid.UUID `json:"exerciseId"`
+	NameRu             string    `json:"nameRu"`
+	NameEn             string    `json:"nameEn"`
+	ExerciseType       string    `json:"exerciseType"`
+	DefaultReps        *int32    `json:"defaultReps"`
+	DefaultDurationSec *int32    `json:"defaultDurationSec"`
+	PerSide            bool      `json:"perSide"`
+	SideMode           *string   `json:"sideMode"`
+	IsWeighted         bool      `json:"isWeighted"`
+	DescriptionRu      string    `json:"descriptionRu"`
+	TipsRu             *string   `json:"tipsRu"`
+	AnimationUrl       *string   `json:"animationUrl"`
+	VideoUrl           *string   `json:"videoUrl"`
+	VideoStartSec      *int32    `json:"videoStartSec"`
+	VideoEndSec        *int32    `json:"videoEndSec"`
+}
+
+func (q *Queries) ListRoutineItems(ctx context.Context, routineID uuid.UUID) ([]ListRoutineItemsRow, error) {
+	rows, err := q.db.Query(ctx, listRoutineItems, routineID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRoutineItemsRow
+	for rows.Next() {
+		var i ListRoutineItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DurationSec,
+			&i.ExerciseID,
+			&i.NameRu,
+			&i.NameEn,
+			&i.ExerciseType,
+			&i.DefaultReps,
+			&i.DefaultDurationSec,
+			&i.PerSide,
+			&i.SideMode,
+			&i.IsWeighted,
+			&i.DescriptionRu,
+			&i.TipsRu,
+			&i.AnimationUrl,
+			&i.VideoUrl,
+			&i.VideoStartSec,
+			&i.VideoEndSec,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoutinesByType = `-- name: ListRoutinesByType :many
+SELECT r.id, r.name_ru, r.total_sec, r.is_default, r.subgroup,
+       (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
+FROM routines r
+WHERE r.type = $1 AND r.owner_user_id IS NULL AND NOT r.is_archived
+ORDER BY COALESCE(r.subgroup, ''), r.sort_order, r.name_ru, r.id
+`
+
+type ListRoutinesByTypeRow struct {
+	ID        uuid.UUID `json:"id"`
+	NameRu    string    `json:"nameRu"`
+	TotalSec  int32     `json:"totalSec"`
+	IsDefault bool      `json:"isDefault"`
+	Subgroup  *string   `json:"subgroup"`
+	Items     int32     `json:"items"`
+}
+
+func (q *Queries) ListRoutinesByType(ctx context.Context, type_ string) ([]ListRoutinesByTypeRow, error) {
+	rows, err := q.db.Query(ctx, listRoutinesByType, type_)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRoutinesByTypeRow
+	for rows.Next() {
+		var i ListRoutinesByTypeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.TotalSec,
+			&i.IsDefault,
+			&i.Subgroup,
+			&i.Items,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkoutItems = `-- name: ListWorkoutItems :many
 SELECT we.id, we.exercise_id, we.order_index, we.sets, we.reps, we.duration_sec, we.rest_sec, we.phase,
        e.name_ru, e.exercise_type
@@ -1085,6 +1222,37 @@ func (q *Queries) RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteW
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const routineTypeCounts = `-- name: RoutineTypeCounts :many
+SELECT type, count(*)::int AS n, count(DISTINCT subgroup)::int AS subgroups
+FROM routines WHERE owner_user_id IS NULL AND NOT is_archived GROUP BY type
+`
+
+type RoutineTypeCountsRow struct {
+	Type      string `json:"type"`
+	N         int32  `json:"n"`
+	Subgroups int32  `json:"subgroups"`
+}
+
+func (q *Queries) RoutineTypeCounts(ctx context.Context) ([]RoutineTypeCountsRow, error) {
+	rows, err := q.db.Query(ctx, routineTypeCounts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []RoutineTypeCountsRow
+	for rows.Next() {
+		var i RoutineTypeCountsRow
+		if err := rows.Scan(&i.Type, &i.N, &i.Subgroups); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const startUserProgram = `-- name: StartUserProgram :exec

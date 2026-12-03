@@ -29,6 +29,7 @@ type Querier interface {
 	GetExerciseVisible(ctx context.Context, arg GetExerciseVisibleParams) (GetExerciseVisibleRow, error)
 	GetProfileRow(ctx context.Context, id uuid.UUID) (GetProfileRowRow, error)
 	GetProgram(ctx context.Context, arg GetProgramParams) (GetProgramRow, error)
+	GetRoutineForUser(ctx context.Context, arg GetRoutineForUserParams) (GetRoutineForUserRow, error)
 	GetSessionByClientKey(ctx context.Context, arg GetSessionByClientKeyParams) (WorkoutSession, error)
 	GetUserByID(ctx context.Context, id uuid.UUID) (User, error)
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
@@ -58,6 +59,8 @@ type Querier interface {
 	ListProgramDays(ctx context.Context, programID uuid.UUID) ([]ListProgramDaysRow, error)
 	ListProgramWeekNumbers(ctx context.Context, programID uuid.UUID) ([]int32, error)
 	ListPrograms(ctx context.Context) ([]ListProgramsRow, error)
+	ListRoutineItems(ctx context.Context, routineID uuid.UUID) ([]ListRoutineItemsRow, error)
+	ListRoutinesByType(ctx context.Context, type_ string) ([]ListRoutinesByTypeRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
 	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)
@@ -70,6 +73,7 @@ type Querier interface {
 	RemoveFavoriteProgram(ctx context.Context, arg RemoveFavoriteProgramParams) (int64, error)
 	RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteWorkoutParams) (int64, error)
 	RevokeUserTokens(ctx context.Context, id uuid.UUID) error
+	RoutineTypeCounts(ctx context.Context) ([]RoutineTypeCountsRow, error)
 	SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error)
 	SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error)
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error

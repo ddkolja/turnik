@@ -1,0 +1,5 @@
+{{define "content"}}<p><a href="{{.Back}}">← Назад</a></p><h1 style="color:{{.Accent}}">{{.Title}}</h1><p class="dim">{{.Sub}}</p>
+{{if .Voices}}{{range .Voices}}<h3 id="{{.Key}}">{{.Name}} <span class="dim" style="font-weight:400">{{.Range}}</span></h3>
+{{range .Sets}}<a class="card row" href="/routine/{{.ID}}"><b>{{.Name}}</b><span class="dim">{{.Items}} упр. · {{.Min}}</span></a>{{end}}{{end}}
+{{else}}{{range .Sets}}<a class="card row" href="/routine/{{.ID}}"><b>{{.Name}}{{if .IsDefault}} ★{{end}}</b><span class="dim">{{.Items}} упр. · {{.Min}}</span></a>
+{{else}}<div class="dim">—</div>{{end}}{{end}}{{end}}

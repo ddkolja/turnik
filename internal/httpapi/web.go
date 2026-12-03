@@ -28,7 +28,7 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "routines", "practice", "routine"} {
 		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
 	}
 }
@@ -53,6 +53,14 @@ type pageData struct {
 	Complexes                []catalog.Complex
 	Cx                       catalog.Complex
 	CxKind                   string
+	Tiles                    []tile
+	Sets                     []setRow
+	Voices                   []voiceGroup
+	Rt                       catalog.RoutineDetail
+	RtItems                  []rtItem
+	RtMin                    string
+	Accent                   string
+	Sub                      string
 	P                        catalog.ProgramDetail
 	PDiff, PGoal, PWeeksWord string
 	FavW, FavP, FavE         []favItem
@@ -151,6 +159,10 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
+	r.Method("GET", "/routines", a.webAuth(a.webRoutines))
+	r.Method("GET", "/practice/{type}", a.webAuth(a.webPractice))
+	r.Method("GET", "/vocal", a.webAuth(a.webVocal))
+	r.Method("GET", "/routine/{id}", a.webAuth(a.webRoutine))
 	r.Method("GET", "/complexes", a.webAuth(a.webComplexes))
 	r.Method("GET", "/complexes/{id}", a.webAuth(a.webComplex))
 	r.Method("GET", "/plans", a.webAuth(a.webPlans))

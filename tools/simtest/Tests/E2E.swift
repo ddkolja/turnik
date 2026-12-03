@@ -431,4 +431,28 @@ final class E2EPhone: XCTestCase {
         row.tap()
         XCTAssertTrue(a.webViews.firstMatch.waitForExistence(timeout: 10), "нет окна ролика")
     }
+
+    /// Разминки и практики: сводка, список разминок, карточка набора, описание упражнения, запуск плеера.
+    func testRoutines() {
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let nav = a.buttons["nav-routines"]
+        for _ in 0..<6 where !nav.exists || !nav.isHittable { a.swipeUp() }
+        XCTAssertTrue(nav.exists, "нет перехода «Разминки и заминки»"); nav.tap()
+        let warm = a.buttons["practice-warmup"]; XCTAssertTrue(warm.waitForExistence(timeout: 10), "нет плитки «Разминка»")
+        XCTAssertTrue(a.buttons["practice-vocal"].exists && a.buttons["practice-eyes"].exists, "не все плитки")
+        out("PHONE hub=\(a.buttons.allElementsBoundByIndex.map { $0.label }.filter { $0.contains("Разминка") || $0.contains("Вокал") }.joined(separator: "|"))")
+        warm.tap()
+        let row = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'routine-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "в разминках пусто"); row.tap()
+        XCTAssertTrue(a.staticTexts["routine-summary"].waitForExistence(timeout: 8), "нет карточки набора")
+        out("PHONE summary=\(a.staticTexts["routine-summary"].label)")
+        let item = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ritem-'")).firstMatch
+        XCTAssertTrue(item.exists, "в наборе нет упражнений"); item.tap()
+        XCTAssertTrue(a.buttons["Закрыть"].waitForExistence(timeout: 5), "не открылось описание"); a.buttons["Закрыть"].tap()
+        let go = a.buttons["routine-start"]
+        for _ in 0..<8 where !go.exists || !go.isHittable { a.swipeUp() }
+        go.tap()
+        XCTAssertTrue(a.buttons["pause"].waitForExistence(timeout: 10), "плеер не запустился")
+    }
 }

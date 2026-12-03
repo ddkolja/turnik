@@ -180,3 +180,47 @@ func (a *api) listComplexes(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, list)
 }
+
+// Наборы: разминка, заминка и практики.
+
+func (a *api) routineHub(w http.ResponseWriter, r *http.Request) {
+	m, err := a.Catalog.RoutineHub(r.Context())
+	if a.exerciseReply(w, "наборы", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"counts": m})
+}
+
+func (a *api) listRoutines(w http.ResponseWriter, r *http.Request) {
+	list, err := a.Catalog.ListRoutines(r.Context(), chi.URLParam(r, "type"))
+	if a.exerciseReply(w, "список наборов", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (a *api) getRoutine(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "набора")
+	if !ok {
+		return
+	}
+	d, err := a.Catalog.Routine(r.Context(), p.User.ID, id)
+	if a.exerciseReply(w, "набор", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (a *api) routinePlan(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "набора")
+	if !ok {
+		return
+	}
+	plan, err := a.Catalog.RoutinePlan(r.Context(), p.User.ID, id)
+	if a.exerciseReply(w, "план набора", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, plan)
+}

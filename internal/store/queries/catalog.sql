@@ -161,3 +161,23 @@ INSERT INTO user_favorite_programs (user_id, program_id) VALUES ($1, $2) ON CONF
 
 -- name: ListComplexes :many
 SELECT id, title, video_url, note, kind FROM video_complexes ORDER BY sort_order, created_at DESC, id;
+
+-- name: RoutineTypeCounts :many
+SELECT type, count(*)::int AS n, count(DISTINCT subgroup)::int AS subgroups
+FROM routines WHERE owner_user_id IS NULL AND NOT is_archived GROUP BY type;
+
+-- name: ListRoutinesByType :many
+SELECT r.id, r.name_ru, r.total_sec, r.is_default, r.subgroup,
+       (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
+FROM routines r
+WHERE r.type = $1 AND r.owner_user_id IS NULL AND NOT r.is_archived
+ORDER BY COALESCE(r.subgroup, ''), r.sort_order, r.name_ru, r.id;
+
+-- name: GetRoutineForUser :one
+SELECT id, type, name_ru, total_sec FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2);
+
+-- name: ListRoutineItems :many
+SELECT i.id, i.duration_sec, e.id AS exercise_id, e.name_ru, e.name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
+       e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec
+FROM routine_items i JOIN exercises e ON e.id = i.exercise_id
+WHERE i.routine_id = $1 ORDER BY i.order_index, i.id;

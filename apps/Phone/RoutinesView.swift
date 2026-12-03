@@ -1,0 +1,199 @@
+import SwiftUI
+
+// Разминки и практики (перенос /routines, /practice/[type], /vocal, /routine/[id]): наборы упражнений по таймеру.
+
+struct RoutineRow: Decodable, Identifiable, Hashable {
+    let id: String, name: String, subgroup: String
+    let items: Int, totalSec: Int
+    let isDefault: Bool
+}
+struct RoutineExercise: Decodable, Identifiable, Hashable {
+    let id: String, name: String, type: String, description: String, tips: String
+    let durationSec: Int
+    let perSide: Bool
+}
+struct RoutineDetail: Decodable {
+    let id: String, type: String, name: String
+    let totalSec: Int
+    let items: [RoutineExercise]
+}
+private struct HubReply: Decodable { let counts: [String: Int] }
+
+extension API {
+    func routineCounts() async throws -> [String: Int] { try JSONDecoder().decode(HubReply.self, from: try await get("v1/routines")).counts }
+    func routines(type: String) async throws -> [RoutineRow] { try JSONDecoder().decode([RoutineRow].self, from: try await get("v1/routines/by-type/\(type)")) }
+    func routine(_ id: String) async throws -> RoutineDetail { try JSONDecoder().decode(RoutineDetail.self, from: try await get("v1/routines/\(id)")) }
+    func routinePlanData(id: String) async throws -> Data { try await send("GET", "v1/routines/\(id)/plan", body: nil) }
+}
+
+enum Practice: String, CaseIterable, Identifiable {
+    case morning, breathing, vocal, warmup, cooldown, stretch, antistress, eyes
+    var id: String { rawValue }
+    var type: String { rawValue.uppercased() }
+    var title: String {
+        switch self {
+        case .morning: "Утренняя гимнастика"; case .breathing: "Дыхательная гимнастика"; case .vocal: "Вокальные упражнения"
+        case .warmup: "Разминка"; case .cooldown: "Заминка"; case .stretch: "Растяжка"; case .antistress: "Антистресс"; case .eyes: "Фитнес для глаз"
+        }
+    }
+    var sub: String {
+        switch self {
+        case .morning: "Бодрая зарядка на всё тело — проснуться и размяться за 5–10 минут"
+        case .breathing: "Стрельникова, Бутейко, Вилунас, бодифлекс, йога и др."
+        case .vocal: "Распевки и упражнения по типам голоса"
+        case .warmup: "Наборы для разогрева перед тренировкой"
+        case .cooldown: "Восстановление и расслабление после нагрузки"
+        case .stretch: "Базовые комплексы растяжки — всё тело, верх, ноги, спина"
+        case .antistress: "Успокоение, релаксация и снятие напряжения"
+        case .eyes: "Гимнастика для глаз — снять усталость, укрепить зрение"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .morning: "sun.max"; case .breathing: "wind"; case .vocal: "mic"; case .warmup: "flame"
+        case .cooldown: "snowflake"; case .stretch: "figure.flexibility"; case .antistress: "leaf"; case .eyes: "eye"
+        }
+    }
+    var colors: [Color] {
+        switch self {
+        case .morning: [.orange, .red]; case .breathing: [.green, Color(red: 0.04, green: 0.56, blue: 0.29)]; case .vocal: [.purple, .indigo]
+        case .warmup: [Color(red: 1, green: 0.69, blue: 0.3), .orange]; case .cooldown: [.cyan, .blue]; case .stretch: [.pink, .red]
+        case .antistress: [.blue, .indigo]; case .eyes: [.mint, .teal]
+        }
+    }
+    func count(_ n: Int, voices: Int) -> String {
+        if self == .vocal { return "\(voices) \(ruPlural(voices, "тип голоса", "типа голоса", "типов голоса"))" }
+        let one = (self == .morning || self == .stretch)
+        return "\(n) " + (one ? ruPlural(n, "комплекс", "комплекса", "комплексов") : ruPlural(n, "набор", "набора", "наборов"))
+    }
+}
+
+func ruPlural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {
+    if n % 10 == 1 && n % 100 != 11 { return one }
+    if (2...4).contains(n % 10) && !(12...14).contains(n % 100) { return few }
+    return many
+}
+
+struct RoutinesHubView: View {
+    @ObservedObject var m: Model
+    @State private var counts: [String: Int] = [:]
+    @State private var error = ""
+    var body: some View {
+        ScrollView {
+            LazyVStack(spacing: 12) {
+                if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption) }
+                ForEach(Practice.allCases) { p in
+                    NavigationLink { PracticeListView(m: m, practice: p) } label: {
+                        HStack(spacing: 16) {
+                            Image(systemName: p.icon).font(.system(size: 26)).foregroundStyle(.white).frame(width: 36)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(p.title).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
+                                Text(p.count(counts[p.type] ?? 0, voices: counts["VOCAL_VOICES"] ?? 0)).font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
+                            }
+                            Spacer(); Image(systemName: "chevron.right").foregroundStyle(.white)
+                        }.padding(18).background(LinearGradient(colors: p.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18))
+                    }.buttonStyle(.plain).accessibilityIdentifier("practice-\(p.rawValue)")
+                }
+            }.padding(16)
+        }
+        .background(T.bg.ignoresSafeArea()).navigationTitle("Разминки и практики").navigationBarTitleDisplayMode(.large)
+        .task { do { counts = try await API.shared.routineCounts() } catch { self.error = error.localizedDescription } }
+    }
+}
+
+enum Voices {
+    static let order = ["soprano-coloratura", "soprano-lyric", "soprano-dramatic", "mezzo", "contralto", "countertenor", "tenor-lyric", "tenor-dramatic", "baritone", "bass-baritone", "bass", "child-soprano", "treble", "child-alto", "beginner", "speech", "recovery", "range-ext"]
+    static let names = ["soprano-coloratura": "Сопрано колоратурное", "soprano-lyric": "Сопрано лирическое", "soprano-dramatic": "Сопрано драматическое", "mezzo": "Меццо-сопрано", "contralto": "Контральто (альт)", "countertenor": "Контртенор", "tenor-lyric": "Тенор лирический", "tenor-dramatic": "Тенор драматический", "baritone": "Баритон", "bass-baritone": "Бас-баритон", "bass": "Бас", "child-soprano": "Детское сопрано", "treble": "Дискант (мальчики)", "child-alto": "Детский альт", "beginner": "Начинающим", "speech": "Развитие речи и дикции", "recovery": "Восстановление голоса", "range-ext": "Расширение диапазона"]
+}
+
+struct PracticeListView: View {
+    @ObservedObject var m: Model
+    let practice: Practice
+    @State private var rows: [RoutineRow] = []
+    @State private var loaded = false
+    @State private var error = ""
+
+    private var groups: [(String, [RoutineRow])] {
+        guard practice == .vocal else { return [("", rows)] }
+        let by = Dictionary(grouping: rows, by: { $0.subgroup })
+        let known = Voices.order.filter { by[$0] != nil }
+        let rest = by.keys.filter { !Voices.order.contains($0) }.sorted()
+        return (known + rest).map { ($0, by[$0] ?? []) }
+    }
+
+    var body: some View {
+        List {
+            Text(practice.sub).font(.subheadline).foregroundStyle(T.textSecondary).listRowBackground(Color.clear)
+            if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear) }
+            ForEach(groups, id: \.0) { g in
+                Section(g.0.isEmpty ? "" : (Voices.names[g.0] ?? g.0)) {
+                    ForEach(g.1) { r in
+                        NavigationLink { RoutineDetailView(m: m, id: r.id) } label: {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(r.name + (r.isDefault ? " ★" : "")).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                                Text("\(r.items) упр. · \(max(1, (r.totalSec + 30) / 60)) мин").font(.caption).foregroundStyle(T.textSecondary)
+                            }
+                        }.listRowBackground(T.surface).accessibilityIdentifier("routine-\(r.name)")
+                    }
+                }
+            }
+            if loaded && rows.isEmpty && error.isEmpty { Text("—").foregroundStyle(T.textSecondary).listRowBackground(Color.clear) }
+        }
+        .scrollContentBackground(.hidden).background(T.bg).navigationTitle(practice.title).navigationBarTitleDisplayMode(.inline)
+        .task { do { rows = try await API.shared.routines(type: practice.type); error = "" } catch { self.error = error.localizedDescription }; loaded = true }
+    }
+}
+
+struct RoutineDetailView: View {
+    @ObservedObject var m: Model
+    let id: String
+    @State private var d: RoutineDetail?
+    @State private var error = ""
+    @State private var open: RoutineExercise?
+
+    var body: some View {
+        List {
+            if let d {
+                Text("\(d.items.count) упр. · \(max(1, (d.totalSec + 30) / 60)) мин").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("routine-summary")
+                ForEach(d.items) { it in
+                    Button { open = it } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(it.name).font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
+                                Text("\(it.durationSec) сек" + (it.perSide ? " · на каждую сторону" : "")).font(.caption).foregroundStyle(T.textSecondary)
+                            }
+                            Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
+                        }
+                    }.listRowBackground(T.surface).accessibilityIdentifier("ritem-\(it.name)")
+                }
+                Button {
+                    Task { do { try await startRoutine(m, id: id, title: d.name) } catch { self.error = error.localizedDescription } }
+                } label: {
+                    Text("НАЧАТЬ").font(.system(size: 16, weight: .heavy)).frame(maxWidth: .infinity).padding(.vertical, 6)
+                }.listRowBackground(T.accent).foregroundStyle(.white).disabled(d.items.isEmpty).accessibilityIdentifier("routine-start")
+            } else if error.isEmpty { ProgressView().listRowBackground(Color.clear) }
+            if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear).accessibilityIdentifier("routine-error") }
+        }
+        .scrollContentBackground(.hidden).background(T.bg).navigationTitle(d?.name ?? "Набор").navigationBarTitleDisplayMode(.inline)
+        .task { do { d = try await API.shared.routine(id) } catch { self.error = error.localizedDescription } }
+        .sheet(item: $open) { it in
+            NavigationStack {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        if it.perSide { Text("↔ На каждую сторону (лево + право)").foregroundStyle(.orange).font(.subheadline.bold()) }
+                        if !it.description.isEmpty { Text(it.description).accessibilityIdentifier("ritem-description") }
+                        if !it.tips.isEmpty { Text(it.tips).font(.footnote).foregroundStyle(T.textSecondary) }
+                    }.padding(16).frame(maxWidth: .infinity, alignment: .leading)
+                }.navigationTitle(it.name).navigationBarTitleDisplayMode(.inline).background(T.bg)
+                    .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Закрыть") { open = nil } } }
+            }
+        }
+    }
+}
+
+@MainActor func startRoutine(_ m: Model, id: String, title: String) async throws {
+    let d = try await API.shared.routinePlanData(id: id)
+    m.planTitle = title
+    guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: "план не разобран"]) }
+    m.act(.started)
+}

@@ -1,0 +1,2 @@
+{{define "content"}}<p><a href="/workouts">← Назад</a></p><h1>Разминки и практики</h1><p class="dim">Наборы упражнений по таймеру</p>
+{{range .Tiles}}<a class="card row" href="{{.Href}}" style="background:{{.Grad}};color:#fff"><span><b style="font-size:1.05rem">{{.Name}}</b><div style="opacity:.85">{{.Count}}</div></span><span style="font-size:24px">›</span></a>{{end}}{{end}}

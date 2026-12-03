@@ -161,7 +161,7 @@ struct PhonePause: View {
     }
 
     @ViewBuilder private var editButton: some View {
-        if let wid = m.planInput?.workoutId {
+        if let wid = m.planInput?.workoutId, UUID(uuidString: wid) != nil {
             VStack(spacing: 6) {
                 Button {
                     Task {

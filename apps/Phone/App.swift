@@ -108,7 +108,7 @@ struct WorkoutsView: View {
                     navCard("Программы", "план на недели", "calendar", id: "nav-programs") { ProgramsView(m: m) }
                     navCard("Комплексы упражнений", "ролики", "play.rectangle", id: "nav-complexes") { ComplexesView() }
                     navCard("Тренировки пользователей", "каталог сообщества", "person.2", id: "nav-users") { ComingSoonView(icon: "person.2", title: "Тренировки пользователей", text: "Тренировки сообщества переносятся из старого приложения.") }
-                    navCard("Разминки и заминки", "свои наборы", "figure.flexibility", id: "nav-routines") { ComingSoonView(icon: "figure.flexibility", title: "Разминки и заминки", text: "Рутины переносятся из старого приложения.") }
+                    navCard("Разминки и заминки", "свои наборы", "figure.flexibility", id: "nav-routines") { RoutinesHubView(m: m) }
                     HStack(spacing: 10) {
                         miniCard("Сумма", "цель на подходы", "sum", id: "nav-volume") { ComingSoonView(icon: "sum", title: "Сумма", text: "Цель на подходы переносится из старого приложения.") }
                         miniCard("Внести", "вписать результат", "square.and.pencil", id: "nav-log") { ComingSoonView(icon: "square.and.pencil", title: "Внести", text: "Ручной ввод результата переносится из старого приложения.") }
