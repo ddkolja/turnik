@@ -404,7 +404,7 @@ struct WorkoutScreen: View {
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 13 * ui)
                     .background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
-                }.buttonStyle(.borderless).accessibilityIdentifier("resume")
+                }.buttonStyle(.borderless).accessibilityIdentifier("resume").modifier(PrimaryActionGesture())
 
                 summary
 
@@ -517,7 +517,7 @@ struct SummaryScreen: View {
                 Button { haptic(.success); m.act(.summaryDismissed) } label: {
                     Text("Готово").font(.system(size: 15 * ui, weight: .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 12 * ui).background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
-                }.buttonStyle(.borderless).accessibilityIdentifier("done")
+                }.buttonStyle(.borderless).accessibilityIdentifier("done").modifier(PrimaryActionGesture())
             }.padding(.horizontal, 4 * ui).padding(.top, 4 * ui)
         }
         #if !os(watchOS)
@@ -540,7 +540,7 @@ struct IdleScreen: View {
             Button { m.act(.started) } label: {
                 Text(m.state.status == .idle ? "Старт" : "Новая").font(.system(size: 15 * ui, weight: .bold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).padding(.vertical, 12 * ui).background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
-            }.buttonStyle(.borderless).accessibilityIdentifier(m.state.status == .idle ? "start" : "new")
+            }.buttonStyle(.borderless).accessibilityIdentifier(m.state.status == .idle ? "start" : "new").modifier(PrimaryActionGesture())
         }.padding(.horizontal, 8 * ui)
         #if !os(watchOS)
         .background(T.bg.ignoresSafeArea()).foregroundStyle(.white)
