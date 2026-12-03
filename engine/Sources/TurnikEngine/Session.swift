@@ -8,6 +8,19 @@ public enum Message: Sendable, Equatable {
     case journal([Event])
     /// План тренировки (JSON входа сборки плана): движок его не разбирает, им занимается приложение.
     case plan(Data)
+    /// Пульс и калории с часов (на телефоне — для итога и экрана).
+    case vitals(Vitals)
+}
+
+/// Показатели Health за идущую тренировку. Ноль — измерения нет.
+public struct Vitals: Sendable, Equatable {
+    public let workout: UUID
+    public let heartRate: Int
+    public let hrAvg: Int, hrMax: Int, hrMin: Int
+    public let kcal: Int
+    public init(workout: UUID, heartRate: Int, hrAvg: Int, hrMax: Int, hrMin: Int, kcal: Int) {
+        self.workout = workout; self.heartRate = heartRate; self.hrAvg = hrAvg; self.hrMax = hrMax; self.hrMin = hrMin; self.kcal = kcal
+    }
 }
 
 public protocol Transport: AnyObject, Sendable {
@@ -28,6 +41,9 @@ public final class Session: @unchecked Sendable {
     public var transport: Transport?
     public var health: HealthControl?
     public var now: @Sendable () -> Date = { Date() }
+    private var latestVitals: Vitals?
+    /// Показатели текущей тренировки; нет — измерений ещё не было.
+    public var vitals: Vitals? { latestVitals.flatMap { $0.workout == currentWorkout ? $0 : nil } }
 
     public init(plan: [PlanStep], options: RunOptions = RunOptions(), journal: Journal) {
         self.plan = plan; self.options = options; self.journal = journal
@@ -78,7 +94,16 @@ public final class Session: @unchecked Sendable {
         case .journalRequest(let after): transport?.send(.journal(journal.events(after: after)))
         case .journal(let es): for e in es { try journal.append(e) }; try settle()
         case .plan: break   // план ставит приложение: сессия создаётся уже с планом
+        case .vitals(let v): setVitals(v)
         }
+    }
+
+    /// Принять показатели: только своей тренировки; калории не убывают (запоздавший пакет не откатывает их назад).
+    public func setVitals(_ v: Vitals) {
+        guard v.workout == currentWorkout else { return }
+        if let old = latestVitals, old.workout == v.workout, old.kcal > v.kcal {
+            latestVitals = Vitals(workout: v.workout, heartRate: v.heartRate, hrAvg: v.hrAvg, hrMax: v.hrMax, hrMin: v.hrMin, kcal: old.kcal)
+        } else { latestVitals = v }
     }
 
     /// Терминальные события одной тренировки получают один и тот же id на обоих устройствах.

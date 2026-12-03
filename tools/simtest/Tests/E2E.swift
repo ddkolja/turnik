@@ -218,4 +218,21 @@ final class E2EPhone: XCTestCase {
         out("PHONE stats workouts=\(w.label) streak=\(a.staticTexts["stat-streak"].label) time=\(a.staticTexts["stat-time"].label) kcal=\(a.staticTexts["stat-kcal"].label) reps=\(a.staticTexts["stat-reps"].label) week=\(a.descendants(matching: .any)["stat-week"].exists)")
         a.tabBars.buttons["Тренировки"].tap()
     }
+
+    /// Показатели с часов (подставлены отладочной кнопкой) доходят до итога и до сервера. Запускать на идущей тренировке.
+    func testVitalsToSummary() {
+        let a = app()
+        let v = a.buttons["debug-vitals"]; XCTAssertTrue(v.waitForExistence(timeout: 5), "нет отладочной кнопки")
+        out("PHONE debug-vitals hittable=\(v.isHittable) frame=\(v.frame)")
+        v.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
+        a.buttons["pause"].tap()
+        let f = a.buttons["finish"]; XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap()
+        sleep(1); for q in [a.sheets.buttons["Завершить тренировку"], a.alerts.buttons["Завершить тренировку"]] where q.exists { q.tap(); break }
+        XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
+        out("PHONE summary texts: \(a.staticTexts.allElementsBoundByIndex.map { $0.label + "#" + $0.identifier }.joined(separator: " | "))")
+        XCTAssertEqual(a.staticTexts["summary-hr-avg"].label, "128", "средний пульс не дошёл до итога")
+        out("PHONE vitals avg=\(a.staticTexts["summary-hr-avg"].label) max=\(a.staticTexts["summary-hr-max"].label)")
+        sleep(2)
+        a.buttons["done"].tap()
+    }
 }

@@ -144,6 +144,11 @@ enum SubmitBody {
             "events": events.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
         ]
         if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
+        // Пульс и калории — только если часы их измерили (ноль — измерения нет, не выдумываем).
+        if let v = session.vitals {
+            if v.kcal > 0 { body["kcal"] = v.kcal }
+            if v.hrAvg >= 30, v.hrMax >= 30, v.hrMin >= 30 { body["hrAvg"] = v.hrAvg; body["hrMax"] = v.hrMax; body["hrMin"] = v.hrMin }
+        }
         return try? JSONSerialization.data(withJSONObject: body)
     }
 }

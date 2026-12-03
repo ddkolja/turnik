@@ -2,7 +2,7 @@ import HealthKit
 import TurnikEngine
 
 /// Основной сеанс HealthKit на часах (WWDC23 10023): часы собирают пульс и калории, iPhone получает зеркало.
-final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sendable {
+final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutBuilderDelegate, @unchecked Sendable {
     private let store = HKHealthStore()
     private var session: HKWorkoutSession?
     private var builder: HKLiveWorkoutBuilder?
@@ -30,7 +30,7 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
             let s = try HKWorkoutSession(healthStore: store, configuration: cfg)
             let b = s.associatedWorkoutBuilder()
             b.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: cfg)
-            s.delegate = self
+            s.delegate = self; b.delegate = self
             session = s; builder = b
             let t = Date()
             s.startActivity(with: t)
@@ -60,5 +60,16 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
             self.session = nil; self.builder = nil; self.ending = false
         }
     }
+    // MARK: показатели
+    func workoutBuilderDidCollectEvent(_ workoutBuilder: HKLiveWorkoutBuilder) {}
+    func workoutBuilder(_ workoutBuilder: HKLiveWorkoutBuilder, didCollectDataOf collectedTypes: Set<HKSampleType>) {
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let hrStat = workoutBuilder.statistics(for: HKQuantityType(.heartRate))
+        let kcalStat = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))
+        func v(_ q: HKQuantity?, _ u: HKUnit) -> Int { Int((q?.doubleValue(for: u) ?? 0).rounded()) }
+        onVitals?(v(hrStat?.mostRecentQuantity(), bpm), v(hrStat?.averageQuantity(), bpm), v(hrStat?.maximumQuantity(), bpm),
+                  v(hrStat?.minimumQuantity(), bpm), v(kcalStat?.sumQuantity(), .kilocalorie()))
+    }
+
     func workoutSession(_ ws: HKWorkoutSession, didFailWithError error: Error) { real += " ошибка: \(error.localizedDescription)" }
 }

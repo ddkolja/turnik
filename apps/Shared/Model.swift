@@ -11,6 +11,8 @@ class HealthFlag: NSObject, HealthControl {
     /// Настоящее состояние HKWorkoutSession (для проверки в эмуляторе и на устройстве).
     var real = "нет"
     var current: () -> UUID? = { nil }
+    /// Часы: свежие показатели из HKLiveWorkoutBuilder (пульс сейчас, средний, макс., мин., ккал).
+    var onVitals: ((_ hr: Int, _ avg: Int, _ max: Int, _ min: Int, _ kcal: Int) -> Void)?
     var isAlive: Bool { alive }
     func end(save: Bool) { alive = false; closedWorkout = current(); lastEnd = save ? "закрыт с записью" : "закрыт без записи" }
 }
@@ -27,6 +29,9 @@ final class Model: ObservableObject {
     @Published var reps = 0
     /// Калории из HealthKit; 0 — измерения нет, на экране прочерк (цифру не выдумываем).
     @Published var kcal = 0
+    /// Пульс сейчас; 0 — измерения нет.
+    @Published var heartRate = 0
+    private var lastVitalsSend = Date.distantPast
     /// Полная длина текущего отдыха или заставки — для дуги.
     private(set) var restTotal = 0
     /// Вес отягощения, кг: запоминается по упражнению между тренировками (как в старом плеере).
@@ -69,8 +74,23 @@ final class Model: ObservableObject {
 
     private func wire() {
         health.current = { [weak self] in self?.session.currentWorkout }
+        health.onVitals = { [weak self] hr, avg, mx, mn, kcal in Task { @MainActor in self?.gotVitals(hr, avg, mx, mn, kcal) } }
         session.transport = link
         session.health = health
+    }
+
+    /// Свои показатели (часы): хранить, показывать, не чаще раза в 3 с слать телефону.
+    #if DEBUG
+    /// Только отладочная сборка: подставить показатели, как будто их прислали часы (эмулятор часов Health не даёт).
+    func debugInjectVitals() { gotVitals(140, 128, 171, 82, 96) }
+    #endif
+
+    private func gotVitals(_ hr: Int, _ avg: Int, _ mx: Int, _ mn: Int, _ kcal: Int) {
+        guard let w = session.currentWorkout else { return }
+        let v = Vitals(workout: w, heartRate: hr, hrAvg: avg, hrMax: mx, hrMin: mn, kcal: kcal)
+        session.setVitals(v)
+        if Date().timeIntervalSince(lastVitalsSend) >= 3 { lastVitalsSend = Date(); link.send(.vitals(session.vitals ?? v)) }
+        refresh()
     }
 
     private func receive(_ m: Message) {
@@ -133,6 +153,8 @@ final class Model: ObservableObject {
 
     func refresh() {
         state = session.state()
+        kcal = session.vitals?.kcal ?? 0
+        heartRate = session.vitals?.heartRate ?? 0
         // Вход в новую фазу: повторы — по плану, длина отдыха — первый наблюдаемый остаток.
         let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
         if key != phaseKey {

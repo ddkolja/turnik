@@ -71,6 +71,7 @@ extension Model {
         m.stepNo = min(i + 1, plan.count); m.totalSteps = plan.count
         m.progress = Double(i) / Double(max(1, plan.count))
         m.elapsed = Int(state.activeElapsed)
+        m.heartRate = heartRate; m.kcal = kcal
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
         let shown = m.resting ? (next ?? s) : s
         if let side = shown.side { m.sideLabel = side == .left ? "ЛЕВАЯ" : "ПРАВАЯ" }
@@ -496,6 +497,12 @@ struct SummaryScreen: View {
                     Metric(value: "\(sm.main.count)", label: "упражнений", color: T.good, size: 18)
                     Metric(value: m.kcal > 0 ? "\(m.kcal)" : "—", label: "ккал", color: T.time, size: 18)
                 }.card()
+                if let v = m.session.vitals, v.hrAvg > 0 {
+                    HStack(spacing: 4 * ui) {
+                        Metric(value: "\(v.hrAvg)", label: "пульс средний", color: T.heart, size: 18, id: "summary-hr-avg")
+                        Metric(value: "\(v.hrMax)", label: "пульс макс.", color: T.heart, size: 18, id: "summary-hr-max")
+                    }.card()
+                }
                 VStack(spacing: 6 * ui) {
                     ForEach(Array(sm.main.enumerated()), id: \.offset) { _, r in
                         HStack {
@@ -549,7 +556,8 @@ struct DebugFooter: View {
         VStack(spacing: 0) {
             Text("сеанс Health: \(m.healthText)").accessibilityIdentifier("health")
             Text(m.planNote).accessibilityIdentifier("plan-note")
-        }.font(.system(size: 8)).foregroundStyle(.gray).padding(.bottom, 1).allowsHitTesting(false)
+            Button { m.debugInjectVitals() } label: { Color.white.opacity(0.02).frame(width: 60, height: 22) }.accessibilityIdentifier("debug-vitals")
+        }.font(.system(size: 8)).foregroundStyle(.gray).padding(.bottom, 1)
     }
 }
 #endif
