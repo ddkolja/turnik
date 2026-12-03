@@ -18,6 +18,88 @@ type AccountMerge struct {
 	Moved    []byte
 }
 
+type Equipment struct {
+	ID       uuid.UUID
+	LegacyID *string
+	Slug     string
+	NameRu   string
+	NameEn   string
+	IconUrl  *string
+	Category string
+}
+
+type Exercise struct {
+	ID                    uuid.UUID
+	LegacyID              *string
+	Slug                  string
+	OwnerUserID           *uuid.UUID
+	NameRu                string
+	NameEn                string
+	NameRuAlt             *string
+	NameEnAlt             *string
+	Category              string
+	MuscleGroupPrimary    string
+	MuscleGroupsSecondary []string
+	Difficulty            int32
+	ExerciseType          string
+	DefaultReps           *int32
+	DefaultSets           *int32
+	DefaultDurationSec    *int32
+	AnimationUrl          *string
+	VideoUrl              *string
+	VideoStartSec         *int32
+	VideoEndSec           *int32
+	ImageUrls             []string
+	DescriptionRu         string
+	DescriptionEn         *string
+	TipsRu                *string
+	TipsEn                *string
+	CaloriesPerRep        *float64
+	EstSecPerRep          *float64
+	PerSide               bool
+	SideMode              *string
+	IsWeighted            bool
+	IsActive              bool
+	VariantGroup          *string
+	VariantLabel          *string
+}
+
+type ExerciseEquipment struct {
+	ExerciseID  uuid.UUID
+	EquipmentID uuid.UUID
+}
+
+type ExerciseProgression struct {
+	FromExerciseID uuid.UUID
+	ToExerciseID   uuid.UUID
+}
+
+type Routine struct {
+	ID             uuid.UUID
+	LegacyID       *string
+	Slug           string
+	OwnerUserID    *uuid.UUID
+	Type           string
+	NameRu         string
+	NameEn         string
+	TotalSec       int32
+	IsDefault      bool
+	SortOrder      int32
+	Subgroup       *string
+	Goal           *string
+	IsArchived     bool
+	ArchivedReason *string
+}
+
+type RoutineItem struct {
+	ID          uuid.UUID
+	LegacyID    *string
+	RoutineID   uuid.UUID
+	ExerciseID  uuid.UUID
+	OrderIndex  int32
+	DurationSec int32
+}
+
 type SessionDiagnostic struct {
 	ID        uuid.UUID
 	SessionID uuid.UUID
@@ -37,15 +119,18 @@ type SessionEvent struct {
 }
 
 type SessionExercise struct {
-	ID         uuid.UUID
-	SessionID  uuid.UUID
-	Position   int32
-	ExerciseID *uuid.UUID
-	Name       string
-	Sets       int32
-	Reps       []int32
-	Weights    []pgtype.Numeric
-	Skipped    bool
+	ID                 uuid.UUID
+	SessionID          uuid.UUID
+	Position           int32
+	ExerciseID         *uuid.UUID
+	Name               string
+	Sets               int32
+	Reps               []int32
+	Weights            []pgtype.Numeric
+	Skipped            bool
+	DurationSec        *int32
+	WasSubstituted     bool
+	OriginalExerciseID *uuid.UUID
 }
 
 type User struct {
@@ -58,6 +143,7 @@ type User struct {
 	AppAccountToken uuid.UUID
 	CreatedAt       pgtype.Timestamptz
 	DeletedAt       pgtype.Timestamptz
+	Theme           string
 }
 
 type UserIdentity struct {
@@ -69,24 +155,131 @@ type UserIdentity struct {
 	EmailVerifiedAt pgtype.Timestamptz
 	PasswordHash    *string
 	CreatedAt       pgtype.Timestamptz
+	Username        *string
+}
+
+type UserProfile struct {
+	UserID              uuid.UUID
+	Goal                *string
+	Goals               []string
+	Gender              *string
+	Age                 *int32
+	BirthDate           pgtype.Date
+	HeightCm            *float64
+	CurrentWeightKg     *float64
+	TargetWeightKg      *float64
+	ActivityLevel       *string
+	ExperienceLevel     *string
+	PreferredLocation   *string
+	TerminologyMode     string
+	OnboardingCompleted bool
+	WeeklyGoal          int32
+	StepGoal            int32
+	HealthLinkedAt      pgtype.Timestamptz
+	DefaultWarmupID     *uuid.UUID
+	DefaultCooldownID   *uuid.UUID
+	UpdatedAt           pgtype.Timestamptz
+}
+
+type UserProgress struct {
+	UserID            uuid.UUID
+	Xp                int32
+	Level             int32
+	CurrentStreak     int32
+	LongestStreak     int32
+	StreakFreezeCount int32
+	LastWorkoutDate   pgtype.Timestamptz
+}
+
+type Workout struct {
+	ID                     uuid.UUID
+	LegacyID               *string
+	Slug                   string
+	OwnerUserID            *uuid.UUID
+	CategoryID             uuid.UUID
+	NameRu                 string
+	NameEn                 string
+	DescriptionRu          *string
+	DescriptionEn          *string
+	Difficulty             int32
+	DurationMinutes        int32
+	Cycles                 int32
+	CycleRestSec           int32
+	RestBetweenExerciseSec int32
+	WorkoutType            string
+	TargetMuscles          []string
+	Locations              []string
+	EquipmentIds           []uuid.UUID
+	EstimatedCalories      *int32
+	IsLight                bool
+	IsFeatured             bool
+	XpReward               int32
+	ImageUrl               *string
+	CreatedBy              string
+	Visibility             string
+	PublishedAt            pgtype.Timestamptz
+	BasedOnWorkoutID       *uuid.UUID
+	IsArchived             bool
+	ArchivedReason         *string
+}
+
+type WorkoutCategory struct {
+	ID        uuid.UUID
+	LegacyID  *string
+	Slug      string
+	NameRu    string
+	NameEn    string
+	IconEmoji string
+	SortOrder int32
+}
+
+type WorkoutExercise struct {
+	ID          uuid.UUID
+	LegacyID    *string
+	WorkoutID   uuid.UUID
+	ExerciseID  uuid.UUID
+	OrderIndex  int32
+	Sets        *int32
+	Reps        *int32
+	DurationSec *int32
+	RestSec     *int32
+	Phase       string
+	Notes       *string
+	Amrap       bool
+	TargetReps  *int32
+	RoundNo     *int32
+	RestFixed   bool
+	WeightKg    *float64
 }
 
 type WorkoutSession struct {
-	ID           uuid.UUID
-	UserID       uuid.UUID
-	WorkoutID    *uuid.UUID
-	LegacyID     *string
-	ClientKey    *string
-	Status       string
-	StartedAt    pgtype.Timestamptz
-	FinishedAt   pgtype.Timestamptz
-	DurationSec  int32
-	Kcal         *int32
-	HrAvg        *int16
-	HrMax        *int16
-	HrMin        *int16
-	HrSeries     []int16
-	PlanVersion  int32
-	DeviceOrigin string
-	CreatedAt    pgtype.Timestamptz
+	ID                   uuid.UUID
+	UserID               uuid.UUID
+	WorkoutID            *uuid.UUID
+	LegacyID             *string
+	ClientKey            *string
+	Status               string
+	StartedAt            pgtype.Timestamptz
+	FinishedAt           pgtype.Timestamptz
+	DurationSec          int32
+	Kcal                 *int32
+	HrAvg                *int16
+	HrMax                *int16
+	HrMin                *int16
+	PlanVersion          int32
+	DeviceOrigin         string
+	CreatedAt            pgtype.Timestamptz
+	XpEarned             int32
+	MoodBefore           *int32
+	MoodAfter            *int32
+	DifficultyFelt       *string
+	ExercisesCompleted   int32
+	ExercisesSkipped     int32
+	ExercisesSubstituted int32
+	SyncedHealthkit      bool
+	SyncedGoogleFit      bool
+	Notes                *string
+	HrOffsets            []int32
+	HrBpm                []int16
+	LegacyStartedAt      pgtype.Timestamptz
 }

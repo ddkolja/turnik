@@ -15,7 +15,7 @@ import (
 const createIdentity = `-- name: CreateIdentity :one
 INSERT INTO user_identities (user_id, provider, subject, email_normalized, email_verified_at, password_hash)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, user_id, provider, subject, email_normalized, email_verified_at, password_hash, created_at
+RETURNING id, user_id, provider, subject, email_normalized, email_verified_at, password_hash, created_at, username
 `
 
 type CreateIdentityParams struct {
@@ -46,6 +46,7 @@ func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) 
 		&i.EmailVerifiedAt,
 		&i.PasswordHash,
 		&i.CreatedAt,
+		&i.Username,
 	)
 	return i, err
 }
@@ -53,7 +54,7 @@ func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (display_name)
 VALUES ($1)
-RETURNING id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at
+RETURNING id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme
 `
 
 func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, error) {
@@ -69,12 +70,13 @@ func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, err
 		&i.AppAccountToken,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Theme,
 	)
 	return i, err
 }
 
 const getEmailLogin = `-- name: GetEmailLogin :one
-SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, i.password_hash
+SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme, i.password_hash
 FROM user_identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.provider = 'email' AND i.subject = $1 AND u.deleted_at IS NULL
@@ -90,6 +92,7 @@ type GetEmailLoginRow struct {
 	AppAccountToken uuid.UUID
 	CreatedAt       pgtype.Timestamptz
 	DeletedAt       pgtype.Timestamptz
+	Theme           string
 	PasswordHash    *string
 }
 
@@ -106,13 +109,14 @@ func (q *Queries) GetEmailLogin(ctx context.Context, subject string) (GetEmailLo
 		&i.AppAccountToken,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Theme,
 		&i.PasswordHash,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at FROM users WHERE id = $1 AND deleted_at IS NULL
+SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme FROM users WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -128,12 +132,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.AppAccountToken,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Theme,
 	)
 	return i, err
 }
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at
+SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme
 FROM user_identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.provider = $1 AND i.subject = $2 AND u.deleted_at IS NULL
@@ -157,12 +162,13 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.AppAccountToken,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Theme,
 	)
 	return i, err
 }
 
 const getUserByLegacyID = `-- name: GetUserByLegacyID :one
-SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at FROM users WHERE legacy_id = $1 AND deleted_at IS NULL
+SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme FROM users WHERE legacy_id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserByLegacyID(ctx context.Context, legacyID *string) (User, error) {
@@ -178,12 +184,13 @@ func (q *Queries) GetUserByLegacyID(ctx context.Context, legacyID *string) (User
 		&i.AppAccountToken,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Theme,
 	)
 	return i, err
 }
 
 const getUserByVerifiedEmail = `-- name: GetUserByVerifiedEmail :one
-SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at
+SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme
 FROM user_identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.email_normalized = $1 AND i.email_verified_at IS NOT NULL AND u.deleted_at IS NULL
@@ -202,6 +209,7 @@ func (q *Queries) GetUserByVerifiedEmail(ctx context.Context, emailNormalized *s
 		&i.AppAccountToken,
 		&i.CreatedAt,
 		&i.DeletedAt,
+		&i.Theme,
 	)
 	return i, err
 }

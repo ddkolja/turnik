@@ -152,7 +152,8 @@ type submitDTO struct {
 	HrAvg        *int16       `json:"hrAvg"`
 	HrMax        *int16       `json:"hrMax"`
 	HrMin        *int16       `json:"hrMin"`
-	HrSeries     []int16      `json:"hrSeries"`
+	HrOffsets    []int32      `json:"hrOffsets"`
+	HrBpm        []int16      `json:"hrBpm"`
 	PlanVersion  int32        `json:"planVersion"`
 	DeviceOrigin string       `json:"deviceOrigin"`
 	Exercises    []exerciseIn `json:"exercises"`
@@ -183,7 +184,7 @@ func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
 	sub := sessions.Submission{
 		ClientKey: in.ClientKey, WorkoutID: in.WorkoutID, Status: in.Status, StartedAt: in.StartedAt,
 		FinishedAt: in.FinishedAt, DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax,
-		HrMin: in.HrMin, HrSeries: in.HrSeries, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
+		HrMin: in.HrMin, HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
 	}
 	for _, e := range in.Exercises {
 		sub.Exercises = append(sub.Exercises, sessions.Exercise{ExerciseID: e.ExerciseID, Name: e.Name, Sets: e.Sets, Reps: e.Reps, Skipped: e.Skipped})

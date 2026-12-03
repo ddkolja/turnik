@@ -13,7 +13,7 @@ import (
 )
 
 const getSessionByClientKey = `-- name: GetSessionByClientKey :one
-SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, hr_series, plan_version, device_origin, created_at FROM workout_sessions WHERE user_id = $1 AND client_key = $2
+SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at FROM workout_sessions WHERE user_id = $1 AND client_key = $2
 `
 
 type GetSessionByClientKeyParams struct {
@@ -38,20 +38,32 @@ func (q *Queries) GetSessionByClientKey(ctx context.Context, arg GetSessionByCli
 		&i.HrAvg,
 		&i.HrMax,
 		&i.HrMin,
-		&i.HrSeries,
 		&i.PlanVersion,
 		&i.DeviceOrigin,
 		&i.CreatedAt,
+		&i.XpEarned,
+		&i.MoodBefore,
+		&i.MoodAfter,
+		&i.DifficultyFelt,
+		&i.ExercisesCompleted,
+		&i.ExercisesSkipped,
+		&i.ExercisesSubstituted,
+		&i.SyncedHealthkit,
+		&i.SyncedGoogleFit,
+		&i.Notes,
+		&i.HrOffsets,
+		&i.HrBpm,
+		&i.LegacyStartedAt,
 	)
 	return i, err
 }
 
 const insertSession = `-- name: InsertSession :one
 INSERT INTO workout_sessions (user_id, workout_id, client_key, status, started_at, finished_at, duration_sec,
-                              kcal, hr_avg, hr_max, hr_min, hr_series, plan_version, device_origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                              kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
-RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, hr_series, plan_version, device_origin, created_at
+RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at
 `
 
 type InsertSessionParams struct {
@@ -66,7 +78,8 @@ type InsertSessionParams struct {
 	HrAvg        *int16
 	HrMax        *int16
 	HrMin        *int16
-	HrSeries     []int16
+	HrOffsets    []int32
+	HrBpm        []int16
 	PlanVersion  int32
 	DeviceOrigin string
 }
@@ -84,7 +97,8 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		arg.HrAvg,
 		arg.HrMax,
 		arg.HrMin,
-		arg.HrSeries,
+		arg.HrOffsets,
+		arg.HrBpm,
 		arg.PlanVersion,
 		arg.DeviceOrigin,
 	)
@@ -103,10 +117,22 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		&i.HrAvg,
 		&i.HrMax,
 		&i.HrMin,
-		&i.HrSeries,
 		&i.PlanVersion,
 		&i.DeviceOrigin,
 		&i.CreatedAt,
+		&i.XpEarned,
+		&i.MoodBefore,
+		&i.MoodAfter,
+		&i.DifficultyFelt,
+		&i.ExercisesCompleted,
+		&i.ExercisesSkipped,
+		&i.ExercisesSubstituted,
+		&i.SyncedHealthkit,
+		&i.SyncedGoogleFit,
+		&i.Notes,
+		&i.HrOffsets,
+		&i.HrBpm,
+		&i.LegacyStartedAt,
 	)
 	return i, err
 }
@@ -214,7 +240,7 @@ func (q *Queries) ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUI
 }
 
 const listSessionExercises = `-- name: ListSessionExercises :many
-SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped FROM session_exercises WHERE session_id = $1 ORDER BY position
+SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id FROM session_exercises WHERE session_id = $1 ORDER BY position
 `
 
 func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error) {
@@ -236,6 +262,9 @@ func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID)
 			&i.Reps,
 			&i.Weights,
 			&i.Skipped,
+			&i.DurationSec,
+			&i.WasSubstituted,
+			&i.OriginalExerciseID,
 		); err != nil {
 			return nil, err
 		}

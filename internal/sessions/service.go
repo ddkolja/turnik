@@ -52,7 +52,8 @@ type Submission struct {
 	HrAvg        *int16
 	HrMax        *int16
 	HrMin        *int16
-	HrSeries     []int16
+	HrOffsets    []int32 // секунды от начала; той же длины, что HrBpm
+	HrBpm        []int16
 	PlanVersion  int32
 	DeviceOrigin string
 	Exercises    []Exercise
@@ -71,6 +72,9 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 	if in.ClientKey == "" {
 		return Result{}, fmt.Errorf("%w: пустой client_key", ErrInvalid)
 	}
+	if len(in.HrOffsets) != len(in.HrBpm) {
+		return Result{}, fmt.Errorf("%w: ряд пульса: разное число секунд и значений", ErrInvalid)
+	}
 	if in.FinishedAt.Before(in.StartedAt) {
 		return Result{}, fmt.Errorf("%w: finished_at раньше started_at", ErrInvalid)
 	}
@@ -82,7 +86,7 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 			StartedAt:   pgtype.Timestamptz{Time: in.StartedAt, Valid: true},
 			FinishedAt:  pgtype.Timestamptz{Time: in.FinishedAt, Valid: true},
 			DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax, HrMin: in.HrMin,
-			HrSeries: in.HrSeries, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
+			HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin,
 		})
 		if errors.Is(err, pgx.ErrNoRows) { // ключ уже есть — отдаём прежнюю запись
 			existing, getErr := q.GetSessionByClientKey(ctx, sqlcgen.GetSessionByClientKeyParams{UserID: userID, ClientKey: &key})

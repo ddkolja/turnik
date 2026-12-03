@@ -3,8 +3,8 @@ SELECT * FROM workout_sessions WHERE user_id = $1 AND client_key = $2;
 
 -- name: InsertSession :one
 INSERT INTO workout_sessions (user_id, workout_id, client_key, status, started_at, finished_at, duration_sec,
-                              kcal, hr_avg, hr_max, hr_min, hr_series, plan_version, device_origin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                              kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
 ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
 RETURNING *;
 

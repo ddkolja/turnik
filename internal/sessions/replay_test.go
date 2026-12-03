@@ -1,8 +1,12 @@
 package sessions
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 func at(sec int) time.Time { return time.Date(2026, 12, 3, 10, 0, sec, 0, time.UTC) }
@@ -59,6 +63,28 @@ func TestCompareWithJournal(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := compareWithJournal(tc.in) != ""; got != tc.want {
 				t.Fatalf("замечание = %v, ждали %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestSubmitRejectsBeforeTouchingStore(t *testing.T) {
+	svc := NewService(nil) // до хранилища дело не доходит
+	base := Submission{ClientKey: "k", Status: "finished", StartedAt: at(0), FinishedAt: at(10), DurationSec: 10}
+	tests := []struct {
+		name string
+		mut  func(*Submission)
+	}{
+		{"пустой client_key", func(s *Submission) { s.ClientKey = "" }},
+		{"конец раньше начала", func(s *Submission) { s.FinishedAt = at(-1) }},
+		{"ряд пульса разной длины", func(s *Submission) { s.HrOffsets = []int32{0, 8}; s.HrBpm = []int16{90} }},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			in := base
+			tc.mut(&in)
+			if _, err := svc.Submit(context.Background(), uuid.New(), in); !errors.Is(err, ErrInvalid) {
+				t.Fatalf("ошибка = %v, ждали ErrInvalid", err)
 			}
 		})
 	}
