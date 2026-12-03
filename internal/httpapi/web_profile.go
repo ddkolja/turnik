@@ -232,3 +232,10 @@ func (a *api) webAccountDelete(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", HttpOnly: true, Secure: a.Secure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	http.Redirect(w, r, "/login", http.StatusSeeOther)
 }
+
+// soonPage — раздел старого приложения, который ещё переносится: место в меню занято, содержимое будет позже.
+func (a *api) soonPage(active, title, text string) func(http.ResponseWriter, *http.Request) {
+	return func(w http.ResponseWriter, r *http.Request) {
+		a.render(w, http.StatusOK, "soon", pageData{Title: title, Active: active, User: user(r), Text: text})
+	}
+}

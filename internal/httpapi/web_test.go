@@ -122,10 +122,10 @@ func TestWeb_DetailHistoryStats(t *testing.T) {
 	if w := get(h, "/workouts/xyz", cookie); w.Code != 404 {
 		t.Fatalf("плохой id: %d", w.Code)
 	}
-	if w := get(h, "/history", cookie); w.Code != 200 || !strings.Contains(w.Body.String(), "История") {
+	if w := get(h, "/history", cookie); w.Code != 200 || !strings.Contains(w.Body.String(), "Дневник") {
 		t.Fatalf("история: %d", w.Code)
 	}
-	if w := get(h, "/stats", cookie); w.Code != 200 || !strings.Contains(w.Body.String(), "Статистика") {
+	if w := get(h, "/stats", cookie); w.Code != 200 || !strings.Contains(w.Body.String(), "Прогресс") {
 		t.Fatalf("статистика: %d", w.Code)
 	}
 }

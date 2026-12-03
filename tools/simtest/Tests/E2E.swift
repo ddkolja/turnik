@@ -203,20 +203,20 @@ final class E2EPhone: XCTestCase {
     /// Вкладки «История» и «Статистика» после входа.
     func testHistoryAndStats() {
         let a = app()
-        if a.tabBars.firstMatch.waitForExistence(timeout: 3) == false {
+        if a.buttons["tab-workouts"].waitForExistence(timeout: 3) == false {
             let e = a.textFields["login-email"]; XCTAssertTrue(e.waitForExistence(timeout: 8), "нет экрана входа")
             e.tap(); e.typeText("qa@local.test")
             let p = a.secureTextFields["login-password"]; p.tap(); sleep(2); p.typeText("qapass123")
             a.buttons["login-button"].tap()
         }
-        a.tabBars.buttons["История"].tap()
+        a.buttons["tab-diary"].tap()
         let row = a.staticTexts["Дьявольский микс"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "в истории пусто: \(a.staticTexts["history-empty"].exists ? "пустая" : "нет данных")")
         out("PHONE history0=\(row.label)")
-        a.tabBars.buttons["Статистика"].tap()
+        a.buttons["tab-progress"].tap()
         let w = a.staticTexts["stat-workouts"]; XCTAssertTrue(w.waitForExistence(timeout: 10), "нет статистики")
         out("PHONE stats workouts=\(w.label) streak=\(a.staticTexts["stat-streak"].label) time=\(a.staticTexts["stat-time"].label) kcal=\(a.staticTexts["stat-kcal"].label) reps=\(a.staticTexts["stat-reps"].label) week=\(a.descendants(matching: .any)["stat-week"].exists)")
-        a.tabBars.buttons["Тренировки"].tap()
+        a.buttons["tab-workouts"].tap()
     }
 
     /// Показатели с часов (подставлены отладочной кнопкой) доходят до итога и до сервера. Запускать на идущей тренировке.
@@ -254,13 +254,13 @@ final class E2EPhone: XCTestCase {
     /// Профиль: данные с сервера, цель недели, имя, вес. Сервер проверяется скриптом run_profile.sh.
     func testProfile() {
         let a = app()
-        if a.buttons["logout"].waitForExistence(timeout: 2) == false && a.tabBars.buttons["Профиль"].waitForExistence(timeout: 2) == false {
+        if a.buttons["logout"].waitForExistence(timeout: 2) == false && a.buttons["tab-profile"].waitForExistence(timeout: 2) == false {
             let e = a.textFields["login-email"]; XCTAssertTrue(e.waitForExistence(timeout: 8), "нет экрана входа")
             e.tap(); e.typeText("qa@local.test")
             let p = a.secureTextFields["login-password"]; p.tap(); sleep(1); p.typeText("qapass123")
             a.buttons["login-button"].tap()
         }
-        let tab = a.tabBars.buttons["Профиль"]; XCTAssertTrue(tab.waitForExistence(timeout: 10), "нет вкладки Профиль"); tab.tap()
+        let tab = a.buttons["tab-profile"]; XCTAssertTrue(tab.waitForExistence(timeout: 10), "нет вкладки Профиль"); tab.tap()
         let name = a.staticTexts["profile-name"]; XCTAssertTrue(name.waitForExistence(timeout: 8), "нет имени")
         sleep(1)
         out("PHONE profile name=\(name.label) workouts=\(a.staticTexts["stat-workouts"].label) streak=\(a.staticTexts["stat-streak"].label) level=\(a.staticTexts["stat-level"].label) sub=\(a.staticTexts["profile-subtitle"].label)")

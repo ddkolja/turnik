@@ -101,7 +101,7 @@ struct HistoryView: View {
             }
             .accessibilityIdentifier("history-list")
             .scrollContentBackground(.hidden).background(T.bg)
-            .navigationTitle("История")
+            .navigationTitle("Дневник")
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
             .task { await load() }
             .refreshable { await load() }
@@ -149,7 +149,7 @@ struct StatsView: View {
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.padding(16)
             }
-            .background(T.bg).navigationTitle("Статистика")
+            .background(T.bg).navigationTitle("Прогресс")
             .task { await load() }.refreshable { await load() }
         }
     }

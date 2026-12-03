@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0DE1E488A5B405933E9A1079 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC29946518ABE1BE27051ED6 /* ProfileView.swift */; };
+		10AD572483ECC9A5BED0C279 /* MainTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 039F5699051C758C0D78F580 /* MainTabs.swift */; };
 		142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
 		1666B52A0C07651C6DD4E937 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
 		1696435A35CDCFE3B4C89E34 /* HistoryStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73CDD06771F15D73621BFB11 /* HistoryStats.swift */; };
@@ -71,6 +72,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		039F5699051C758C0D78F580 /* MainTabs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainTabs.swift; sourceTree = "<group>"; };
 		06698FB56E71D46CB41C5F90 /* PhonePause.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePause.swift; sourceTree = "<group>"; };
 		10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreens.swift; sourceTree = "<group>"; };
 		1CA4347A0D70B3B475535A30 /* Turnik.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Turnik.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -187,6 +189,7 @@
 				D28918655964D002A079BB05 /* App.swift */,
 				B6D2CB8B0837106AF903B0D1 /* Health.swift */,
 				73CDD06771F15D73621BFB11 /* HistoryStats.swift */,
+				039F5699051C758C0D78F580 /* MainTabs.swift */,
 				DC29946518ABE1BE27051ED6 /* ProfileView.swift */,
 				DC144406434FF80B3D6293F9 /* SocialLogin.swift */,
 				B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */,
@@ -318,6 +321,7 @@
 				9E665B7D4E00F99844C398C3 /* Health.swift in Sources */,
 				1696435A35CDCFE3B4C89E34 /* HistoryStats.swift in Sources */,
 				BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */,
+				10AD572483ECC9A5BED0C279 /* MainTabs.swift in Sources */,
 				1666B52A0C07651C6DD4E937 /* Model.swift in Sources */,
 				D13442106A3958098239BFDD /* PhonePause.swift in Sources */,
 				F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */,

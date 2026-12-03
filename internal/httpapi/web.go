@@ -28,7 +28,7 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon"} {
 		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
 	}
 }
@@ -48,6 +48,7 @@ type pageData struct {
 	Time                                                          string
 	Bars                                                          []bar
 	Saved                                                         bool
+	Text                                                          string
 	PF                                                            profileView
 	Weights                                                       []weightRow
 	GoalOpts, LevelOpts, PlaceOpts, ThemeOpts, TermOpts, LangOpts []opt
@@ -132,6 +133,8 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
+	r.Method("GET", "/exercises", a.webAuth(a.soonPage("exercises", "Упражнения", "Каталог упражнений переносится из старого приложения.")))
+	r.Method("GET", "/community", a.webAuth(a.soonPage("community", "Лента", "Лента сообщества переносится из старого приложения.")))
 	r.Method("GET", "/me", a.webAuth(a.webProfilePage))
 	r.Method("POST", "/me", a.webAuth(a.webProfileSave))
 	r.Method("POST", "/me/weight", a.webAuth(a.webWeightAdd))
@@ -321,7 +324,7 @@ func (a *api) webHistory(w http.ResponseWriter, r *http.Request) {
 		}
 		rows = append(rows, row)
 	}
-	a.render(w, 200, "history", pageData{Title: "История", Active: "history", User: u, Rows: rows})
+	a.render(w, 200, "history", pageData{Title: "Дневник", Active: "history", User: u, Rows: rows})
 }
 
 func tzFromCookie(r *http.Request) *time.Location {
@@ -356,5 +359,5 @@ func (a *api) webStats(w http.ResponseWriter, r *http.Request) {
 		}
 		bars[i] = bar{On: d.Workouts > 0, Pct: d.Seconds * 100 / peak, Label: label}
 	}
-	a.render(w, 200, "stats", pageData{Title: "Статистика", Active: "stats", User: u, S: st, Time: durText(int(st.TotalSec)), Bars: bars})
+	a.render(w, 200, "stats", pageData{Title: "Прогресс", Active: "stats", User: u, S: st, Time: durText(int(st.TotalSec)), Bars: bars})
 }
