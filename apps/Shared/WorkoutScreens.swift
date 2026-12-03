@@ -33,6 +33,7 @@ struct WorkoutScreenModel {
     var doneCount = 0, leftCount = 0
     var sideLabel = ""           // «ЛЕВАЯ» / «ПРАВАЯ»
     var setLabel = ""            // «подход 2 из 3»
+    var upcoming: [(name: String, count: String)] = []   // что дальше (телефон: список справа от названия)
     var tint: Color { resting && !stage ? T.good : phaseTint }
     var phaseTint: Color { phaseLabel.hasPrefix("РАЗМ") ? T.warn : phaseLabel.hasPrefix("ЗАМ") ? T.cooldown : T.accent }
 }
@@ -69,6 +70,12 @@ extension Model {
         let shown = m.resting ? (next ?? s) : s
         if let side = shown.side { m.sideLabel = side == .left ? "ЛЕВАЯ" : "ПРАВАЯ" }
         if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = "подход \(n) из \(t)" }
+        let from = m.resting ? i + 2 : i + 1
+        if from < plan.count {
+            m.upcoming = plan[from..<min(plan.count, from + 3)].map { p in
+                (p.name, p.type == .time ? "\(p.duration) с" : p.reps > 0 ? "\(p.reps)" : "")
+            }
+        }
         return m
     }
 }
@@ -82,13 +89,16 @@ struct WorkoutView: View {
         Group {
             switch m.state.status {
             case .running, .paused:
-                WorkoutScreen(m: m.screenModel(),
-                              onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
-                              onPause: { m.act(m.state.status == .paused ? .resumed : .paused) },
-                              onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
-                              onRepsSet: { m.setReps($0) },
-                              onFinish: { m.act(.finished) },
-                              onExit: { m.act(.discarded) })
+                #if os(iOS)
+                if m.state.status == .running {
+                    PhonePlayer(m: m.screenModel(), title: title,
+                                onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
+                                onPause: { m.act(.paused) },
+                                onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil)
+                } else { pausedScreen }
+                #else
+                pausedScreen
+                #endif
             case .finished: SummaryScreen(m: m)
             default: IdleScreen(m: m)
             }
@@ -96,6 +106,16 @@ struct WorkoutView: View {
         #if DEBUG
         .overlay(alignment: .bottom) { DebugFooter(m: m) }
         #endif
+    }
+
+    private var pausedScreen: some View {
+                WorkoutScreen(m: m.screenModel(),
+                              onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
+                              onPause: { m.act(m.state.status == .paused ? .resumed : .paused) },
+                              onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
+                              onRepsSet: { m.setReps($0) },
+                              onFinish: { m.act(.finished) },
+                              onExit: { m.act(.discarded) })
     }
 }
 
