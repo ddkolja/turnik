@@ -28,7 +28,7 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result"} {
 		files := []string{"web/layout.html", "web/" + p + ".html"}
 		if strings.HasPrefix(p, "community") {
 			files = append(files, "web/postcard.html")
@@ -174,6 +174,8 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
 	r.Method("GET", "/dashboard", a.webAuth(a.webDashboard))
+	r.Method("GET", "/onboarding", a.webAuth(a.webOnboardingPage))
+	r.Method("POST", "/onboarding", a.webAuth(a.webOnboardingSubmit))
 	r.Method("GET", "/progress", a.webAuth(a.webStats))
 	r.Method("GET", "/history/{id}", a.webAuth(a.webSession))
 	r.Method("GET", "/community", a.webAuth(a.webCommunity))

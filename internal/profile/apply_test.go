@@ -90,3 +90,14 @@ func TestApply_AvatarAndClearing(t *testing.T) {
 		t.Fatalf("сброс аватара и даты рождения: %+v %v", got, err)
 	}
 }
+
+func TestApply_OnboardingCompleted(t *testing.T) {
+	cur := Profile{DisplayName: "Иван", Locale: "ru", Theme: "SYSTEM", TerminologyMode: "workout", WeeklyGoal: 6, StepGoal: 10000}
+	got, err := Apply(cur, Update{OnboardingCompleted: ptr(true)}, now)
+	if err != nil || !got.OnboardingCompleted {
+		t.Fatalf("флаг не выставился: %+v %v", got, err)
+	}
+	if got2, _ := Apply(got, Update{Theme: ptr("DARK")}, now); !got2.OnboardingCompleted {
+		t.Fatal("другая правка не должна сбрасывать флаг")
+	}
+}

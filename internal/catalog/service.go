@@ -150,3 +150,17 @@ func (s *Service) AchievementDefs(ctx context.Context) ([]sqlcgen.ListAchievemen
 	}
 	return list, nil
 }
+
+// RecommendPool — все доступные пользователю тренировки с тем, что нужно для подбора по анкете.
+func (s *Service) RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListRecommendPoolRow, error) {
+	var list []sqlcgen.ListRecommendPoolRow
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		var err error
+		list, err = q.ListRecommendPool(ctx, &userID)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("пул подбора: %w", err)
+	}
+	return list, nil
+}

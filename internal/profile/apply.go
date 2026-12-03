@@ -68,6 +68,8 @@ type Update struct {
 	TerminologyMode   *string   `json:"terminologyMode"`
 	WeeklyGoal        *int      `json:"weeklyGoal"`
 	StepGoal          *int      `json:"stepGoal"`
+	// OnboardingCompleted: true — анкета пройдена (выставляет онбординг).
+	OnboardingCompleted *bool `json:"onboardingCompleted"`
 }
 
 var (
@@ -125,6 +127,9 @@ func Apply(cur Profile, u Update, now time.Time) (Profile, error) {
 		default:
 			return cur, invalid("фото: png, jpeg или webp не больше %d КБ", maxAvatarLen/1000)
 		}
+	}
+	if u.OnboardingCompleted != nil {
+		p.OnboardingCompleted = *u.OnboardingCompleted
 	}
 	if u.Goals != nil {
 		seen := map[string]bool{}

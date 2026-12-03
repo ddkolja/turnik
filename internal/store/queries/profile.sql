@@ -24,16 +24,16 @@ UPDATE users SET display_name = $2, avatar_url = sqlc.narg('avatar_url'), locale
 
 -- name: UpsertProfile :exec
 INSERT INTO user_profiles (user_id, goal, goals, gender, age, birth_date, height_cm, current_weight_kg, target_weight_kg,
-                           experience_level, preferred_location, terminology_mode, weekly_goal, step_goal, updated_at)
+                           experience_level, preferred_location, terminology_mode, weekly_goal, step_goal, onboarding_completed, updated_at)
 VALUES ($1, sqlc.narg('goal'), $2, sqlc.narg('gender'), sqlc.narg('age'), sqlc.narg('birth_date'), sqlc.narg('height_cm'),
         sqlc.narg('current_weight_kg'), sqlc.narg('target_weight_kg'), sqlc.narg('experience_level'), sqlc.narg('preferred_location'),
-        $3, $4, $5, now())
+        $3, $4, $5, $6, now())
 ON CONFLICT (user_id) DO UPDATE SET
     goal = EXCLUDED.goal, goals = EXCLUDED.goals, gender = EXCLUDED.gender, age = EXCLUDED.age, birth_date = EXCLUDED.birth_date,
     height_cm = EXCLUDED.height_cm, current_weight_kg = EXCLUDED.current_weight_kg, target_weight_kg = EXCLUDED.target_weight_kg,
     experience_level = EXCLUDED.experience_level, preferred_location = EXCLUDED.preferred_location,
     terminology_mode = EXCLUDED.terminology_mode, weekly_goal = EXCLUDED.weekly_goal, step_goal = EXCLUDED.step_goal,
-    updated_at = now();
+    onboarding_completed = EXCLUDED.onboarding_completed, updated_at = now();
 
 -- name: ListWeightEntries :many
 SELECT id, measured_at, weight_kg FROM body_measurements

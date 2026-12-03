@@ -231,3 +231,12 @@ LIMIT 8;
 SELECT slug, name_ru, name_en, description_ru, description_en, icon_emoji, condition_type, condition_value
 FROM achievements
 ORDER BY condition_type, condition_value;
+
+-- name: ListRecommendPool :many
+SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.estimated_calories, w.target_muscles,
+       c.slug AS category_slug, c.name_ru AS category_ru, c.name_en AS category_en,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+FROM workouts w
+LEFT JOIN workout_categories c ON c.id = w.category_id
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+ORDER BY w.name_ru, w.id;

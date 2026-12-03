@@ -104,6 +104,7 @@ func save(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID, p Profile) erro
 		UserID: id, Goal: p.Goal, Goals: p.Goals, Gender: p.Gender, Age: age, BirthDate: bd, HeightCm: p.HeightCm,
 		CurrentWeightKg: p.CurrentWeightKg, TargetWeightKg: p.TargetWeightKg, ExperienceLevel: p.ExperienceLevel,
 		PreferredLocation: p.PreferredLocation, TerminologyMode: p.TerminologyMode, WeeklyGoal: int32(p.WeeklyGoal), StepGoal: int32(p.StepGoal),
+		OnboardingCompleted: p.OnboardingCompleted,
 	})
 }
 

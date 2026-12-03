@@ -177,3 +177,18 @@ func TestDeleteAccount_RemovesEverythingOfUserOnly(t *testing.T) {
 		t.Fatalf("удалённого нет: %v", err)
 	}
 }
+
+func TestUpdate_OnboardingFlagPersistsAndSurvivesOtherEdits(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	if _, err := svc.Update(ctx, uid, profile.Update{OnboardingCompleted: ptr(true), Goals: &[]string{"STRENGTH"}}, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(ctx, uid, profile.Update{Theme: ptr("DARK")}, now); err != nil {
+		t.Fatal(err)
+	}
+	p, err := svc.Get(ctx, uid)
+	if err != nil || !p.OnboardingCompleted || p.Theme != "DARK" {
+		t.Fatalf("флаг анкеты потерялся: %+v %v", p, err)
+	}
+}

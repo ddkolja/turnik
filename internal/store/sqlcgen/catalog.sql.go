@@ -1043,6 +1043,62 @@ func (q *Queries) ListQuickWorkouts(ctx context.Context, ownerUserID *uuid.UUID)
 	return items, nil
 }
 
+const listRecommendPool = `-- name: ListRecommendPool :many
+SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.estimated_calories, w.target_muscles,
+       c.slug AS category_slug, c.name_ru AS category_ru, c.name_en AS category_en,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+FROM workouts w
+LEFT JOIN workout_categories c ON c.id = w.category_id
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+ORDER BY w.name_ru, w.id
+`
+
+type ListRecommendPoolRow struct {
+	ID                uuid.UUID `json:"id"`
+	NameRu            string    `json:"nameRu"`
+	NameEn            string    `json:"nameEn"`
+	Difficulty        int32     `json:"difficulty"`
+	DurationMinutes   int32     `json:"durationMinutes"`
+	EstimatedCalories *int32    `json:"estimatedCalories"`
+	TargetMuscles     []string  `json:"targetMuscles"`
+	CategorySlug      *string   `json:"categorySlug"`
+	CategoryRu        *string   `json:"categoryRu"`
+	CategoryEn        *string   `json:"categoryEn"`
+	Exercises         int32     `json:"exercises"`
+}
+
+func (q *Queries) ListRecommendPool(ctx context.Context, ownerUserID *uuid.UUID) ([]ListRecommendPoolRow, error) {
+	rows, err := q.db.Query(ctx, listRecommendPool, ownerUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecommendPoolRow
+	for rows.Next() {
+		var i ListRecommendPoolRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.NameEn,
+			&i.Difficulty,
+			&i.DurationMinutes,
+			&i.EstimatedCalories,
+			&i.TargetMuscles,
+			&i.CategorySlug,
+			&i.CategoryRu,
+			&i.CategoryEn,
+			&i.Exercises,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRoutineItems = `-- name: ListRoutineItems :many
 SELECT i.id, i.duration_sec, e.id AS exercise_id, e.name_ru, e.name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
        e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec

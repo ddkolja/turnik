@@ -84,6 +84,7 @@ type Querier interface {
 	ListProgramWeekNumbers(ctx context.Context, programID uuid.UUID) ([]int32, error)
 	ListPrograms(ctx context.Context) ([]ListProgramsRow, error)
 	ListQuickWorkouts(ctx context.Context, ownerUserID *uuid.UUID) ([]ListQuickWorkoutsRow, error)
+	ListRecommendPool(ctx context.Context, ownerUserID *uuid.UUID) ([]ListRecommendPoolRow, error)
 	ListRoutineItems(ctx context.Context, routineID uuid.UUID) ([]ListRoutineItemsRow, error)
 	ListRoutinesByType(ctx context.Context, type_ string) ([]ListRoutinesByTypeRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)

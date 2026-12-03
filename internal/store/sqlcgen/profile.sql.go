@@ -273,33 +273,34 @@ func (q *Queries) UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryPa
 
 const upsertProfile = `-- name: UpsertProfile :exec
 INSERT INTO user_profiles (user_id, goal, goals, gender, age, birth_date, height_cm, current_weight_kg, target_weight_kg,
-                           experience_level, preferred_location, terminology_mode, weekly_goal, step_goal, updated_at)
-VALUES ($1, $6, $2, $7, $8, $9, $10,
-        $11, $12, $13, $14,
-        $3, $4, $5, now())
+                           experience_level, preferred_location, terminology_mode, weekly_goal, step_goal, onboarding_completed, updated_at)
+VALUES ($1, $7, $2, $8, $9, $10, $11,
+        $12, $13, $14, $15,
+        $3, $4, $5, $6, now())
 ON CONFLICT (user_id) DO UPDATE SET
     goal = EXCLUDED.goal, goals = EXCLUDED.goals, gender = EXCLUDED.gender, age = EXCLUDED.age, birth_date = EXCLUDED.birth_date,
     height_cm = EXCLUDED.height_cm, current_weight_kg = EXCLUDED.current_weight_kg, target_weight_kg = EXCLUDED.target_weight_kg,
     experience_level = EXCLUDED.experience_level, preferred_location = EXCLUDED.preferred_location,
     terminology_mode = EXCLUDED.terminology_mode, weekly_goal = EXCLUDED.weekly_goal, step_goal = EXCLUDED.step_goal,
-    updated_at = now()
+    onboarding_completed = EXCLUDED.onboarding_completed, updated_at = now()
 `
 
 type UpsertProfileParams struct {
-	UserID            uuid.UUID   `json:"userId"`
-	Goals             []string    `json:"goals"`
-	TerminologyMode   string      `json:"terminologyMode"`
-	WeeklyGoal        int32       `json:"weeklyGoal"`
-	StepGoal          int32       `json:"stepGoal"`
-	Goal              *string     `json:"goal"`
-	Gender            *string     `json:"gender"`
-	Age               *int32      `json:"age"`
-	BirthDate         pgtype.Date `json:"birthDate"`
-	HeightCm          *float64    `json:"heightCm"`
-	CurrentWeightKg   *float64    `json:"currentWeightKg"`
-	TargetWeightKg    *float64    `json:"targetWeightKg"`
-	ExperienceLevel   *string     `json:"experienceLevel"`
-	PreferredLocation *string     `json:"preferredLocation"`
+	UserID              uuid.UUID   `json:"userId"`
+	Goals               []string    `json:"goals"`
+	TerminologyMode     string      `json:"terminologyMode"`
+	WeeklyGoal          int32       `json:"weeklyGoal"`
+	StepGoal            int32       `json:"stepGoal"`
+	OnboardingCompleted bool        `json:"onboardingCompleted"`
+	Goal                *string     `json:"goal"`
+	Gender              *string     `json:"gender"`
+	Age                 *int32      `json:"age"`
+	BirthDate           pgtype.Date `json:"birthDate"`
+	HeightCm            *float64    `json:"heightCm"`
+	CurrentWeightKg     *float64    `json:"currentWeightKg"`
+	TargetWeightKg      *float64    `json:"targetWeightKg"`
+	ExperienceLevel     *string     `json:"experienceLevel"`
+	PreferredLocation   *string     `json:"preferredLocation"`
 }
 
 func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) error {
@@ -309,6 +310,7 @@ func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) er
 		arg.TerminologyMode,
 		arg.WeeklyGoal,
 		arg.StepGoal,
+		arg.OnboardingCompleted,
 		arg.Goal,
 		arg.Gender,
 		arg.Age,

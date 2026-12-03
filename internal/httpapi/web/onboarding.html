@@ -1,0 +1,46 @@
+{{define "content"}}{{with .S}}<style>
+.ob-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}.ob-top .chip{margin:0}.ob-step{margin-left:auto;color:var(--dim);font-size:13px}
+.ob-bar{height:5px;border-radius:5px;background:var(--border);margin-bottom:18px}.ob-bar i{display:block;height:100%;border-radius:5px;background:var(--accent);width:0}
+.ob-opt{display:flex;flex-direction:column;gap:2px;padding:14px 16px;margin:8px 0;border:1.5px solid var(--border);border-radius:14px;cursor:pointer}
+.ob-opt.row{flex-direction:row;align-items:center;justify-content:space-between}
+.ob-opt input{position:absolute;opacity:0;pointer-events:none}.ob-opt.on{border-color:var(--accent);background:rgba(255,59,48,.08)}
+.ob-opt b{font-size:16px}.ob-opt span{color:var(--dim);font-size:13px}
+.ob-num{display:flex;align-items:center;gap:8px}.ob-num input{font-size:28px;max-width:200px}
+.ob-q{display:block}.js .ob-q{display:none}.js .ob-q.cur{display:block}
+.ob-nav{display:flex;gap:10px;margin-top:16px}.ob-back{display:none}.js .ob-back{display:inline-block}
+</style>
+<h1>Подбор программы</h1>
+{{if $.Error}}<p class="err">{{$.Error}}</p>{{end}}
+<form method="post" action="/onboarding" id="ob">
+<div class="ob-top"><a class="chip on" id="ob-chip"></a><span class="ob-step" id="ob-step"></span></div>
+<div class="ob-bar"><i id="ob-fill"></i></div>
+{{range $i, $q := .Questions}}<fieldset class="ob-q" style="border:0;padding:0;margin:0" data-step="{{$q.Step}}" data-type="{{$q.Type}}" data-key="{{$q.Key}}">
+<h2 style="margin:0 0 4px">{{$q.Title}}</h2>{{if $q.Subtitle}}<p class="dim" style="margin:0 0 8px">{{$q.Subtitle}}</p>{{end}}
+{{if eq $q.Type "single"}}{{range $q.Options}}<label class="ob-opt"><input type="radio" name="{{$q.Key}}" value="{{.Value}}"><b>{{.Label}}</b>{{if .Desc}}<span>{{.Desc}}</span>{{end}}</label>{{end}}
+{{else if eq $q.Type "multi"}}{{range $q.Options}}<label class="ob-opt row"><input type="checkbox" name="{{$q.Key}}" value="{{.Value}}"><b>{{.Label}}</b></label>{{end}}
+{{else if eq $q.Type "date"}}<input type="date" name="{{$q.Key}}">
+{{else}}<div class="ob-num"><input type="number" inputmode="decimal" step="any" name="{{$q.Key}}" placeholder="{{$q.Placeholder}}"><b>{{$q.Unit}}</b></div>{{end}}
+</fieldset>{{end}}
+<div class="ob-nav"><button type="button" class="ob-back" id="ob-back">‹ Назад</button><button type="button" id="ob-next" class="js-only">Продолжить</button><button type="submit" id="ob-send">Получить программу</button></div>
+</form>
+<script>
+(function(){var f=document.getElementById('ob'),qs=[].slice.call(f.querySelectorAll('.ob-q')),i=0,steps={{.Steps}};
+document.documentElement.classList.add('js');
+var nx=document.getElementById('ob-next'),bk=document.getElementById('ob-back'),sd=document.getElementById('ob-send');
+function val(q){var t=q.dataset.type;if(t==='single')return !!q.querySelector('input:checked');if(t==='multi')return !!q.querySelector('input:checked');var e=q.querySelector('input');return e.value!==''}
+function show(){qs.forEach(function(q,k){q.classList.toggle('cur',k===i)});var q=qs[i];
+document.getElementById('ob-chip').textContent=q.dataset.step;document.getElementById('ob-step').textContent='Шаг '+(steps.indexOf(q.dataset.step)+1)+' из '+steps.length;
+document.getElementById('ob-fill').style.width=((i+1)/qs.length*100)+'%';
+var last=i===qs.length-1;nx.style.display=last?'none':'';sd.style.display=last?'':'none';
+var sing=q.dataset.type==='single';nx.style.display=(last||sing)?'none':'';
+nx.disabled=sd.disabled=!val(q);bk.style.visibility=i===0?'hidden':'visible';
+[].forEach.call(q.querySelectorAll('.ob-opt'),function(l){l.classList.toggle('on',l.querySelector('input').checked)})}
+f.addEventListener('change',function(e){var q=qs[i],t=e.target;
+if(t.type==='checkbox'&&t.value==='NONE'&&t.checked){[].forEach.call(q.querySelectorAll('input'),function(x){if(x!==t)x.checked=false})}
+else if(t.type==='checkbox'&&t.checked){var n=q.querySelector('input[value=NONE]');if(n)n.checked=false}
+show();if(t.type==='radio'&&i<qs.length-1){setTimeout(function(){i++;show()},180)}});
+f.addEventListener('input',function(){show()});
+nx.onclick=function(){if(i<qs.length-1){i++;show()}};bk.onclick=function(){if(i>0){i--;show()}else{history.back()}};
+f.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.tagName==='INPUT'&&i<qs.length-1){e.preventDefault();if(val(qs[i])){i++;show()}}});
+show()})();
+</script>{{end}}{{end}}

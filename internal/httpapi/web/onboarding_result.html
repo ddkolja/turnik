@@ -1,0 +1,7 @@
+{{define "content"}}{{with .S}}<span class="chip on">Подборка готова</span>
+<h1>Ваша персональная подборка</h1>
+<div class="card" style="border:1.5px solid var(--accent)"><b>На что обратить внимание</b>{{range .Advice}}<div class="dim" style="margin-top:6px">• {{.}}</div>{{end}}</div>
+<h2>Тренировки под вас</h2>
+{{range .Workouts}}<a class="card row" style="display:flex" href="/workouts/{{.ID}}"><span style="flex:1"><b>{{.Title}}</b><div class="dim">{{.Category}} · {{.Minutes}} мин · {{.Exercises}} упр.</div></span><span class="dim">{{.Difficulty}} ★</span></a>
+{{else}}<p class="dim">Не нашлось подходящих — загляните в общий каталог.</p>{{end}}
+<a class="card" style="display:block;text-align:center" href="/">Весь каталог тренировок</a>{{end}}{{end}}

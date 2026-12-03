@@ -75,6 +75,7 @@ type Social interface {
 type Catalog interface {
 	Plan(ctx context.Context, userID, workoutID uuid.UUID) (catalog.PlanInput, error)
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
+	RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListRecommendPoolRow, error)
 	QuickWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error)
 	AchievementDefs(ctx context.Context) ([]sqlcgen.ListAchievementDefsRow, error)
 	ListExercises(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListExercisesForUserRow, error)
@@ -182,6 +183,8 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/history", a.history)
 		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/dashboard", a.dashboardAPI)
+		r.With(a.authenticated).Get("/onboarding/questions", a.onboardingQuestions)
+		r.With(a.authenticated).Post("/onboarding", a.onboardingAPI)
 		r.With(a.authenticated).Get("/exercises", a.listExercises)
 		r.With(a.authenticated).Post("/exercises", a.createExercise)
 		r.With(a.authenticated).Get("/exercises/{id}", a.getExercise)
