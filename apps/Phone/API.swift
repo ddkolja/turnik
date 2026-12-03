@@ -30,6 +30,11 @@ struct WorkoutRow: Decodable, Identifiable, Hashable {
     let workoutType: String
 }
 
+extension Notification.Name {
+    /// Сервер не принял токен (отозван, учётки нет): надо войти заново.
+    static let turnikUnauthorized = Notification.Name("turnik.unauthorized")
+}
+
 struct APIError: LocalizedError {
     let status: Int, message: String
     var errorDescription: String? { message }
@@ -48,6 +53,10 @@ final class API: @unchecked Sendable {
         let (d, resp) = try await URLSession.shared.data(for: r)
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {
+            if code == 401, TokenStore.token != nil, !path.hasPrefix("v1/auth/") {
+                TokenStore.token = nil
+                NotificationCenter.default.post(name: .turnikUnauthorized, object: nil)
+            }
             let msg = (try? JSONSerialization.jsonObject(with: d) as? [String: Any])?["error"] as? String ?? "HTTP \(code)"
             throw APIError(status: code, message: msg)
         }
@@ -57,6 +66,13 @@ final class API: @unchecked Sendable {
     func login(email: String, password: String) async throws {
         let body = try JSONSerialization.data(withJSONObject: ["email": email, "password": password])
         let d = try await call("POST", "v1/auth/login", body: body)
+        guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
+        TokenStore.token = t
+    }
+
+    func register(displayName: String, email: String, password: String) async throws {
+        let body = try JSONSerialization.data(withJSONObject: ["displayName": displayName, "email": email, "password": password])
+        let d = try await call("POST", "v1/auth/register", body: body)
         guard let t = (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["token"] as? String else { throw APIError(status: 0, message: "нет токена в ответе") }
         TokenStore.token = t
     }
@@ -80,7 +96,7 @@ enum SubmitBody {
               let end = events.first(where: { $0.kind == .finished })?.at else { return nil }
         func name(_ k: EventKind) -> String {
             switch k {
-            case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"
+            case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"
             case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
             }
         }

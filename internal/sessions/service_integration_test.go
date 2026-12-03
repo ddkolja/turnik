@@ -130,3 +130,27 @@ func TestSubmit_ClientKeyIsPerUser(t *testing.T) {
 		t.Fatalf("одинаковый ключ у разных людей должен давать две записи")
 	}
 }
+
+// Пропуск заставки/отдыха — обычное событие журнала: приём не должен падать на нём.
+func TestSubmit_AcceptsPhaseSkippedEvent(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	in := submission("skip-1")
+	in.Events = []sessions.Event{
+		{ID: uuid.New(), Seq: 1, Type: "started", At: t0(0)},
+		{ID: uuid.New(), Seq: 2, Type: "phaseSkipped", At: t0(3)},
+		{ID: uuid.New(), Seq: 3, Type: "finished", At: t0(60)},
+	}
+	if _, err := svc.Submit(ctx, uid, in); err != nil {
+		t.Fatalf("приём с phaseSkipped: %v", err)
+	}
+	pool, err := pgxpool.New(ctx, os.Getenv("TURNIK_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var n int
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM session_events WHERE type = 'phaseSkipped'").Scan(&n); err != nil || n != 1 {
+		t.Fatalf("событие phaseSkipped не сохранилось: n=%d err=%v", n, err)
+	}
+}

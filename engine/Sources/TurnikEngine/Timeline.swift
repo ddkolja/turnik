@@ -140,6 +140,15 @@ struct Timeline {
         return true
     }
 
+    /// Пропуск ожидания: заставка → упражнение, отдых → следующий шаг (или повтор того же при накопительной цели).
+    mutating func skipWait(at t: TimeInterval) {
+        switch phase {
+        case .intro: enterExercise(step, at: t)
+        case .rest: if repeating { enterExercise(step, at: t) } else { enterStep(step + 1, at: t) }
+        default: break
+        }
+    }
+
     func remaining(at t: TimeInterval) -> TimeInterval? {
         guard let d = duration else { return nil }
         return max(0, phaseStart + d - t)

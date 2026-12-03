@@ -42,6 +42,8 @@ public struct PlanStep: Sendable, Equatable {
 public enum EventKind: Sendable, Equatable {
     case started, paused, resumed
     case stepCompleted(reps: Int)
+    /// Человек пропустил ожидание: заставку этапа или отдых. В упражнении и на паузе не действует.
+    case phaseSkipped
     case finished, discarded, summaryDismissed
 }
 

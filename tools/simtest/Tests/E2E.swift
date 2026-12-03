@@ -19,12 +19,14 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(list, "после входа нет экрана тренировок; ошибка входа: \(a.staticTexts["login-error"].exists ? a.staticTexts["login-error"].label : "-")")
         let search = a.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
-        search.tap(); sleep(2); search.typeText("Дьявольский")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "после входа нет списка тренировок")
+        if !row.waitForExistence(timeout: 10) { try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8) }
+        XCTAssertTrue(row.exists, "после входа нет списка тренировок")
         row.tap()
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
-        out("PHONE started step=\(a.staticTexts["step"].label) progress=\(a.staticTexts["progress"].label)")
+        out("PHONE started step=\(a.staticTexts["step"].label) progress=\(a.descendants(matching: .any)["progress"].label)")
         // отметить два шага, затем завершить
         for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
         out("PHONE after2 step=\(a.staticTexts["step"].label)")
@@ -34,6 +36,7 @@ final class E2EPhone: XCTestCase {
         let a = app()
         if a.buttons["pause"].waitForExistence(timeout: 3) { a.buttons["pause"].tap(); sleep(1) }
         let f = a.buttons["finish"]; XCTAssertTrue(f.waitForExistence(timeout: 8)); f.tap()
+        sleep(1); for q in [a.sheets.buttons["Завершить тренировку"], a.alerts.buttons["Завершить тренировку"]] where q.exists { q.tap(); break }
         XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
         sleep(2)
         let note = a.staticTexts["submit-note"].exists ? a.staticTexts["submit-note"].label : "-"

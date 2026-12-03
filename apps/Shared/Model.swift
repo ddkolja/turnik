@@ -23,6 +23,13 @@ final class Model: ObservableObject {
     @Published var submitNote = ""
     /// Диагностика приёма плана (видна на экране): что пришло и разобралось ли.
     @Published var planNote = "план: свой"
+    /// Повторы текущего упражнения (правятся «−/+» или колесом; уходят в событие «сделал»).
+    @Published var reps = 0
+    /// Калории из HealthKit; 0 — измерения нет, на экране прочерк (цифру не выдумываем).
+    @Published var kcal = 0
+    /// Полная длина текущего отдыха или заставки — для дуги.
+    private(set) var restTotal = 0
+    private var phaseKey = ""
     private(set) var session: Session
     private(set) var planInput: PlanInput?
     private var planData: Data?
@@ -102,8 +109,18 @@ final class Model: ObservableObject {
 
     var stepTitle: String { state.stepIndex < session.plan.count ? session.plan[state.stepIndex].name : "—" }
 
+    func bumpReps(_ d: Int) { reps = max(0, reps + d) }
+    func setReps(_ v: Int) { reps = max(0, v) }
+
     func refresh() {
         state = session.state()
+        // Вход в новую фазу: повторы — по плану, длина отдыха — первый наблюдаемый остаток.
+        let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
+        if key != phaseKey {
+            phaseKey = key
+            if state.stepIndex < session.plan.count { reps = session.plan[state.stepIndex].reps }
+            restTotal = Int((state.phaseRemaining ?? 0).rounded(.up))
+        }
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)
         if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }

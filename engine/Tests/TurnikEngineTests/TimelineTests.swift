@@ -170,3 +170,52 @@ struct TimelineTests {
         #expect(Timeline(plan: [b], options: RunOptions(difficultyFactor: 0.85)).planSeconds(b) == 34)   // 10×4×0.85
     }
 }
+
+@Suite("Пропуск ожидания")
+struct SkipWaitTests {
+    @Test("пропуск заставки сразу начинает упражнение")
+    func skipIntro() {
+        let p = [timeStep("a", sec: 30)]
+        let s = run(p, start + [ev(2, .phaseSkipped, 3)], now: 3)
+        #expect(s.phase == .exercise); #expect(s.stepIndex == 0)
+        // дальше время идёт от момента пропуска: 30 с упражнения, а не от старта
+        #expect(run(p, start + [ev(2, .phaseSkipped, 3)], now: 13).phaseRemaining == 20)
+    }
+
+    @Test("пропуск отдыха сразу переводит к следующему шагу")
+    func skipRest() {
+        let p = [repsStep("a", rest: 60), repsStep("b")]
+        let evs = start + [ev(2, .phaseSkipped, 1), ev(3, .stepCompleted(reps: 10), 5), ev(4, .phaseSkipped, 8)]
+        let s = run(p, evs, now: 8)
+        #expect(s.phase == .exercise); #expect(s.stepIndex == 1)
+        #expect(run(p, Array(evs.dropLast()), now: 8).phase == .rest)   // без пропуска отдых шёл бы
+    }
+
+    @Test("пропуск отдыха при накопительной цели возвращает к тому же шагу")
+    func skipRestRepeating() {
+        var a = repsStep("a", rest: 60); a.targetReps = 30
+        let p = [a, repsStep("b")]
+        let evs = start + [ev(2, .phaseSkipped, 1), ev(3, .stepCompleted(reps: 10), 5), ev(4, .phaseSkipped, 8)]
+        let s = run(p, evs, now: 8)
+        #expect(s.phase == .exercise); #expect(s.stepIndex == 0)
+    }
+
+    @Test("в упражнении и на паузе пропуск ничего не меняет")
+    func ignoredElsewhere() {
+        let p = [repsStep("a", rest: 60), repsStep("b")]
+        let inExercise = start + [ev(2, .phaseSkipped, 1), ev(3, .phaseSkipped, 2)]
+        #expect(run(p, inExercise, now: 2).phase == .exercise)
+        #expect(run(p, inExercise, now: 2).stepIndex == 0)
+        let paused = start + [ev(2, .paused, 1), ev(3, .phaseSkipped, 2)]
+        let s = run(p, paused, now: 2)
+        #expect(s.status == .paused); #expect(s.phase == .intro)
+    }
+
+    @Test("повтор того же события не пропускает дважды")
+    func idempotent() {
+        let p = [repsStep("a", rest: 60), repsStep("b")]
+        let skip = ev(2, .phaseSkipped, 1)
+        let s = run(p, start + [skip, skip], now: 1)
+        #expect(s.phase == .exercise); #expect(s.stepIndex == 0)
+    }
+}

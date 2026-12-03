@@ -13,7 +13,7 @@ import (
 type Event struct {
 	ID   uuid.UUID
 	Seq  int
-	Type string // started, paused, resumed, stepCompleted, finished, discarded, summaryDismissed
+	Type string // started, paused, resumed, stepCompleted, phaseSkipped, finished, discarded, summaryDismissed
 	At   time.Time
 }
 

@@ -36,6 +36,8 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             pausedAt = nil
         case (.stepCompleted(let reps), .running):
             if tl.completeManually(at: active(e.at), reps: reps) { state.completedSteps += 1 }
+        case (.phaseSkipped, .running):
+            tl.skipWait(at: active(e.at))
         case (.finished, .running), (.finished, .paused):
             state.status = .finished
             endAt = e.at

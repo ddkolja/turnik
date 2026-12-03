@@ -15,6 +15,6 @@ xcrun simctl launch $P net.dieza.turnik2 >/dev/null; sleep 2; xcrun simctl launc
 T="xcodebuild test-without-building -project TurnikSim.xcodeproj -derivedDataPath /tmp/tsim"
 run() { $T -scheme "$1" -destination "id=$2" -only-testing:"$3" > "/tmp/e2e_$4.log" 2>&1; grep -E "error:" "/tmp/e2e_$4.log" | cut -c1-240 | head -3; }
 run TurnikSimUITests $P TurnikSimUITests/E2EPhone/testLoginPickFinish phone; echo "телефон: $(cat /tmp/sim_e2e.txt 2>/dev/null | tr '\n' '|')"
-sleep 4
+sleep ${WAIT:-4}
 [ "${COLD:-0}" = 1 ] && { xcrun simctl launch $W net.dieza.turnik2.watchkitapp >/dev/null; sleep 6; }
 run TurnikWatchSimUITests $W TurnikWatchSimUITests/T01Watch/testStepTitle watch; echo "часы: $(cat /tmp/sim_watch.txt 2>/dev/null)"
