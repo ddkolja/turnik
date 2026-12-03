@@ -177,3 +177,28 @@ func TestWeb_VolumePage(t *testing.T) {
 		t.Error("в списке «Суммы» не должно быть упражнений на время и практик")
 	}
 }
+
+// «Внести тренировку» (/log): вписать уже сделанное без таймера. В списке — и повторы, и упражнения на время; практики не нужны;
+// запись уходит обычным приёмом результата.
+func TestWeb_LogPage(t *testing.T) {
+	h, cookie := webServer(t)
+	if w := get(h, "/log", ""); w.Code != http.StatusSeeOther || w.Header().Get("Location") != "/login" {
+		t.Fatalf("без входа: %d → %q", w.Code, w.Header().Get("Location"))
+	}
+	w := get(h, "/log", cookie)
+	if w.Code != 200 {
+		t.Fatalf("страница: %d", w.Code)
+	}
+	body := w.Body.String()
+	for _, want := range []string{"Внести тренировку", "Подтягивания", "Планка", "/v1/sync/sessions", `id="log-pool"`, `id="log-save"`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("нет %q", want)
+		}
+	}
+	if strings.Contains(body, "Дыхание квадратом") {
+		t.Error("практики в списке «Внести» не нужны")
+	}
+	if !strings.Contains(get(h, "/", cookie).Body.String(), `href="/log"`) {
+		t.Error("на странице тренировок нет ссылки «Внести»")
+	}
+}

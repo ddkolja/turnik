@@ -46,7 +46,7 @@ func pct(a, b int) int {
 }
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition", "volume"} {
+	for _, p := range []string{"login", "log", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition", "volume"} {
 		files := []string{"web/layout.html", "web/" + p + ".html"}
 		if strings.HasPrefix(p, "community") {
 			files = append(files, "web/postcard.html")
@@ -249,6 +249,7 @@ func (a *api) webRoutes(r chi.Router) {
 	})))
 	r.Method("GET", "/favorites", a.webAuth(a.webFavorites))
 	r.Method("GET", "/volume", a.webAuth(a.webVolume))
+	r.Method("GET", "/log", a.webAuth(a.webLog))
 	r.Method("GET", "/exercises", a.webAuth(a.webExercises))
 	r.Method("GET", "/exercises/new", a.webAuth(a.webNewExercisePage))
 	r.Method("POST", "/exercises/new", a.webAuth(a.webNewExercise))

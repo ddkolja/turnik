@@ -59,6 +59,7 @@
 		E0EACD1385389E498F74222C /* TurnikEngine in Frameworks */ = {isa = PBXBuildFile; productRef = B33669165872327D3193E5D0 /* TurnikEngine */; };
 		E0FCDF7DD103140F1C40CB35 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3891252BC791973B12A57C0D /* FavoritesView.swift */; };
 		E87B527E7D4215056CE61B40 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
+		EAD011BD299F68C8858A7BBA /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 431208C232A44D7B45318CC0 /* LogView.swift */; };
 		F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */; };
 		FFA666D42B60F7EE90C0E0DA /* VolumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3389DCCA70B49EFC675B38F3 /* VolumeView.swift */; };
 /* End PBXBuildFile section */
@@ -97,6 +98,7 @@
 		3425BC43EB690257B91FF9CE /* cooldown_start.m4a */ = {isa = PBXFileReference; path = cooldown_start.m4a; sourceTree = "<group>"; };
 		3891252BC791973B12A57C0D /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
 		4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurnikWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		431208C232A44D7B45318CC0 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
 		455B2D5F96480ACD85682238 /* RoutinesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesView.swift; sourceTree = "<group>"; };
 		470FB1E9212D5D1A36F17F15 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		58EF783D1A1CDA7E26765A27 /* en.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = en.json; sourceTree = "<group>"; };
@@ -225,6 +227,7 @@
 				99EA020BEE62F487DB431C4C /* GymView.swift */,
 				B6D2CB8B0837106AF903B0D1 /* Health.swift */,
 				73CDD06771F15D73621BFB11 /* HistoryStats.swift */,
+				431208C232A44D7B45318CC0 /* LogView.swift */,
 				039F5699051C758C0D78F580 /* MainTabs.swift */,
 				470FB1E9212D5D1A36F17F15 /* OnboardingView.swift */,
 				DC29946518ABE1BE27051ED6 /* ProfileView.swift */,
@@ -382,6 +385,7 @@
 				1696435A35CDCFE3B4C89E34 /* HistoryStats.swift in Sources */,
 				B0F7D6E6AC76B62F3D8FB705 /* I18n.swift in Sources */,
 				BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */,
+				EAD011BD299F68C8858A7BBA /* LogView.swift in Sources */,
 				10AD572483ECC9A5BED0C279 /* MainTabs.swift in Sources */,
 				1666B52A0C07651C6DD4E937 /* Model.swift in Sources */,
 				1A4467ED4FFE11FDC745D570 /* OnboardingView.swift in Sources */,

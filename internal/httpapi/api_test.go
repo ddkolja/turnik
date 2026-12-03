@@ -285,6 +285,7 @@ func (fakeCatalog) ListExercises(context.Context, uuid.UUID) ([]sqlcgen.ListExer
 	return []sqlcgen.ListExercisesForUserRow{
 		{ID: uuid.MustParse(exOK), NameRu: "Подтягивания", Category: "STRENGTH", MuscleGroupPrimary: "BACK", Difficulty: 3, ExerciseType: "REPS", MuscleGroupsSecondary: []string{"ARMS"}, ImageUrls: []string{"/exercises/pull_ups/0.jpg"}, DescriptionRu: "Тянемся к перекладине."},
 		{ID: uuid.MustParse(exOff), NameRu: "Отжимания «бомбардировщик»", Category: "STRENGTH", MuscleGroupPrimary: "CHEST", Difficulty: 4, ExerciseType: "REPS", MuscleGroupsSecondary: []string{}, ImageUrls: []string{}},
+		{ID: uuid.MustParse("01234567-89ab-7def-8123-0000000000e9"), NameRu: "Планка", Category: "STRENGTH", MuscleGroupPrimary: "CORE", Difficulty: 2, ExerciseType: "TIME", MuscleGroupsSecondary: []string{}, ImageUrls: []string{}},
 		{ID: uuid.MustParse(exNone), NameRu: "Дыхание квадратом", Category: "BREATHING", MuscleGroupPrimary: "CORE", Difficulty: 1, ExerciseType: "TIME", MuscleGroupsSecondary: []string{}, ImageUrls: []string{}},
 	}, nil
 }

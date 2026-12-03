@@ -1,0 +1,92 @@
+{{define "content"}}<div class="row" style="gap:10px;margin-bottom:6px"><a href="/" class="btn ghost" aria-label="Назад" style="padding:8px 12px;text-decoration:none">‹</a><h1 style="margin:0">Внести тренировку</h1></div>
+<div id="log-i18n" hidden><i data-k="noSets">подходов пока нет</i><i data-k="noWeight">без веса</i><i data-k="kg">кг</i><i data-k="sec">секунд</i><i data-k="reps">повторов</i><i data-k="saved">Записано в историю</i><i data-k="saving">Сохраняю…</i><i data-k="save">Записать тренировку</i><i data-k="fail">Не удалось записать. Проверь связь и попробуй ещё раз.</i><i data-k="none">Ничего не найдено</i><i data-k="default">Записанная тренировка</i><i data-k="s">с</i></div>
+<script type="application/json" id="log-pool">{{.Pool}}</script>
+<p class="dim">Уже потренировался — просто впиши, что сделал. Ни таймера, ни кругов: выбираешь упражнение и записываешь подходы. Попадёт в историю и в прогресс.</p>
+<input id="log-name" placeholder="Название (не обязательно)" style="width:100%;margin-bottom:10px">
+<div id="log-rows"></div>
+<button type="button" id="log-add-ex" class="card" style="width:100%;text-align:center;background:transparent;color:var(--accent);border-style:dashed;font-weight:800">+ Добавить упражнение</button>
+<div id="log-picker" class="card" hidden><input id="log-q" type="search" placeholder="Найти упражнение…" style="width:100%"><ul class="plain" id="log-list"></ul></div>
+<div class="card row"><b>Сколько минут занял</b><span class="row" style="gap:10px"><button type="button" class="ghost" id="log-min-minus">−</button><b id="log-min" style="min-width:40px;text-align:center">45</b><button type="button" class="ghost" id="log-min-plus">+</button></span></div>
+<button type="button" id="log-save" disabled style="width:100%;margin-top:6px;padding:16px">Записать тренировку</button>
+<p class="dim" id="log-error" hidden></p>
+<a href="/history" id="log-history" hidden style="display:block;text-align:center;margin-top:10px">Открыть историю →</a>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var pool = JSON.parse($('log-pool').textContent);
+  var T = {}; document.querySelectorAll('#log-i18n i').forEach(function (i) { T[i.dataset.k] = i.textContent; });
+  var rows = [], minutes = 45, saving = false, saved = false, startedAt = Date.now();
+  var clientKey = (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); }));
+  var hasSets = function () { return rows.some(function (r) { return r.values.length; }); };
+  function el(tag, text, css) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (css) e.style.cssText = css; return e; }
+
+  function render() {
+    var box = $('log-rows'); box.innerHTML = '';
+    rows.forEach(function (r, ri) {
+      var card = el('div', null, 'padding:12px;margin-bottom:10px'); card.className = 'card';
+      var head = el('div', null, 'display:flex;gap:8px;align-items:center;margin-bottom:8px');
+      head.appendChild(el('b', r.name, 'flex:1;min-width:0'));
+      var rm = el('a', '✕', 'color:#ff6b6b'); rm.href = '#'; rm.onclick = function (ev) { ev.preventDefault(); rows.splice(ri, 1); render(); };
+      head.appendChild(rm); card.appendChild(head);
+      var chips = el('div', null, 'display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px');
+      r.values.forEach(function (v, i) {
+        var c = el('a', v + (r.time ? T.s : ''), 'padding:6px 11px;border-radius:99px;background:var(--accent);color:#fff;font-weight:800'); c.href = '#'; c.className = 'set-chip';
+        c.onclick = function (ev) { ev.preventDefault(); if (!saved) { r.values.splice(i, 1); render(); } }; chips.appendChild(c);
+      });
+      if (!r.values.length) chips.appendChild(el('span', T.noSets, 'color:var(--dim);font-size:.8rem'));
+      card.appendChild(chips);
+      var line = el('div', null, 'display:flex;gap:8px');
+      var inp = el('input'); inp.setAttribute('inputmode', 'numeric'); inp.placeholder = r.time ? T.sec : T.reps; inp.style.cssText = 'flex:1;min-width:0'; inp.className = 'set-input';
+      var btn = el('button', '+'); btn.type = 'button'; btn.className = 'set-add'; btn.disabled = true;
+      var push = function () { var n = parseInt(inp.value, 10); if (isFinite(n) && n > 0 && !saved) { r.values.push(n); render(); } };
+      inp.oninput = function () { inp.value = inp.value.replace(/\D/g, '').slice(0, 4); btn.disabled = !inp.value; };
+      inp.onkeydown = function (e) { if (e.key === 'Enter') push(); };
+      btn.onclick = push; line.appendChild(inp); line.appendChild(btn); card.appendChild(line);
+      if (r.weighted) {
+        var w = el('div', null, 'display:flex;align-items:center;gap:8px;margin-top:8px');
+        var minus = el('button', '−'); minus.type = 'button'; minus.className = 'ghost';
+        var val = el('b', r.weight > 0 ? r.weight + ' ' + T.kg : T.noWeight, 'min-width:70px;text-align:center');
+        var plus = el('button', '+'); plus.type = 'button'; plus.className = 'ghost';
+        minus.onclick = function () { r.weight = Math.max(0, r.weight - 2.5); render(); };
+        plus.onclick = function () { r.weight = Math.min(500, r.weight + 2.5); render(); };
+        w.appendChild(minus); w.appendChild(val); w.appendChild(plus); card.appendChild(w);
+      }
+      box.appendChild(card);
+    });
+    $('log-save').disabled = saving || saved || !hasSets();
+  }
+  function renderList() {
+    var q = $('log-q').value.trim().toLowerCase(), ul = $('log-list'); ul.innerHTML = '';
+    var shown = pool.filter(function (e) { return !q || e.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 60);
+    if (!shown.length) { var li = el('li', T.none); li.className = 'dim'; ul.appendChild(li); return; }
+    shown.forEach(function (e) {
+      var li = el('li'); li.className = 'row'; var a = el('a', e.name); a.href = '#'; a.dataset.id = e.id;
+      a.onclick = function (ev) { ev.preventDefault(); $('log-picker').hidden = true; rows.push({ id: e.id, name: e.name, time: !!e.time, weighted: !!e.weighted, values: [], weight: 0 }); render(); };
+      li.appendChild(a); ul.appendChild(li);
+    });
+  }
+  async function save() {
+    if (saving || saved || !hasSets()) return;
+    saving = true; $('log-save').textContent = T.saving; $('log-error').hidden = true; render();
+    var done = rows.filter(function (r) { return r.values.length; });
+    var dur = Math.max(0, minutes) * 60, finished = Date.now(), started = finished - dur * 1000;
+    var body = { clientKey: clientKey, status: 'finished', startedAt: new Date(started).toISOString(), finishedAt: new Date(finished).toISOString(),
+      durationSec: dur, planVersion: 1, deviceOrigin: 'web', title: $('log-name').value.trim() || T['default'],
+      exercises: done.map(function (r) { var x = { exerciseId: r.id, name: r.name, sets: r.values.length, reps: r.values, skipped: false };
+        if (r.weight > 0) x.weights = r.values.map(function () { return r.weight; }); return x; }), events: [] };
+    try {
+      var res = await fetch('/v1/sync/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      if (res.status === 401) { location.assign('/login'); return; }
+      if (!res.ok) throw new Error(String(res.status));
+      saved = true; $('log-save').textContent = T.saved; $('log-history').hidden = false;
+    } catch (e) { $('log-error').textContent = T.fail; $('log-error').hidden = false; $('log-save').textContent = T.save; }
+    saving = false; render();
+  }
+  $('log-add-ex').onclick = function () { $('log-picker').hidden = !$('log-picker').hidden; if (!$('log-picker').hidden) { renderList(); $('log-q').focus(); } };
+  $('log-q').oninput = renderList;
+  $('log-min-minus').onclick = function () { minutes = Math.max(0, minutes - 5); $('log-min').textContent = minutes; };
+  $('log-min-plus').onclick = function () { minutes += 5; $('log-min').textContent = minutes; };
+  $('log-save').onclick = save;
+  render();
+})();
+</script>{{end}}

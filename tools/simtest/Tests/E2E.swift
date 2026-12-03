@@ -289,6 +289,26 @@ final class E2EPhone: XCTestCase {
         a.buttons["vol-close"].tap()
     }
 
+    /// «Внести тренировку»: без таймера — упражнение, два подхода, минуты, запись в историю под своим названием.
+    func testLogEntry() {
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let open = a.buttons["workout-log"]; XCTAssertTrue(open.waitForExistence(timeout: 8), "нет кнопки «Внести»"); open.tap()
+        let add = a.buttons["log-add-ex"]; XCTAssertTrue(add.waitForExistence(timeout: 5), "нет «Добавить упражнение»"); add.tap()
+        let row = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'log-ex-'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "упражнение не нашлось"); row.tap()
+        let input = a.textFields["log-input-0"]; XCTAssertTrue(input.waitForExistence(timeout: 5), "нет поля подхода")
+        XCTAssertFalse(a.buttons["log-save"].isEnabled, "без подходов записывать нельзя")
+        for n in ["12", "10"] { input.tap(); input.typeText(n); a.buttons["log-add-0"].tap(); sleep(1) }
+        XCTAssertTrue(a.buttons["log-set-0"].exists && a.buttons["log-set-1"].exists, "подходы не добавились")
+        a.buttons["log-min-plus"].tap()
+        XCTAssertEqual(a.staticTexts["log-min"].label, "50")
+        let name = a.textFields["log-name"]; name.tap(); name.typeText("QA Внесённая")
+        a.buttons["log-save"].tap()
+        XCTAssertTrue(a.buttons["log-saved"].waitForExistence(timeout: 8), "запись не подтвердилась")
+        a.buttons["log-close"].tap()
+    }
+
     /// Тема профиля: «Светлая» переключает интерфейс на светлую схему, «Системная» возвращает (симулятор в тёмной).
     func testTheme() {
         let a = app(); login(a)

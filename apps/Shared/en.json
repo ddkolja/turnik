@@ -531,5 +531,20 @@
  "−10с": "−10 s",
  "−15 с": "−15 s",
  "Подключить": "Connect",
- "шагов: %@": "steps: %@"
+ "шагов: %@": "steps: %@",
+ "Внести тренировку": "Log a workout",
+ "Что делал": "What did you do",
+ "Записать тренировку": "Save workout",
+ "Записанная тренировка": "Logged workout",
+ "Название (не обязательно)": "Name (optional)",
+ "Сколько минут занял": "How many minutes it took",
+ "подходов пока нет": "no sets yet",
+ "секунд": "seconds",
+ "повторов": "reps",
+ "Добавить": "Add",
+ "+ Добавить упражнение": "+ Add exercise",
+ "без веса": "no weight",
+ "Не удалось записать. Проверь связь и попробуй ещё раз.": "Couldn't save. Check your connection and try again.",
+ "Уже потренировался — просто впиши, что сделал. Ни таймера, ни кругов: выбираешь упражнение и записываешь подходы. Попадёт в историю и в прогресс.": "Already trained? Just enter what you did. No timer, no rounds: pick an exercise and log your sets. It goes into history and progress.",
+ "с": "s"
 }

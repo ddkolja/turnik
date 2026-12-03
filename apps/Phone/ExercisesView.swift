@@ -20,6 +20,7 @@ struct ExerciseItem: Decodable, Identifiable, Hashable {
     let ownerUserId: String?
     let descriptionRu: String
     let imageUrls: [String]
+    let isWeighted: Bool?
 }
 
 struct EquipmentRef: Decodable, Hashable { let nameRu: String }

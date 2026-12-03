@@ -299,3 +299,36 @@ func (a *api) webVolume(w http.ResponseWriter, r *http.Request) {
 	b, _ := json.Marshal(pool) // < > & экранируются как \u003c…: в <script> безопасно
 	a.render(w, http.StatusOK, "volume", pageData{Title: "Сумма", Active: "workouts", User: u, Pool: template.JS(b), Goals: []int{100, 200, 300, 500, 1000}})
 }
+
+// webLog — «Внести тренировку»: вписать уже сделанное, без таймера и кругов. Выбрал упражнение, вписал подходы
+// (повторы или секунды, для упражнений с отягощением — вес), указал минуты. Запись идёт обычным приёмом результата.
+func (a *api) webLog(w http.ResponseWriter, r *http.Request) {
+	u := user(r)
+	list, err := a.Catalog.ListExercises(r.Context(), u.ID)
+	if err != nil {
+		a.Log.Error("упражнения (внести)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	type item struct {
+		ID       string `json:"id"`
+		Name     string `json:"name"`
+		Time     bool   `json:"time,omitempty"`
+		Weighted bool   `json:"weighted,omitempty"`
+	}
+	en := wantsEnglish(r)
+	pool := []item{}
+	for _, e := range list {
+		if isPractice(e.Category) {
+			continue
+		}
+		it := item{ID: e.ID.String(), Name: e.NameRu, Time: e.ExerciseType == "TIME", Weighted: e.IsWeighted}
+		if en {
+			it.Name = i18n.Catalog(e.NameRu)
+		}
+		pool = append(pool, it)
+	}
+	sort.Slice(pool, func(i, j int) bool { return pool[i].Name < pool[j].Name })
+	b, _ := json.Marshal(pool)
+	a.render(w, http.StatusOK, "log", pageData{Title: "Внести тренировку", Active: "workouts", User: u, Pool: template.JS(b)})
+}
