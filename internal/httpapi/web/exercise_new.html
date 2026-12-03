@@ -1,0 +1,16 @@
+{{define "content"}}<p><a href="/exercises">← Упражнения</a></p><h1>Своё упражнение</h1>
+{{if .Error}}<div class="card err" role="alert">{{.Error}}</div>{{end}}
+<form method="post" action="/exercises/new" class="card" style="display:flex;flex-direction:column;gap:10px">
+<label>Название<input name="nameRu" value="{{.F.NameRu}}" required maxlength="120" style="width:100%"></label>
+<label>Название по-английски (необязательно)<input name="nameEn" value="{{.F.NameEn}}" style="width:100%"></label>
+<label>Категория<select name="category" style="width:100%">{{range .CatOpts}}<option value="{{.V}}" {{if eq $.F.Category .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
+<label>Основная группа мышц<select name="muscleGroupPrimary" style="width:100%">{{range .MuscleOpts}}<option value="{{.V}}" {{if eq $.F.Primary .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
+<div>Дополнительные группы<div class="chips">{{range .MuscleOpts}}<label class="chip"><input type="checkbox" name="muscleGroupsSecondary" value="{{.V}}"> {{.L}}</label>{{end}}</div></div>
+<label>Тип<select name="exerciseType" style="width:100%"><option value="REPS">Повторения</option><option value="TIME">Время</option></select></label>
+<div class="row" style="gap:8px"><label style="flex:1">Повторений по умолчанию<input name="defaultReps" inputmode="numeric" value="10" style="width:100%"></label>
+<label style="flex:1">Секунд по умолчанию<input name="defaultDurationSec" inputmode="numeric" value="30" style="width:100%"></label>
+<label style="flex:1">Сложность (1–5)<input name="difficulty" inputmode="numeric" value="3" style="width:100%"></label></div>
+<label>Описание<textarea name="descriptionRu" rows="4" style="width:100%">{{.F.Desc}}</textarea></label>
+<label>Совет (необязательно)<textarea name="tipsRu" rows="2" style="width:100%">{{.F.Tips}}</textarea></label>
+<button>Создать</button></form>
+{{end}}

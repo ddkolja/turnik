@@ -1,0 +1,22 @@
+{{define "content"}}<div class="row" style="align-items:flex-start"><div><h1 style="margin:0">Упражнения</h1><div class="dim">{{.Count}} упражнений</div></div>
+<a class="btn" href="/exercises/new" style="background:var(--accent);color:#fff;border-radius:999px;padding:8px 14px;font-weight:700">+ Своё</a></div>
+{{if .Saved}}<div class="card" role="status" style="border-color:var(--good)">Упражнение создано</div>{{end}}
+<div class="card row" style="margin:12px 0"><b>Комплексы упражнений</b><span class="dim">Ролики, где показан целый комплекс</span></div>
+<div class="chips">{{range .Sections}}<a class="chip {{if .On}}on{{end}}" href="{{.URL}}">{{.Label}} <span class="dim">{{.Count}}</span></a>{{end}}</div>
+<form method="get" action="/exercises" style="margin:10px 0"><input type="hidden" name="section" value="{{.Section}}"><input type="hidden" name="mg" value="{{.MG}}">
+<input name="q" value="{{.Q}}" placeholder="Найти упражнение…" style="width:100%"></form>
+{{if .Muscles}}<div class="chips">{{range .Muscles}}<a class="chip {{if .On}}on{{end}}" href="{{.URL}}">{{.Label}}</a>{{end}}</div>{{end}}
+{{range .Ex}}<details class="card" style="padding:0">
+<summary class="row" style="padding:12px;cursor:pointer;gap:12px;list-style:none">
+{{if .Image}}<img src="{{.Image}}" alt="" width="56" height="56" loading="lazy" style="border-radius:12px;object-fit:cover">{{else}}<span style="width:56px"></span>{{end}}
+<span style="flex:1"><b>{{.Name}}</b>{{if .Own}} <span class="chip on" style="font-size:10px;padding:1px 6px">МОЁ</span>{{end}}<br><span class="dim">{{.Muscle}}</span> <span class="dim">{{.Dots}}</span></span>
+<form method="post" action="/exercises/{{.ID}}/favorite" style="margin:0"><input type="hidden" name="back" value="{{$.Back}}"><button class="fav {{if .Fav}}on{{end}}" aria-label="В избранное" title="В избранное">{{if .Fav}}♥{{else}}♡{{end}}</button></form>
+</summary>
+<div style="padding:0 12px 14px">
+{{if .Image}}<div class="row" style="justify-content:center;gap:8px">{{range .Images}}<img src="{{.}}" alt="" width="140" loading="lazy" style="border-radius:12px">{{end}}</div>{{end}}
+<div class="chips"><span class="chip on">{{.Muscle}}</span>{{range .Secondary}}<span class="chip">{{.}}</span>{{end}}</div>
+<p class="dim" style="white-space:pre-line">{{.Description}}</p>
+<div class="dim">По умолчанию: <b>{{.Default}}</b></div>
+<a href="/exercises/{{.ID}}">Подробнее и тренировки с этим упражнением →</a></div></details>
+{{else}}<div class="card dim" style="text-align:center">Упражнений не найдено</div>{{end}}
+{{end}}

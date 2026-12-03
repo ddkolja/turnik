@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func (fakeCatalog) ExerciseWorkouts(context.Context, uuid.UUID, uuid.UUID) ([]ca
 }
 func (fakeCatalog) CreateExercise(_ context.Context, _ uuid.UUID, in catalog.ExerciseInput) (catalog.ExerciseDetail, error) {
 	if strings.TrimSpace(in.NameRu) == "" {
-		return catalog.ExerciseDetail{}, catalog.ErrInvalid
+		return catalog.ExerciseDetail{}, fmt.Errorf("%w: укажите название", catalog.ErrInvalid)
 	}
 	return catalog.ExerciseDetail{NameRu: in.NameRu, Own: true}, nil
 }

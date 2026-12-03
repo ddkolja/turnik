@@ -1,0 +1,13 @@
+{{define "content"}}<p><a href="/exercises">← Упражнения</a></p>
+<div class="row" style="align-items:flex-start"><h1 style="margin:0">{{.D.NameRu}}</h1>
+<form method="post" action="/exercises/{{.D.ID}}/favorite" style="margin:0"><input type="hidden" name="back" value="/exercises/{{.D.ID}}"><button class="fav {{if .D.Favorite}}on{{end}}" aria-label="В избранное">{{if .D.Favorite}}♥{{else}}♡{{end}}</button></form></div>
+<div class="chips"><span class="chip on">{{.XMuscle}}</span>{{range .XSecondary}}<span class="chip">{{.}}</span>{{end}}</div>
+{{if .D.ImageURLs}}<div class="row" style="justify-content:center;gap:8px;margin:12px 0">{{range .D.ImageURLs}}<img src="{{.}}" alt="" width="200" style="border-radius:14px">{{end}}</div>{{end}}
+{{if .D.VideoURL}}<p><a href="{{.D.VideoURL}}" rel="noopener noreferrer">▶ Смотреть ролик</a></p>{{end}}
+<p class="dim" style="white-space:pre-line">{{.D.DescriptionRu}}</p>
+{{if .Tips}}<div class="card" style="border-color:var(--accent)"><b style="color:var(--accent)">СОВЕТ ТРЕНЕРА</b><div class="dim">{{.Tips}}</div></div>{{end}}
+<div class="grid" style="grid-template-columns:1fr 1fr"><div class="card"><div class="dim">По умолчанию</div><b>{{.XDefault}}</b></div>
+{{if .D.Equipment}}<div class="card"><div class="dim">Оборудование</div><b>{{range $i, $e := .D.Equipment}}{{if $i}}, {{end}}{{$e.NameRu}}{{end}}</b></div>{{end}}</div>
+<div class="card"><b>Тренировки с этим упражнением{{if .XWorkouts}} · {{len .XWorkouts}}{{end}}</b>
+<ul class="plain">{{range .XWorkouts}}<li class="row"><a href="/workout/{{.ID}}">{{.Name}}</a><span class="dim">{{.Format}}{{if .Minutes}} · {{.Minutes}} мин{{end}}</span></li>{{else}}<li class="dim">В каталоге пока нет тренировок с этим упражнением</li>{{end}}</ul></div>
+{{end}}

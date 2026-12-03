@@ -28,27 +28,38 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new"} {
 		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
 	}
 }
 
 type pageData struct {
-	Title, Active                                                 string
-	User                                                          *sqlcgen.User
-	Error, Email                                                  string
-	Q                                                             string
-	Mine                                                          bool
-	Level                                                         int
-	Levels                                                        []int
-	Rows                                                          any
-	W                                                             catalog.WorkoutDetail
-	Groups                                                        []group
-	S                                                             any
-	Time                                                          string
-	Bars                                                          []bar
-	Saved                                                         bool
-	Text                                                          string
+	Title, Active           string
+	User                    *sqlcgen.User
+	Error, Email            string
+	Q                       string
+	Mine                    bool
+	Level                   int
+	Levels                  []int
+	Rows                    any
+	W                       catalog.WorkoutDetail
+	Groups                  []group
+	S                       any
+	Time                    string
+	Bars                    []bar
+	Saved                   bool
+	Text                    string
+	Ex                      []exRow
+	Count                   int
+	Sections, Muscles       []chipLink
+	Section, MG, Back       string
+	D                       catalog.ExerciseDetail
+	XMuscle, Tips, XDefault string
+	XSecondary              []string
+	XWorkouts               any
+	F                       exForm
+	CatOpts, MuscleOpts     []opt
+
 	PF                                                            profileView
 	Weights                                                       []weightRow
 	GoalOpts, LevelOpts, PlaceOpts, ThemeOpts, TermOpts, LangOpts []opt
@@ -133,7 +144,11 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
-	r.Method("GET", "/exercises", a.webAuth(a.soonPage("exercises", "Упражнения", "Каталог упражнений переносится из старого приложения.")))
+	r.Method("GET", "/exercises", a.webAuth(a.webExercises))
+	r.Method("GET", "/exercises/new", a.webAuth(a.webNewExercisePage))
+	r.Method("POST", "/exercises/new", a.webAuth(a.webNewExercise))
+	r.Method("GET", "/exercises/{id}", a.webAuth(a.webExercise))
+	r.Method("POST", "/exercises/{id}/favorite", a.webAuth(a.webFavoriteExercise))
 	r.Method("GET", "/community", a.webAuth(a.soonPage("community", "Лента", "Лента сообщества переносится из старого приложения.")))
 	r.Method("GET", "/me", a.webAuth(a.webProfilePage))
 	r.Method("POST", "/me", a.webAuth(a.webProfileSave))
