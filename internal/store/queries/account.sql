@@ -31,3 +31,6 @@ SELECT * FROM users WHERE legacy_id = $1 AND deleted_at IS NULL;
 
 -- name: GetUserByID :one
 SELECT * FROM users WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: RevokeUserTokens :exec
+UPDATE users SET tokens_valid_after = now() WHERE id = $1;

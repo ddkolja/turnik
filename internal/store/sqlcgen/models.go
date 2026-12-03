@@ -18,6 +18,93 @@ type AccountMerge struct {
 	Moved    []byte             `json:"moved"`
 }
 
+type Achievement struct {
+	ID             uuid.UUID `json:"id"`
+	LegacyID       *string   `json:"legacyId"`
+	Slug           string    `json:"slug"`
+	NameRu         string    `json:"nameRu"`
+	NameEn         string    `json:"nameEn"`
+	DescriptionRu  string    `json:"descriptionRu"`
+	DescriptionEn  *string   `json:"descriptionEn"`
+	IconEmoji      string    `json:"iconEmoji"`
+	XpReward       int32     `json:"xpReward"`
+	Category       string    `json:"category"`
+	ConditionType  string    `json:"conditionType"`
+	ConditionValue int32     `json:"conditionValue"`
+}
+
+type AchievementUnlock struct {
+	ID            uuid.UUID          `json:"id"`
+	LegacyID      *string            `json:"legacyId"`
+	UserID        uuid.UUID          `json:"userId"`
+	AchievementID uuid.UUID          `json:"achievementId"`
+	UnlockedAt    pgtype.Timestamptz `json:"unlockedAt"`
+}
+
+type BodyMeasurement struct {
+	ID           uuid.UUID          `json:"id"`
+	LegacyID     *string            `json:"legacyId"`
+	UserID       uuid.UUID          `json:"userId"`
+	MeasuredAt   pgtype.Timestamptz `json:"measuredAt"`
+	WeightKg     *float64           `json:"weightKg"`
+	ChestCm      *float64           `json:"chestCm"`
+	WaistCm      *float64           `json:"waistCm"`
+	HipsCm       *float64           `json:"hipsCm"`
+	BicepLeftCm  *float64           `json:"bicepLeftCm"`
+	BicepRightCm *float64           `json:"bicepRightCm"`
+	ThighLeftCm  *float64           `json:"thighLeftCm"`
+	ThighRightCm *float64           `json:"thighRightCm"`
+	PhotoUrl     *string            `json:"photoUrl"`
+	Notes        *string            `json:"notes"`
+}
+
+type Challenge struct {
+	ID            uuid.UUID          `json:"id"`
+	LegacyID      *string            `json:"legacyId"`
+	Slug          string             `json:"slug"`
+	NameRu        string             `json:"nameRu"`
+	NameEn        string             `json:"nameEn"`
+	DescriptionRu string             `json:"descriptionRu"`
+	DescriptionEn *string            `json:"descriptionEn"`
+	ImageUrl      *string            `json:"imageUrl"`
+	TargetValue   int32              `json:"targetValue"`
+	TargetMetric  string             `json:"targetMetric"`
+	ExerciseID    *uuid.UUID         `json:"exerciseId"`
+	DurationDays  *int32             `json:"durationDays"`
+	XpReward      int32              `json:"xpReward"`
+	IsActive      bool               `json:"isActive"`
+	StartDate     pgtype.Timestamptz `json:"startDate"`
+	EndDate       pgtype.Timestamptz `json:"endDate"`
+}
+
+type DailyActivity struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	UserID    uuid.UUID          `json:"userId"`
+	Day       pgtype.Date        `json:"day"`
+	Steps     int32              `json:"steps"`
+	Calories  int32              `json:"calories"`
+	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
+}
+
+type DiagLog struct {
+	ID     int64              `json:"id"`
+	At     pgtype.Timestamptz `json:"at"`
+	Event  *string            `json:"event"`
+	UserID *uuid.UUID         `json:"userId"`
+	Data   []byte             `json:"data"`
+}
+
+type Entitlement struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"userId"`
+	Source     string             `json:"source"`
+	Product    string             `json:"product"`
+	Status     string             `json:"status"`
+	ValidUntil pgtype.Timestamptz `json:"validUntil"`
+	UpdatedAt  pgtype.Timestamptz `json:"updatedAt"`
+}
+
 type Equipment struct {
 	ID       uuid.UUID `json:"id"`
 	LegacyID *string   `json:"legacyId"`
@@ -72,6 +159,93 @@ type ExerciseEquipment struct {
 type ExerciseProgression struct {
 	FromExerciseID uuid.UUID `json:"fromExerciseId"`
 	ToExerciseID   uuid.UUID `json:"toExerciseId"`
+}
+
+type PostComment struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	PostID    uuid.UUID          `json:"postId"`
+	UserID    uuid.UUID          `json:"userId"`
+	Content   string             `json:"content"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+}
+
+type PostLike struct {
+	PostID    uuid.UUID          `json:"postId"`
+	UserID    uuid.UUID          `json:"userId"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+}
+
+type PostMedium struct {
+	ID          uuid.UUID          `json:"id"`
+	LegacyID    *string            `json:"legacyId"`
+	PostID      uuid.UUID          `json:"postId"`
+	Kind        string             `json:"kind"`
+	Url         string             `json:"url"`
+	PosterUrl   *string            `json:"posterUrl"`
+	Width       *int32             `json:"width"`
+	Height      *int32             `json:"height"`
+	DurationSec *int32             `json:"durationSec"`
+	Bytes       *int32             `json:"bytes"`
+	OrderIndex  int32              `json:"orderIndex"`
+	CreatedAt   pgtype.Timestamptz `json:"createdAt"`
+}
+
+type PostReport struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	PostID    uuid.UUID          `json:"postId"`
+	UserID    uuid.UUID          `json:"userId"`
+	Reason    string             `json:"reason"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+}
+
+type PostView struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	PostID    uuid.UUID          `json:"postId"`
+	UserID    uuid.UUID          `json:"userId"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+}
+
+type Program struct {
+	ID            uuid.UUID `json:"id"`
+	LegacyID      *string   `json:"legacyId"`
+	Slug          string    `json:"slug"`
+	NameRu        string    `json:"nameRu"`
+	NameEn        string    `json:"nameEn"`
+	DescriptionRu string    `json:"descriptionRu"`
+	DescriptionEn *string   `json:"descriptionEn"`
+	Difficulty    int32     `json:"difficulty"`
+	DurationWeeks int32     `json:"durationWeeks"`
+	Goal          *string   `json:"goal"`
+	ImageUrl      *string   `json:"imageUrl"`
+	IsActive      bool      `json:"isActive"`
+}
+
+type ProgramDay struct {
+	ID        uuid.UUID  `json:"id"`
+	LegacyID  *string    `json:"legacyId"`
+	WeekID    uuid.UUID  `json:"weekId"`
+	DayNumber int32      `json:"dayNumber"`
+	WorkoutID *uuid.UUID `json:"workoutId"`
+	IsRestDay bool       `json:"isRestDay"`
+}
+
+type ProgramWeek struct {
+	ID         uuid.UUID `json:"id"`
+	LegacyID   *string   `json:"legacyId"`
+	ProgramID  uuid.UUID `json:"programId"`
+	WeekNumber int32     `json:"weekNumber"`
+}
+
+type PurchaseTransaction struct {
+	ID                    uuid.UUID          `json:"id"`
+	Source                string             `json:"source"`
+	OriginalTransactionID string             `json:"originalTransactionId"`
+	UserID                uuid.UUID          `json:"userId"`
+	Raw                   []byte             `json:"raw"`
+	CreatedAt             pgtype.Timestamptz `json:"createdAt"`
 }
 
 type Routine struct {
@@ -133,17 +307,121 @@ type SessionExercise struct {
 	OriginalExerciseID *uuid.UUID       `json:"originalExerciseId"`
 }
 
+type SocialPost struct {
+	ID               uuid.UUID          `json:"id"`
+	LegacyID         *string            `json:"legacyId"`
+	UserID           uuid.UUID          `json:"userId"`
+	PostType         string             `json:"postType"`
+	Content          *string            `json:"content"`
+	WorkoutSessionID *uuid.UUID         `json:"workoutSessionId"`
+	AchievementID    *uuid.UUID         `json:"achievementId"`
+	LikesCount       int32              `json:"likesCount"`
+	CommentsCount    int32              `json:"commentsCount"`
+	ViewsCount       int32              `json:"viewsCount"`
+	IsHidden         bool               `json:"isHidden"`
+	HiddenReason     *string            `json:"hiddenReason"`
+	ImageUrl         *string            `json:"imageUrl"`
+	VideoUrl         *string            `json:"videoUrl"`
+	ImageW           *int32             `json:"imageW"`
+	ImageH           *int32             `json:"imageH"`
+	Visibility       string             `json:"visibility"`
+	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
+}
+
+type StoreNotification struct {
+	ID             uuid.UUID          `json:"id"`
+	Source         string             `json:"source"`
+	NotificationID string             `json:"notificationId"`
+	ReceivedAt     pgtype.Timestamptz `json:"receivedAt"`
+	ProcessedAt    pgtype.Timestamptz `json:"processedAt"`
+}
+
 type User struct {
-	ID              uuid.UUID          `json:"id"`
-	LegacyID        *string            `json:"legacyId"`
-	DisplayName     string             `json:"displayName"`
-	AvatarUrl       *string            `json:"avatarUrl"`
-	Locale          string             `json:"locale"`
-	IsAdmin         bool               `json:"isAdmin"`
-	AppAccountToken uuid.UUID          `json:"appAccountToken"`
-	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
-	DeletedAt       pgtype.Timestamptz `json:"deletedAt"`
-	Theme           string             `json:"theme"`
+	ID               uuid.UUID          `json:"id"`
+	LegacyID         *string            `json:"legacyId"`
+	DisplayName      string             `json:"displayName"`
+	AvatarUrl        *string            `json:"avatarUrl"`
+	Locale           string             `json:"locale"`
+	IsAdmin          bool               `json:"isAdmin"`
+	AppAccountToken  uuid.UUID          `json:"appAccountToken"`
+	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
+	DeletedAt        pgtype.Timestamptz `json:"deletedAt"`
+	Theme            string             `json:"theme"`
+	TokensValidAfter pgtype.Timestamptz `json:"tokensValidAfter"`
+}
+
+type UserBlock struct {
+	UserID    uuid.UUID          `json:"userId"`
+	BlockedID uuid.UUID          `json:"blockedId"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+}
+
+type UserChallenge struct {
+	ID          uuid.UUID          `json:"id"`
+	LegacyID    *string            `json:"legacyId"`
+	UserID      uuid.UUID          `json:"userId"`
+	ChallengeID uuid.UUID          `json:"challengeId"`
+	Progress    int32              `json:"progress"`
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
+	CompletedAt pgtype.Timestamptz `json:"completedAt"`
+	Status      string             `json:"status"`
+}
+
+type UserDevice struct {
+	ID         uuid.UUID          `json:"id"`
+	LegacyID   *string            `json:"legacyId"`
+	UserID     uuid.UUID          `json:"userId"`
+	Kind       string             `json:"kind"`
+	Name       string             `json:"name"`
+	Source     string             `json:"source"`
+	LastSeenAt pgtype.Timestamptz `json:"lastSeenAt"`
+	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
+}
+
+type UserEquipment struct {
+	UserID      uuid.UUID          `json:"userId"`
+	EquipmentID uuid.UUID          `json:"equipmentId"`
+	CreatedAt   pgtype.Timestamptz `json:"createdAt"`
+}
+
+type UserFavoriteExercise struct {
+	UserID     uuid.UUID          `json:"userId"`
+	ExerciseID uuid.UUID          `json:"exerciseId"`
+	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
+}
+
+type UserFavoriteProgram struct {
+	UserID    uuid.UUID          `json:"userId"`
+	ProgramID uuid.UUID          `json:"programId"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+}
+
+type UserFavoriteWorkout struct {
+	UserID    uuid.UUID          `json:"userId"`
+	WorkoutID uuid.UUID          `json:"workoutId"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+}
+
+type UserFollow struct {
+	FollowerID  uuid.UUID          `json:"followerId"`
+	FollowingID uuid.UUID          `json:"followingId"`
+	CreatedAt   pgtype.Timestamptz `json:"createdAt"`
+}
+
+type UserGym struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	UserID    uuid.UUID          `json:"userId"`
+	Name      string             `json:"name"`
+	Kind      string             `json:"kind"`
+	IsActive  bool               `json:"isActive"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
+	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
+}
+
+type UserGymItem struct {
+	GymID      uuid.UUID `json:"gymId"`
+	ExerciseID uuid.UUID `json:"exerciseId"`
 }
 
 type UserIdentity struct {
@@ -181,6 +459,18 @@ type UserProfile struct {
 	UpdatedAt           pgtype.Timestamptz `json:"updatedAt"`
 }
 
+type UserProgram struct {
+	ID          uuid.UUID          `json:"id"`
+	LegacyID    *string            `json:"legacyId"`
+	UserID      uuid.UUID          `json:"userId"`
+	ProgramID   uuid.UUID          `json:"programId"`
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
+	CurrentWeek int32              `json:"currentWeek"`
+	CurrentDay  int32              `json:"currentDay"`
+	CompletedAt pgtype.Timestamptz `json:"completedAt"`
+	Status      string             `json:"status"`
+}
+
 type UserProgress struct {
 	UserID            uuid.UUID          `json:"userId"`
 	Xp                int32              `json:"xp"`
@@ -189,6 +479,26 @@ type UserProgress struct {
 	LongestStreak     int32              `json:"longestStreak"`
 	StreakFreezeCount int32              `json:"streakFreezeCount"`
 	LastWorkoutDate   pgtype.Timestamptz `json:"lastWorkoutDate"`
+}
+
+type UserWorkoutVersion struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	UserID    uuid.UUID          `json:"userId"`
+	WorkoutID uuid.UUID          `json:"workoutId"`
+	Data      []byte             `json:"data"`
+	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
+}
+
+type VideoComplex struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	Title     string             `json:"title"`
+	VideoUrl  string             `json:"videoUrl"`
+	Note      *string            `json:"note"`
+	SortOrder int32              `json:"sortOrder"`
+	Kind      string             `json:"kind"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
 }
 
 type Workout struct {
@@ -252,6 +562,16 @@ type WorkoutExercise struct {
 	WeightKg    *float64  `json:"weightKg"`
 }
 
+type WorkoutProgress struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	UserID    uuid.UUID          `json:"userId"`
+	WorkoutID uuid.UUID          `json:"workoutId"`
+	Snapshot  []byte             `json:"snapshot"`
+	StartedAt pgtype.Timestamptz `json:"startedAt"`
+	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
+}
+
 type WorkoutSession struct {
 	ID                   uuid.UUID          `json:"id"`
 	UserID               uuid.UUID          `json:"userId"`
@@ -282,4 +602,12 @@ type WorkoutSession struct {
 	HrOffsets            []int32            `json:"hrOffsets"`
 	HrBpm                []int16            `json:"hrBpm"`
 	LegacyStartedAt      pgtype.Timestamptz `json:"legacyStartedAt"`
+}
+
+type WorkoutStart struct {
+	ID        uuid.UUID          `json:"id"`
+	LegacyID  *string            `json:"legacyId"`
+	UserID    *uuid.UUID         `json:"userId"`
+	WorkoutID uuid.UUID          `json:"workoutId"`
+	StartedAt pgtype.Timestamptz `json:"startedAt"`
 }

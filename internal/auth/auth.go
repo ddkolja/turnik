@@ -29,6 +29,7 @@ var ErrBadPassword = errors.New("неверный пароль")
 type Claims struct {
 	UserID    string // у перенесённых пользователей — старый cuid (legacy_id), у новых — uuid
 	Kind      Kind
+	IssuedAt  time.Time // секунды; нулевое значение, если в токене нет iat (тогда после отзыва он не принимается)
 	ExpiresAt time.Time
 }
 
@@ -45,7 +46,12 @@ type Signer struct {
 }
 
 // NewSigner создаёт Signer. Секрет тот же, что у старого сервера (JWT_SECRET) — иначе вход слетит.
-func NewSigner(secret []byte) *Signer { return &Signer{secret: secret, now: time.Now} }
+func NewSigner(secret []byte) *Signer { return NewSignerWithClock(secret, time.Now) }
+
+// NewSignerWithClock — то же с заданными часами (для тестов сроков и отзыва).
+func NewSignerWithClock(secret []byte, now func() time.Time) *Signer {
+	return &Signer{secret: secret, now: now}
+}
 
 // Sign выпускает токен: сессия на 30 суток, пропуск часов на 180.
 func (s *Signer) Sign(userID string, kind Kind) (string, error) {
@@ -75,7 +81,11 @@ func (s *Signer) Verify(token string) (Claims, error) {
 	if wc.Kind == "watch" {
 		kind = KindWatch
 	}
-	return Claims{UserID: wc.UserID, Kind: kind, ExpiresAt: wc.ExpiresAt.Time}, nil
+	var iat time.Time
+	if wc.IssuedAt != nil {
+		iat = wc.IssuedAt.Time
+	}
+	return Claims{UserID: wc.UserID, Kind: kind, IssuedAt: iat, ExpiresAt: wc.ExpiresAt.Time}, nil
 }
 
 // CheckPassword сверяет пароль с bcrypt-хэшем (в том числе $2a$ от bcryptjs старого сервера).

@@ -1,6 +1,7 @@
-h1:ZpxjPko7k3XiRbtR6fnIJDxiDkjSavpcvXkBDiijoMo=
+h1:a/1bArSyeeRXBgbdcvNjAraOjKjLZKjAZsgBhSjbFjA=
 20261202000001_accounts.sql h1:+RQyyAZaK024s6fMoGo4HOJP4R5p/AzNN2hhhBEEB7w=
 20261203000002_sessions.sql h1:GxX4NWMoqTT9C0IixOw2bf2oNb7hXimoG5rudip1Mzc=
 20261203000003_catalog_profile.sql h1:5WvLiNbwB2RIIPIfyFZU1VSUebQ1AVgSd/nL3w3p97w=
 20261203000004_roles.sql h1:CrlmBPoPtNkgwD7Xz8JdU4Fg+oCR4FlA9Sps9fjb7Zk=
 20261203000005_progress_social.sql h1:rxI3PCFmukS0FBHFfQPibkicQlQ7vf+II92gKxwYdlA=
+20261203000006_token_revocation.sql h1:9k8GZMTt3Ok8AryHIuG9SyylJo0WajJ2SpSMKOgnoYc=

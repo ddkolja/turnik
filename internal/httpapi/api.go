@@ -31,6 +31,7 @@ const (
 type Accounts interface {
 	LoginEmail(ctx context.Context, email, password string) (sqlcgen.User, error)
 	ResolveUser(ctx context.Context, ref string) (sqlcgen.User, error)
+	RevokeTokens(ctx context.Context, userID uuid.UUID) error
 }
 
 type Sessions interface {
@@ -75,6 +76,7 @@ func New(d Deps) http.Handler {
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)
 		r.With(a.authenticated).Post("/auth/watch-token", a.watchToken)
+		r.With(a.authenticated).Post("/auth/logout-everywhere", a.logoutEverywhere)
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
@@ -117,6 +119,11 @@ func (a *api) authenticated(next http.Handler) http.Handler {
 		}
 		if err != nil {
 			a.fail(w, "поиск учётки", err)
+			return
+		}
+		// Отзыв: токен, выпущенный раньше отметки пользователя, недействителен (отметка в секундах, как iat).
+		if va := user.TokensValidAfter; va.Valid && claims.IssuedAt.Before(va.Time.Truncate(time.Second)) {
+			httpError(w, http.StatusUnauthorized, "токен недействителен")
 			return
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), principalKey, principal{user, claims.Kind})))
@@ -169,6 +176,23 @@ func (a *api) watchToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"token": token})
+}
+
+// logoutEverywhere отзывает все выданные токены пользователя (сессии и пропуска часов). Только из сессии:
+// пропуск часов, попавший в чужие руки, не должен управлять отзывом.
+func (a *api) logoutEverywhere(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	if p.Kind != auth.KindSession {
+		httpError(w, http.StatusForbidden, "пропуск часов не отзывает токены")
+		return
+	}
+	if err := a.Accounts.RevokeTokens(r.Context(), p.User.ID); err != nil {
+		a.fail(w, "отзыв токенов", err)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", HttpOnly: true, Secure: a.Secure,
+		SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type submitDTO struct {

@@ -181,3 +181,31 @@ func TestResolveUser_ByUUIDOrLegacyID(t *testing.T) {
 		t.Fatalf("неизвестный: %v, ждали ErrNotFound", err)
 	}
 }
+
+func TestRevokeTokens_SetsValidAfterForThisUserOnly(t *testing.T) {
+	svc := newService(t)
+	ctx := context.Background()
+	a, err := svc.Register(ctx, account.RegisterInput{DisplayName: "А", Provider: "telegram", Subject: "tg-a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := svc.Register(ctx, account.RegisterInput{DisplayName: "Б", Provider: "telegram", Subject: "tg-b"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.TokensValidAfter.Valid {
+		t.Fatal("у новой учётки отметки отзыва быть не должно")
+	}
+	before := time.Now().Add(-time.Second)
+	if err := svc.RevokeTokens(ctx, a.ID); err != nil {
+		t.Fatal(err)
+	}
+	ra, err := svc.ResolveUser(ctx, a.ID.String())
+	if err != nil || !ra.TokensValidAfter.Valid || ra.TokensValidAfter.Time.Before(before) {
+		t.Fatalf("отметка отзыва не записалась: %+v %v", ra.TokensValidAfter, err)
+	}
+	rb, err := svc.ResolveUser(ctx, b.ID.String())
+	if err != nil || rb.TokensValidAfter.Valid {
+		t.Fatalf("отзыв задел чужую учётку: %+v %v", rb.TokensValidAfter, err)
+	}
+}

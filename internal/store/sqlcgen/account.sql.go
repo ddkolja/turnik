@@ -54,7 +54,7 @@ func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) 
 const createUser = `-- name: CreateUser :one
 INSERT INTO users (display_name)
 VALUES ($1)
-RETURNING id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme
+RETURNING id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme, tokens_valid_after
 `
 
 func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, error) {
@@ -71,29 +71,31 @@ func (q *Queries) CreateUser(ctx context.Context, displayName string) (User, err
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Theme,
+		&i.TokensValidAfter,
 	)
 	return i, err
 }
 
 const getEmailLogin = `-- name: GetEmailLogin :one
-SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme, i.password_hash
+SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme, u.tokens_valid_after, i.password_hash
 FROM user_identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.provider = 'email' AND i.subject = $1 AND u.deleted_at IS NULL
 `
 
 type GetEmailLoginRow struct {
-	ID              uuid.UUID          `json:"id"`
-	LegacyID        *string            `json:"legacyId"`
-	DisplayName     string             `json:"displayName"`
-	AvatarUrl       *string            `json:"avatarUrl"`
-	Locale          string             `json:"locale"`
-	IsAdmin         bool               `json:"isAdmin"`
-	AppAccountToken uuid.UUID          `json:"appAccountToken"`
-	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
-	DeletedAt       pgtype.Timestamptz `json:"deletedAt"`
-	Theme           string             `json:"theme"`
-	PasswordHash    *string            `json:"passwordHash"`
+	ID               uuid.UUID          `json:"id"`
+	LegacyID         *string            `json:"legacyId"`
+	DisplayName      string             `json:"displayName"`
+	AvatarUrl        *string            `json:"avatarUrl"`
+	Locale           string             `json:"locale"`
+	IsAdmin          bool               `json:"isAdmin"`
+	AppAccountToken  uuid.UUID          `json:"appAccountToken"`
+	CreatedAt        pgtype.Timestamptz `json:"createdAt"`
+	DeletedAt        pgtype.Timestamptz `json:"deletedAt"`
+	Theme            string             `json:"theme"`
+	TokensValidAfter pgtype.Timestamptz `json:"tokensValidAfter"`
+	PasswordHash     *string            `json:"passwordHash"`
 }
 
 func (q *Queries) GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error) {
@@ -110,13 +112,14 @@ func (q *Queries) GetEmailLogin(ctx context.Context, subject string) (GetEmailLo
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Theme,
+		&i.TokensValidAfter,
 		&i.PasswordHash,
 	)
 	return i, err
 }
 
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme FROM users WHERE id = $1 AND deleted_at IS NULL
+SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme, tokens_valid_after FROM users WHERE id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
@@ -133,12 +136,13 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Theme,
+		&i.TokensValidAfter,
 	)
 	return i, err
 }
 
 const getUserByIdentity = `-- name: GetUserByIdentity :one
-SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme
+SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme, u.tokens_valid_after
 FROM user_identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.provider = $1 AND i.subject = $2 AND u.deleted_at IS NULL
@@ -163,12 +167,13 @@ func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityPa
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Theme,
+		&i.TokensValidAfter,
 	)
 	return i, err
 }
 
 const getUserByLegacyID = `-- name: GetUserByLegacyID :one
-SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme FROM users WHERE legacy_id = $1 AND deleted_at IS NULL
+SELECT id, legacy_id, display_name, avatar_url, locale, is_admin, app_account_token, created_at, deleted_at, theme, tokens_valid_after FROM users WHERE legacy_id = $1 AND deleted_at IS NULL
 `
 
 func (q *Queries) GetUserByLegacyID(ctx context.Context, legacyID *string) (User, error) {
@@ -185,12 +190,13 @@ func (q *Queries) GetUserByLegacyID(ctx context.Context, legacyID *string) (User
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Theme,
+		&i.TokensValidAfter,
 	)
 	return i, err
 }
 
 const getUserByVerifiedEmail = `-- name: GetUserByVerifiedEmail :one
-SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme
+SELECT u.id, u.legacy_id, u.display_name, u.avatar_url, u.locale, u.is_admin, u.app_account_token, u.created_at, u.deleted_at, u.theme, u.tokens_valid_after
 FROM user_identities i
 JOIN users u ON u.id = i.user_id
 WHERE i.email_normalized = $1 AND i.email_verified_at IS NOT NULL AND u.deleted_at IS NULL
@@ -210,6 +216,16 @@ func (q *Queries) GetUserByVerifiedEmail(ctx context.Context, emailNormalized *s
 		&i.CreatedAt,
 		&i.DeletedAt,
 		&i.Theme,
+		&i.TokensValidAfter,
 	)
 	return i, err
+}
+
+const revokeUserTokens = `-- name: RevokeUserTokens :exec
+UPDATE users SET tokens_valid_after = now() WHERE id = $1
+`
+
+func (q *Queries) RevokeUserTokens(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeUserTokens, id)
+	return err
 }

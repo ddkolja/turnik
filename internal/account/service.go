@@ -184,5 +184,15 @@ func (s *Service) ResolveUser(ctx context.Context, ref string) (sqlcgen.User, er
 	return user, nil
 }
 
+// RevokeTokens делает недействительными все токены пользователя, выпущенные до этого момента
+// («выйти везде», потеря часов, смена пароля).
+func (s *Service) RevokeTokens(ctx context.Context, userID uuid.UUID) error {
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error { return q.RevokeUserTokens(ctx, userID) })
+	if err != nil {
+		return fmt.Errorf("отзыв токенов: %w", err)
+	}
+	return nil
+}
+
 // dummyHash выравнивает время ответа при неизвестной почте (хэш от случайного пароля, стоимость 10).
 const dummyHash = "$2a$10$8vEf4ceZOKyenM4W173idebfw0cq0qOJ.PWEB8yNV/Zj8cUoa1T1S"

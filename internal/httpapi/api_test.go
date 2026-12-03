@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ddkolja/turnik-next/internal/account"
 	"github.com/ddkolja/turnik-next/internal/auth"
@@ -35,6 +36,8 @@ func (fakeAccounts) ResolveUser(_ context.Context, ref string) (sqlcgen.User, er
 	}
 	return sqlcgen.User{}, account.ErrNotFound
 }
+
+func (fakeAccounts) RevokeTokens(context.Context, uuid.UUID) error { return nil }
 
 type fakeSessions struct{ seen map[string]bool }
 
@@ -292,5 +295,64 @@ func TestLoginIsRateLimitedPerIP(t *testing.T) {
 	// перебор разных почт с одного адреса тоже останавливается
 	if w := do(h, "POST", "/v1/auth/login", `{"email":"c@x.io","password":"x"}`, nil); w.Code != 429 {
 		t.Fatalf("ждали 429 по адресу, получили %d", w.Code)
+	}
+}
+
+// revokableAccounts помнит отметку «токены до неё недействительны» и работает на управляемых часах.
+type revokableAccounts struct {
+	now        *time.Time
+	validAfter *time.Time
+}
+
+func (r *revokableAccounts) LoginEmail(ctx context.Context, e, p string) (sqlcgen.User, error) {
+	return fakeAccounts{}.LoginEmail(ctx, e, p)
+}
+func (r *revokableAccounts) ResolveUser(ctx context.Context, ref string) (sqlcgen.User, error) {
+	u, err := fakeAccounts{}.ResolveUser(ctx, ref)
+	if err == nil && r.validAfter != nil {
+		u.TokensValidAfter = pgtype.Timestamptz{Time: *r.validAfter, Valid: true}
+	}
+	return u, err
+}
+func (r *revokableAccounts) RevokeTokens(_ context.Context, _ uuid.UUID) error {
+	t := *r.now
+	r.validAfter = &t
+	return nil
+}
+
+func TestLogoutEverywhereRevokesEarlierTokensOnly(t *testing.T) {
+	now := time.Date(2026, 12, 3, 12, 0, 0, 0, time.UTC)
+	acc := &revokableAccounts{now: &now}
+	signer := auth.NewSignerWithClock([]byte("k"), func() time.Time { return now })
+	h := New(Deps{Accounts: acc, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+
+	oldSession, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	oldWatch, _ := signer.Sign(testUser.ID.String(), auth.KindWatch)
+	bearer := func(tok string) map[string]string { return map[string]string{"Authorization": "Bearer " + tok} }
+
+	now = now.Add(2 * time.Second)
+	if w := do(h, "POST", "/v1/auth/logout-everywhere", "", bearer(oldWatch)); w.Code != 403 {
+		t.Fatalf("пропуск часов не должен отзывать токены: код %d", w.Code)
+	}
+	w := do(h, "POST", "/v1/auth/logout-everywhere", "", bearer(oldSession))
+	if w.Code != 204 {
+		t.Fatalf("отзыв: код %d: %s", w.Code, w.Body)
+	}
+	cleared := false
+	for _, c := range w.Result().Cookies() {
+		cleared = cleared || (c.Name == "session_token" && c.MaxAge < 0)
+	}
+	if !cleared {
+		t.Fatal("cookie сессии должна быть сброшена")
+	}
+	for name, tok := range map[string]string{"сессия": oldSession, "часы": oldWatch} {
+		if w := do(h, "GET", "/v1/workouts", "", bearer(tok)); w.Code != 401 {
+			t.Fatalf("старый токен (%s) после отзыва должен давать 401, получили %d", name, w.Code)
+		}
+	}
+	now = now.Add(2 * time.Second)
+	fresh, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	if w := do(h, "GET", "/v1/workouts", "", bearer(fresh)); w.Code != 200 {
+		t.Fatalf("новый токен после отзыва должен работать, код %d", w.Code)
 	}
 }

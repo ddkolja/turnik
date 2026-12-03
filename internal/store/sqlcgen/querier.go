@@ -29,6 +29,7 @@ type Querier interface {
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
 	ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutPlanRowsRow, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
+	RevokeUserTokens(ctx context.Context, id uuid.UUID) error
 }
 
 var _ Querier = (*Queries)(nil)

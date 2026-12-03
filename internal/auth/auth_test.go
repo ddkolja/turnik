@@ -101,3 +101,19 @@ func TestHashPasswordVerifies(t *testing.T) {
 		t.Fatalf("новый хэш не проверяется: %v", err)
 	}
 }
+
+func TestVerifyExposesIssuedAt(t *testing.T) {
+	at := time.Date(2026, 12, 3, 12, 0, 0, 500_000_000, time.UTC)
+	s := NewSignerWithClock([]byte("k"), func() time.Time { return at })
+	tok, err := s.Sign("u1", KindSession)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := s.Verify(tok)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.IssuedAt.Equal(at.Truncate(time.Second)) {
+		t.Fatalf("IssuedAt = %v, ждали %v (JWT хранит секунды)", c.IssuedAt, at.Truncate(time.Second))
+	}
+}
