@@ -1,0 +1,124 @@
+// Package catalog — каталог тренировок и сборка входных данных плана для устройств.
+// Сам план (шаги, отдых, стороны) строит движок на устройстве; сервер отдаёт только исходные данные.
+package catalog
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+)
+
+// ErrNotFound — тренировки нет или она недоступна этому пользователю.
+var ErrNotFound = errors.New("тренировка не найдена")
+
+// Store — то, что сервису нужно от хранилища.
+type Store interface {
+	InTx(ctx context.Context, fn func(q *sqlcgen.Queries) error) error
+}
+
+// Service — чтение каталога.
+type Service struct{ store Store }
+
+// NewService создаёт сервис.
+func NewService(s Store) *Service { return &Service{store: s} }
+
+// ExerciseSpec и PlanItem — те же поля и имена, что у PlanInput в Swift-пакете TurnikEngine.
+type ExerciseSpec struct {
+	ID                 string  `json:"id"`
+	NameRu             string  `json:"nameRu"`
+	NameEn             *string `json:"nameEn"`
+	ExerciseType       *string `json:"exerciseType"`
+	DefaultReps        *int32  `json:"defaultReps"`
+	DefaultDurationSec *int32  `json:"defaultDurationSec"`
+	PerSide            *bool   `json:"perSide"`
+	SideMode           *string `json:"sideMode"`
+	IsWeighted         *bool   `json:"isWeighted"`
+}
+
+type PlanItem struct {
+	ID          string       `json:"id"`
+	Reps        *int32       `json:"reps"`
+	DurationSec *int32       `json:"durationSec"`
+	RestSec     *int32       `json:"restSec"`
+	Sets        *int32       `json:"sets"`
+	RestFixed   *bool        `json:"restFixed"`
+	Amrap       *bool        `json:"amrap"`
+	TargetReps  *int32       `json:"targetReps"`
+	Exercise    ExerciseSpec `json:"exercise"`
+}
+
+// PlanInput — вход сборки плана на устройстве.
+type PlanInput struct {
+	WorkoutID              string     `json:"workoutId"`
+	Main                   []PlanItem `json:"main"`
+	Cycles                 int32      `json:"cycles"`
+	CycleRestSec           int32      `json:"cycleRestSec"`
+	RestBetweenExerciseSec *int32     `json:"restBetweenExerciseSec"`
+	WarmupItems            []PlanItem `json:"warmupItems"`
+	CooldownItems          []PlanItem `json:"cooldownItems"`
+}
+
+// Plan собирает вход плана для тренировки, доступной пользователю.
+func (s *Service) Plan(ctx context.Context, userID, workoutID uuid.UUID) (PlanInput, error) {
+	out := PlanInput{Main: []PlanItem{}, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		w, err := q.GetWorkoutForUser(ctx, sqlcgen.GetWorkoutForUserParams{ID: workoutID, OwnerUserID: &userID})
+		if err != nil {
+			return err
+		}
+		rows, err := q.ListWorkoutPlanRows(ctx, workoutID)
+		if err != nil {
+			return err
+		}
+		out.WorkoutID = w.ID.String()
+		out.Cycles, out.CycleRestSec = w.Cycles, w.CycleRestSec
+		rest := w.RestBetweenExerciseSec
+		out.RestBetweenExerciseSec = &rest
+		for _, r := range rows {
+			item := PlanItem{
+				ID: r.ID.String(), Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec, Sets: r.Sets,
+				RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps,
+				Exercise: ExerciseSpec{
+					ID: r.ExerciseID.String(), NameRu: r.NameRu, NameEn: &r.NameEn, ExerciseType: &r.ExerciseType,
+					DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &r.PerSide,
+					SideMode: r.SideMode, IsWeighted: &r.IsWeighted,
+				},
+			}
+			switch r.Phase {
+			case "WARMUP":
+				out.WarmupItems = append(out.WarmupItems, item)
+			case "COOLDOWN":
+				out.CooldownItems = append(out.CooldownItems, item)
+			default:
+				out.Main = append(out.Main, item)
+			}
+		}
+		return nil
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return PlanInput{}, ErrNotFound
+	}
+	if err != nil {
+		return PlanInput{}, fmt.Errorf("план тренировки: %w", err)
+	}
+	return out, nil
+}
+
+// ListWorkouts возвращает тренировки, доступные пользователю: системные, свои и публичные.
+func (s *Service) ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error) {
+	var list []sqlcgen.ListWorkoutsForUserRow
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		var err error
+		list, err = q.ListWorkoutsForUser(ctx, &userID)
+		return err
+	})
+	if err != nil {
+		return nil, fmt.Errorf("список тренировок: %w", err)
+	}
+	return list, nil
+}

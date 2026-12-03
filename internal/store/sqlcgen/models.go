@@ -10,276 +10,276 @@ import (
 )
 
 type AccountMerge struct {
-	ID       uuid.UUID
-	FromUser uuid.UUID
-	ToUser   uuid.UUID
-	ByUser   *uuid.UUID
-	At       pgtype.Timestamptz
-	Moved    []byte
+	ID       uuid.UUID          `json:"id"`
+	FromUser uuid.UUID          `json:"fromUser"`
+	ToUser   uuid.UUID          `json:"toUser"`
+	ByUser   *uuid.UUID         `json:"byUser"`
+	At       pgtype.Timestamptz `json:"at"`
+	Moved    []byte             `json:"moved"`
 }
 
 type Equipment struct {
-	ID       uuid.UUID
-	LegacyID *string
-	Slug     string
-	NameRu   string
-	NameEn   string
-	IconUrl  *string
-	Category string
+	ID       uuid.UUID `json:"id"`
+	LegacyID *string   `json:"legacyId"`
+	Slug     string    `json:"slug"`
+	NameRu   string    `json:"nameRu"`
+	NameEn   string    `json:"nameEn"`
+	IconUrl  *string   `json:"iconUrl"`
+	Category string    `json:"category"`
 }
 
 type Exercise struct {
-	ID                    uuid.UUID
-	LegacyID              *string
-	Slug                  string
-	OwnerUserID           *uuid.UUID
-	NameRu                string
-	NameEn                string
-	NameRuAlt             *string
-	NameEnAlt             *string
-	Category              string
-	MuscleGroupPrimary    string
-	MuscleGroupsSecondary []string
-	Difficulty            int32
-	ExerciseType          string
-	DefaultReps           *int32
-	DefaultSets           *int32
-	DefaultDurationSec    *int32
-	AnimationUrl          *string
-	VideoUrl              *string
-	VideoStartSec         *int32
-	VideoEndSec           *int32
-	ImageUrls             []string
-	DescriptionRu         string
-	DescriptionEn         *string
-	TipsRu                *string
-	TipsEn                *string
-	CaloriesPerRep        *float64
-	EstSecPerRep          *float64
-	PerSide               bool
-	SideMode              *string
-	IsWeighted            bool
-	IsActive              bool
-	VariantGroup          *string
-	VariantLabel          *string
+	ID                    uuid.UUID  `json:"id"`
+	LegacyID              *string    `json:"legacyId"`
+	Slug                  string     `json:"slug"`
+	OwnerUserID           *uuid.UUID `json:"ownerUserId"`
+	NameRu                string     `json:"nameRu"`
+	NameEn                string     `json:"nameEn"`
+	NameRuAlt             *string    `json:"nameRuAlt"`
+	NameEnAlt             *string    `json:"nameEnAlt"`
+	Category              string     `json:"category"`
+	MuscleGroupPrimary    string     `json:"muscleGroupPrimary"`
+	MuscleGroupsSecondary []string   `json:"muscleGroupsSecondary"`
+	Difficulty            int32      `json:"difficulty"`
+	ExerciseType          string     `json:"exerciseType"`
+	DefaultReps           *int32     `json:"defaultReps"`
+	DefaultSets           *int32     `json:"defaultSets"`
+	DefaultDurationSec    *int32     `json:"defaultDurationSec"`
+	AnimationUrl          *string    `json:"animationUrl"`
+	VideoUrl              *string    `json:"videoUrl"`
+	VideoStartSec         *int32     `json:"videoStartSec"`
+	VideoEndSec           *int32     `json:"videoEndSec"`
+	ImageUrls             []string   `json:"imageUrls"`
+	DescriptionRu         string     `json:"descriptionRu"`
+	DescriptionEn         *string    `json:"descriptionEn"`
+	TipsRu                *string    `json:"tipsRu"`
+	TipsEn                *string    `json:"tipsEn"`
+	CaloriesPerRep        *float64   `json:"caloriesPerRep"`
+	EstSecPerRep          *float64   `json:"estSecPerRep"`
+	PerSide               bool       `json:"perSide"`
+	SideMode              *string    `json:"sideMode"`
+	IsWeighted            bool       `json:"isWeighted"`
+	IsActive              bool       `json:"isActive"`
+	VariantGroup          *string    `json:"variantGroup"`
+	VariantLabel          *string    `json:"variantLabel"`
 }
 
 type ExerciseEquipment struct {
-	ExerciseID  uuid.UUID
-	EquipmentID uuid.UUID
+	ExerciseID  uuid.UUID `json:"exerciseId"`
+	EquipmentID uuid.UUID `json:"equipmentId"`
 }
 
 type ExerciseProgression struct {
-	FromExerciseID uuid.UUID
-	ToExerciseID   uuid.UUID
+	FromExerciseID uuid.UUID `json:"fromExerciseId"`
+	ToExerciseID   uuid.UUID `json:"toExerciseId"`
 }
 
 type Routine struct {
-	ID             uuid.UUID
-	LegacyID       *string
-	Slug           string
-	OwnerUserID    *uuid.UUID
-	Type           string
-	NameRu         string
-	NameEn         string
-	TotalSec       int32
-	IsDefault      bool
-	SortOrder      int32
-	Subgroup       *string
-	Goal           *string
-	IsArchived     bool
-	ArchivedReason *string
+	ID             uuid.UUID  `json:"id"`
+	LegacyID       *string    `json:"legacyId"`
+	Slug           string     `json:"slug"`
+	OwnerUserID    *uuid.UUID `json:"ownerUserId"`
+	Type           string     `json:"type"`
+	NameRu         string     `json:"nameRu"`
+	NameEn         string     `json:"nameEn"`
+	TotalSec       int32      `json:"totalSec"`
+	IsDefault      bool       `json:"isDefault"`
+	SortOrder      int32      `json:"sortOrder"`
+	Subgroup       *string    `json:"subgroup"`
+	Goal           *string    `json:"goal"`
+	IsArchived     bool       `json:"isArchived"`
+	ArchivedReason *string    `json:"archivedReason"`
 }
 
 type RoutineItem struct {
-	ID          uuid.UUID
-	LegacyID    *string
-	RoutineID   uuid.UUID
-	ExerciseID  uuid.UUID
-	OrderIndex  int32
-	DurationSec int32
+	ID          uuid.UUID `json:"id"`
+	LegacyID    *string   `json:"legacyId"`
+	RoutineID   uuid.UUID `json:"routineId"`
+	ExerciseID  uuid.UUID `json:"exerciseId"`
+	OrderIndex  int32     `json:"orderIndex"`
+	DurationSec int32     `json:"durationSec"`
 }
 
 type SessionDiagnostic struct {
-	ID        uuid.UUID
-	SessionID uuid.UUID
-	Kind      string
-	Detail    string
-	CreatedAt pgtype.Timestamptz
+	ID        uuid.UUID          `json:"id"`
+	SessionID uuid.UUID          `json:"sessionId"`
+	Kind      string             `json:"kind"`
+	Detail    string             `json:"detail"`
+	CreatedAt pgtype.Timestamptz `json:"createdAt"`
 }
 
 type SessionEvent struct {
-	ID        uuid.UUID
-	SessionID uuid.UUID
-	Seq       int32
-	EventID   uuid.UUID
-	Type      string
-	At        pgtype.Timestamptz
-	Payload   []byte
+	ID        uuid.UUID          `json:"id"`
+	SessionID uuid.UUID          `json:"sessionId"`
+	Seq       int32              `json:"seq"`
+	EventID   uuid.UUID          `json:"eventId"`
+	Type      string             `json:"type"`
+	At        pgtype.Timestamptz `json:"at"`
+	Payload   []byte             `json:"payload"`
 }
 
 type SessionExercise struct {
-	ID                 uuid.UUID
-	SessionID          uuid.UUID
-	Position           int32
-	ExerciseID         *uuid.UUID
-	Name               string
-	Sets               int32
-	Reps               []int32
-	Weights            []pgtype.Numeric
-	Skipped            bool
-	DurationSec        *int32
-	WasSubstituted     bool
-	OriginalExerciseID *uuid.UUID
+	ID                 uuid.UUID        `json:"id"`
+	SessionID          uuid.UUID        `json:"sessionId"`
+	Position           int32            `json:"position"`
+	ExerciseID         *uuid.UUID       `json:"exerciseId"`
+	Name               string           `json:"name"`
+	Sets               int32            `json:"sets"`
+	Reps               []int32          `json:"reps"`
+	Weights            []pgtype.Numeric `json:"weights"`
+	Skipped            bool             `json:"skipped"`
+	DurationSec        *int32           `json:"durationSec"`
+	WasSubstituted     bool             `json:"wasSubstituted"`
+	OriginalExerciseID *uuid.UUID       `json:"originalExerciseId"`
 }
 
 type User struct {
-	ID              uuid.UUID
-	LegacyID        *string
-	DisplayName     string
-	AvatarUrl       *string
-	Locale          string
-	IsAdmin         bool
-	AppAccountToken uuid.UUID
-	CreatedAt       pgtype.Timestamptz
-	DeletedAt       pgtype.Timestamptz
-	Theme           string
+	ID              uuid.UUID          `json:"id"`
+	LegacyID        *string            `json:"legacyId"`
+	DisplayName     string             `json:"displayName"`
+	AvatarUrl       *string            `json:"avatarUrl"`
+	Locale          string             `json:"locale"`
+	IsAdmin         bool               `json:"isAdmin"`
+	AppAccountToken uuid.UUID          `json:"appAccountToken"`
+	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
+	DeletedAt       pgtype.Timestamptz `json:"deletedAt"`
+	Theme           string             `json:"theme"`
 }
 
 type UserIdentity struct {
-	ID              uuid.UUID
-	UserID          uuid.UUID
-	Provider        string
-	Subject         string
-	EmailNormalized *string
-	EmailVerifiedAt pgtype.Timestamptz
-	PasswordHash    *string
-	CreatedAt       pgtype.Timestamptz
-	Username        *string
+	ID              uuid.UUID          `json:"id"`
+	UserID          uuid.UUID          `json:"userId"`
+	Provider        string             `json:"provider"`
+	Subject         string             `json:"subject"`
+	EmailNormalized *string            `json:"emailNormalized"`
+	EmailVerifiedAt pgtype.Timestamptz `json:"emailVerifiedAt"`
+	PasswordHash    *string            `json:"passwordHash"`
+	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
+	Username        *string            `json:"username"`
 }
 
 type UserProfile struct {
-	UserID              uuid.UUID
-	Goal                *string
-	Goals               []string
-	Gender              *string
-	Age                 *int32
-	BirthDate           pgtype.Date
-	HeightCm            *float64
-	CurrentWeightKg     *float64
-	TargetWeightKg      *float64
-	ActivityLevel       *string
-	ExperienceLevel     *string
-	PreferredLocation   *string
-	TerminologyMode     string
-	OnboardingCompleted bool
-	WeeklyGoal          int32
-	StepGoal            int32
-	HealthLinkedAt      pgtype.Timestamptz
-	DefaultWarmupID     *uuid.UUID
-	DefaultCooldownID   *uuid.UUID
-	UpdatedAt           pgtype.Timestamptz
+	UserID              uuid.UUID          `json:"userId"`
+	Goal                *string            `json:"goal"`
+	Goals               []string           `json:"goals"`
+	Gender              *string            `json:"gender"`
+	Age                 *int32             `json:"age"`
+	BirthDate           pgtype.Date        `json:"birthDate"`
+	HeightCm            *float64           `json:"heightCm"`
+	CurrentWeightKg     *float64           `json:"currentWeightKg"`
+	TargetWeightKg      *float64           `json:"targetWeightKg"`
+	ActivityLevel       *string            `json:"activityLevel"`
+	ExperienceLevel     *string            `json:"experienceLevel"`
+	PreferredLocation   *string            `json:"preferredLocation"`
+	TerminologyMode     string             `json:"terminologyMode"`
+	OnboardingCompleted bool               `json:"onboardingCompleted"`
+	WeeklyGoal          int32              `json:"weeklyGoal"`
+	StepGoal            int32              `json:"stepGoal"`
+	HealthLinkedAt      pgtype.Timestamptz `json:"healthLinkedAt"`
+	DefaultWarmupID     *uuid.UUID         `json:"defaultWarmupId"`
+	DefaultCooldownID   *uuid.UUID         `json:"defaultCooldownId"`
+	UpdatedAt           pgtype.Timestamptz `json:"updatedAt"`
 }
 
 type UserProgress struct {
-	UserID            uuid.UUID
-	Xp                int32
-	Level             int32
-	CurrentStreak     int32
-	LongestStreak     int32
-	StreakFreezeCount int32
-	LastWorkoutDate   pgtype.Timestamptz
+	UserID            uuid.UUID          `json:"userId"`
+	Xp                int32              `json:"xp"`
+	Level             int32              `json:"level"`
+	CurrentStreak     int32              `json:"currentStreak"`
+	LongestStreak     int32              `json:"longestStreak"`
+	StreakFreezeCount int32              `json:"streakFreezeCount"`
+	LastWorkoutDate   pgtype.Timestamptz `json:"lastWorkoutDate"`
 }
 
 type Workout struct {
-	ID                     uuid.UUID
-	LegacyID               *string
-	Slug                   string
-	OwnerUserID            *uuid.UUID
-	CategoryID             uuid.UUID
-	NameRu                 string
-	NameEn                 string
-	DescriptionRu          *string
-	DescriptionEn          *string
-	Difficulty             int32
-	DurationMinutes        int32
-	Cycles                 int32
-	CycleRestSec           int32
-	RestBetweenExerciseSec int32
-	WorkoutType            string
-	TargetMuscles          []string
-	Locations              []string
-	EquipmentIds           []uuid.UUID
-	EstimatedCalories      *int32
-	IsLight                bool
-	IsFeatured             bool
-	XpReward               int32
-	ImageUrl               *string
-	CreatedBy              string
-	Visibility             string
-	PublishedAt            pgtype.Timestamptz
-	BasedOnWorkoutID       *uuid.UUID
-	IsArchived             bool
-	ArchivedReason         *string
+	ID                     uuid.UUID          `json:"id"`
+	LegacyID               *string            `json:"legacyId"`
+	Slug                   string             `json:"slug"`
+	OwnerUserID            *uuid.UUID         `json:"ownerUserId"`
+	CategoryID             uuid.UUID          `json:"categoryId"`
+	NameRu                 string             `json:"nameRu"`
+	NameEn                 string             `json:"nameEn"`
+	DescriptionRu          *string            `json:"descriptionRu"`
+	DescriptionEn          *string            `json:"descriptionEn"`
+	Difficulty             int32              `json:"difficulty"`
+	DurationMinutes        int32              `json:"durationMinutes"`
+	Cycles                 int32              `json:"cycles"`
+	CycleRestSec           int32              `json:"cycleRestSec"`
+	RestBetweenExerciseSec int32              `json:"restBetweenExerciseSec"`
+	WorkoutType            string             `json:"workoutType"`
+	TargetMuscles          []string           `json:"targetMuscles"`
+	Locations              []string           `json:"locations"`
+	EquipmentIds           []uuid.UUID        `json:"equipmentIds"`
+	EstimatedCalories      *int32             `json:"estimatedCalories"`
+	IsLight                bool               `json:"isLight"`
+	IsFeatured             bool               `json:"isFeatured"`
+	XpReward               int32              `json:"xpReward"`
+	ImageUrl               *string            `json:"imageUrl"`
+	CreatedBy              string             `json:"createdBy"`
+	Visibility             string             `json:"visibility"`
+	PublishedAt            pgtype.Timestamptz `json:"publishedAt"`
+	BasedOnWorkoutID       *uuid.UUID         `json:"basedOnWorkoutId"`
+	IsArchived             bool               `json:"isArchived"`
+	ArchivedReason         *string            `json:"archivedReason"`
 }
 
 type WorkoutCategory struct {
-	ID        uuid.UUID
-	LegacyID  *string
-	Slug      string
-	NameRu    string
-	NameEn    string
-	IconEmoji string
-	SortOrder int32
+	ID        uuid.UUID `json:"id"`
+	LegacyID  *string   `json:"legacyId"`
+	Slug      string    `json:"slug"`
+	NameRu    string    `json:"nameRu"`
+	NameEn    string    `json:"nameEn"`
+	IconEmoji string    `json:"iconEmoji"`
+	SortOrder int32     `json:"sortOrder"`
 }
 
 type WorkoutExercise struct {
-	ID          uuid.UUID
-	LegacyID    *string
-	WorkoutID   uuid.UUID
-	ExerciseID  uuid.UUID
-	OrderIndex  int32
-	Sets        *int32
-	Reps        *int32
-	DurationSec *int32
-	RestSec     *int32
-	Phase       string
-	Notes       *string
-	Amrap       bool
-	TargetReps  *int32
-	RoundNo     *int32
-	RestFixed   bool
-	WeightKg    *float64
+	ID          uuid.UUID `json:"id"`
+	LegacyID    *string   `json:"legacyId"`
+	WorkoutID   uuid.UUID `json:"workoutId"`
+	ExerciseID  uuid.UUID `json:"exerciseId"`
+	OrderIndex  int32     `json:"orderIndex"`
+	Sets        *int32    `json:"sets"`
+	Reps        *int32    `json:"reps"`
+	DurationSec *int32    `json:"durationSec"`
+	RestSec     *int32    `json:"restSec"`
+	Phase       string    `json:"phase"`
+	Notes       *string   `json:"notes"`
+	Amrap       bool      `json:"amrap"`
+	TargetReps  *int32    `json:"targetReps"`
+	RoundNo     *int32    `json:"roundNo"`
+	RestFixed   bool      `json:"restFixed"`
+	WeightKg    *float64  `json:"weightKg"`
 }
 
 type WorkoutSession struct {
-	ID                   uuid.UUID
-	UserID               uuid.UUID
-	WorkoutID            *uuid.UUID
-	LegacyID             *string
-	ClientKey            *string
-	Status               string
-	StartedAt            pgtype.Timestamptz
-	FinishedAt           pgtype.Timestamptz
-	DurationSec          int32
-	Kcal                 *int32
-	HrAvg                *int16
-	HrMax                *int16
-	HrMin                *int16
-	PlanVersion          int32
-	DeviceOrigin         string
-	CreatedAt            pgtype.Timestamptz
-	XpEarned             int32
-	MoodBefore           *int32
-	MoodAfter            *int32
-	DifficultyFelt       *string
-	ExercisesCompleted   int32
-	ExercisesSkipped     int32
-	ExercisesSubstituted int32
-	SyncedHealthkit      bool
-	SyncedGoogleFit      bool
-	Notes                *string
-	HrOffsets            []int32
-	HrBpm                []int16
-	LegacyStartedAt      pgtype.Timestamptz
+	ID                   uuid.UUID          `json:"id"`
+	UserID               uuid.UUID          `json:"userId"`
+	WorkoutID            *uuid.UUID         `json:"workoutId"`
+	LegacyID             *string            `json:"legacyId"`
+	ClientKey            *string            `json:"clientKey"`
+	Status               string             `json:"status"`
+	StartedAt            pgtype.Timestamptz `json:"startedAt"`
+	FinishedAt           pgtype.Timestamptz `json:"finishedAt"`
+	DurationSec          int32              `json:"durationSec"`
+	Kcal                 *int32             `json:"kcal"`
+	HrAvg                *int16             `json:"hrAvg"`
+	HrMax                *int16             `json:"hrMax"`
+	HrMin                *int16             `json:"hrMin"`
+	PlanVersion          int32              `json:"planVersion"`
+	DeviceOrigin         string             `json:"deviceOrigin"`
+	CreatedAt            pgtype.Timestamptz `json:"createdAt"`
+	XpEarned             int32              `json:"xpEarned"`
+	MoodBefore           *int32             `json:"moodBefore"`
+	MoodAfter            *int32             `json:"moodAfter"`
+	DifficultyFelt       *string            `json:"difficultyFelt"`
+	ExercisesCompleted   int32              `json:"exercisesCompleted"`
+	ExercisesSkipped     int32              `json:"exercisesSkipped"`
+	ExercisesSubstituted int32              `json:"exercisesSubstituted"`
+	SyncedHealthkit      bool               `json:"syncedHealthkit"`
+	SyncedGoogleFit      bool               `json:"syncedGoogleFit"`
+	Notes                *string            `json:"notes"`
+	HrOffsets            []int32            `json:"hrOffsets"`
+	HrBpm                []int16            `json:"hrBpm"`
+	LegacyStartedAt      pgtype.Timestamptz `json:"legacyStartedAt"`
 }

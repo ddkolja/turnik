@@ -15,6 +15,7 @@ import (
 
 	"github.com/ddkolja/turnik-next/internal/account"
 	"github.com/ddkolja/turnik-next/internal/auth"
+	"github.com/ddkolja/turnik-next/internal/catalog"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
@@ -34,10 +35,16 @@ type Sessions interface {
 	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
 }
 
+type Catalog interface {
+	Plan(ctx context.Context, userID, workoutID uuid.UUID) (catalog.PlanInput, error)
+	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
+}
+
 // Deps — зависимости сервера.
 type Deps struct {
 	Accounts Accounts
 	Sessions Sessions
+	Catalog  Catalog
 	Signer   *auth.Signer
 	Secure   bool // cookie только по HTTPS (в проде true)
 	Log      *slog.Logger
@@ -57,6 +64,8 @@ func New(d Deps) http.Handler {
 		r.Post("/auth/login", a.login)
 		r.With(a.authenticated).Post("/auth/watch-token", a.watchToken)
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
+		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
+		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
 	})
 	return r
 }
@@ -239,4 +248,33 @@ func writeJSON(w http.ResponseWriter, code int, v any) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+func (a *api) listWorkouts(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	list, err := a.Catalog.ListWorkouts(r.Context(), p.User.ID)
+	if err != nil {
+		a.fail(w, "список тренировок", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (a *api) workoutPlan(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "некорректный id тренировки")
+		return
+	}
+	plan, err := a.Catalog.Plan(r.Context(), p.User.ID, id)
+	if errors.Is(err, catalog.ErrNotFound) {
+		httpError(w, http.StatusNotFound, "тренировка не найдена")
+		return
+	}
+	if err != nil {
+		a.fail(w, "план тренировки", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, plan)
 }

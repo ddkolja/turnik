@@ -12,6 +12,7 @@ import (
 
 	"github.com/ddkolja/turnik-next/internal/account"
 	"github.com/ddkolja/turnik-next/internal/auth"
+	"github.com/ddkolja/turnik-next/internal/catalog"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
@@ -189,5 +190,48 @@ func TestErrorPaths(t *testing.T) {
 	okAccounts := New(Deps{Accounts: fakeAccounts{}, Sessions: brokenSessions{}, Signer: signer})
 	if w := do(okAccounts, "POST", "/v1/sync/sessions", body, hdr(good)); w.Code != 500 {
 		t.Fatalf("сбой приёма: %d, ждали 500", w.Code)
+	}
+}
+
+type fakeCatalog struct{}
+
+func (fakeCatalog) Plan(_ context.Context, _ uuid.UUID, id uuid.UUID) (catalog.PlanInput, error) {
+	if id.String() == "01234567-89ab-7def-8123-0000000000aa" {
+		return catalog.PlanInput{WorkoutID: id.String(), Cycles: 2, Main: []catalog.PlanItem{}}, nil
+	}
+	return catalog.PlanInput{}, catalog.ErrNotFound
+}
+func (fakeCatalog) ListWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error) {
+	return []sqlcgen.ListWorkoutsForUserRow{{NameRu: "Тренировка"}}, nil
+}
+
+func TestCatalogRoutes(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	hdr := map[string]string{"Authorization": "Bearer " + tok}
+
+	if w := do(h, "GET", "/v1/workouts", "", nil); w.Code != 401 {
+		t.Fatalf("список без токена: %d, ждали 401", w.Code)
+	}
+	if w := do(h, "GET", "/v1/workouts", "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), "Тренировка") {
+		t.Fatalf("список: %d %s", w.Code, w.Body)
+	}
+	w := do(h, "GET", "/v1/workouts/01234567-89ab-7def-8123-0000000000aa/plan", "", hdr)
+	if w.Code != 200 {
+		t.Fatalf("план: %d %s", w.Code, w.Body)
+	}
+	var plan struct {
+		Cycles int32
+		Main   []any
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &plan); err != nil || plan.Cycles != 2 || plan.Main == nil {
+		t.Fatalf("тело плана: %s (%v)", w.Body, err)
+	}
+	if w := do(h, "GET", "/v1/workouts/01234567-89ab-7def-8123-0000000000bb/plan", "", hdr); w.Code != 404 {
+		t.Fatalf("нет такой: %d, ждали 404", w.Code)
+	}
+	if w := do(h, "GET", "/v1/workouts/not-a-uuid/plan", "", hdr); w.Code != 400 {
+		t.Fatalf("плохой id: %d, ждали 400", w.Code)
 	}
 }

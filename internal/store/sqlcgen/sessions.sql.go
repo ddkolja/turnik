@@ -17,8 +17,8 @@ SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finis
 `
 
 type GetSessionByClientKeyParams struct {
-	UserID    uuid.UUID
-	ClientKey *string
+	UserID    uuid.UUID `json:"userId"`
+	ClientKey *string   `json:"clientKey"`
 }
 
 func (q *Queries) GetSessionByClientKey(ctx context.Context, arg GetSessionByClientKeyParams) (WorkoutSession, error) {
@@ -67,21 +67,21 @@ RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, fi
 `
 
 type InsertSessionParams struct {
-	UserID       uuid.UUID
-	WorkoutID    *uuid.UUID
-	ClientKey    *string
-	Status       string
-	StartedAt    pgtype.Timestamptz
-	FinishedAt   pgtype.Timestamptz
-	DurationSec  int32
-	Kcal         *int32
-	HrAvg        *int16
-	HrMax        *int16
-	HrMin        *int16
-	HrOffsets    []int32
-	HrBpm        []int16
-	PlanVersion  int32
-	DeviceOrigin string
+	UserID       uuid.UUID          `json:"userId"`
+	WorkoutID    *uuid.UUID         `json:"workoutId"`
+	ClientKey    *string            `json:"clientKey"`
+	Status       string             `json:"status"`
+	StartedAt    pgtype.Timestamptz `json:"startedAt"`
+	FinishedAt   pgtype.Timestamptz `json:"finishedAt"`
+	DurationSec  int32              `json:"durationSec"`
+	Kcal         *int32             `json:"kcal"`
+	HrAvg        *int16             `json:"hrAvg"`
+	HrMax        *int16             `json:"hrMax"`
+	HrMin        *int16             `json:"hrMin"`
+	HrOffsets    []int32            `json:"hrOffsets"`
+	HrBpm        []int16            `json:"hrBpm"`
+	PlanVersion  int32              `json:"planVersion"`
+	DeviceOrigin string             `json:"deviceOrigin"`
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error) {
@@ -142,9 +142,9 @@ INSERT INTO session_diagnostics (session_id, kind, detail) VALUES ($1, $2, $3)
 `
 
 type InsertSessionDiagnosticParams struct {
-	SessionID uuid.UUID
-	Kind      string
-	Detail    string
+	SessionID uuid.UUID `json:"sessionId"`
+	Kind      string    `json:"kind"`
+	Detail    string    `json:"detail"`
 }
 
 func (q *Queries) InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error {
@@ -159,12 +159,12 @@ ON CONFLICT (event_id) DO NOTHING
 `
 
 type InsertSessionEventParams struct {
-	SessionID uuid.UUID
-	Seq       int32
-	EventID   uuid.UUID
-	Type      string
-	At        pgtype.Timestamptz
-	Payload   []byte
+	SessionID uuid.UUID          `json:"sessionId"`
+	Seq       int32              `json:"seq"`
+	EventID   uuid.UUID          `json:"eventId"`
+	Type      string             `json:"type"`
+	At        pgtype.Timestamptz `json:"at"`
+	Payload   []byte             `json:"payload"`
 }
 
 func (q *Queries) InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error {
@@ -185,14 +185,14 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertSessionExerciseParams struct {
-	SessionID  uuid.UUID
-	Position   int32
-	ExerciseID *uuid.UUID
-	Name       string
-	Sets       int32
-	Reps       []int32
-	Weights    []pgtype.Numeric
-	Skipped    bool
+	SessionID  uuid.UUID        `json:"sessionId"`
+	Position   int32            `json:"position"`
+	ExerciseID *uuid.UUID       `json:"exerciseId"`
+	Name       string           `json:"name"`
+	Sets       int32            `json:"sets"`
+	Reps       []int32          `json:"reps"`
+	Weights    []pgtype.Numeric `json:"weights"`
+	Skipped    bool             `json:"skipped"`
 }
 
 func (q *Queries) InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error {

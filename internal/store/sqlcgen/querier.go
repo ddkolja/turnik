@@ -19,12 +19,16 @@ type Querier interface {
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
 	GetUserByLegacyID(ctx context.Context, legacyID *string) (User, error)
 	GetUserByVerifiedEmail(ctx context.Context, emailNormalized *string) (User, error)
+	// Доступна системная, своя и публичная чужая; чужая личная неотличима от несуществующей.
+	GetWorkoutForUser(ctx context.Context, arg GetWorkoutForUserParams) (Workout, error)
 	InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error)
 	InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error
 	InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error
 	InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
+	ListWorkoutPlanRows(ctx context.Context, workoutID uuid.UUID) ([]ListWorkoutPlanRowsRow, error)
+	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -19,12 +19,12 @@ RETURNING id, user_id, provider, subject, email_normalized, email_verified_at, p
 `
 
 type CreateIdentityParams struct {
-	UserID          uuid.UUID
-	Provider        string
-	Subject         string
-	EmailNormalized *string
-	EmailVerifiedAt pgtype.Timestamptz
-	PasswordHash    *string
+	UserID          uuid.UUID          `json:"userId"`
+	Provider        string             `json:"provider"`
+	Subject         string             `json:"subject"`
+	EmailNormalized *string            `json:"emailNormalized"`
+	EmailVerifiedAt pgtype.Timestamptz `json:"emailVerifiedAt"`
+	PasswordHash    *string            `json:"passwordHash"`
 }
 
 func (q *Queries) CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error) {
@@ -83,17 +83,17 @@ WHERE i.provider = 'email' AND i.subject = $1 AND u.deleted_at IS NULL
 `
 
 type GetEmailLoginRow struct {
-	ID              uuid.UUID
-	LegacyID        *string
-	DisplayName     string
-	AvatarUrl       *string
-	Locale          string
-	IsAdmin         bool
-	AppAccountToken uuid.UUID
-	CreatedAt       pgtype.Timestamptz
-	DeletedAt       pgtype.Timestamptz
-	Theme           string
-	PasswordHash    *string
+	ID              uuid.UUID          `json:"id"`
+	LegacyID        *string            `json:"legacyId"`
+	DisplayName     string             `json:"displayName"`
+	AvatarUrl       *string            `json:"avatarUrl"`
+	Locale          string             `json:"locale"`
+	IsAdmin         bool               `json:"isAdmin"`
+	AppAccountToken uuid.UUID          `json:"appAccountToken"`
+	CreatedAt       pgtype.Timestamptz `json:"createdAt"`
+	DeletedAt       pgtype.Timestamptz `json:"deletedAt"`
+	Theme           string             `json:"theme"`
+	PasswordHash    *string            `json:"passwordHash"`
 }
 
 func (q *Queries) GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error) {
@@ -145,8 +145,8 @@ WHERE i.provider = $1 AND i.subject = $2 AND u.deleted_at IS NULL
 `
 
 type GetUserByIdentityParams struct {
-	Provider string
-	Subject  string
+	Provider string `json:"provider"`
+	Subject  string `json:"subject"`
 }
 
 func (q *Queries) GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error) {
