@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		04B6DDB5914C9D513F0021CF /* ProgressMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 830D6008158ACE4C368CD79A /* ProgressMonth.swift */; };
 		0DE1E488A5B405933E9A1079 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC29946518ABE1BE27051ED6 /* ProfileView.swift */; };
 		10AD572483ECC9A5BED0C279 /* MainTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 039F5699051C758C0D78F580 /* MainTabs.swift */; };
 		142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
@@ -92,6 +93,7 @@
 		716B656C5C2346ED0F4D35EE /* warmup_start.m4a */ = {isa = PBXFileReference; path = warmup_start.m4a; sourceTree = "<group>"; };
 		73CDD06771F15D73621BFB11 /* HistoryStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStats.swift; sourceTree = "<group>"; };
 		7E69EE90F2DB5C5BE589590F /* go.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = go.wav; sourceTree = "<group>"; };
+		830D6008158ACE4C368CD79A /* ProgressMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressMonth.swift; sourceTree = "<group>"; };
 		8A095391EF2D7E60A12E3D35 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		918A6B510F153D39A3FACBB5 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
 		9713EEA98AA5BD00ACB501F5 /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
@@ -205,6 +207,7 @@
 				039F5699051C758C0D78F580 /* MainTabs.swift */,
 				DC29946518ABE1BE27051ED6 /* ProfileView.swift */,
 				B4ACAF60381D199E7F537CA6 /* ProgramsView.swift */,
+				830D6008158ACE4C368CD79A /* ProgressMonth.swift */,
 				455B2D5F96480ACD85682238 /* RoutinesView.swift */,
 				DC144406434FF80B3D6293F9 /* SocialLogin.swift */,
 				B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */,
@@ -345,6 +348,7 @@
 				F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */,
 				0DE1E488A5B405933E9A1079 /* ProfileView.swift in Sources */,
 				3FCE469038DBD9C56A40D949 /* ProgramsView.swift in Sources */,
+				04B6DDB5914C9D513F0021CF /* ProgressMonth.swift in Sources */,
 				2A73880A58229E97A5DD824D /* RoutinesView.swift in Sources */,
 				631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */,
 				A098F964D4538909E0DE41A7 /* Theme.swift in Sources */,

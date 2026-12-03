@@ -122,3 +122,20 @@ func TestStats_Empty(t *testing.T) {
 		t.Fatalf("пустая статистика: %+v err %v", st, err)
 	}
 }
+
+func TestHistory_MarksSkippedExercise(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	s := onDay("skip", time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), 300, 40, []int32{5}, nil)
+	s.Exercises = append(s.Exercises, sessions.Exercise{Name: "Отжимания", Sets: 1, Skipped: true})
+	if _, err := svc.Submit(ctx, uid, s); err != nil {
+		t.Fatal(err)
+	}
+	h, err := svc.History(ctx, uid, 10)
+	if err != nil || len(h) != 1 || len(h[0].Exercises) != 2 {
+		t.Fatalf("%+v %v", h, err)
+	}
+	if h[0].Exercises[0].Skipped || !h[0].Exercises[1].Skipped {
+		t.Fatalf("пропущенное упражнение должно быть помечено: %+v", h[0].Exercises)
+	}
+}

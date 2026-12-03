@@ -17,6 +17,7 @@ type HistoryExercise struct {
 	Sets    int32     `json:"sets"`
 	Reps    []int32   `json:"reps"`
 	Weights []float64 `json:"weights"`
+	Skipped bool      `json:"skipped"`
 }
 
 // HistoryItem — одна завершённая тренировка.
@@ -60,7 +61,7 @@ func (s *Service) History(ctx context.Context, userID uuid.UUID, limit int32) ([
 				kg = append(kg, f.Float64)
 			}
 			i := at[x.SessionID]
-			out[i].Exercises = append(out[i].Exercises, HistoryExercise{Name: x.Name, Sets: x.Sets, Reps: x.Reps, Weights: kg})
+			out[i].Exercises = append(out[i].Exercises, HistoryExercise{Name: x.Name, Sets: x.Sets, Reps: x.Reps, Weights: kg, Skipped: x.Skipped})
 		}
 		return nil
 	})

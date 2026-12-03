@@ -1,0 +1,5 @@
+{{define "content"}}<p><a href="/stats">← Прогресс</a></p><h1>{{.Sess.Name}}</h1><p class="dim">{{.Sess.When}}</p>
+<div class="grid"><div class="card"><div class="big">{{.Sess.Time}}</div><div class="dim">ВРЕМЯ</div></div><div class="card"><div class="big">{{.Sess.Done}}</div><div class="dim">УПРАЖНЕНИЙ</div></div>
+<div class="card"><div class="big">{{.Sess.Kcal}}</div><div class="dim">ККАЛ</div></div><div class="card"><div class="big">{{.Sess.Hr}}</div><div class="dim">ПУЛЬС</div></div></div>
+{{if .Sess.WorkoutID}}<p><a href="/workouts/{{.Sess.WorkoutID}}">Открыть тренировку →</a></p>{{end}}
+<div class="card"><ul class="plain">{{range .Sess.Exercises}}<li class="row"><span {{if .Skipped}}class="dim"{{end}}>{{.Name}}</span><span class="dim">{{.Line}}</span></li>{{else}}<li class="dim">Без упражнений основной части</li>{{end}}</ul></div>{{end}}

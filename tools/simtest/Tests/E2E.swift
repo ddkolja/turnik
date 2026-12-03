@@ -297,8 +297,10 @@ final class E2EPhone: XCTestCase {
     }
 
     func login(_ a: XCUIApplication) {
-        if a.buttons["tab-workouts"].waitForExistence(timeout: 3) { return }
-        let e = a.textFields["login-email"]; XCTAssertTrue(e.waitForExistence(timeout: 8), "нет экрана входа")
+        let tab = a.buttons["tab-workouts"], e = a.textFields["login-email"]
+        for _ in 0..<20 where !tab.exists && !e.exists { usleep(500_000) }
+        if tab.exists { return }
+        XCTAssertTrue(e.exists, "нет экрана входа")
         e.tap(); e.typeText("qa@local.test")
         let p = a.secureTextFields["login-password"]; p.tap(); sleep(1); p.typeText("qapass123")
         a.buttons["login-button"].tap()
@@ -454,5 +456,47 @@ final class E2EPhone: XCTestCase {
         for _ in 0..<8 where !go.exists || !go.isHittable { a.swipeUp() }
         go.tap()
         XCTAssertTrue(a.buttons["pause"].waitForExistence(timeout: 10), "плеер не запустился")
+        // выходим без записи, чтобы не оставлять идущую тренировку другим тестам
+        a.buttons["pause"].tap()
+        let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5), "нет «Выйти без сохранения»"); d.tap()
+        let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
+        XCTAssertTrue(a.buttons["tab-workouts"].waitForExistence(timeout: 8), "после выхода нет главного экрана")
+    }
+
+    /// Прогресс: календарь месяца, листание назад, тренировки месяца, переход в сделанную тренировку.
+    /// Данные закладывает run_progress.sh: «QA Месяц А» — 10-е число 3 месяца назад, «QA Месяц Б» — 20-е число 4 месяца назад.
+    func testProgressMonth() {
+        let a = app(); login(a)
+        a.buttons["tab-progress"].tap()
+        let title = a.staticTexts["cal-title"]
+        for _ in 0..<8 where !title.exists || !title.isHittable { a.swipeUp() }
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "нет календаря месяца")
+        out("PHONE month=\(title.label) summary=\(a.staticTexts["cal-summary"].label)")
+        let today = Calendar.current.component(.day, from: Date())
+        let dayBtn = a.buttons["cal-day-\(today)"]
+        XCTAssertTrue(dayBtn.exists, "нет сегодняшнего дня")
+        XCTAssertTrue((dayBtn.value as? String ?? "").hasPrefix("тренировок:"), "день с сегодняшними тренировками должен быть отмечен")
+        XCTAssertFalse(a.buttons["cal-next"].isEnabled, "в будущее листать нельзя")
+        let prev = a.buttons["cal-prev"]
+        for _ in 0..<3 { for _ in 0..<8 where !prev.isHittable { a.swipeDown() }; prev.tap() }
+        out("PHONE month=\(title.label) summary=\(a.staticTexts["cal-summary"].label)")
+        let d10 = a.buttons["cal-day-10"]
+        for _ in 0..<4 where !d10.waitForExistence(timeout: 2) { a.swipeUp() }
+        XCTAssertEqual(d10.value as? String, "тренировок: 1", "10-е число должно быть отмечено")
+        let row = a.buttons["month-row-0"]
+        for _ in 0..<6 where !row.exists || !row.isHittable { a.swipeUp() }
+        XCTAssertTrue(row.exists, "в месяце нет строки тренировки"); row.tap()
+        let name = a.staticTexts["session-title"]; XCTAssertTrue(name.waitForExistence(timeout: 8), "не открылась сделанная тренировка")
+        out("PHONE session=\(name.label) time=\(a.staticTexts["session-time"].label) kcal=\(a.staticTexts["session-kcal"].label) hr=\(a.staticTexts["session-hr"].label)")
+        XCTAssertEqual(name.label, "QA Месяц А"); XCTAssertEqual(a.staticTexts["session-time"].label, "10:00")
+        XCTAssertEqual(a.staticTexts["session-count"].label, "1", "пропущенное упражнение в счёт не идёт")
+        XCTAssertTrue(a.descendants(matching: .any)["session-ex-0"].exists && a.descendants(matching: .any)["session-ex-1"].exists, "нет упражнений в результате")
+        a.navigationBars.buttons.firstMatch.tap()
+        for _ in 0..<8 where !prev.isHittable { a.swipeDown() }
+        prev.tap()
+        let r2 = a.buttons["month-row-0"]
+        for _ in 0..<6 where !r2.exists || !r2.isHittable { a.swipeUp() }
+        XCTAssertTrue(r2.waitForExistence(timeout: 5), "в месяце раньше нет тренировки"); r2.tap()
+        XCTAssertEqual(a.staticTexts["session-title"].label, "QA Месяц Б")
     }
 }

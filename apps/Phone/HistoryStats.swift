@@ -8,10 +8,12 @@ struct HistoryExerciseRow: Decodable, Hashable {
     let sets: Int
     let reps: [Int]
     let weights: [Double]
+    let skipped: Bool?
 }
 
 struct HistoryRow: Decodable, Identifiable, Hashable {
     let id: String
+    let workoutId: String?
     let workoutName: String?
     let startedAt: Date
     let durationSec: Int
@@ -48,7 +50,7 @@ extension API {
         }
         return d
     }
-    func history() async throws -> [HistoryRow] { try Self.decoder.decode([HistoryRow].self, from: try await get("v1/history?limit=100")) }
+    func history() async throws -> [HistoryRow] { try Self.decoder.decode([HistoryRow].self, from: try await get("v1/history?limit=200")) }
     func stats() async throws -> StatsData {
         let tz = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "UTC"
         return try Self.decoder.decode(StatsData.self, from: try await get("v1/stats?tz=\(tz)"))
@@ -154,6 +156,7 @@ struct HistoryView: View {
 
 struct StatsView: View {
     @State private var s: StatsData?
+    @State private var rows: [HistoryRow] = []
     @State private var error = ""
 
     private static let weekday: DateFormatter = {
@@ -176,6 +179,7 @@ struct StatsView: View {
                         }
                         tile("Повторений", "\(s.reps)", "repeat", id: "stat-reps")
                         week(s)
+                        MonthProgressView(rows: rows)
                     } else if error.isEmpty { ProgressView().padding(.top, 40) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.padding(16)
@@ -185,7 +189,10 @@ struct StatsView: View {
         }
     }
 
-    private func load() async { do { s = try await API.shared.stats(); error = "" } catch { self.error = error.localizedDescription } }
+    private func load() async {
+        do { s = try await API.shared.stats(); error = "" } catch { self.error = error.localizedDescription }
+        rows = (try? await API.shared.history()) ?? rows
+    }
 
     private func tile(_ title: String, _ value: String, _ icon: String, id: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {

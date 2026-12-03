@@ -1,0 +1,125 @@
+import SwiftUI
+
+// «Прогресс»: календарь месяца с листанием, тренировки месяца (или выбранного дня), результат сделанной тренировки.
+
+private let cal: Calendar = { var c = Calendar(identifier: .gregorian); c.firstWeekday = 2; c.locale = Locale(identifier: "ru_RU"); return c }()
+
+private func fmt(_ pattern: String) -> DateFormatter {
+    let f = DateFormatter(); f.locale = Locale(identifier: "ru_RU"); f.dateFormat = pattern; return f
+}
+private let monthTitleFmt = fmt("LLLL yyyy")
+private let dateTimeFmt = fmt("d MMMM, HH:mm")
+private let rowFmt = fmt("d MMM, HH:mm")
+
+struct MonthProgressView: View {
+    let rows: [HistoryRow]
+    @State private var shift = 0
+    @State private var day: Int?
+
+    private var first: Date { cal.date(byAdding: .month, value: shift, to: cal.date(from: cal.dateComponents([.year, .month], from: Date()))!)! }
+    private var daysInMonth: Int { cal.range(of: .day, in: .month, for: first)!.count }
+    private var lead: Int { (cal.component(.weekday, from: first) + 5) % 7 } // Пн = 0
+    private var inMonth: [HistoryRow] { rows.filter { cal.isDate($0.startedAt, equalTo: first, toGranularity: .month) } }
+    private var byDay: [Int: Int] { Dictionary(grouping: inMonth, by: { cal.component(.day, from: $0.startedAt) }).mapValues(\.count) }
+    private var shown: [HistoryRow] { inMonth.filter { day == nil || cal.component(.day, from: $0.startedAt) == day } }
+    private var minutes: Int { inMonth.reduce(0) { $0 + $1.durationSec } / 60 }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Button { shift -= 1; day = nil } label: { Image(systemName: "chevron.left").frame(width: 34, height: 34) }.accessibilityLabel("Прошлый месяц").accessibilityIdentifier("cal-prev")
+                Spacer()
+                Text(monthTitleFmt.string(from: first).capitalized).font(.system(size: 17, weight: .heavy)).accessibilityIdentifier("cal-title")
+                Spacer()
+                Button { shift += 1; day = nil } label: { Image(systemName: "chevron.right").frame(width: 34, height: 34) }.disabled(shift >= 0).accessibilityLabel("Следующий месяц").accessibilityIdentifier("cal-next")
+            }.foregroundStyle(.white)
+            HStack {
+                ForEach(["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"], id: \.self) { Text($0).frame(maxWidth: .infinity).font(.system(size: 11, weight: .bold)).foregroundStyle(T.textSecondary) }
+            }
+            let cols = Array(repeating: GridItem(.flexible(), spacing: 4), count: 7)
+            LazyVGrid(columns: cols, spacing: 4) {
+                ForEach(0..<(lead + daysInMonth), id: \.self) { i in
+                    if i < lead { Color.clear.frame(height: 38) } else { cell(i - lead + 1) }
+                }
+            }
+            Text(summary).font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("cal-summary")
+            if shown.isEmpty {
+                Text(day == nil ? "В этом месяце тренировок нет" : "В этот день тренировок нет").foregroundStyle(T.textSecondary).font(.subheadline).accessibilityIdentifier("month-empty")
+            }
+            ForEach(Array(shown.enumerated()), id: \.element.id) { n, r in
+                NavigationLink { SessionResultView(row: r) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(r.workoutName ?? "Тренировка").font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                            Text("\(rowFmt.string(from: r.startedAt)) · \(durationText(r.durationSec))" + (r.kcal.map { " · \($0) ккал" } ?? "")).font(.caption).foregroundStyle(T.textSecondary)
+                        }
+                        Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
+                    }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
+                }.buttonStyle(.plain).accessibilityIdentifier("month-row-\(n)")
+            }
+        }
+        .padding(14).background(T.surface.opacity(0.4), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var summary: String {
+        let d = byDay.count
+        return d == 0 ? "Активных дней нет" : "\(d) \(plural(d, "активный день", "активных дня", "активных дней")) · \(inMonth.count) \(plural(inMonth.count, "тренировка", "тренировки", "тренировок")) · \(minutes) мин"
+    }
+
+    private func cell(_ d: Int) -> some View {
+        let n = byDay[d] ?? 0
+        let isToday = shift == 0 && cal.component(.day, from: Date()) == d
+        let selected = day == d
+        return Button { day = (day == d || n == 0) ? nil : d } label: {
+            Text("\(d)").font(.system(size: 14, weight: n > 0 ? .heavy : .regular)).monospacedDigit()
+                .frame(maxWidth: .infinity).frame(height: 38)
+                .foregroundStyle(n > 0 ? .white : T.textSecondary)
+                .background(n > 0 ? T.accent.opacity(selected ? 1 : 0.7) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(isToday ? T.accent : Color.clear, lineWidth: 1.5))
+        }.buttonStyle(.plain).accessibilityIdentifier("cal-day-\(d)").accessibilityValue(n > 0 ? "тренировок: \(n)" : "")
+    }
+}
+
+/// Сделанная тренировка: итог (время, упражнения, ккал, пульс) и результаты по упражнениям.
+struct SessionResultView: View {
+    let row: HistoryRow
+    private var done: [HistoryExerciseRow] { row.exercises.filter { !($0.skipped ?? false) } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(row.workoutName ?? "Тренировка").font(.system(size: 24, weight: .heavy)).accessibilityIdentifier("session-title")
+                Text(dateTimeFmt.string(from: row.startedAt)).foregroundStyle(T.textSecondary).accessibilityIdentifier("session-date")
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    stat("ВРЕМЯ", String(format: "%d:%02d", row.durationSec / 60, row.durationSec % 60), "session-time")
+                    stat("УПРАЖНЕНИЙ", "\(done.count)", "session-count")
+                    stat("ККАЛ", row.kcal.map { $0 > 0 ? "\($0)" : "—" } ?? "—", "session-kcal")
+                    stat("ПУЛЬС", row.hrAvg.map { "\($0)" } ?? "—", "session-hr")
+                }
+                if row.exercises.isEmpty { Text("Без упражнений основной части").foregroundStyle(T.textSecondary) }
+                ForEach(Array(row.exercises.enumerated()), id: \.offset) { n, x in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(x.name).foregroundStyle((x.skipped ?? false) ? T.textSecondary : .white).strikethrough(x.skipped ?? false)
+                        Spacer()
+                        Text((x.skipped ?? false) ? "пропущено" : line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
+                    }.font(.system(size: 15)).padding(.vertical, 4).accessibilityElement(children: .combine).accessibilityIdentifier("session-ex-\(n)")
+                    Divider().overlay(T.border)
+                }
+            }.padding(16)
+        }
+        .background(T.bg.ignoresSafeArea()).navigationTitle("Тренировка").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func stat(_ t: String, _ v: String, _ id: String) -> some View {
+        VStack(spacing: 4) {
+            Text(v).font(.system(size: 22, weight: .black)).monospacedDigit().accessibilityIdentifier(id)
+            Text(t).font(.system(size: 10, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
+        }.frame(maxWidth: .infinity).padding(.vertical, 12).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
+    }
+
+    private func line(_ x: HistoryExerciseRow) -> String {
+        let reps = x.reps.map(String.init).joined(separator: " · ")
+        guard let top = x.weights.filter({ $0 > 0 }).max() else { return reps }
+        return reps + " · " + (top.rounded() == top ? "\(Int(top))" : String(format: "%.1f", top)) + " кг"
+    }
+}

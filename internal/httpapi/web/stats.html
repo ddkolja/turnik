@@ -6,4 +6,11 @@
 <div class="card"><div class="dim">Калории</div><div class="big">{{.S.Kcal}}</div></div></div>
 <div class="card"><div class="dim">Повторений</div><div class="big">{{.S.Reps}}</div></div>
 <div class="card"><div class="dim" style="margin-bottom:10px">Последние 7 дней, минуты</div>
-<div class="bars">{{range .Bars}}<div><i class="{{if .On}}on{{end}}" style="height:{{.Pct}}%"></i>{{.Label}}</div>{{end}}</div></div>{{end}}
+<div class="bars">{{range .Bars}}<div><i class="{{if .On}}on{{end}}" style="height:{{.Pct}}%"></i>{{.Label}}</div>{{end}}</div></div>
+
+<div class="card"><div class="calnav"><a href="{{.Cal.Prev}}" aria-label="Прошлый месяц">‹</a><b>{{.Cal.Title}}</b>{{if .Cal.Next}}<a href="{{.Cal.Next}}" aria-label="Следующий месяц">›</a>{{else}}<span class="off">›</span>{{end}}</div>
+<div class="cal"><b>Пн</b><b>Вт</b><b>Ср</b><b>Чт</b><b>Пт</b><b>Сб</b><b>Вс</b>{{range .Cal.Blanks}}<span></span>{{end}}
+{{range .Cal.Cells}}{{if .Href}}<a class="day on {{if .Today}}today{{end}}" href="{{.Href}}">{{.N}}</a>{{else}}<span class="day {{if .Count}}on{{end}} {{if .Today}}today{{end}}">{{.N}}</span>{{end}}{{end}}</div>
+<p class="dim">{{.Cal.Summary}}</p></div>
+{{range .Cal.Rows}}<a class="card row" href="/history/{{.ID}}"><span><b>{{.Name}}</b><div class="dim">{{.When}} · {{.Meta}}</div></span><span class="dim">›</span></a>
+{{else}}<p class="dim">{{.Cal.Empty}}</p>{{end}}{{end}}

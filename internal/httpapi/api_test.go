@@ -184,7 +184,10 @@ func (brokenAccounts) LoginEmail(context.Context, string, string) (sqlcgen.User,
 }
 
 func (f *fakeSessions) History(_ context.Context, _ uuid.UUID, limit int32) ([]sessions.HistoryItem, error) {
-	return []sessions.HistoryItem{{DurationSec: limit, Exercises: []sessions.HistoryExercise{}}}, nil
+	name, kcal, hr := "Тренировка проверки", int32(90), int16(120)
+	wid := uuid.MustParse("01234567-89ab-7def-8123-0000000000aa")
+	return []sessions.HistoryItem{{ID: uuid.MustParse(sesOK), WorkoutID: &wid, WorkoutName: &name, StartedAt: time.Now().UTC(), DurationSec: limit, Kcal: &kcal, HrAvg: &hr,
+		Exercises: []sessions.HistoryExercise{{Name: "Подтягивания", Sets: 2, Reps: []int32{8, 7}, Weights: []float64{0, 0}}, {Name: "Отжимания", Sets: 1, Reps: []int32{}, Skipped: true}}}}, nil
 }
 func (f *fakeSessions) Stats(_ context.Context, _ uuid.UUID, loc *time.Location, _ time.Time) (sessions.Stats, error) {
 	return sessions.Stats{Workouts: 7, Week: []sessions.StatsDay{{Day: loc.String()}}}, nil
