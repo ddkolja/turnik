@@ -61,7 +61,10 @@ func durationText(_ sec: Int) -> String {
 }
 
 struct HistoryView: View {
+    @ObservedObject var m: Model
     @State private var rows: [HistoryRow] = []
+    @State private var workouts: [WorkoutRow] = []
+    @State private var favIDs: Set<String> = []
     @State private var loaded = false
     @State private var error = ""
 
@@ -72,7 +75,10 @@ struct HistoryView: View {
     var body: some View {
         NavigationStack {
             List {
-                ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
+                let favRows = workouts.filter { favIDs.contains($0.id) }
+                let mine = workouts.filter(\.own)
+                Section {
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
                     DisclosureGroup {
                         ForEach(r.exercises, id: \.self) { x in
                             HStack(alignment: .firstTextBaseline) {
@@ -94,10 +100,19 @@ struct HistoryView: View {
                         }.accessibilityIdentifier("history-row-\(n)")
                     }
                     .listRowBackground(T.surface).listRowSeparatorTint(T.border)
-                }
-                if loaded && rows.isEmpty && error.isEmpty {
-                    Text("Пока нет завершённых тренировок").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("history-empty")
-                }
+                    }
+                    if loaded && rows.isEmpty && error.isEmpty {
+                        Text("Пока нет завершённых тренировок").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("history-empty")
+                    }
+                } header: { Text("Законченные тренировки").accessibilityIdentifier("diary-done") }
+                Section {
+                    ForEach(favRows) { w in diaryRow(w, id: "diary-fav-\(w.slug)") }
+                    if loaded && favRows.isEmpty { Text("Пока ничего не отмечено сердечком").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-fav-empty") }
+                } header: { Text("Избранное").accessibilityIdentifier("diary-favorites") }
+                Section {
+                    ForEach(mine) { w in diaryRow(w, id: "diary-mine-\(w.slug)") }
+                    if loaded && mine.isEmpty { Text("Своих тренировок пока нет").foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-mine-empty") }
+                } header: { Text("Мои тренировки").accessibilityIdentifier("diary-mine") }
             }
             .accessibilityIdentifier("history-list")
             .scrollContentBackground(.hidden).background(T.bg)
@@ -110,7 +125,21 @@ struct HistoryView: View {
 
     private func load() async {
         do { rows = try await API.shared.history(); error = "" } catch { self.error = error.localizedDescription }
+        workouts = (try? await API.shared.workouts()) ?? []
+        favIDs = Set((try? await API.shared.favoriteIDs("workouts")) ?? [])
         loaded = true
+    }
+
+    private func diaryRow(_ w: WorkoutRow, id: String) -> some View {
+        Button { Task { do { try await startWorkout(m, w) } catch { self.error = error.localizedDescription } } } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                    Text("\(w.durationMinutes) мин • сложность \(w.difficulty)").font(.caption).foregroundStyle(T.textSecondary)
+                }
+                Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
+            }
+        }.accessibilityIdentifier(id).listRowBackground(T.surface).listRowSeparatorTint(T.border)
     }
 
     private func line(_ x: HistoryExerciseRow) -> String {

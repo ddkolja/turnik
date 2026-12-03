@@ -39,7 +39,7 @@ struct MainTabs: View {
                 switch tab {
                 case .workouts: WorkoutsView(m: m, onLogout: onLogout)
                 case .exercises: ExercisesView()
-                case .diary: HistoryView()
+                case .diary: HistoryView(m: m)
                 case .feed: ComingSoonView(icon: "bubble.left", title: "Лента", text: "Лента сообщества переносится из старого приложения.")
                 case .progress: StatsView()
                 case .profile: ProfileView(onLogout: onLogout)

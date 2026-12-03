@@ -345,11 +345,22 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.staticTexts["QA своё упражнение"].firstMatch.waitForExistence(timeout: 6), "своё упражнение не появилось")
     }
 
-    func testExDump() {
+    /// Избранные тренировки: сердечко в «Тренировках» → фильтр → блок «Избранное» в «Дневнике».
+    func testFavoriteWorkouts() {
         let a = app(); login(a)
-        a.buttons["tab-exercises"].tap()
-        let s = a.textFields["ex-search"]; XCTAssertTrue(s.waitForExistence(timeout: 10)); s.tap(); s.typeText("бомбардировщики"); sleep(2)
-        a.staticTexts["Отжимания «бомбардировщик»"].firstMatch.tap(); sleep(3)
-        print("DUMP " + a.debugDescription.components(separatedBy: "\n").filter { $0.contains("ex-") || $0.contains("Отжим") || $0.contains("ТРЕНИР") || $0.contains("Загруж") }.joined(separator: "\n"))
+        a.buttons["tab-workouts"].tap()
+        let heart = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'wfav-'")).firstMatch
+        XCTAssertTrue(heart.waitForExistence(timeout: 10), "нет сердечка у тренировки")
+        let slug = String(heart.identifier.dropFirst(5))
+        heart.tap(); sleep(2)
+        out("PHONE fav workout slug=\(slug)")
+        a.buttons["filter-fav"].tap(); sleep(1)
+        XCTAssertTrue(a.buttons["workout-\(slug)"].waitForExistence(timeout: 5), "фильтр «Избранное» не показал отмеченную")
+        a.buttons["filter-all"].tap()
+        a.buttons["tab-diary"].tap()
+        let row = a.buttons["diary-fav-\(slug)"]
+        for _ in 0..<12 where !row.exists { a.swipeUp() }
+        XCTAssertTrue(row.exists, "в «Дневнике» нет избранной тренировки")
+        out("PHONE diary favorite row visible")
     }
 }

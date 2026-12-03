@@ -74,6 +74,8 @@ struct WorkoutsView: View {
     @State private var query = ""
     @State private var error = ""
     @State private var onlyMine = false
+    @State private var onlyFav = false
+    @State private var favs: Set<String> = []
     @State private var level = 0                    // 0 — любая сложность
     @State private var editing: EditTarget?
     @State private var removing: WorkoutRow?
@@ -81,17 +83,30 @@ struct WorkoutsView: View {
     private struct EditTarget: Identifiable { let id: String?; var key: String { id ?? "new" } }
 
     var filtered: [WorkoutRow] {
-        rows.filter { (!onlyMine || $0.own) && (level == 0 || $0.difficulty == level)
+        rows.filter { (!onlyMine || $0.own) && (!onlyFav || favs.contains($0.id)) && (level == 0 || $0.difficulty == level)
             && (query.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(query)) }
     }
 
-    private func reload() async { do { rows = try await API.shared.workouts(); error = "" } catch { self.error = error.localizedDescription } }
+    private func reload() async {
+        do { rows = try await API.shared.workouts(); error = "" } catch { self.error = error.localizedDescription }
+        favs = Set((try? await API.shared.favoriteIDs("workouts")) ?? [])
+    }
+
+    private func toggleFav(_ id: String) {
+        let was = favs.contains(id)
+        if was { favs.remove(id) } else { favs.insert(id) }
+        Task {
+            do { if try await API.shared.toggleFavorite("workouts", id: id) { favs.insert(id) } else { favs.remove(id) } }
+            catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = error.localizedDescription }
+        }
+    }
 
     var body: some View {
         NavigationStack {
             List {
                 filters.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
                 ForEach(filtered) { w in
+                    HStack(spacing: 8) {
                     Button { start(w) } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
@@ -105,6 +120,12 @@ struct WorkoutsView: View {
                             }.font(.caption).foregroundStyle(T.textSecondary)
                         }
                     }.accessibilityIdentifier("workout-\(w.slug)")
+                    Spacer(minLength: 0)
+                    Button { toggleFav(w.id) } label: {
+                        Image(systemName: favs.contains(w.id) ? "heart.fill" : "heart").font(.system(size: 19))
+                            .foregroundStyle(favs.contains(w.id) ? Color(red: 1, green: 0.30, blue: 0.43) : T.textSecondary).frame(width: 40, height: 40)
+                    }.buttonStyle(.plain).accessibilityLabel("В избранное").accessibilityIdentifier("wfav-\(w.slug)")
+                    }
                     .contextMenu {
                         if w.own {
                             Button { editing = EditTarget(id: w.id) } label: { Label("Изменить", systemImage: "pencil") }
@@ -154,8 +175,9 @@ struct WorkoutsView: View {
     private var filters: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                chip("Все", !onlyMine, id: "filter-all") { onlyMine = false }
+                chip("Все", !onlyMine && !onlyFav, id: "filter-all") { onlyMine = false; onlyFav = false }
                 chip("Мои", onlyMine, id: "filter-mine") { onlyMine = true }
+                chip("Избранное", onlyFav, id: "filter-fav") { onlyFav.toggle() }
                 Rectangle().fill(T.border).frame(width: 1, height: 18)
                 chip("Любая", level == 0, id: "level-0") { level = 0 }
                 ForEach(1...5, id: \.self) { l in chip("\(l) ★", level == l, id: "level-\(l)") { level = l } }
@@ -171,12 +193,14 @@ struct WorkoutsView: View {
     }
 
     private func start(_ w: WorkoutRow) {
-        Task {
-            do {
-                let d = try await API.shared.planData(id: w.id)
-                m.planTitle = w.nameRu
-                if m.install(planData: d, broadcast: true) { m.act(.started) } else { error = "план не разобран" }
-            } catch { self.error = error.localizedDescription }
-        }
+        Task { do { try await startWorkout(m, w) } catch { self.error = error.localizedDescription } }
     }
+}
+
+/// Загрузить план тренировки и запустить её (из «Тренировок» и «Дневника»).
+@MainActor func startWorkout(_ m: Model, _ w: WorkoutRow) async throws {
+    let d = try await API.shared.planData(id: w.id)
+    m.planTitle = w.nameRu
+    guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: "план не разобран"]) }
+    m.act(.started)
 }
