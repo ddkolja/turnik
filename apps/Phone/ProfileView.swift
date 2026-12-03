@@ -153,6 +153,7 @@ struct ProfileView: View {
     @State private var error = ""
     @State private var editing = false
     @State private var body_ = false
+    @State private var onboarding = false
     @State private var gyms = false
     @State private var askLogout = false
     @State private var askDelete = false
@@ -171,6 +172,7 @@ struct ProfileView: View {
             .background(T.bg.ignoresSafeArea()).navigationTitle("Профиль").navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $editing) { if let p { ProfileEditor(p: p) { self.p = $0 } } }
             .sheet(isPresented: $gyms) { NavigationStack { GymView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button("Готово") { gyms = false }.accessibilityIdentifier("gyms-close") } } } }
+            .sheet(isPresented: $onboarding) { OnboardingView { Task { await load() } } }
             .sheet(isPresented: $body_) { BodyDataView(p: p) { Task { await load() } } }
             .confirmationDialog("Выйти из аккаунта?", isPresented: $askLogout) { Button("Выйти", role: .destructive) { onLogout() }; Button("Отмена", role: .cancel) {} }
             .alert("Удалить аккаунт?", isPresented: $askDelete) {
@@ -248,6 +250,8 @@ struct ProfileView: View {
             Button { editing = true } label: { Row(icon: "person", title: "Редактировать профиль") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
             Divider().overlay(T.border)
             Button { editing = true } label: { Row(icon: "target", title: "Цели и параметры") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-goals")
+            Divider().overlay(T.border)
+            Button { onboarding = true } label: { Row(icon: "wand.and.stars", title: "Подбор программы") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-onboarding")
             Divider().overlay(T.border)
             Button { body_ = true } label: { Row(icon: "scalemass", title: "Данные для расчёта") { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain).accessibilityIdentifier("profile-body")
             Divider().overlay(T.border)

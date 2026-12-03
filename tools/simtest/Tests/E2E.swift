@@ -491,6 +491,33 @@ final class E2EPhone: XCTestCase {
         out("PHONE streak=\(best.label) level=\(a.staticTexts["level-title"].label) \(lvl.label)")
     }
 
+    /// Анкета подбора программы: проходим все вопросы (первый вариант / число / дата), на выходе советы и тренировки.
+    func testOnboarding() {
+        let a = app(); login(a)
+        a.buttons["tab-profile"].tap()
+        let row = a.buttons["profile-onboarding"]
+        for _ in 0..<8 where !row.exists || !row.isHittable { a.swipeUp() }
+        XCTAssertTrue(row.exists, "нет строки «Подбор программы»"); row.tap()
+        var steps = 0
+        while !a.scrollViews["onb-result"].exists && steps < 30 {
+            let title = a.staticTexts["onb-title"]; XCTAssertTrue(title.waitForExistence(timeout: 8), "нет вопроса на шаге \(steps)")
+            let t = title.label
+            let num = a.textFields["onb-number"]
+            if num.exists { num.tap(); num.typeText(t.contains("рост") ? "180" : "75") }
+            else if a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'onb-opt-'")).count > 0 {
+                a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'onb-opt-'")).element(boundBy: 0).tap()
+            }
+            out("PHONE onb \(steps + 1): \(t)")
+            a.buttons["onb-next"].tap(); steps += 1; sleep(1)
+        }
+        let res = a.scrollViews["onb-result"]; XCTAssertTrue(res.waitForExistence(timeout: 10), "нет результата")
+        let n = a.descendants(matching: .any).matching(identifier: "onb-workout").count
+        XCTAssertGreaterThan(n, 0, "не подобрано ни одной тренировки")
+        out("PHONE onb steps=\(steps) workouts=\(n)")
+        XCTAssertEqual(steps, 22)
+        a.buttons["onb-close"].tap()
+    }
+
     func testProgressMonth() {
         let a = app(); login(a)
         a.buttons["tab-progress"].tap()

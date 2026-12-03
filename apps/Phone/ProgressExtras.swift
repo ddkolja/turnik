@@ -215,7 +215,7 @@ struct LevelCard: View {
                     Text("\(l.level)").font(.system(size: 22, weight: .black)).frame(width: 46, height: 46).background(T.accent, in: Circle()).foregroundStyle(.white)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Уровень \(l.level)").font(.system(size: 16, weight: .heavy)).accessibilityIdentifier("level-title")
-                        Text("\(l.xpInLevel) / \(l.xpForNext) XP").font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("level-xp")
+                        Text(verbatim: "\(l.xpInLevel) / \(l.xpForNext) XP").font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("level-xp")
                     }
                 }
                 ProgressView(value: Double(l.xpInLevel), total: Double(max(1, l.xpForNext))).tint(T.accent)
