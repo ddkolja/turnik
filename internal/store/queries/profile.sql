@@ -59,3 +59,14 @@ DELETE FROM body_measurements WHERE id = $1 AND user_id = $2;
 
 -- name: DeleteUserHard :exec
 DELETE FROM users WHERE id = $1;
+
+-- name: UpsertDailyActivity :exec
+INSERT INTO daily_activity (user_id, day, steps, calories) VALUES ($1, $2, $3, $4)
+ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, calories = EXCLUDED.calories, updated_at = now();
+
+-- name: ListDailyActivity :many
+SELECT day, steps, calories FROM daily_activity WHERE user_id = $1 AND day >= $2 ORDER BY day;
+
+-- name: MarkHealthLinked :exec
+INSERT INTO user_profiles (user_id, health_linked_at) VALUES ($1, now())
+ON CONFLICT (user_id) DO UPDATE SET health_linked_at = COALESCE(user_profiles.health_linked_at, now());

@@ -98,3 +98,29 @@ func (a *api) deleteWeight(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
+
+// saveActivity принимает дни шагов и активных калорий из «Здоровья»: повторная отправка дня обновляет числа.
+func (a *api) saveActivity(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Days []profile.ActivityDay `json:"days"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	n, err := a.Profiles.SaveActivity(r.Context(), r.Context().Value(principalKey).(principal).User.ID, in.Days)
+	if err != nil {
+		a.profileFail(w, "дни активности", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "saved": n})
+}
+
+// getActivity отдаёт дни активности за последние 120 суток и цель по шагам.
+func (a *api) getActivity(w http.ResponseWriter, r *http.Request) {
+	days, goal, err := a.Profiles.Activity(r.Context(), r.Context().Value(principalKey).(principal).User.ID, a.Now())
+	if err != nil {
+		a.profileFail(w, "дни активности", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"days": days, "stepGoal": goal})
+}

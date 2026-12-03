@@ -69,6 +69,7 @@ type Querier interface {
 	ListAchievementDefs(ctx context.Context) ([]ListAchievementDefsRow, error)
 	ListComments(ctx context.Context, postID uuid.UUID) ([]ListCommentsRow, error)
 	ListComplexes(ctx context.Context) ([]ListComplexesRow, error)
+	ListDailyActivity(ctx context.Context, arg ListDailyActivityParams) ([]ListDailyActivityRow, error)
 	ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error)
 	ListExercisesForUser(ctx context.Context, termUser uuid.UUID) ([]ListExercisesForUserRow, error)
 	ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error)
@@ -98,6 +99,7 @@ type Querier interface {
 	ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRowsParams) ([]ListWorkoutPlanRowsRow, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 	ListWorkoutsWithExercise(ctx context.Context, arg ListWorkoutsWithExerciseParams) ([]ListWorkoutsWithExerciseRow, error)
+	MarkHealthLinked(ctx context.Context, userID uuid.UUID) error
 	PersonalRecords(ctx context.Context, arg PersonalRecordsParams) ([]PersonalRecordsRow, error)
 	PostExists(ctx context.Context, id uuid.UUID) (bool, error)
 	ProgramExists(ctx context.Context, id uuid.UUID) (bool, error)
@@ -118,6 +120,7 @@ type Querier interface {
 	UpdateUserBasics(ctx context.Context, arg UpdateUserBasicsParams) error
 	UpdateUserGym(ctx context.Context, arg UpdateUserGymParams) (int64, error)
 	UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryParams) error
+	UpsertDailyActivity(ctx context.Context, arg UpsertDailyActivityParams) error
 	UpsertProfile(ctx context.Context, arg UpsertProfileParams) error
 	UpsertReport(ctx context.Context, arg UpsertReportParams) error
 	WeightEntryOnOrAfter(ctx context.Context, arg WeightEntryOnOrAfterParams) (uuid.UUID, error)

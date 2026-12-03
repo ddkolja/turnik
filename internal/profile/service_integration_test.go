@@ -192,3 +192,63 @@ func TestUpdate_OnboardingFlagPersistsAndSurvivesOtherEdits(t *testing.T) {
 		t.Fatalf("флаг анкеты потерялся: %+v %v", p, err)
 	}
 }
+
+// Шаги и активные калории из «Здоровья»: день перезаписывается присланным (не суммируется), пустые и кривые дни пропускаются,
+// первая отправка отмечает «Здоровье» подключённым.
+func TestActivity_UpsertReplacesSkipsJunkAndLinksHealth(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	saved, err := svc.SaveActivity(ctx, uid, []profile.ActivityDay{
+		{Date: "2026-12-01", Steps: 8000, Calories: 300},
+		{Date: "2026-12-02", Steps: 0, Calories: 0},
+		{Date: "вчера", Steps: 5},
+		{Date: "2026-12-03", Steps: -5, Calories: 40},
+	})
+	if err != nil || saved != 2 {
+		t.Fatalf("сохранено %d (err %v), ждали 2 (день 1 и день 3 с калориями)", saved, err)
+	}
+	if _, err := svc.SaveActivity(ctx, uid, []profile.ActivityDay{{Date: "2026-12-01", Steps: 9500, Calories: 320}}); err != nil {
+		t.Fatal(err)
+	}
+	days, goal, err := svc.Activity(ctx, uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := days["2026-12-01"]; d.Steps != 9500 || d.Calories != 320 {
+		t.Fatalf("день не перезаписан: %+v", d)
+	}
+	if d, ok := days["2026-12-03"]; !ok || d.Steps != 0 || d.Calories != 40 {
+		t.Fatalf("отрицательные шаги должны стать нулём: %+v", d)
+	}
+	if _, ok := days["2026-12-02"]; ok {
+		t.Fatal("пустой день не должен храниться")
+	}
+	if goal != 10000 {
+		t.Fatalf("цель по шагам %d", goal)
+	}
+	if p, err := svc.Get(ctx, uid); err != nil || !p.HealthLinked {
+		t.Fatalf("«Здоровье» не отмечено подключённым: %+v (err %v)", p.HealthLinked, err)
+	}
+}
+
+func TestActivity_OnlyOwnAndOldDaysCut(t *testing.T) {
+	svc, pool, uid := setup(t)
+	ctx := context.Background()
+	var other uuid.UUID
+	if err := pool.QueryRow(ctx, "INSERT INTO users (display_name) VALUES ('Чужой') RETURNING id").Scan(&other); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SaveActivity(ctx, other, []profile.ActivityDay{{Date: "2026-12-01", Steps: 1234}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SaveActivity(ctx, uid, []profile.ActivityDay{{Date: "2026-12-02", Steps: 77}, {Date: "2026-01-01", Steps: 99}}); err != nil {
+		t.Fatal(err)
+	}
+	days, _, err := svc.Activity(ctx, uid, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(days) != 1 || days["2026-12-02"].Steps != 77 {
+		t.Fatalf("ждали только свой недавний день: %+v", days)
+	}
+}

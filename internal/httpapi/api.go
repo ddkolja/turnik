@@ -48,6 +48,8 @@ type Profiles interface {
 	Weights(ctx context.Context, id uuid.UUID, limit int32) ([]profile.WeightEntry, error)
 	DeleteMeasurement(ctx context.Context, userID uuid.UUID, id string) error
 	DeleteAccount(ctx context.Context, id uuid.UUID) error
+	SaveActivity(ctx context.Context, id uuid.UUID, days []profile.ActivityDay) (int, error)
+	Activity(ctx context.Context, id uuid.UUID, now time.Time) (map[string]profile.ActivityStat, int, error)
 }
 
 type Sessions interface {
@@ -228,6 +230,8 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Delete("/me", a.deleteMe)
 		r.With(a.authenticated).Get("/weight", a.listWeight)
 		r.With(a.authenticated).Post("/weight", a.addWeight)
+		r.With(a.authenticated).Post("/activity", a.saveActivity)
+		r.With(a.authenticated).Get("/activity", a.getActivity)
 		r.With(a.authenticated).Delete("/weight/{id}", a.deleteWeight)
 	})
 	return r

@@ -273,3 +273,82 @@ func (s *Service) DeleteAccount(ctx context.Context, id uuid.UUID) error {
 	}
 	return nil
 }
+
+// ActivityDay — один день шагов и активных калорий из «Здоровья».
+type ActivityDay struct {
+	Date     string `json:"date"` // ГГГГ-ММ-ДД, день пользователя
+	Steps    int    `json:"steps"`
+	Calories int    `json:"calories"`
+}
+
+// ActivityStat — числа дня в ответе.
+type ActivityStat struct {
+	Steps    int `json:"steps"`
+	Calories int `json:"calories"`
+}
+
+const (
+	maxActivityDays   = 120 // за один запрос
+	activityKeepDays  = 120 // окно чтения: календарь «Прогресса» старше не показывает
+	defaultStepGoal   = 10000
+	maxStepsPerDay    = 200000
+	maxCaloriesPerDay = 20000
+)
+
+// SaveActivity перезаписывает присланные дни (повторная отправка того же дня обновляет числа, а не суммирует).
+// Кривые даты и дни без шагов и калорий пропускаются; отрицательные числа считаются нулём. Первая отправка отмечает «Здоровье» подключённым.
+func (s *Service) SaveActivity(ctx context.Context, id uuid.UUID, days []ActivityDay) (int, error) {
+	saved := 0
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		for i, d := range days {
+			if i >= maxActivityDays {
+				break
+			}
+			day, err := time.Parse("2006-01-02", d.Date)
+			if err != nil {
+				continue
+			}
+			steps, kcal := min(max(d.Steps, 0), maxStepsPerDay), min(max(d.Calories, 0), maxCaloriesPerDay)
+			if steps == 0 && kcal == 0 {
+				continue
+			}
+			if err := q.UpsertDailyActivity(ctx, sqlcgen.UpsertDailyActivityParams{UserID: id, Day: pgtype.Date{Time: day, Valid: true}, Steps: int32(steps), Calories: int32(kcal)}); err != nil {
+				return err
+			}
+			saved++
+		}
+		if saved > 0 {
+			return q.MarkHealthLinked(ctx, id)
+		}
+		return nil
+	})
+	if err != nil {
+		return 0, fmt.Errorf("дни активности: %w", err)
+	}
+	return saved, nil
+}
+
+// Activity — дни активности за последние 120 суток и цель по шагам.
+func (s *Service) Activity(ctx context.Context, id uuid.UUID, now time.Time) (map[string]ActivityStat, int, error) {
+	out := map[string]ActivityStat{}
+	goal := defaultStepGoal
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		from := now.UTC().AddDate(0, 0, -activityKeepDays)
+		rows, err := q.ListDailyActivity(ctx, sqlcgen.ListDailyActivityParams{UserID: id, Day: pgtype.Date{Time: from, Valid: true}})
+		if err != nil {
+			return err
+		}
+		for _, r := range rows {
+			out[r.Day.Time.Format("2006-01-02")] = ActivityStat{Steps: int(r.Steps), Calories: int(r.Calories)}
+		}
+		p, err := q.GetProfileRow(ctx, id)
+		if err == nil && p.StepGoal > 0 {
+			goal = int(p.StepGoal)
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, 0, fmt.Errorf("дни активности: %w", err)
+	}
+	return out, goal, nil
+}

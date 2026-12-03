@@ -16,10 +16,11 @@ import (
 )
 
 type fakeProfiles struct {
-	p       profile.Profile
-	deleted bool
-	weights []profile.WeightEntry
-	lastTZ  string
+	p        profile.Profile
+	deleted  bool
+	weights  []profile.WeightEntry
+	activity []profile.ActivityDay
+	lastTZ   string
 }
 
 func (f *fakeProfiles) Get(context.Context, uuid.UUID) (profile.Profile, error) { return f.p, nil }
@@ -47,6 +48,13 @@ func (f *fakeProfiles) DeleteMeasurement(_ context.Context, _ uuid.UUID, id stri
 	return nil
 }
 func (f *fakeProfiles) DeleteAccount(context.Context, uuid.UUID) error { f.deleted = true; return nil }
+func (f *fakeProfiles) SaveActivity(_ context.Context, _ uuid.UUID, days []profile.ActivityDay) (int, error) {
+	f.activity = append(f.activity, days...)
+	return len(days), nil
+}
+func (f *fakeProfiles) Activity(context.Context, uuid.UUID, time.Time) (map[string]profile.ActivityStat, int, error) {
+	return map[string]profile.ActivityStat{"2026-12-01": {Steps: 9500, Calories: 320}}, 8000, nil
+}
 
 func profileServer(t *testing.T) (http.Handler, *fakeProfiles, string) {
 	t.Helper()
@@ -139,5 +147,23 @@ func TestProfileRoutes_DeleteAccount(t *testing.T) {
 	}
 	if !cleared {
 		t.Fatal("cookie входа не сброшен")
+	}
+}
+
+func TestProfileRoutes_Activity(t *testing.T) {
+	h, fp, tok := profileServer(t)
+	if w := call(h, "POST", "/v1/activity", "", `{"days":[]}`); w.Code != http.StatusUnauthorized {
+		t.Fatalf("без входа: %d", w.Code)
+	}
+	w := call(h, "POST", "/v1/activity", tok, `{"days":[{"date":"2026-12-01","steps":9500,"calories":320}]}`)
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"saved":1`) || len(fp.activity) != 1 || fp.activity[0].Steps != 9500 {
+		t.Fatalf("отправка: %d %s %+v", w.Code, w.Body, fp.activity)
+	}
+	if w := call(h, "POST", "/v1/activity", tok, `{"days":`); w.Code != http.StatusBadRequest {
+		t.Fatalf("не JSON: %d", w.Code)
+	}
+	g := call(h, "GET", "/v1/activity", tok, "")
+	if g.Code != 200 || !strings.Contains(g.Body.String(), `"2026-12-01":{"steps":9500,"calories":320}`) || !strings.Contains(g.Body.String(), `"stepGoal":8000`) {
+		t.Fatalf("чтение: %d %s", g.Code, g.Body)
 	}
 }

@@ -164,6 +164,41 @@ func (q *Queries) LatestWeightEntry(ctx context.Context, userID uuid.UUID) (Late
 	return i, err
 }
 
+const listDailyActivity = `-- name: ListDailyActivity :many
+SELECT day, steps, calories FROM daily_activity WHERE user_id = $1 AND day >= $2 ORDER BY day
+`
+
+type ListDailyActivityParams struct {
+	UserID uuid.UUID   `json:"userId"`
+	Day    pgtype.Date `json:"day"`
+}
+
+type ListDailyActivityRow struct {
+	Day      pgtype.Date `json:"day"`
+	Steps    int32       `json:"steps"`
+	Calories int32       `json:"calories"`
+}
+
+func (q *Queries) ListDailyActivity(ctx context.Context, arg ListDailyActivityParams) ([]ListDailyActivityRow, error) {
+	rows, err := q.db.Query(ctx, listDailyActivity, arg.UserID, arg.Day)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDailyActivityRow
+	for rows.Next() {
+		var i ListDailyActivityRow
+		if err := rows.Scan(&i.Day, &i.Steps, &i.Calories); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listIdentitiesOfUser = `-- name: ListIdentitiesOfUser :many
 SELECT provider, subject, email_normalized, username FROM user_identities WHERE user_id = $1 ORDER BY created_at
 `
@@ -236,6 +271,16 @@ func (q *Queries) ListWeightEntries(ctx context.Context, arg ListWeightEntriesPa
 	return items, nil
 }
 
+const markHealthLinked = `-- name: MarkHealthLinked :exec
+INSERT INTO user_profiles (user_id, health_linked_at) VALUES ($1, now())
+ON CONFLICT (user_id) DO UPDATE SET health_linked_at = COALESCE(user_profiles.health_linked_at, now())
+`
+
+func (q *Queries) MarkHealthLinked(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, markHealthLinked, userID)
+	return err
+}
+
 const updateUserBasics = `-- name: UpdateUserBasics :exec
 UPDATE users SET display_name = $2, avatar_url = $5, locale = $3, theme = $4 WHERE id = $1
 `
@@ -271,6 +316,28 @@ type UpdateWeightEntryParams struct {
 
 func (q *Queries) UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryParams) error {
 	_, err := q.db.Exec(ctx, updateWeightEntry, arg.ID, arg.WeightKg, arg.MeasuredAt)
+	return err
+}
+
+const upsertDailyActivity = `-- name: UpsertDailyActivity :exec
+INSERT INTO daily_activity (user_id, day, steps, calories) VALUES ($1, $2, $3, $4)
+ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, calories = EXCLUDED.calories, updated_at = now()
+`
+
+type UpsertDailyActivityParams struct {
+	UserID   uuid.UUID   `json:"userId"`
+	Day      pgtype.Date `json:"day"`
+	Steps    int32       `json:"steps"`
+	Calories int32       `json:"calories"`
+}
+
+func (q *Queries) UpsertDailyActivity(ctx context.Context, arg UpsertDailyActivityParams) error {
+	_, err := q.db.Exec(ctx, upsertDailyActivity,
+		arg.UserID,
+		arg.Day,
+		arg.Steps,
+		arg.Calories,
+	)
 	return err
 }
 
