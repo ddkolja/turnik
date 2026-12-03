@@ -11,6 +11,34 @@ import (
 	"github.com/google/uuid"
 )
 
+const addFavoriteExercise = `-- name: AddFavoriteExercise :exec
+INSERT INTO user_favorite_exercises (user_id, exercise_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddFavoriteExerciseParams struct {
+	UserID     uuid.UUID `json:"userId"`
+	ExerciseID uuid.UUID `json:"exerciseId"`
+}
+
+func (q *Queries) AddFavoriteExercise(ctx context.Context, arg AddFavoriteExerciseParams) error {
+	_, err := q.db.Exec(ctx, addFavoriteExercise, arg.UserID, arg.ExerciseID)
+	return err
+}
+
+const addFavoriteWorkout = `-- name: AddFavoriteWorkout :exec
+INSERT INTO user_favorite_workouts (user_id, workout_id) VALUES ($1, $2) ON CONFLICT DO NOTHING
+`
+
+type AddFavoriteWorkoutParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	WorkoutID uuid.UUID `json:"workoutId"`
+}
+
+func (q *Queries) AddFavoriteWorkout(ctx context.Context, arg AddFavoriteWorkoutParams) error {
+	_, err := q.db.Exec(ctx, addFavoriteWorkout, arg.UserID, arg.WorkoutID)
+	return err
+}
+
 const archiveOwnWorkout = `-- name: ArchiveOwnWorkout :execrows
 UPDATE workouts SET is_archived = true, archived_reason = 'удалена владельцем'
 WHERE id = $1 AND owner_user_id = $2 AND NOT is_archived
@@ -71,6 +99,83 @@ func (q *Queries) FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error) {
 	return id, err
 }
 
+const getExerciseVisible = `-- name: GetExerciseVisible :one
+SELECT id, slug, name_ru, name_en, name_ru_alt, name_en_alt, category, muscle_group_primary, muscle_groups_secondary, difficulty,
+       exercise_type, default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id,
+       description_ru, description_en, tips_ru, tips_en, image_urls, video_url, video_start_sec, video_end_sec,
+       EXISTS (SELECT 1 FROM user_favorite_exercises f WHERE f.exercise_id = exercises.id AND f.user_id = $1)::boolean AS favorite
+FROM exercises
+WHERE id = $2 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $1)
+`
+
+type GetExerciseVisibleParams struct {
+	UserID uuid.UUID `json:"userId"`
+	ID     uuid.UUID `json:"id"`
+}
+
+type GetExerciseVisibleRow struct {
+	ID                    uuid.UUID  `json:"id"`
+	Slug                  string     `json:"slug"`
+	NameRu                string     `json:"nameRu"`
+	NameEn                string     `json:"nameEn"`
+	NameRuAlt             *string    `json:"nameRuAlt"`
+	NameEnAlt             *string    `json:"nameEnAlt"`
+	Category              string     `json:"category"`
+	MuscleGroupPrimary    string     `json:"muscleGroupPrimary"`
+	MuscleGroupsSecondary []string   `json:"muscleGroupsSecondary"`
+	Difficulty            int32      `json:"difficulty"`
+	ExerciseType          string     `json:"exerciseType"`
+	DefaultReps           *int32     `json:"defaultReps"`
+	DefaultSets           *int32     `json:"defaultSets"`
+	DefaultDurationSec    *int32     `json:"defaultDurationSec"`
+	PerSide               bool       `json:"perSide"`
+	IsWeighted            bool       `json:"isWeighted"`
+	OwnerUserID           *uuid.UUID `json:"ownerUserId"`
+	DescriptionRu         string     `json:"descriptionRu"`
+	DescriptionEn         *string    `json:"descriptionEn"`
+	TipsRu                *string    `json:"tipsRu"`
+	TipsEn                *string    `json:"tipsEn"`
+	ImageUrls             []string   `json:"imageUrls"`
+	VideoUrl              *string    `json:"videoUrl"`
+	VideoStartSec         *int32     `json:"videoStartSec"`
+	VideoEndSec           *int32     `json:"videoEndSec"`
+	Favorite              bool       `json:"favorite"`
+}
+
+func (q *Queries) GetExerciseVisible(ctx context.Context, arg GetExerciseVisibleParams) (GetExerciseVisibleRow, error) {
+	row := q.db.QueryRow(ctx, getExerciseVisible, arg.UserID, arg.ID)
+	var i GetExerciseVisibleRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.NameRu,
+		&i.NameEn,
+		&i.NameRuAlt,
+		&i.NameEnAlt,
+		&i.Category,
+		&i.MuscleGroupPrimary,
+		&i.MuscleGroupsSecondary,
+		&i.Difficulty,
+		&i.ExerciseType,
+		&i.DefaultReps,
+		&i.DefaultSets,
+		&i.DefaultDurationSec,
+		&i.PerSide,
+		&i.IsWeighted,
+		&i.OwnerUserID,
+		&i.DescriptionRu,
+		&i.DescriptionEn,
+		&i.TipsRu,
+		&i.TipsEn,
+		&i.ImageUrls,
+		&i.VideoUrl,
+		&i.VideoStartSec,
+		&i.VideoEndSec,
+		&i.Favorite,
+	)
+	return i, err
+}
+
 const getWorkoutForUser = `-- name: GetWorkoutForUser :one
 SELECT id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason FROM workouts
 WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility = 'PUBLIC')
@@ -117,6 +222,50 @@ func (q *Queries) GetWorkoutForUser(ctx context.Context, arg GetWorkoutForUserPa
 		&i.ArchivedReason,
 	)
 	return i, err
+}
+
+const insertUserExercise = `-- name: InsertUserExercise :one
+INSERT INTO exercises (slug, owner_user_id, name_ru, name_en, category, muscle_group_primary, muscle_groups_secondary, difficulty,
+                       exercise_type, default_reps, default_duration_sec, description_ru, tips_ru)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING id
+`
+
+type InsertUserExerciseParams struct {
+	Slug                  string     `json:"slug"`
+	OwnerUserID           *uuid.UUID `json:"ownerUserId"`
+	NameRu                string     `json:"nameRu"`
+	NameEn                string     `json:"nameEn"`
+	Category              string     `json:"category"`
+	MuscleGroupPrimary    string     `json:"muscleGroupPrimary"`
+	MuscleGroupsSecondary []string   `json:"muscleGroupsSecondary"`
+	Difficulty            int32      `json:"difficulty"`
+	ExerciseType          string     `json:"exerciseType"`
+	DefaultReps           *int32     `json:"defaultReps"`
+	DefaultDurationSec    *int32     `json:"defaultDurationSec"`
+	DescriptionRu         string     `json:"descriptionRu"`
+	TipsRu                *string    `json:"tipsRu"`
+}
+
+func (q *Queries) InsertUserExercise(ctx context.Context, arg InsertUserExerciseParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertUserExercise,
+		arg.Slug,
+		arg.OwnerUserID,
+		arg.NameRu,
+		arg.NameEn,
+		arg.Category,
+		arg.MuscleGroupPrimary,
+		arg.MuscleGroupsSecondary,
+		arg.Difficulty,
+		arg.ExerciseType,
+		arg.DefaultReps,
+		arg.DefaultDurationSec,
+		arg.DescriptionRu,
+		arg.TipsRu,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const insertUserWorkout = `-- name: InsertUserWorkout :one
@@ -215,29 +364,68 @@ func (q *Queries) InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemPa
 	return err
 }
 
+const listExerciseEquipment = `-- name: ListExerciseEquipment :many
+SELECT q.slug, q.name_ru, q.name_en
+FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id
+WHERE ee.exercise_id = $1
+ORDER BY q.name_ru, q.id
+`
+
+type ListExerciseEquipmentRow struct {
+	Slug   string `json:"slug"`
+	NameRu string `json:"nameRu"`
+	NameEn string `json:"nameEn"`
+}
+
+func (q *Queries) ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error) {
+	rows, err := q.db.Query(ctx, listExerciseEquipment, exerciseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExerciseEquipmentRow
+	for rows.Next() {
+		var i ListExerciseEquipmentRow
+		if err := rows.Scan(&i.Slug, &i.NameRu, &i.NameEn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExercisesForUser = `-- name: ListExercisesForUser :many
-SELECT id, slug, name_ru, name_en, category, muscle_group_primary, difficulty, exercise_type,
-       default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id
+SELECT id, slug, name_ru, name_en, name_ru_alt, name_en_alt, category, muscle_group_primary, muscle_groups_secondary, difficulty,
+       exercise_type, default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id,
+       description_ru, image_urls
 FROM exercises
 WHERE is_active AND (owner_user_id IS NULL OR owner_user_id = $1)
 ORDER BY name_ru, id
 `
 
 type ListExercisesForUserRow struct {
-	ID                 uuid.UUID  `json:"id"`
-	Slug               string     `json:"slug"`
-	NameRu             string     `json:"nameRu"`
-	NameEn             string     `json:"nameEn"`
-	Category           string     `json:"category"`
-	MuscleGroupPrimary string     `json:"muscleGroupPrimary"`
-	Difficulty         int32      `json:"difficulty"`
-	ExerciseType       string     `json:"exerciseType"`
-	DefaultReps        *int32     `json:"defaultReps"`
-	DefaultSets        *int32     `json:"defaultSets"`
-	DefaultDurationSec *int32     `json:"defaultDurationSec"`
-	PerSide            bool       `json:"perSide"`
-	IsWeighted         bool       `json:"isWeighted"`
-	OwnerUserID        *uuid.UUID `json:"ownerUserId"`
+	ID                    uuid.UUID  `json:"id"`
+	Slug                  string     `json:"slug"`
+	NameRu                string     `json:"nameRu"`
+	NameEn                string     `json:"nameEn"`
+	NameRuAlt             *string    `json:"nameRuAlt"`
+	NameEnAlt             *string    `json:"nameEnAlt"`
+	Category              string     `json:"category"`
+	MuscleGroupPrimary    string     `json:"muscleGroupPrimary"`
+	MuscleGroupsSecondary []string   `json:"muscleGroupsSecondary"`
+	Difficulty            int32      `json:"difficulty"`
+	ExerciseType          string     `json:"exerciseType"`
+	DefaultReps           *int32     `json:"defaultReps"`
+	DefaultSets           *int32     `json:"defaultSets"`
+	DefaultDurationSec    *int32     `json:"defaultDurationSec"`
+	PerSide               bool       `json:"perSide"`
+	IsWeighted            bool       `json:"isWeighted"`
+	OwnerUserID           *uuid.UUID `json:"ownerUserId"`
+	DescriptionRu         string     `json:"descriptionRu"`
+	ImageUrls             []string   `json:"imageUrls"`
 }
 
 func (q *Queries) ListExercisesForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListExercisesForUserRow, error) {
@@ -254,8 +442,11 @@ func (q *Queries) ListExercisesForUser(ctx context.Context, ownerUserID *uuid.UU
 			&i.Slug,
 			&i.NameRu,
 			&i.NameEn,
+			&i.NameRuAlt,
+			&i.NameEnAlt,
 			&i.Category,
 			&i.MuscleGroupPrimary,
+			&i.MuscleGroupsSecondary,
 			&i.Difficulty,
 			&i.ExerciseType,
 			&i.DefaultReps,
@@ -264,10 +455,60 @@ func (q *Queries) ListExercisesForUser(ctx context.Context, ownerUserID *uuid.UU
 			&i.PerSide,
 			&i.IsWeighted,
 			&i.OwnerUserID,
+			&i.DescriptionRu,
+			&i.ImageUrls,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFavoriteExerciseIDs = `-- name: ListFavoriteExerciseIDs :many
+SELECT exercise_id FROM user_favorite_exercises WHERE user_id = $1 ORDER BY created_at, exercise_id
+`
+
+func (q *Queries) ListFavoriteExerciseIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listFavoriteExerciseIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var exercise_id uuid.UUID
+		if err := rows.Scan(&exercise_id); err != nil {
+			return nil, err
+		}
+		items = append(items, exercise_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFavoriteWorkoutIDs = `-- name: ListFavoriteWorkoutIDs :many
+SELECT workout_id FROM user_favorite_workouts WHERE user_id = $1 ORDER BY created_at, workout_id
+`
+
+func (q *Queries) ListFavoriteWorkoutIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listFavoriteWorkoutIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var workout_id uuid.UUID
+		if err := rows.Scan(&workout_id); err != nil {
+			return nil, err
+		}
+		items = append(items, workout_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -452,6 +693,86 @@ func (q *Queries) ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUI
 	return items, nil
 }
 
+const listWorkoutsWithExercise = `-- name: ListWorkoutsWithExercise :many
+SELECT DISTINCT w.id, w.name_ru, w.duration_minutes, w.workout_type
+FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
+WHERE we.exercise_id = $2 AND NOT w.is_archived
+  AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+ORDER BY w.name_ru, w.id
+LIMIT 80
+`
+
+type ListWorkoutsWithExerciseParams struct {
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+	ExerciseID  uuid.UUID  `json:"exerciseId"`
+}
+
+type ListWorkoutsWithExerciseRow struct {
+	ID              uuid.UUID `json:"id"`
+	NameRu          string    `json:"nameRu"`
+	DurationMinutes int32     `json:"durationMinutes"`
+	WorkoutType     string    `json:"workoutType"`
+}
+
+func (q *Queries) ListWorkoutsWithExercise(ctx context.Context, arg ListWorkoutsWithExerciseParams) ([]ListWorkoutsWithExerciseRow, error) {
+	rows, err := q.db.Query(ctx, listWorkoutsWithExercise, arg.OwnerUserID, arg.ExerciseID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkoutsWithExerciseRow
+	for rows.Next() {
+		var i ListWorkoutsWithExerciseRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.DurationMinutes,
+			&i.WorkoutType,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const removeFavoriteExercise = `-- name: RemoveFavoriteExercise :execrows
+DELETE FROM user_favorite_exercises WHERE user_id = $1 AND exercise_id = $2
+`
+
+type RemoveFavoriteExerciseParams struct {
+	UserID     uuid.UUID `json:"userId"`
+	ExerciseID uuid.UUID `json:"exerciseId"`
+}
+
+func (q *Queries) RemoveFavoriteExercise(ctx context.Context, arg RemoveFavoriteExerciseParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeFavoriteExercise, arg.UserID, arg.ExerciseID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeFavoriteWorkout = `-- name: RemoveFavoriteWorkout :execrows
+DELETE FROM user_favorite_workouts WHERE user_id = $1 AND workout_id = $2
+`
+
+type RemoveFavoriteWorkoutParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	WorkoutID uuid.UUID `json:"workoutId"`
+}
+
+func (q *Queries) RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteWorkoutParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeFavoriteWorkout, arg.UserID, arg.WorkoutID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateOwnWorkout = `-- name: UpdateOwnWorkout :one
 UPDATE workouts SET name_ru = $3, name_en = $3, description_ru = $4, duration_minutes = $5,
                     cycles = $6, cycle_rest_sec = $7, rest_between_exercise_sec = $8
@@ -514,4 +835,20 @@ func (q *Queries) UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutPara
 		&i.ArchivedReason,
 	)
 	return i, err
+}
+
+const workoutVisible = `-- name: WorkoutVisible :one
+SELECT EXISTS (SELECT 1 FROM workouts WHERE id = $2 AND NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC'))::boolean
+`
+
+type WorkoutVisibleParams struct {
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+	ID          uuid.UUID  `json:"id"`
+}
+
+func (q *Queries) WorkoutVisible(ctx context.Context, arg WorkoutVisibleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, workoutVisible, arg.OwnerUserID, arg.ID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }

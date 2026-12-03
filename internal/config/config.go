@@ -21,6 +21,7 @@ type Config struct {
 	DatabaseURL  string // секрет: только окружение или .env
 	JWTSecret    string // секрет: только окружение или .env
 
+	MediaDir  string // каталог с картинками упражнений и обложками (отдаются как /exercises/…, /covers/… и т. д.)
 	AppOrigin string // публичный адрес сайта (для возврата с Apple); без слэша в конце
 	// Вход через Telegram и Apple. Не заданы — соответствующий вход отключён.
 	TelegramBotToken    string   // секрет
@@ -41,7 +42,7 @@ type fileConfig struct {
 
 // Load читает настройки. Пустой путь — файла нет; указанный путь обязан существовать.
 func Load(yamlPath, dotenvPath string, getenv func(string) string) (Config, error) {
-	c := Config{Addr: ":8080", LogLevel: "info"}
+	c := Config{Addr: ":8080", LogLevel: "info", MediaDir: "media"}
 
 	if yamlPath != "" {
 		raw, err := os.ReadFile(yamlPath)
@@ -105,6 +106,9 @@ func Load(yamlPath, dotenvPath string, getenv func(string) string) (Config, erro
 		c.AppOrigin = v
 	}
 	c.AppOrigin = strings.TrimRight(c.AppOrigin, "/")
+	if v := get("MEDIA_DIR"); v != "" {
+		c.MediaDir = v
+	}
 	c.TelegramBotToken = get("TELEGRAM_BOT_TOKEN")
 	c.TelegramBotUsername = get("TELEGRAM_BOT_USERNAME")
 	if c.TelegramBotUsername == "" {

@@ -80,6 +80,7 @@ func run(log *slog.Logger) error {
 			Apple: appleVerifier(cfg), AppleBundleIDs: cfg.AppleBundleIDs, AppleServicesID: cfg.AppleServicesID,
 			AppleWeb:  &auth.AppleWeb{TeamID: cfg.AppleTeamID, KeyID: cfg.AppleKeyID, ServicesID: cfg.AppleServicesID, PrivateKeyB64: cfg.ApplePrivateKeyB64},
 			AppOrigin: cfg.AppOrigin,
+			MediaDir:  cfg.MediaDir,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

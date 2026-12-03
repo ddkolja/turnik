@@ -58,6 +58,11 @@ type Catalog interface {
 	Plan(ctx context.Context, userID, workoutID uuid.UUID) (catalog.PlanInput, error)
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
 	ListExercises(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListExercisesForUserRow, error)
+	Exercise(ctx context.Context, userID, id uuid.UUID) (catalog.ExerciseDetail, error)
+	ExerciseWorkouts(ctx context.Context, userID, exerciseID uuid.UUID) ([]catalog.WorkoutRef, error)
+	CreateExercise(ctx context.Context, userID uuid.UUID, in catalog.ExerciseInput) (catalog.ExerciseDetail, error)
+	Favorites(ctx context.Context, userID uuid.UUID, kind catalog.FavKind) ([]uuid.UUID, error)
+	ToggleFavorite(ctx context.Context, userID uuid.UUID, kind catalog.FavKind, id uuid.UUID) (bool, error)
 	Workout(ctx context.Context, userID, id uuid.UUID) (catalog.WorkoutDetail, error)
 	CreateWorkout(ctx context.Context, userID uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
 	UpdateWorkout(ctx context.Context, userID, id uuid.UUID, in catalog.WorkoutInput) (catalog.WorkoutDetail, error)
@@ -88,6 +93,7 @@ type Deps struct {
 	AppleWeb            AppleWebFlow  // веб-поток Apple
 	AppleServicesID     string        // получатель токена веб-потока
 	AppOrigin           string        // публичный адрес сайта, например https://turnik.dieza.net
+	MediaDir            string        // каталог с картинками; пусто — не отдаём
 	SocialLimiter       *ratelimit.Limiter
 	Now                 func() time.Time
 }
@@ -118,6 +124,7 @@ func New(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(a.accessLog)
 	a.webRoutes(r)
+	a.mountMedia(r)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)
@@ -133,6 +140,11 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/history", a.history)
 		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/exercises", a.listExercises)
+		r.With(a.authenticated).Post("/exercises", a.createExercise)
+		r.With(a.authenticated).Get("/exercises/{id}", a.getExercise)
+		r.With(a.authenticated).Get("/exercises/{id}/workouts", a.exerciseWorkouts)
+		r.With(a.authenticated).Get("/favorites/{kind}", a.listFavorites)
+		r.With(a.authenticated).Post("/favorites/{kind}", a.toggleFavorite)
 		r.With(a.authenticated).Post("/workouts", a.createWorkout)
 		r.With(a.authenticated).Get("/workouts/{id}", a.getWorkout)
 		r.With(a.authenticated).Put("/workouts/{id}", a.updateWorkout)

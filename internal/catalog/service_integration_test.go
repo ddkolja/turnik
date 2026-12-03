@@ -35,7 +35,7 @@ func setup(t *testing.T) fixture {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	for _, q := range []string{"TRUNCATE users CASCADE", "TRUNCATE workout_categories CASCADE", "TRUNCATE exercises CASCADE", "TRUNCATE workouts CASCADE"} {
+	for _, q := range []string{"TRUNCATE users CASCADE", "TRUNCATE workout_categories CASCADE", "TRUNCATE exercises CASCADE", "TRUNCATE equipment CASCADE", "TRUNCATE workouts CASCADE"} {
 		if _, err := pool.Exec(ctx, q); err != nil {
 			t.Fatal(err)
 		}

@@ -91,7 +91,7 @@ private func weeklyHint(_ g: Int) -> String {
     return "Полная неделя — \(g) \(word). Свободные дни серию не рвут: отдых входит в план."
 }
 
-private struct Chips: View {
+struct Chips: View {
     let options: [(String, String)]
     let isOn: (String) -> Bool
     let tap: (String) -> Void

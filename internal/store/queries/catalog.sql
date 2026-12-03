@@ -20,11 +20,61 @@ WHERE we.workout_id = $1
 ORDER BY we.order_index, we.id;
 
 -- name: ListExercisesForUser :many
-SELECT id, slug, name_ru, name_en, category, muscle_group_primary, difficulty, exercise_type,
-       default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id
+SELECT id, slug, name_ru, name_en, name_ru_alt, name_en_alt, category, muscle_group_primary, muscle_groups_secondary, difficulty,
+       exercise_type, default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id,
+       description_ru, image_urls
 FROM exercises
 WHERE is_active AND (owner_user_id IS NULL OR owner_user_id = $1)
 ORDER BY name_ru, id;
+
+-- name: GetExerciseVisible :one
+SELECT id, slug, name_ru, name_en, name_ru_alt, name_en_alt, category, muscle_group_primary, muscle_groups_secondary, difficulty,
+       exercise_type, default_reps, default_sets, default_duration_sec, per_side, is_weighted, owner_user_id,
+       description_ru, description_en, tips_ru, tips_en, image_urls, video_url, video_start_sec, video_end_sec,
+       EXISTS (SELECT 1 FROM user_favorite_exercises f WHERE f.exercise_id = exercises.id AND f.user_id = $1)::boolean AS favorite
+FROM exercises
+WHERE id = $2 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $1);
+
+-- name: ListExerciseEquipment :many
+SELECT q.slug, q.name_ru, q.name_en
+FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id
+WHERE ee.exercise_id = $1
+ORDER BY q.name_ru, q.id;
+
+-- name: ListWorkoutsWithExercise :many
+SELECT DISTINCT w.id, w.name_ru, w.duration_minutes, w.workout_type
+FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
+WHERE we.exercise_id = $2 AND NOT w.is_archived
+  AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+ORDER BY w.name_ru, w.id
+LIMIT 80;
+
+-- name: InsertUserExercise :one
+INSERT INTO exercises (slug, owner_user_id, name_ru, name_en, category, muscle_group_primary, muscle_groups_secondary, difficulty,
+                       exercise_type, default_reps, default_duration_sec, description_ru, tips_ru)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+RETURNING id;
+
+-- name: ListFavoriteExerciseIDs :many
+SELECT exercise_id FROM user_favorite_exercises WHERE user_id = $1 ORDER BY created_at, exercise_id;
+
+-- name: ListFavoriteWorkoutIDs :many
+SELECT workout_id FROM user_favorite_workouts WHERE user_id = $1 ORDER BY created_at, workout_id;
+
+-- name: RemoveFavoriteExercise :execrows
+DELETE FROM user_favorite_exercises WHERE user_id = $1 AND exercise_id = $2;
+
+-- name: AddFavoriteExercise :exec
+INSERT INTO user_favorite_exercises (user_id, exercise_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: RemoveFavoriteWorkout :execrows
+DELETE FROM user_favorite_workouts WHERE user_id = $1 AND workout_id = $2;
+
+-- name: AddFavoriteWorkout :exec
+INSERT INTO user_favorite_workouts (user_id, workout_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
+
+-- name: WorkoutVisible :one
+SELECT EXISTS (SELECT 1 FROM workouts WHERE id = $2 AND NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC'))::boolean;
 
 -- name: ListWorkoutItems :many
 SELECT we.id, we.exercise_id, we.order_index, we.sets, we.reps, we.duration_sec, we.rest_sec, we.phase,

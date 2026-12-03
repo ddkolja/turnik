@@ -78,8 +78,3 @@ struct ComingSoonView: View {
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(T.bg)
     }
 }
-
-/// Заглушка до переноса каталога упражнений (следующий шаг).
-struct ExercisesView: View {
-    var body: some View { ComingSoonView(icon: "square.grid.2x2", title: "Упражнения", text: "Каталог упражнений переносится из старого приложения.") }
-}

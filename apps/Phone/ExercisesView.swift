@@ -1,0 +1,346 @@
+import SwiftUI
+import TurnikEngine
+
+// Упражнения (перенос раздела «Упражнения» старого приложения): каталог с поиском по словам, разделы практик,
+// фильтр по мышцам, раскрывающиеся карточки, избранное, свои упражнения.
+
+struct ExerciseItem: Decodable, Identifiable, Hashable {
+    let id: String
+    let nameRu: String
+    let nameEn: String
+    let nameRuAlt: String?
+    let nameEnAlt: String?
+    let category: String
+    let muscleGroupPrimary: String
+    let muscleGroupsSecondary: [String]
+    let difficulty: Int
+    let exerciseType: String
+    let defaultReps: Int?
+    let defaultDurationSec: Int?
+    let ownerUserId: String?
+    let descriptionRu: String
+    let imageUrls: [String]
+}
+
+struct EquipmentRef: Decodable, Hashable { let nameRu: String }
+struct ExerciseInfo: Decodable {
+    let tipsRu: String?
+    let videoUrl: String?
+    let equipment: [EquipmentRef]
+}
+struct WorkoutRef: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let minutes: Int
+    let format: String
+}
+
+extension API {
+    func exerciseCatalog() async throws -> [ExerciseItem] { try JSONDecoder().decode([ExerciseItem].self, from: try await get("v1/exercises")) }
+    func exerciseInfo(_ id: String) async throws -> ExerciseInfo { try JSONDecoder().decode(ExerciseInfo.self, from: try await get("v1/exercises/\(id)")) }
+    func exerciseWorkouts(_ id: String) async throws -> [WorkoutRef] {
+        struct R: Decodable { let workouts: [WorkoutRef] }
+        return try JSONDecoder().decode(R.self, from: try await get("v1/exercises/\(id)/workouts")).workouts
+    }
+    func favoriteIDs(_ kind: String) async throws -> [String] {
+        struct R: Decodable { let ids: [String] }
+        return try JSONDecoder().decode(R.self, from: try await get("v1/favorites/\(kind)")).ids
+    }
+    @discardableResult func toggleFavorite(_ kind: String, id: String) async throws -> Bool {
+        struct R: Decodable { let favorited: Bool }
+        let body = Data(#"{"id":"\#(id)"}"#.utf8)
+        return try JSONDecoder().decode(R.self, from: try await send("POST", "v1/favorites/\(kind)", body: body)).favorited
+    }
+    func createExercise(_ body: Data) async throws { _ = try await send("POST", "v1/exercises", body: body) }
+    func mediaURL(_ path: String) -> URL? { path.hasPrefix("http") ? URL(string: path) : URL(string: path, relativeTo: base)?.absoluteURL }
+}
+
+enum ExLabels {
+    static let muscles: [(String, String)] = [("CHEST", "Грудь"), ("BACK", "Спина"), ("SHOULDERS", "Плечи"), ("ARMS", "Руки"),
+                                              ("CORE", "Пресс"), ("LEGS", "Ноги"), ("FULL_BODY", "Фуллбоди"), ("CARDIO_GROUP", "Кардио")]
+    static let colors: [String: Color] = [
+        "CHEST": Color(red: 1, green: 0.42, blue: 0.42), "BACK": Color(red: 0.31, green: 0.80, blue: 0.77), "SHOULDERS": Color(red: 1, green: 0.79, blue: 0.34),
+        "ARMS": Color(red: 1, green: 0.62, blue: 0.95), "CORE": Color(red: 0.95, green: 0.41, blue: 0.88), "LEGS": Color(red: 0.11, green: 0.82, blue: 0.63),
+        "FULL_BODY": Color(red: 1, green: 0.62, blue: 0.26), "CARDIO_GROUP": Color(red: 0.93, green: 0.33, blue: 0.32)]
+    static let practices: [(String, String)] = [("BREATHING", "Дыхание"), ("VOCAL", "Вокал"), ("EYES", "Глаза")]
+    static let formats = ["CIRCUIT": "Круговая", "SETS_REPS": "Подходы", "MAX_REPS": "На максимум", "FOR_TIME": "На время", "AMRAP": "AMRAP", "EMOM": "EMOM", "TABATA": "Табата", "VOLUME": "Объём"]
+    static func muscle(_ k: String) -> String { muscles.first { $0.0 == k }?.1 ?? k }
+    static func isPractice(_ c: String) -> Bool { practices.contains { $0.0 == c } }
+}
+
+struct ExercisesView: View {
+    @State private var all: [ExerciseItem] = []
+    @State private var loaded = false
+    @State private var error = ""
+    @State private var section = "train"
+    @State private var muscle = "ALL"
+    @State private var query = ""
+    @State private var expanded: String?
+    @State private var favs: Set<String> = []
+    @State private var adding = false
+    @State private var complexes = false
+
+    private func inSection(_ e: ExerciseItem, _ s: String) -> Bool { s == "train" ? !ExLabels.isPractice(e.category) : e.category == s }
+    private var sectionList: [ExerciseItem] { all.filter { inSection($0, section) } }
+    private var shown: [ExerciseItem] {
+        let base = sectionList.filter { section != "train" || muscle == "ALL" || $0.muscleGroupPrimary == muscle }
+        return ExerciseSearch.filter(base, query: query) { (name: $0.nameRu, alt: [$0.nameRuAlt, $0.nameEn, $0.nameEnAlt].compactMap { $0 }.joined(separator: " "), desc: $0.descriptionRu) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVStack(spacing: 12, pinnedViews: []) {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Упражнения").font(.system(size: 32, weight: .heavy))
+                            Text("\(sectionList.count) упражнений").font(.subheadline).foregroundStyle(T.textSecondary).accessibilityIdentifier("ex-count")
+                        }
+                        Spacer()
+                        Button { adding = true } label: {
+                            Label("Своё", systemImage: "plus").font(.system(size: 14, weight: .bold)).padding(.horizontal, 14).padding(.vertical, 9)
+                                .background(T.accent, in: Capsule()).foregroundStyle(.white)
+                        }.buttonStyle(.plain).accessibilityIdentifier("ex-add")
+                    }
+                    Button { complexes = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "play.rectangle").foregroundStyle(.white).frame(width: 40, height: 40).background(T.accent, in: RoundedRectangle(cornerRadius: 12))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Комплексы упражнений").font(.system(size: 15, weight: .heavy))
+                                Text("Ролики, где показан целый комплекс").font(.system(size: 12)).foregroundStyle(T.textSecondary)
+                            }
+                            Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
+                        }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
+                    }.buttonStyle(.plain).accessibilityIdentifier("ex-complexes")
+
+                    sections
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(T.textSecondary)
+                        TextField("Найти упражнение…", text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ex-search")
+                        if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.textSecondary) }.buttonStyle(.plain) }
+                    }.padding(12).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
+                    if section == "train" { muscleChips }
+
+                    if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption).accessibilityIdentifier("ex-error") }
+                    if !loaded && error.isEmpty { ProgressView().padding(30) }
+                    ForEach(shown) { ex in card(ex) }
+                    if loaded && shown.isEmpty { Text("Упражнений не найдено").foregroundStyle(T.textSecondary).padding(30).accessibilityIdentifier("ex-empty") }
+                }.padding(16)
+            }
+            .scrollDismissesKeyboard(.interactively)
+            .background(T.bg.ignoresSafeArea()).navigationBarHidden(true)
+            .sheet(isPresented: $adding) { NewExerciseView { Task { await load() } } }
+            .sheet(isPresented: $complexes) { ComingSoonView(icon: "play.rectangle", title: "Комплексы упражнений", text: "Ролики с комплексами переносятся из старого приложения.") }
+        }.task { await load() }
+    }
+
+    private func load() async {
+        do {
+            async let list = API.shared.exerciseCatalog()
+            async let ids = API.shared.favoriteIDs("exercises")
+            all = try await list; favs = Set(try await ids); error = ""
+        } catch { self.error = error.localizedDescription }
+        loaded = true
+    }
+
+    private var sections: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach([("train", "Упражнения")] + ExLabels.practices, id: \.0) { k, l in
+                    let n = all.filter { inSection($0, k) }.count
+                    if n > 0 {
+                        Button { section = k; muscle = "ALL"; expanded = nil } label: {
+                            HStack(spacing: 5) { Text(l); Text("\(n)").opacity(0.7) }.font(.system(size: 14, weight: .bold)).padding(.horizontal, 14).padding(.vertical, 8)
+                                .background(section == k ? T.accent : T.surface, in: Capsule()).overlay(Capsule().stroke(section == k ? T.accent : T.border, lineWidth: 1))
+                                .foregroundStyle(section == k ? .white : .primary)
+                        }.buttonStyle(.plain).accessibilityIdentifier("ex-section-\(k)")
+                    }
+                }
+            }
+        }
+    }
+
+    private var muscleChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                ForEach([("ALL", "Все")] + ExLabels.muscles, id: \.0) { k, l in
+                    Button { muscle = k } label: {
+                        HStack(spacing: 5) {
+                            if k != "ALL" { Circle().fill(ExLabels.colors[k] ?? .white).frame(width: 8, height: 8) }
+                            Text(l)
+                        }.font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
+                            .background(muscle == k ? T.accent : Color.clear, in: Capsule()).overlay(Capsule().stroke(muscle == k ? T.accent : T.border, lineWidth: 1))
+                            .foregroundStyle(muscle == k ? .white : .primary)
+                    }.buttonStyle(.plain).accessibilityIdentifier("ex-mg-\(k)")
+                }
+            }
+        }
+    }
+
+    private func card(_ ex: ExerciseItem) -> some View {
+        let open = expanded == ex.id
+        return VStack(spacing: 0) {
+            HStack(spacing: 12) {
+                Group {
+                    if let u = ex.imageUrls.first.flatMap({ API.shared.mediaURL($0) }) {
+                        AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
+                    } else { Color.clear }
+                }.frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(ex.nameRu).font(.system(size: 16, weight: .bold)).multilineTextAlignment(.leading)
+                        if ex.ownerUserId != nil { Text("МОЁ").font(.system(size: 10, weight: .bold)).foregroundStyle(T.accent).padding(.horizontal, 6).padding(.vertical, 2).background(T.accent.opacity(0.15), in: Capsule()) }
+                    }
+                    HStack(spacing: 8) {
+                        Text(ExLabels.muscle(ex.muscleGroupPrimary)).font(.system(size: 13)).foregroundStyle(T.textSecondary)
+                        HStack(spacing: 3) { ForEach(1...5, id: \.self) { d in Circle().fill(d <= ex.difficulty ? T.accent : T.border).frame(width: 6, height: 6) } }
+                    }
+                }
+                Spacer(minLength: 4)
+                Button { Task { await toggleFav(ex.id) } } label: {
+                    Image(systemName: favs.contains(ex.id) ? "heart.fill" : "heart").font(.system(size: 19)).foregroundStyle(favs.contains(ex.id) ? Color(red: 1, green: 0.30, blue: 0.43) : T.textSecondary).frame(width: 36, height: 36)
+                }.buttonStyle(.plain).accessibilityLabel("В избранное").accessibilityIdentifier("fav-\(ex.id)")
+                Image(systemName: "chevron.down").rotationEffect(.degrees(open ? 180 : 0)).foregroundStyle(T.textSecondary)
+            }
+            .padding(12).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { expanded = open ? nil : ex.id } }
+            .accessibilityElement(children: .contain)
+            if open { ExerciseBody(ex: ex).padding(.horizontal, 12).padding(.bottom, 14) }
+        }
+        .background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
+    }
+
+    private func toggleFav(_ id: String) async {
+        let was = favs.contains(id)
+        if was { favs.remove(id) } else { favs.insert(id) }
+        do { let on = try await API.shared.toggleFavorite("exercises", id: id); if on { favs.insert(id) } else { favs.remove(id) } }
+        catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = error.localizedDescription }
+    }
+}
+
+/// Раскрытая карточка: кадры движения, мышцы, описание, совет, по умолчанию, оборудование, тренировки с этим упражнением.
+struct ExerciseBody: View {
+    let ex: ExerciseItem
+    @State private var info: ExerciseInfo?
+    @State private var workouts: [WorkoutRef]?
+    @State private var failed = false
+    @State private var frame = 0
+    private let timer = Timer.publish(every: 1.1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if !ex.imageUrls.isEmpty {
+                let u = ex.imageUrls[frame % ex.imageUrls.count]
+                AsyncImage(url: API.shared.mediaURL(u)) { $0.resizable().scaledToFit() } placeholder: { Color.clear }
+                    .frame(maxWidth: 280).aspectRatio(3.0 / 4.0, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1)).frame(maxWidth: .infinity)
+                    .onReceive(timer) { _ in if ex.imageUrls.count > 1 { frame += 1 } }
+            }
+            FlowLayout(spacing: 6) {
+                Text(ExLabels.muscle(ex.muscleGroupPrimary)).font(.system(size: 12, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(ExLabels.colors[ex.muscleGroupPrimary] ?? T.accent, in: Capsule())
+                ForEach(ex.muscleGroupsSecondary, id: \.self) { m in
+                    Text(ExLabels.muscle(m)).font(.system(size: 12, weight: .semibold)).foregroundStyle(T.textSecondary).padding(.horizontal, 10).padding(.vertical, 4)
+                        .overlay(Capsule().stroke(T.border, lineWidth: 1))
+                }
+            }
+            if let v = info?.videoUrl, let u = URL(string: v) {
+                SwiftUI.Link(destination: u) { Label("Смотреть ролик", systemImage: "play.circle.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(T.accent) }
+            }
+            Text(ex.descriptionRu).font(.system(size: 14)).foregroundStyle(T.textSecondary).accessibilityIdentifier("ex-description")
+            if let tips = info?.tipsRu, !tips.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label("СОВЕТ ТРЕНЕРА", systemImage: "lightbulb").font(.system(size: 11, weight: .bold)).foregroundStyle(T.accent)
+                    Text(tips).font(.system(size: 14)).foregroundStyle(T.textSecondary)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(T.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10)).accessibilityIdentifier("ex-tips")
+            }
+            HStack(spacing: 10) {
+                stat("По умолчанию", ex.exerciseType == "REPS" ? "\(ex.defaultReps ?? 0) повт." : "\(ex.defaultDurationSec ?? 0) сек")
+                if let eq = info?.equipment, !eq.isEmpty { stat("Оборудование", eq.map(\.nameRu).joined(separator: ", ")) }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("ТРЕНИРОВКИ С ЭТИМ УПРАЖНЕНИЕМ" + (workouts.map { " · \($0.count)" } ?? "")).font(.system(size: 11, weight: .heavy)).foregroundStyle(T.textSecondary)
+                if failed { Text("Не загрузилось — проверь связь").font(.footnote).foregroundStyle(T.textSecondary) }
+                else if let w = workouts {
+                    if w.isEmpty { Text("В каталоге пока нет тренировок с этим упражнением").font(.footnote).foregroundStyle(T.textSecondary) }
+                    ForEach(w) { r in
+                        HStack { Text(r.name).lineLimit(1); Spacer(minLength: 8)
+                            Text((ExLabels.formats[r.format] ?? "") + (r.minutes > 0 ? " · \(r.minutes) мин" : "")).font(.system(size: 12, weight: .semibold)).foregroundStyle(T.textSecondary) }
+                            .font(.system(size: 14, weight: .semibold)).padding(.vertical, 8).overlay(alignment: .top) { Rectangle().fill(T.border).frame(height: 1) }
+                    }
+                } else { Text("Загружаю…").font(.footnote).foregroundStyle(T.textSecondary) }
+            }.accessibilityIdentifier("ex-workouts")
+        }
+        .task {
+            async let i = try? API.shared.exerciseInfo(ex.id)
+            do { workouts = try await API.shared.exerciseWorkouts(ex.id) } catch { failed = true }
+            info = await i
+        }
+    }
+
+    private func stat(_ l: String, _ v: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(l).font(.system(size: 11)).foregroundStyle(T.textSecondary)
+            Text(v).font(.system(size: 14, weight: .bold))
+        }.frame(maxWidth: .infinity, alignment: .leading).padding(10).background(Color.white.opacity(0.05), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+// MARK: - Своё упражнение
+
+struct NewExerciseView: View {
+    var onCreated: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var nameEn = ""
+    @State private var category = "STRENGTH"
+    @State private var primary = "FULL_BODY"
+    @State private var secondary: [String] = []
+    @State private var type = "REPS"
+    @State private var difficulty = 3
+    @State private var reps = "10"
+    @State private var seconds = "30"
+    @State private var desc = ""
+    @State private var tips = ""
+    @State private var error = ""
+    @State private var saving = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Название") {
+                    TextField("Название", text: $name).accessibilityIdentifier("new-ex-name")
+                    TextField("Название по-английски (необязательно)", text: $nameEn)
+                }
+                Section("Категория") { FlowChips(options: [("STRENGTH", "Силовое"), ("CARDIO", "Кардио"), ("FLEXIBILITY", "Гибкость"), ("BALANCE", "Баланс"), ("WARMUP", "Разминка"), ("COOLDOWN", "Заминка")], isOn: { category == $0 }, tap: { category = $0 }, idPrefix: "new-cat-") }
+                Section("Основная группа мышц") { FlowChips(options: ExLabels.muscles, isOn: { primary == $0 }, tap: { primary = $0; secondary.removeAll { $0 == primary } }, idPrefix: "new-mg-") }
+                Section("Дополнительные группы") {
+                    FlowChips(options: ExLabels.muscles.filter { $0.0 != primary }, isOn: { secondary.contains($0) }, tap: { g in if let i = secondary.firstIndex(of: g) { secondary.remove(at: i) } else { secondary.append(g) } }, idPrefix: "new-mg2-")
+                }
+                Section("Тип") {
+                    Chips(options: [("REPS", "Повторения"), ("TIME", "Время")], isOn: { type == $0 }, tap: { type = $0 }, idPrefix: "new-type-")
+                    if type == "REPS" { TextField("Повторений по умолчанию", text: $reps).keyboardType(.numberPad) } else { TextField("Секунд по умолчанию", text: $seconds).keyboardType(.numberPad) }
+                }
+                Section("Сложность") { Stepper("\(difficulty) из 5", value: $difficulty, in: 1...5) }
+                Section("Описание") { TextField("Как выполнять", text: $desc, axis: .vertical).lineLimit(3...8) }
+                Section("Совет") { TextField("Совет тренера (необязательно)", text: $tips, axis: .vertical).lineLimit(2...5) }
+                if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption).accessibilityIdentifier("new-ex-error") }
+            }
+            .scrollContentBackground(.hidden).background(T.bg)
+            .navigationTitle("Своё упражнение").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(saving ? "Сохранение…" : "Создать") { Task { await save() } }.disabled(saving).accessibilityIdentifier("new-ex-save") }
+            }
+        }
+    }
+
+    private func save() async {
+        var f: [String: Any] = ["nameRu": name, "nameEn": nameEn, "category": category, "muscleGroupPrimary": primary, "muscleGroupsSecondary": secondary,
+                                "difficulty": difficulty, "exerciseType": type, "descriptionRu": desc, "tipsRu": tips]
+        if type == "REPS" { f["defaultReps"] = Int(reps) ?? 10 } else { f["defaultDurationSec"] = Int(seconds) ?? 30 }
+        let body = profilePatch(f)
+        saving = true; error = ""
+        do { try await API.shared.createExercise(body); onCreated(); dismiss() } catch { self.error = error.localizedDescription }
+        saving = false
+    }
+}

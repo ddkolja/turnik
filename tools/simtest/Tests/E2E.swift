@@ -295,4 +295,61 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.staticTexts["80.5 кг"].waitForExistence(timeout: 5), "вес не появился в списке")
         a.buttons["body-close"].tap()
     }
+
+    func login(_ a: XCUIApplication) {
+        if a.buttons["tab-workouts"].waitForExistence(timeout: 3) { return }
+        let e = a.textFields["login-email"]; XCTAssertTrue(e.waitForExistence(timeout: 8), "нет экрана входа")
+        e.tap(); e.typeText("qa@local.test")
+        let p = a.secureTextFields["login-password"]; p.tap(); sleep(1); p.typeText("qapass123")
+        a.buttons["login-button"].tap()
+    }
+
+    /// Упражнения: каталог, поиск по словам, практики, раскрытие карточки, избранное, своё упражнение.
+    func testExercises() {
+        let a = app(); login(a)
+        a.buttons["tab-exercises"].tap()
+        let count = a.staticTexts["ex-count"]; XCTAssertTrue(count.waitForExistence(timeout: 10), "нет каталога")
+        out("PHONE ex count=\(count.label)")
+        XCTAssertTrue(a.buttons["ex-section-BREATHING"].exists, "нет раздела практик")
+
+        // поиск по словам: множественное число находит единственное, кавычки не мешают
+        let s = a.textFields["ex-search"]; s.tap(); s.typeText("бомбардировщики")
+        let card = a.staticTexts["Отжимания «бомбардировщик»"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 6), "поиск «бомбардировщики» ничего не нашёл")
+        out("PHONE ex search count=\(a.staticTexts["ex-count"].label)")
+
+        // раскрыть карточку: описание, тренировки с упражнением
+        a.staticTexts["Отжимания «бомбардировщик»"].firstMatch.tap()
+        XCTAssertTrue(a.staticTexts["ex-description"].waitForExistence(timeout: 6), "карточка не раскрылась")
+        XCTAssertTrue(a.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'ТРЕНИРОВКИ С ЭТИМ'")).firstMatch.waitForExistence(timeout: 6), "нет блока тренировок")
+        sleep(2)
+
+        // избранное
+        let heart = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fav-'")).firstMatch
+        XCTAssertTrue(heart.waitForExistence(timeout: 4)); heart.tap(); sleep(2)
+        out("PHONE ex fav tapped")
+
+        // практики
+        s.tap(); s.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 25))
+        a.buttons["ex-section-BREATHING"].tap(); sleep(1)
+        out("PHONE ex breathing count=\(a.staticTexts["ex-count"].label)")
+
+        // своё упражнение
+        a.buttons["ex-section-train"].tap()
+        a.buttons["ex-add"].tap()
+        let n = a.textFields["new-ex-name"]; XCTAssertTrue(n.waitForExistence(timeout: 6)); n.tap(); n.typeText("QA своё упражнение")
+        a.buttons["new-mg-CHEST"].tap()
+        a.buttons["new-ex-save"].tap()
+        sleep(2)
+        let s2 = a.textFields["ex-search"]; XCTAssertTrue(s2.waitForExistence(timeout: 6)); s2.tap(); s2.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 25)); s2.typeText("QA своё")
+        XCTAssertTrue(a.staticTexts["QA своё упражнение"].firstMatch.waitForExistence(timeout: 6), "своё упражнение не появилось")
+    }
+
+    func testExDump() {
+        let a = app(); login(a)
+        a.buttons["tab-exercises"].tap()
+        let s = a.textFields["ex-search"]; XCTAssertTrue(s.waitForExistence(timeout: 10)); s.tap(); s.typeText("бомбардировщики"); sleep(2)
+        a.staticTexts["Отжимания «бомбардировщик»"].firstMatch.tap(); sleep(3)
+        print("DUMP " + a.debugDescription.components(separatedBy: "\n").filter { $0.contains("ex-") || $0.contains("Отжим") || $0.contains("ТРЕНИР") || $0.contains("Загруж") }.joined(separator: "\n"))
+    }
 }

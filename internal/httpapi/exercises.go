@@ -1,0 +1,123 @@
+package httpapi
+
+import (
+	"errors"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/ddkolja/turnik-next/internal/catalog"
+)
+
+// Упражнения и избранное: карточка, тренировки с упражнением, своё упражнение, переключение избранного.
+
+func (a *api) exerciseReply(w http.ResponseWriter, what string, err error) bool {
+	switch {
+	case err == nil:
+		return false
+	case errors.Is(err, catalog.ErrExerciseNotFound), errors.Is(err, catalog.ErrNotFound):
+		httpError(w, http.StatusNotFound, "не найдено")
+	case errors.Is(err, catalog.ErrInvalid):
+		httpError(w, http.StatusUnprocessableEntity, err.Error())
+	default:
+		a.fail(w, what, err)
+	}
+	return true
+}
+
+func pathUUID(w http.ResponseWriter, r *http.Request, what string) (uuid.UUID, bool) {
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "некорректный id "+what)
+		return uuid.Nil, false
+	}
+	return id, true
+}
+
+func (a *api) getExercise(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "упражнения")
+	if !ok {
+		return
+	}
+	d, err := a.Catalog.Exercise(r.Context(), p.User.ID, id)
+	if a.exerciseReply(w, "упражнение", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, d)
+}
+
+func (a *api) exerciseWorkouts(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "упражнения")
+	if !ok {
+		return
+	}
+	list, err := a.Catalog.ExerciseWorkouts(r.Context(), p.User.ID, id)
+	if a.exerciseReply(w, "тренировки с упражнением", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"workouts": list})
+}
+
+func (a *api) createExercise(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in catalog.ExerciseInput
+	if !decode(w, r, &in) {
+		return
+	}
+	d, err := a.Catalog.CreateExercise(r.Context(), p.User.ID, in)
+	if a.exerciseReply(w, "создание упражнения", err) {
+		return
+	}
+	writeJSON(w, http.StatusCreated, d)
+}
+
+func favKind(w http.ResponseWriter, r *http.Request) (catalog.FavKind, bool) {
+	switch chi.URLParam(r, "kind") {
+	case "exercises":
+		return catalog.FavExercise, true
+	case "workouts":
+		return catalog.FavWorkout, true
+	}
+	httpError(w, http.StatusNotFound, "неизвестный вид избранного")
+	return "", false
+}
+
+func (a *api) listFavorites(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	kind, ok := favKind(w, r)
+	if !ok {
+		return
+	}
+	ids, err := a.Catalog.Favorites(r.Context(), p.User.ID, kind)
+	if a.exerciseReply(w, "избранное", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ids": ids})
+}
+
+func (a *api) toggleFavorite(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	kind, ok := favKind(w, r)
+	if !ok {
+		return
+	}
+	var in struct {
+		ID string `json:"id"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	id, err := uuid.Parse(in.ID)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "некорректный id")
+		return
+	}
+	on, err := a.Catalog.ToggleFavorite(r.Context(), p.User.ID, kind, id)
+	if a.exerciseReply(w, "переключение избранного", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]bool{"favorited": on})
+}

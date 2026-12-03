@@ -112,3 +112,15 @@ func TestLoad_SocialSecretsRejectedInYAML(t *testing.T) {
 		t.Fatal("токен бота в config.yaml должен отклоняться")
 	}
 }
+
+func TestLoad_MediaDir(t *testing.T) {
+	base := map[string]string{"DATABASE_URL": "postgres://x", "JWT_SECRET": strings.Repeat("s", 32)}
+	c, err := Load("", "", func(k string) string { return base[k] })
+	if err != nil || c.MediaDir != "media" {
+		t.Fatalf("по умолчанию: %q, %v", c.MediaDir, err)
+	}
+	base["MEDIA_DIR"] = "/srv/turnik-media"
+	if c, _ = Load("", "", func(k string) string { return base[k] }); c.MediaDir != "/srv/turnik-media" {
+		t.Fatalf("из окружения: %q", c.MediaDir)
+	}
+}
