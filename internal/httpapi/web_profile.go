@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
 	"strconv"
 	"strings"
@@ -20,12 +21,13 @@ import (
 type opt struct{ V, L string }
 
 type profileView struct {
-	Name, Initial, Subtitle, Avatar, Gender, BirthDate, Height, Weight, Target string
-	Level2, Place, Theme, Term, Locale                                         string
-	Workouts, Streak, Level, WeeklyGoal                                        int
-	Goals                                                                      map[string]bool
-	TelegramLinked, AppleLinked, HealthLinked                                  bool
-	TelegramName                                                               string
+	Avatar                                                             template.URL // data-адрес картинки: html/template подменил бы его в src, если не пометить как URL
+	Name, Initial, Subtitle, Gender, BirthDate, Height, Weight, Target string
+	Level2, Place, Theme, Term, Locale                                 string
+	Workouts, Streak, Level, WeeklyGoal                                int
+	Goals                                                              map[string]bool
+	TelegramLinked, AppleLinked, HealthLinked                          bool
+	TelegramName                                                       string
 }
 
 type weightRow struct{ ID, When, Kg string }
@@ -54,7 +56,7 @@ func str(s *string) string {
 }
 
 func toView(p profile.Profile) profileView {
-	v := profileView{Name: p.DisplayName, Avatar: str(p.AvatarURL), Gender: str(p.Gender), BirthDate: str(p.BirthDate),
+	v := profileView{Name: p.DisplayName, Avatar: avatarSrc(str(p.AvatarURL)), Gender: str(p.Gender), BirthDate: str(p.BirthDate),
 		Height: num(p.HeightCm), Weight: num(p.CurrentWeightKg), Target: num(p.TargetWeightKg), Level2: str(p.ExperienceLevel),
 		Place: str(p.PreferredLocation), Theme: p.Theme, Term: p.TerminologyMode, Locale: p.Locale, Workouts: p.Workouts,
 		Streak: p.CurrentStreak, Level: p.Level, WeeklyGoal: p.WeeklyGoal, Goals: map[string]bool{},
@@ -118,6 +120,14 @@ func formToUpdate(r *http.Request) (profile.Update, error) {
 	}
 	u := profile.Update{Name: opt("name"), Gender: opt("gender"), ExperienceLevel: opt("experienceLevel"), PreferredLocation: opt("preferredLocation"),
 		Theme: opt("theme"), TerminologyMode: opt("terminologyMode"), Locale: opt("locale")}
+	switch {
+	case f.Get("avatarRemove") == "1":
+		empty := ""
+		u.AvatarURL = &empty // пустая строка очищает фото
+	case f.Get("avatar") != "":
+		v := f.Get("avatar")
+		u.AvatarURL = &v // проверка вида и размера — в profile.Apply
+	}
 	if v, ok := f["birthDate"]; ok {
 		u.BirthDate = &v[0] // пустая строка очищает дату
 	}
@@ -275,4 +285,18 @@ func backTo(r *http.Request, def string) string {
 		return n
 	}
 	return def
+}
+
+// avatarSrc: в src пропускаем только маленькие картинки data:image (png, jpeg, webp, base64) — такие и сохраняет profile.Apply;
+// https-адреса (если такие были в старой базе) тоже; всё остальное не показываем.
+func avatarSrc(v string) template.URL {
+	for _, p := range []string{"data:image/png;base64,", "data:image/jpeg;base64,", "data:image/webp;base64,"} {
+		if strings.HasPrefix(v, p) && !strings.ContainsAny(v[len(p):], "\"'<> \n") {
+			return template.URL(v)
+		}
+	}
+	if strings.HasPrefix(v, "https://") && !strings.ContainsAny(v, "\"'<> \n") {
+		return template.URL(v)
+	}
+	return "" // чужой вид адреса не показываем: вместо него буква имени
 }

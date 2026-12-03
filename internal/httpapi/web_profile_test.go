@@ -74,3 +74,28 @@ func TestWebProfile_RequiresLoginAndSameOrigin(t *testing.T) {
 		}
 	}
 }
+
+const tinyPNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+
+func TestWebProfile_AvatarFromForm(t *testing.T) {
+	h, fp, tok := profileServer(t)
+	cookie := "session_token=" + tok
+	if b := get(h, "/me", cookie).Body.String(); !strings.Contains(b, `type="file"`) || !strings.Contains(b, `name="avatar"`) {
+		t.Fatalf("на странице нет выбора фото: %s", b)
+	}
+	if w := postForm(h, "/me", url.Values{"name": {"Иван"}, "avatar": {tinyPNG}}, cookie, nil); w.Code != 303 || fp.p.AvatarURL == nil || *fp.p.AvatarURL != tinyPNG {
+		t.Fatalf("фото не сохранено: %d %v", w.Code, fp.p.AvatarURL)
+	}
+	if b := get(h, "/me", cookie).Body.String(); !strings.Contains(b, `src="`+tinyPNG+`"`) {
+		t.Fatalf("сохранённое фото не показано на странице (data-адрес в src не должен подменяться): %s", b)
+	}
+	if w := postForm(h, "/me", url.Values{"name": {"Иван"}}, cookie, nil); w.Code != 303 || fp.p.AvatarURL == nil {
+		t.Fatalf("сохранение без поля фото не должно его стирать: %d %v", w.Code, fp.p.AvatarURL)
+	}
+	if w := postForm(h, "/me", url.Values{"name": {"Иван"}, "avatar": {"data:text/html;base64,AAAA"}}, cookie, nil); w.Code != 422 {
+		t.Fatalf("чужой тип файла: %d", w.Code)
+	}
+	if w := postForm(h, "/me", url.Values{"name": {"Иван"}, "avatarRemove": {"1"}}, cookie, nil); w.Code != 303 || fp.p.AvatarURL != nil {
+		t.Fatalf("фото не убрано: %d %v", w.Code, fp.p.AvatarURL)
+	}
+}
