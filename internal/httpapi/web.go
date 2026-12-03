@@ -28,7 +28,7 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition"} {
 		files := []string{"web/layout.html", "web/" + p + ".html"}
 		if strings.HasPrefix(p, "community") {
 			files = append(files, "web/postcard.html")
@@ -169,6 +169,11 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Post("/api/auth/apple/callback", a.webAppleCallback)
 	r.Post("/login", a.webLogin)
 	r.Post("/logout", a.webLogout)
+	// Публичные страницы: нужны App Store и тем, кто ещё не вошёл.
+	for path, pg := range map[string][2]string{"/privacy": {"legal_privacy", "Политика конфиденциальности"}, "/terms": {"legal_terms", "Условия использования"},
+		"/support": {"legal_support", "Поддержка"}, "/calories": {"calories", "Как считается расход"}, "/nutrition": {"nutrition", "Питание и рецепты"}} {
+		r.Get(path, a.publicPage(pg[0], pg[1]))
+	}
 	r.Method("GET", "/", a.webAuth(a.webWorkouts))
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))

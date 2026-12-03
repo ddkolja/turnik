@@ -10,7 +10,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/profile"
+	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
 
 // Страницы профиля на сайте: те же правила, что у API (profile.Apply), формы вместо JSON.
@@ -237,5 +239,32 @@ func (a *api) webAccountDelete(w http.ResponseWriter, r *http.Request) {
 func (a *api) soonPage(active, title, text string) func(http.ResponseWriter, *http.Request) {
 	return func(w http.ResponseWriter, r *http.Request) {
 		a.render(w, http.StatusOK, "soon", pageData{Title: title, Active: active, User: user(r), Text: text})
+	}
+}
+
+// optionalUser — вошедший пользователь или nil: для публичных страниц, которые показывают меню только своим.
+func (a *api) optionalUser(r *http.Request) *sqlcgen.User {
+	c, err := r.Cookie(cookieName)
+	if err != nil {
+		return nil
+	}
+	claims, err := a.Signer.Verify(c.Value)
+	if err != nil || claims.Kind != auth.KindSession {
+		return nil
+	}
+	u, err := a.Accounts.ResolveUser(r.Context(), claims.UserID)
+	if err != nil {
+		return nil
+	}
+	if va := u.TokensValidAfter; va.Valid && claims.IssuedAt.Before(va.Time.Truncate(time.Second)) {
+		return nil
+	}
+	return &u
+}
+
+// publicPage — страница без входа; меню видно, только если человек вошёл.
+func (a *api) publicPage(page, title string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		a.render(w, http.StatusOK, page, pageData{Title: title, User: a.optionalUser(r)})
 	}
 }
