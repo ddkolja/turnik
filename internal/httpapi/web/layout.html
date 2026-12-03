@@ -20,7 +20,7 @@ input,select{font:inherit;color:var(--text);background:var(--card);border:1px so
 details summary{cursor:pointer}ul.plain{list-style:none;padding:0;margin:8px 0}
 </style></head><body>
 <header><div class="in"><a class="logo" href="/">TURNIK</a>
-{{if .User}}<nav><a href="/" class="{{if eq .Active "workouts"}}on{{end}}">Тренировки</a><a href="/history" class="{{if eq .Active "history"}}on{{end}}">История</a><a href="/stats" class="{{if eq .Active "stats"}}on{{end}}">Статистика</a></nav>
+{{if .User}}<nav><a href="/" class="{{if eq .Active "workouts"}}on{{end}}">Тренировки</a><a href="/history" class="{{if eq .Active "history"}}on{{end}}">История</a><a href="/stats" class="{{if eq .Active "stats"}}on{{end}}">Статистика</a><a href="/me" class="{{if eq .Active "profile"}}on{{end}}">Профиль</a></nav>
 <form method="post" action="/logout"><button class="ghost">Выйти</button></form>{{end}}</div></header>
 <main>{{template "content" .}}</main>
 <script>document.cookie="tz="+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+";path=/;SameSite=Lax;max-age=31536000"</script>

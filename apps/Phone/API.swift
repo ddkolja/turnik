@@ -105,6 +105,7 @@ final class API: @unchecked Sendable {
     }
 
     func get(_ path: String) async throws -> Data { try await call("GET", path) }
+    func send(_ method: String, _ path: String, body: Data?) async throws -> Data { try await call(method, path, body: body) }
 
     func workouts() async throws -> [WorkoutRow] {
         try JSONDecoder().decode([WorkoutRow].self, from: try await call("GET", "v1/workouts"))

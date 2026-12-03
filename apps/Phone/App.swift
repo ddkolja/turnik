@@ -23,6 +23,7 @@ struct RootView: View {
                     .tabItem { Label("Тренировки", systemImage: "figure.strengthtraining.traditional") }
                 HistoryView().tabItem { Label("История", systemImage: "clock.arrow.circlepath") }
                 StatsView().tabItem { Label("Статистика", systemImage: "chart.bar.fill") }
+                ProfileView { TokenStore.token = nil; loggedIn = false }.tabItem { Label("Профиль", systemImage: "person.crop.circle") }
             }
         }
         else { WorkoutView(m: m, title: "iPhone") }

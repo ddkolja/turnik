@@ -250,4 +250,49 @@ final class E2EPhone: XCTestCase {
         a.buttons["login-button"].tap()
         XCTAssertTrue(a.buttons["logout"].waitForExistence(timeout: 10), "после входа нет списка")
     }
+
+    /// Профиль: данные с сервера, цель недели, имя, вес. Сервер проверяется скриптом run_profile.sh.
+    func testProfile() {
+        let a = app()
+        if a.buttons["logout"].waitForExistence(timeout: 2) == false && a.tabBars.buttons["Профиль"].waitForExistence(timeout: 2) == false {
+            let e = a.textFields["login-email"]; XCTAssertTrue(e.waitForExistence(timeout: 8), "нет экрана входа")
+            e.tap(); e.typeText("qa@local.test")
+            let p = a.secureTextFields["login-password"]; p.tap(); sleep(1); p.typeText("qapass123")
+            a.buttons["login-button"].tap()
+        }
+        let tab = a.tabBars.buttons["Профиль"]; XCTAssertTrue(tab.waitForExistence(timeout: 10), "нет вкладки Профиль"); tab.tap()
+        let name = a.staticTexts["profile-name"]; XCTAssertTrue(name.waitForExistence(timeout: 8), "нет имени")
+        sleep(1)
+        out("PHONE profile name=\(name.label) workouts=\(a.staticTexts["stat-workouts"].label) streak=\(a.staticTexts["stat-streak"].label) level=\(a.staticTexts["stat-level"].label) sub=\(a.staticTexts["profile-subtitle"].label)")
+        XCTAssertFalse(name.label.trimmingCharacters(in: .whitespaces).isEmpty)
+
+        // цель недели
+        let w5 = a.buttons["weekly-5"]; scrollTo(w5); w5.tap(); sleep(1)
+        let hint = a.staticTexts["weekly-hint"].label
+        XCTAssertTrue(hint.contains("5 тренировок"), "подсказка не обновилась: \(hint)")
+        a.buttons["weekly-6"].tap(); sleep(1)
+        XCTAssertTrue(a.staticTexts["weekly-hint"].label.contains("6 тренировок"), "вернуть 6 не удалось")
+
+        // имя
+        a.swipeDown(); a.swipeDown()
+        a.buttons["profile-edit"].tap()
+        let f = a.textFields["edit-name"]; XCTAssertTrue(f.waitForExistence(timeout: 6), "нет редактора")
+        f.tap(); f.press(forDuration: 1.0); if a.menuItems["Select All"].waitForExistence(timeout: 2) { a.menuItems["Select All"].tap() }
+        f.typeText("QA Проверка")
+        a.buttons["edit-save"].tap()
+        XCTAssertTrue(a.staticTexts["profile-name"].waitForExistence(timeout: 8))
+        sleep(1)
+        XCTAssertEqual(a.staticTexts["profile-name"].label, "QA Проверка", "имя не сохранилось")
+
+        // вес
+        a.swipeUp(); a.swipeUp()
+        let body = a.buttons["profile-body"]; scrollTo(body); body.tap()
+        XCTAssertTrue(a.buttons["body-close"].waitForExistence(timeout: 6), "нет экрана данных")
+        let nw = a.textFields["weight-new"]; for _ in 0..<6 where !nw.exists || !nw.isHittable { a.swipeUp() }
+        nw.tap(); nw.typeText("80.5")
+        a.buttons["weight-add"].tap(); sleep(2)
+        out("PHONE weight list: \(a.staticTexts.allElementsBoundByIndex.map { $0.label }.filter { $0.contains("кг") }.joined(separator: " | "))")
+        XCTAssertTrue(a.staticTexts["80.5 кг"].waitForExistence(timeout: 5), "вес не появился в списке")
+        a.buttons["body-close"].tap()
+    }
 }

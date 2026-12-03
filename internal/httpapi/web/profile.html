@@ -1,0 +1,53 @@
+{{define "content"}}<h1>Профиль</h1>
+{{if .Saved}}<div class="card" role="status" style="border-color:var(--good)">Сохранено</div>{{end}}
+{{if .Error}}<div class="card err" role="alert">{{.Error}}</div>{{end}}
+<div class="card" style="text-align:center">
+{{if .PF.Avatar}}<img src="{{.PF.Avatar}}" alt="" width="96" height="96" style="border-radius:50%;object-fit:cover">{{else}}<div style="width:96px;height:96px;border-radius:50%;background:rgba(255,107,53,.25);color:var(--accent);font-size:40px;font-weight:900;line-height:96px;margin:0 auto">{{.PF.Initial}}</div>{{end}}
+<h2 style="margin:8px 0 0">{{.PF.Name}}</h2><div class="dim">{{.PF.Subtitle}}</div>
+<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:12px">
+<div><div class="big">{{.PF.Workouts}}</div><div class="dim">Тренировок</div></div>
+<div><div class="big">{{.PF.Streak}}</div><div class="dim">Дней подряд</div></div>
+<div><div class="big">{{.PF.Level}}</div><div class="dim">Уровень</div></div></div></div>
+
+<form method="post" action="/me" class="card" style="display:flex;flex-direction:column;gap:10px">
+<b>Аккаунт</b>
+<label>Имя<input name="name" value="{{.PF.Name}}" required maxlength="60" style="width:100%"></label>
+<label>Пол<select name="gender" style="width:100%"><option value="">—</option><option value="MALE" {{if eq .PF.Gender "MALE"}}selected{{end}}>Мужской</option><option value="FEMALE" {{if eq .PF.Gender "FEMALE"}}selected{{end}}>Женский</option></select></label>
+<label>Дата рождения (необязательно)<input type="date" name="birthDate" value="{{.PF.BirthDate}}" style="width:100%"></label>
+<div class="row" style="gap:8px">
+<label style="flex:1">Рост, см<input name="heightCm" inputmode="decimal" value="{{.PF.Height}}" style="width:100%"></label>
+<label style="flex:1">Вес, кг<input name="currentWeightKg" inputmode="decimal" value="{{.PF.Weight}}" style="width:100%"></label>
+<label style="flex:1">Целевой вес, кг<input name="targetWeightKg" inputmode="decimal" value="{{.PF.Target}}" style="width:100%"></label></div>
+<div>Цель <span class="dim">· можно несколько</span><div class="chips">
+{{range .GoalOpts}}<label class="chip {{if index $.PF.Goals .V}}on{{end}}"><input type="checkbox" name="goals" value="{{.V}}" {{if index $.PF.Goals .V}}checked{{end}} style="display:none">{{.L}}</label>{{end}}</div></div>
+<label>Уровень<select name="experienceLevel" style="width:100%"><option value="">—</option>{{range .LevelOpts}}<option value="{{.V}}" {{if eq $.PF.Level2 .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
+<label>Где тренируетесь<select name="preferredLocation" style="width:100%"><option value="">—</option>{{range .PlaceOpts}}<option value="{{.V}}" {{if eq $.PF.Place .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
+<b style="margin-top:8px">Настройки</b>
+<label>Тренировок в неделю<select name="weeklyGoal" style="width:100%">{{range .WeeklyOpts}}<option value="{{.}}" {{if eq $.PF.WeeklyGoal .}}selected{{end}}>{{.}}</option>{{end}}</select></label>
+<div class="dim" style="font-size:13px">Свободные дни серию не рвут: отдых входит в план.</div>
+<label>Тема оформления<select name="theme" style="width:100%">{{range .ThemeOpts}}<option value="{{.V}}" {{if eq $.PF.Theme .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
+<label>Терминология хватов<select name="terminologyMode" style="width:100%">{{range .TermOpts}}<option value="{{.V}}" {{if eq $.PF.Term .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
+<label>Язык<select name="locale" style="width:100%">{{range .LangOpts}}<option value="{{.V}}" {{if eq $.PF.Locale .V}}selected{{end}}>{{.L}}</option>{{end}}</select></label>
+<button>Сохранить</button></form>
+
+<div class="card"><b>Подключения</b><ul class="plain">
+<li class="row"><span>Telegram</span><span class="dim">{{if .PF.TelegramLinked}}{{if .PF.TelegramName}}@{{.PF.TelegramName}}{{else}}Подключено{{end}}{{else}}Не подключён{{end}}</span></li>
+<li class="row"><span>Apple</span><span class="dim">{{if .PF.AppleLinked}}Подключено{{else}}Не подключён{{end}}</span></li>
+<li class="row"><span>Apple Health</span><span class="dim">{{if .PF.HealthLinked}}Подключено{{else}}Только в приложении{{end}}</span></li></ul></div>
+
+<div class="card"><b>Вес</b>
+<form method="post" action="/me/weight" class="row" style="gap:8px;margin:10px 0"><input name="weightKg" inputmode="decimal" placeholder="Вес сегодня, кг" required style="flex:1"><button>Записать</button></form>
+<ul class="plain">{{range .Weights}}<li class="row"><span>{{.When}}</span><span><b>{{.Kg}} кг</b>
+<form method="post" action="/me/weight/{{.ID}}/delete" style="display:inline"><button class="ghost" style="padding:2px 10px">×</button></form></span></li>{{else}}<li class="dim">Записей веса пока нет</li>{{end}}</ul></div>
+
+<div class="card"><b>О приложении</b><ul class="plain">
+<li class="row"><a href="https://t.me/turnikappbot">Обратная связь</a></li>
+<li class="row"><a href="/support">Поддержка</a></li><li class="row"><a href="/privacy">Конфиденциальность</a></li><li class="row"><a href="/terms">Условия использования</a></li></ul></div>
+
+<form method="post" action="/logout" class="card"><button class="ghost" style="width:100%">Выйти из аккаунта</button></form>
+<form method="post" action="/me/delete" class="card">
+<b class="err">Удалить аккаунт</b>
+<p class="dim">Вместе с аккаунтом навсегда удалятся вся история тренировок, замеры тела, избранное, серия и опыт. Отменить это будет нельзя. Тренировки, которые ты сам составил, останутся в каталоге, но без твоего имени.</p>
+<label><input type="checkbox" name="confirm" value="1"> Я понимаю, что это необратимо</label>
+<button style="background:#ff3b30;width:100%;margin-top:10px">Удалить навсегда</button></form>
+{{end}}

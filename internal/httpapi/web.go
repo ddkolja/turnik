@@ -28,27 +28,32 @@ var webFS embed.FS
 var pages = map[string]*template.Template{}
 
 func init() {
-	for _, p := range []string{"login", "workouts", "workout", "history", "stats"} {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats", "profile"} {
 		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
 	}
 }
 
 type pageData struct {
-	Title, Active string
-	User          *sqlcgen.User
-	Error, Email  string
-	Q             string
-	Mine          bool
-	Level         int
-	Levels        []int
-	Rows          any
-	W             catalog.WorkoutDetail
-	Groups        []group
-	S             any
-	Time          string
-	Bars          []bar
-	TelegramBot   string // имя бота для виджета; пусто — вход отключён
-	AppleOn       bool
+	Title, Active                                                 string
+	User                                                          *sqlcgen.User
+	Error, Email                                                  string
+	Q                                                             string
+	Mine                                                          bool
+	Level                                                         int
+	Levels                                                        []int
+	Rows                                                          any
+	W                                                             catalog.WorkoutDetail
+	Groups                                                        []group
+	S                                                             any
+	Time                                                          string
+	Bars                                                          []bar
+	Saved                                                         bool
+	PF                                                            profileView
+	Weights                                                       []weightRow
+	GoalOpts, LevelOpts, PlaceOpts, ThemeOpts, TermOpts, LangOpts []opt
+	WeeklyOpts                                                    []int
+	TelegramBot                                                   string // имя бота для виджета; пусто — вход отключён
+	AppleOn                                                       bool
 }
 
 type group struct {
@@ -127,6 +132,11 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
+	r.Method("GET", "/me", a.webAuth(a.webProfilePage))
+	r.Method("POST", "/me", a.webAuth(a.webProfileSave))
+	r.Method("POST", "/me/weight", a.webAuth(a.webWeightAdd))
+	r.Method("POST", "/me/weight/{id}/delete", a.webAuth(a.webWeightDelete))
+	r.Method("POST", "/me/delete", a.webAuth(a.webAccountDelete))
 }
 
 var loginErrors = map[string]string{
