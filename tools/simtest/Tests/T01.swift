@@ -16,11 +16,11 @@ final class T01Phone: XCTestCase {
     func testA_startPause() { let a = app(); tap(a.buttons["start"].exists ? "start" : "new"); tap("pause"); out("PHONE status=\(status())") }
     func testB_discard() { if app().buttons["pause"].waitForExistence(timeout: 2) { tap("pause") }; tap("discard"); confirm(app(), "Выйти без сохранения"); out("PHONE status=\(status())") }
     func testC_new() { tap("new"); out("PHONE reset") }
-    func testD_report() { out("PHONE status=\(status()) health=\(app().staticTexts["health"].label)") }
+    func testD_report() { out("PHONE status=\(status()) health=\(app().staticTexts["health"].exists ? app().staticTexts["health"].label : "-")") }
     func testE_discardIfActive() { let a = app()
         if a.buttons["pause"].waitForExistence(timeout: 3) { tap("pause") }
         if a.buttons["discard"].waitForExistence(timeout: 5) { tap("discard"); confirm(a, "Выйти без сохранения") }
-        out("PHONE status=\(status()) health=\(app().staticTexts["health"].label)") }
+        out("PHONE status=\(status()) health=\(app().staticTexts["health"].exists ? app().staticTexts["health"].label : "-")") }
     func scrollTo(_ id: String) { let a = app(); for _ in 0..<3 where !a.buttons[id].isHittable { a.swipeUp() } }
     func testF_startFinish() { let a = app()
         if a.buttons["new"].waitForExistence(timeout: 2) { tap("new") } else if a.buttons["start"].exists { tap("start") }
