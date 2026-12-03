@@ -1,0 +1,325 @@
+package httpapi
+
+import (
+	"embed"
+	"errors"
+	"fmt"
+	"html/template"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+
+	"github.com/ddkolja/turnik-next/internal/account"
+	"github.com/ddkolja/turnik-next/internal/auth"
+	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+)
+
+// Сайт: страницы на html/template в том же сервере, вход по тому же cookie, что и у API.
+// Шаблоны экранируют всё сами (html/template); POST-формы защищены проверкой источника запроса.
+
+//go:embed web/*.html
+var webFS embed.FS
+
+var pages = map[string]*template.Template{}
+
+func init() {
+	for _, p := range []string{"login", "workouts", "workout", "history", "stats"} {
+		pages[p] = template.Must(template.ParseFS(webFS, "web/layout.html", "web/"+p+".html"))
+	}
+}
+
+type pageData struct {
+	Title, Active string
+	User          *sqlcgen.User
+	Error, Email  string
+	Q             string
+	Mine          bool
+	Level         int
+	Levels        []int
+	Rows          any
+	W             catalog.WorkoutDetail
+	Groups        []group
+	S             any
+	Time          string
+	Bars          []bar
+}
+
+type group struct {
+	Title string
+	Items []catalog.ItemView
+}
+
+type bar struct {
+	On    bool
+	Pct   int
+	Label string
+}
+
+func (a *api) render(w http.ResponseWriter, code int, page string, d pageData) {
+	d.Levels = []int{1, 2, 3, 4, 5}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	if err := pages[page].ExecuteTemplate(w, "layout", d); err != nil {
+		a.Log.Error("шаблон", "page", page, "err", err)
+	}
+}
+
+// sameOrigin отвергает межсайтовые POST: по Sec-Fetch-Site и по Origin (если он есть, его хост обязан совпасть с хостом запроса).
+func sameOrigin(r *http.Request) bool {
+	if r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+		return false
+	}
+	if o := r.Header.Get("Origin"); o != "" && o != "null" {
+		u, err := url.Parse(o)
+		return err == nil && u.Host == r.Host
+	}
+	return r.Header.Get("Origin") != "null"
+}
+
+// redirectOn401 превращает отказ API-проверки входа в переход на страницу входа.
+type redirectOn401 struct {
+	http.ResponseWriter
+	r        *http.Request
+	redirect bool
+}
+
+func (x *redirectOn401) WriteHeader(code int) {
+	if code == http.StatusUnauthorized {
+		x.redirect = true
+		x.ResponseWriter.Header().Del("Content-Type")
+		http.Redirect(x.ResponseWriter, x.r, "/login", http.StatusSeeOther)
+		return
+	}
+	x.ResponseWriter.WriteHeader(code)
+}
+
+func (x *redirectOn401) Write(b []byte) (int, error) {
+	if x.redirect {
+		return len(b), nil
+	}
+	return x.ResponseWriter.Write(b)
+}
+
+func (a *api) webAuth(next http.HandlerFunc) http.Handler {
+	inner := a.authenticated(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		inner.ServeHTTP(&redirectOn401{ResponseWriter: w, r: r}, r)
+	})
+}
+
+func (a *api) webRoutes(r chi.Router) {
+	r.Get("/login", func(w http.ResponseWriter, _ *http.Request) { a.render(w, 200, "login", pageData{Title: "Вход"}) })
+	r.Post("/login", a.webLogin)
+	r.Post("/logout", a.webLogout)
+	r.Method("GET", "/", a.webAuth(a.webWorkouts))
+	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
+	r.Method("GET", "/history", a.webAuth(a.webHistory))
+	r.Method("GET", "/stats", a.webAuth(a.webStats))
+}
+
+func (a *api) webLogin(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "межсайтовый запрос отклонён", http.StatusForbidden)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 1<<16)
+	if err := r.ParseForm(); err != nil {
+		http.Error(w, "некорректная форма", http.StatusBadRequest)
+		return
+	}
+	email, password := r.PostForm.Get("email"), r.PostForm.Get("password")
+	emailKey, ipKey := strings.ToLower(strings.TrimSpace(email)), clientIP(r)
+	fail := func(code int, msg string) {
+		a.render(w, code, "login", pageData{Title: "Вход", Error: msg, Email: email})
+	}
+	if !a.EmailLimiter.Allow(emailKey) || !a.IPLimiter.Allow(ipKey) {
+		w.Header().Set("Retry-After", "900")
+		fail(http.StatusTooManyRequests, "слишком много попыток, попробуйте позже")
+		return
+	}
+	user, err := a.Accounts.LoginEmail(r.Context(), email, password)
+	if errors.Is(err, account.ErrInvalidCredentials) {
+		a.EmailLimiter.Fail(emailKey)
+		a.IPLimiter.Fail(ipKey)
+		fail(http.StatusUnauthorized, "неверная почта или пароль")
+		return
+	}
+	if err != nil {
+		a.Log.Error("вход (сайт)", "err", err)
+		fail(http.StatusInternalServerError, "внутренняя ошибка")
+		return
+	}
+	a.EmailLimiter.Reset(emailKey)
+	token, err := a.Signer.Sign(refFor(user), auth.KindSession)
+	if err != nil {
+		a.Log.Error("выпуск токена (сайт)", "err", err)
+		fail(http.StatusInternalServerError, "внутренняя ошибка")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: token, Path: "/", HttpOnly: true, Secure: a.Secure,
+		SameSite: http.SameSiteLaxMode, MaxAge: int((30 * 24 * time.Hour).Seconds())})
+	http.Redirect(w, r, "/", http.StatusSeeOther)
+}
+
+func (a *api) webLogout(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "межсайтовый запрос отклонён", http.StatusForbidden)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: cookieName, Value: "", Path: "/", HttpOnly: true, Secure: a.Secure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	http.Redirect(w, r, "/login", http.StatusSeeOther)
+}
+
+func user(r *http.Request) *sqlcgen.User {
+	u := r.Context().Value(principalKey).(principal).User
+	return &u
+}
+
+func (a *api) webWorkouts(w http.ResponseWriter, r *http.Request) {
+	u := user(r)
+	all, err := a.Catalog.ListWorkouts(r.Context(), u.ID)
+	if err != nil {
+		a.Log.Error("список (сайт)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
+	mine := r.URL.Query().Get("mine") == "1"
+	var level int
+	fmt.Sscanf(r.URL.Query().Get("level"), "%d", &level)
+	rows := []sqlcgen.ListWorkoutsForUserRow{}
+	for _, x := range all {
+		if (mine && !x.Own) || (level != 0 && int(x.Difficulty) != level) || (q != "" && !strings.Contains(strings.ToLower(x.NameRu), q)) {
+			continue
+		}
+		rows = append(rows, x)
+	}
+	a.render(w, 200, "workouts", pageData{Title: "Тренировки", Active: "workouts", User: u, Q: r.URL.Query().Get("q"), Mine: mine, Level: level, Rows: rows})
+}
+
+func (a *api) webWorkout(w http.ResponseWriter, r *http.Request) {
+	u := user(r)
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	d, err := a.Catalog.Workout(r.Context(), u.ID, id)
+	if errors.Is(err, catalog.ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		a.Log.Error("тренировка (сайт)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	gs := []group{{Title: "Разминка"}, {Title: "Основная часть"}, {Title: "Заминка"}}
+	for _, it := range d.Items {
+		i := map[string]int{"WARMUP": 0, "MAIN": 1, "COOLDOWN": 2}[it.Phase]
+		gs[i].Items = append(gs[i].Items, it)
+	}
+	a.render(w, 200, "workout", pageData{Title: d.Name, Active: "workouts", User: u, W: d, Groups: gs})
+}
+
+type histRow struct {
+	WorkoutName    string
+	When, Duration string
+	Kcal, HrAvg    int
+	Exercises      []histEx
+}
+
+type histEx struct{ Name, Line string }
+
+func durText(sec int) string {
+	h, m := sec/3600, sec%3600/60
+	if h > 0 {
+		return fmt.Sprintf("%d ч %d мин", h, m)
+	}
+	if m < 1 {
+		m = 1
+	}
+	return fmt.Sprintf("%d мин", m)
+}
+
+func (a *api) webHistory(w http.ResponseWriter, r *http.Request) {
+	u := user(r)
+	h, err := a.Sessions.History(r.Context(), u.ID, 100)
+	if err != nil {
+		a.Log.Error("история (сайт)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	loc := tzFromCookie(r)
+	rows := make([]histRow, 0, len(h))
+	for _, x := range h {
+		row := histRow{When: x.StartedAt.In(loc).Format("02.01.2006 15:04"), Duration: durText(int(x.DurationSec))}
+		if x.WorkoutName != nil {
+			row.WorkoutName = *x.WorkoutName
+		}
+		if x.Kcal != nil {
+			row.Kcal = int(*x.Kcal)
+		}
+		if x.HrAvg != nil {
+			row.HrAvg = int(*x.HrAvg)
+		}
+		for _, e := range x.Exercises {
+			parts := make([]string, len(e.Reps))
+			for i, v := range e.Reps {
+				parts[i] = fmt.Sprint(v)
+			}
+			line := strings.Join(parts, " · ")
+			top := 0.0
+			for _, kg := range e.Weights {
+				top = max(top, kg)
+			}
+			if top > 0 {
+				line += fmt.Sprintf(" · %g кг", top)
+			}
+			row.Exercises = append(row.Exercises, histEx{e.Name, line})
+		}
+		rows = append(rows, row)
+	}
+	a.render(w, 200, "history", pageData{Title: "История", Active: "history", User: u, Rows: rows})
+}
+
+func tzFromCookie(r *http.Request) *time.Location {
+	if c, err := r.Cookie("tz"); err == nil {
+		if v, err := url.QueryUnescape(c.Value); err == nil {
+			if l, err := time.LoadLocation(v); err == nil {
+				return l
+			}
+		}
+	}
+	return time.UTC
+}
+
+func (a *api) webStats(w http.ResponseWriter, r *http.Request) {
+	u := user(r)
+	loc := tzFromCookie(r)
+	st, err := a.Sessions.Stats(r.Context(), u.ID, loc, time.Now())
+	if err != nil {
+		a.Log.Error("статистика (сайт)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	peak := 1
+	for _, d := range st.Week {
+		peak = max(peak, d.Seconds)
+	}
+	bars := make([]bar, len(st.Week))
+	for i, d := range st.Week {
+		label := d.Day
+		if t, err := time.Parse("2006-01-02", d.Day); err == nil {
+			label = [...]string{"вс", "пн", "вт", "ср", "чт", "пт", "сб"}[t.Weekday()]
+		}
+		bars[i] = bar{On: d.Workouts > 0, Pct: d.Seconds * 100 / peak, Label: label}
+	}
+	a.render(w, 200, "stats", pageData{Title: "Статистика", Active: "stats", User: u, S: st, Time: durText(int(st.TotalSec)), Bars: bars})
+}

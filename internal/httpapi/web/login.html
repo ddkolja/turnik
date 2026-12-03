@@ -1,0 +1,6 @@
+{{define "content"}}<form class="login" method="post" action="/login">
+<h1 style="text-align:center">Вход</h1>
+{{if .Error}}<div class="err" role="alert">{{.Error}}</div>{{end}}
+<input name="email" type="email" placeholder="Почта" required autocomplete="username" value="{{.Email}}">
+<input name="password" type="password" placeholder="Пароль" required autocomplete="current-password">
+<button>Войти</button></form>{{end}}

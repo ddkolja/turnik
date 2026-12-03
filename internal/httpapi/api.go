@@ -87,6 +87,7 @@ func New(d Deps) http.Handler {
 	a := &api{d}
 	r := chi.NewRouter()
 	r.Use(a.accessLog)
+	a.webRoutes(r)
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)

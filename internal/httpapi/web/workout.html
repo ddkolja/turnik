@@ -1,0 +1,6 @@
+{{define "content"}}<p><a class="dim" href="/">← Тренировки</a></p>
+<h1>{{.W.Name}}{{if .W.Own}}<span class="tag">моя</span>{{end}}</h1>
+<div class="dim">Кругов: {{.W.Cycles}} · отдых между кругами {{.W.CycleRestSec}} с · между упражнениями {{.W.RestBetweenExerciseSec}} с</div>
+{{range .Groups}}{{if .Items}}<div class="card"><b>{{.Title}}</b><ul class="plain">
+{{range .Items}}<li class="row"><span>{{.NameRu}}</span><span class="dim">{{if eq .ExerciseType "TIME"}}{{if .DurationSec}}{{.DurationSec}} с{{end}}{{else}}{{if .Reps}}{{.Reps}} повт.{{end}}{{end}}{{if .Sets}} × {{.Sets}}{{end}}</span></li>{{end}}</ul></div>{{end}}{{end}}
+<p class="dim">Запустить тренировку можно в приложении на телефоне или часах.</p>{{end}}

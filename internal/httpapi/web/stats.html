@@ -1,0 +1,9 @@
+{{define "content"}}<h1>Статистика</h1>
+<div class="grid">
+<div class="card"><div class="dim">Тренировок</div><div class="big">{{.S.Workouts}}</div></div>
+<div class="card"><div class="dim">Серия</div><div class="big">{{if .S.StreakDays}}{{.S.StreakDays}} дн.{{else}}—{{end}}</div></div>
+<div class="card"><div class="dim">Время</div><div class="big">{{.Time}}</div></div>
+<div class="card"><div class="dim">Калории</div><div class="big">{{.S.Kcal}}</div></div></div>
+<div class="card"><div class="dim">Повторений</div><div class="big">{{.S.Reps}}</div></div>
+<div class="card"><div class="dim" style="margin-bottom:10px">Последние 7 дней, минуты</div>
+<div class="bars">{{range .Bars}}<div><i class="{{if .On}}on{{end}}" style="height:{{.Pct}}%"></i>{{.Label}}</div>{{end}}</div></div>{{end}}

@@ -1,0 +1,5 @@
+{{define "content"}}<h1>История</h1>
+{{range .Rows}}<details class="card"><summary><b>{{if .WorkoutName}}{{.WorkoutName}}{{else}}Тренировка{{end}}</b>
+<span class="dim"> · {{.When}} · {{.Duration}}{{if .Kcal}} · {{.Kcal}} ккал{{end}}{{if .HrAvg}} · пульс {{.HrAvg}}{{end}}</span></summary>
+<ul class="plain">{{range .Exercises}}<li class="row"><span>{{.Name}}</span><span class="dim">{{.Line}}</span></li>{{else}}<li class="dim">Без упражнений основной части</li>{{end}}</ul></details>
+{{else}}<p class="dim">Пока нет завершённых тренировок</p>{{end}}{{end}}
