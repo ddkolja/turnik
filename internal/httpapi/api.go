@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/ddkolja/turnik-next/internal/account"
 	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik-next/internal/ratelimit"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
@@ -48,6 +50,10 @@ type Deps struct {
 	Signer   *auth.Signer
 	Secure   bool // cookie только по HTTPS (в проде true)
 	Log      *slog.Logger
+	// Ограничение подбора пароля: по почте (защита одной учётки) и по адресу (перебор многих почт).
+	// Не заданы — действуют значения по умолчанию.
+	EmailLimiter *ratelimit.Limiter
+	IPLimiter    *ratelimit.Limiter
 }
 
 type api struct{ Deps }
@@ -56,6 +62,12 @@ type api struct{ Deps }
 func New(d Deps) http.Handler {
 	if d.Log == nil {
 		d.Log = slog.Default()
+	}
+	if d.EmailLimiter == nil {
+		d.EmailLimiter = ratelimit.New(5, 15*time.Minute)
+	}
+	if d.IPLimiter == nil {
+		d.IPLimiter = ratelimit.New(30, 15*time.Minute)
 	}
 	a := &api{d}
 	r := chi.NewRouter()
@@ -116,8 +128,16 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	emailKey, ipKey := strings.ToLower(strings.TrimSpace(in.Email)), clientIP(r)
+	if !a.EmailLimiter.Allow(emailKey) || !a.IPLimiter.Allow(ipKey) {
+		w.Header().Set("Retry-After", "900")
+		httpError(w, http.StatusTooManyRequests, "слишком много попыток, попробуйте позже")
+		return
+	}
 	user, err := a.Accounts.LoginEmail(r.Context(), in.Email, in.Password)
 	if errors.Is(err, account.ErrInvalidCredentials) {
+		a.EmailLimiter.Fail(emailKey)
+		a.IPLimiter.Fail(ipKey)
 		httpError(w, http.StatusUnauthorized, "неверная почта или пароль")
 		return
 	}
@@ -125,6 +145,7 @@ func (a *api) login(w http.ResponseWriter, r *http.Request) {
 		a.fail(w, "вход", err)
 		return
 	}
+	a.EmailLimiter.Reset(emailKey) // адрес не сбрасываем: иначе своя учётка обнуляла бы счётчик перебора
 	token, err := a.Signer.Sign(refFor(user), auth.KindSession)
 	if err != nil {
 		a.fail(w, "выпуск токена", err)
@@ -215,6 +236,16 @@ func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
 		code = http.StatusCreated
 	}
 	writeJSON(w, code, map[string]any{"id": res.Session.ID})
+}
+
+// clientIP — адрес прямого соединения. За обратным прокси здесь будет адрес прокси: заголовкам вида
+// X-Forwarded-For без списка доверенных прокси верить нельзя (подделываются), поэтому они не читаются.
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 // refFor — что класть в токен: у перенесённых пользователей остаётся старый cuid, чтобы старые

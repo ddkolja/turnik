@@ -7,12 +7,14 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/ddkolja/turnik-next/internal/account"
 	"github.com/ddkolja/turnik-next/internal/auth"
 	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik-next/internal/ratelimit"
 	"github.com/ddkolja/turnik-next/internal/sessions"
 	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
 )
@@ -237,5 +239,58 @@ func TestCatalogRoutes(t *testing.T) {
 	}
 	if w := do(h, "GET", "/v1/workouts/not-a-uuid/plan", "", hdr); w.Code != 400 {
 		t.Fatalf("плохой id: %d, ждали 400", w.Code)
+	}
+}
+
+func TestLoginIsRateLimitedPerEmail(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer,
+		EmailLimiter: ratelimit.New(3, time.Minute), IPLimiter: ratelimit.New(100, time.Minute)})
+	bad := `{"email":"ivan@example.com","password":"wrong"}`
+	for i := 0; i < 3; i++ {
+		if w := do(h, "POST", "/v1/auth/login", bad, nil); w.Code != 401 {
+			t.Fatalf("попытка %d: код %d, ждали 401", i+1, w.Code)
+		}
+	}
+	// после лимита блокируется даже верный пароль — иначе подбор продолжался бы
+	if w := do(h, "POST", "/v1/auth/login", `{"email":"ivan@example.com","password":"ok"}`, nil); w.Code != 429 {
+		t.Fatalf("после лимита ждали 429, получили %d", w.Code)
+	}
+	// чужая почта не блокируется
+	if w := do(h, "POST", "/v1/auth/login", `{"email":"other@example.com","password":"x"}`, nil); w.Code != 401 {
+		t.Fatalf("другая почта: ждали 401, получили %d", w.Code)
+	}
+}
+
+func TestLoginSuccessResetsEmailCounter(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer,
+		EmailLimiter: ratelimit.New(3, time.Minute), IPLimiter: ratelimit.New(100, time.Minute)})
+	bad := `{"email":"ivan@example.com","password":"wrong"}`
+	for i := 0; i < 2; i++ {
+		do(h, "POST", "/v1/auth/login", bad, nil)
+	}
+	if w := do(h, "POST", "/v1/auth/login", `{"email":"ivan@example.com","password":"ok"}`, nil); w.Code != 200 {
+		t.Fatalf("верный пароль до лимита: код %d", w.Code)
+	}
+	for i := 0; i < 2; i++ {
+		if w := do(h, "POST", "/v1/auth/login", bad, nil); w.Code != 401 {
+			t.Fatalf("после успеха счётчик должен обнулиться, код %d", w.Code)
+		}
+	}
+}
+
+func TestLoginIsRateLimitedPerIP(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer,
+		EmailLimiter: ratelimit.New(100, time.Minute), IPLimiter: ratelimit.New(2, time.Minute)})
+	for i, email := range []string{"a@x.io", "b@x.io"} {
+		if w := do(h, "POST", "/v1/auth/login", `{"email":"`+email+`","password":"x"}`, nil); w.Code != 401 {
+			t.Fatalf("попытка %d: код %d", i+1, w.Code)
+		}
+	}
+	// перебор разных почт с одного адреса тоже останавливается
+	if w := do(h, "POST", "/v1/auth/login", `{"email":"c@x.io","password":"x"}`, nil); w.Code != 429 {
+		t.Fatalf("ждали 429 по адресу, получили %d", w.Code)
 	}
 }
