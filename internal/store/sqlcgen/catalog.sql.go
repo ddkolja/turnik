@@ -373,6 +373,39 @@ func (q *Queries) GetRoutineForUser(ctx context.Context, arg GetRoutineForUserPa
 	return i, err
 }
 
+const getUserRoutineDefaults = `-- name: GetUserRoutineDefaults :one
+SELECT default_warmup_id, default_cooldown_id FROM user_profiles WHERE user_id = $1
+`
+
+type GetUserRoutineDefaultsRow struct {
+	DefaultWarmupID   *uuid.UUID `json:"defaultWarmupId"`
+	DefaultCooldownID *uuid.UUID `json:"defaultCooldownId"`
+}
+
+func (q *Queries) GetUserRoutineDefaults(ctx context.Context, userID uuid.UUID) (GetUserRoutineDefaultsRow, error) {
+	row := q.db.QueryRow(ctx, getUserRoutineDefaults, userID)
+	var i GetUserRoutineDefaultsRow
+	err := row.Scan(&i.DefaultWarmupID, &i.DefaultCooldownID)
+	return i, err
+}
+
+const getUserWorkoutVersion = `-- name: GetUserWorkoutVersion :one
+SELECT data FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2
+`
+
+type GetUserWorkoutVersionParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	WorkoutID uuid.UUID `json:"workoutId"`
+}
+
+// Своя версия тренировки (перенесена из старого приложения как есть: kind my/play, наборы, круги).
+func (q *Queries) GetUserWorkoutVersion(ctx context.Context, arg GetUserWorkoutVersionParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getUserWorkoutVersion, arg.UserID, arg.WorkoutID)
+	var data []byte
+	err := row.Scan(&data)
+	return data, err
+}
+
 const getWorkoutForUser = `-- name: GetWorkoutForUser :one
 SELECT id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason FROM workouts
 WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility = 'PUBLIC')
@@ -682,6 +715,65 @@ func (q *Queries) ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUI
 	for rows.Next() {
 		var i ListExerciseEquipmentRow
 		if err := rows.Scan(&i.Slug, &i.NameRu, &i.NameEn); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listExerciseSpecsByRef = `-- name: ListExerciseSpecsByRef :many
+SELECT e.id, e.legacy_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru,
+       CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en,
+       e.exercise_type, e.default_reps, e.default_duration_sec, e.per_side, e.side_mode, e.is_weighted
+FROM exercises e
+WHERE (e.legacy_id = ANY($2::text[]) OR e.id::text = ANY($2::text[]))
+  AND (e.owner_user_id IS NULL OR e.owner_user_id = $1::uuid)
+`
+
+type ListExerciseSpecsByRefParams struct {
+	TermUser uuid.UUID `json:"termUser"`
+	Refs     []string  `json:"refs"`
+}
+
+type ListExerciseSpecsByRefRow struct {
+	ID                 uuid.UUID `json:"id"`
+	LegacyID           *string   `json:"legacyId"`
+	NameRu             string    `json:"nameRu"`
+	NameEn             string    `json:"nameEn"`
+	ExerciseType       string    `json:"exerciseType"`
+	DefaultReps        *int32    `json:"defaultReps"`
+	DefaultDurationSec *int32    `json:"defaultDurationSec"`
+	PerSide            bool      `json:"perSide"`
+	SideMode           *string   `json:"sideMode"`
+	IsWeighted         bool      `json:"isWeighted"`
+}
+
+// Упражнения по uuid или старому идентификатору (в версиях они названы старыми).
+func (q *Queries) ListExerciseSpecsByRef(ctx context.Context, arg ListExerciseSpecsByRefParams) ([]ListExerciseSpecsByRefRow, error) {
+	rows, err := q.db.Query(ctx, listExerciseSpecsByRef, arg.TermUser, arg.Refs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExerciseSpecsByRefRow
+	for rows.Next() {
+		var i ListExerciseSpecsByRefRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegacyID,
+			&i.NameRu,
+			&i.NameEn,
+			&i.ExerciseType,
+			&i.DefaultReps,
+			&i.DefaultDurationSec,
+			&i.PerSide,
+			&i.SideMode,
+			&i.IsWeighted,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1158,6 +1250,56 @@ func (q *Queries) ListRoutineItems(ctx context.Context, arg ListRoutineItemsPara
 			&i.VideoUrl,
 			&i.VideoStartSec,
 			&i.VideoEndSec,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoutinePicker = `-- name: ListRoutinePicker :many
+SELECT r.id, r.legacy_id, r.name_ru, r.total_sec, r.is_default,
+       (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
+FROM routines r
+WHERE r.type = $1 AND NOT r.is_archived AND (r.owner_user_id IS NULL OR r.owner_user_id = $2)
+ORDER BY r.is_default DESC, r.sort_order, r.name_ru, r.id
+`
+
+type ListRoutinePickerParams struct {
+	Type        string     `json:"type"`
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+}
+
+type ListRoutinePickerRow struct {
+	ID        uuid.UUID `json:"id"`
+	LegacyID  *string   `json:"legacyId"`
+	NameRu    string    `json:"nameRu"`
+	TotalSec  int32     `json:"totalSec"`
+	IsDefault bool      `json:"isDefault"`
+	Items     int32     `json:"items"`
+}
+
+// Наборы для выбора разминки/заминки: системные и свои, без архивных.
+func (q *Queries) ListRoutinePicker(ctx context.Context, arg ListRoutinePickerParams) ([]ListRoutinePickerRow, error) {
+	rows, err := q.db.Query(ctx, listRoutinePicker, arg.Type, arg.OwnerUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRoutinePickerRow
+	for rows.Next() {
+		var i ListRoutinePickerRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegacyID,
+			&i.NameRu,
+			&i.TotalSec,
+			&i.IsDefault,
+			&i.Items,
 		); err != nil {
 			return nil, err
 		}

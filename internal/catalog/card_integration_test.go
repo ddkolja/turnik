@@ -1,0 +1,154 @@
+//go:build integration
+
+package catalog_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/google/uuid"
+)
+
+func setLegacy(t *testing.T, f fixture, table string, id uuid.UUID, legacy string) {
+	t.Helper()
+	if _, err := f.pool.Exec(context.Background(), "UPDATE "+table+" SET legacy_id = $2 WHERE id = $1", id, legacy); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func setDefaults(t *testing.T, f fixture, user uuid.UUID, warm, cool *uuid.UUID) {
+	t.Helper()
+	if _, err := f.pool.Exec(context.Background(),
+		`INSERT INTO user_profiles (user_id, default_warmup_id, default_cooldown_id) VALUES ($1, $2, $3)
+		 ON CONFLICT (user_id) DO UPDATE SET default_warmup_id = $2, default_cooldown_id = $3`, user, warm, cool); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func putVersion(t *testing.T, f fixture, user, workout uuid.UUID, data string) {
+	t.Helper()
+	if _, err := f.pool.Exec(context.Background(),
+		`INSERT INTO user_workout_versions (user_id, workout_id, data) VALUES ($1, $2, $3::jsonb)`, user, workout, data); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Без своей версии и без выбора: основная часть из тренировки, разминка — системный набор по умолчанию,
+// чужие личные и архивные наборы в выборе не показываются.
+func TestCard_NoVersion_DefaultsToSystemRoutine(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	plank := exID(t, f, "plank")
+	def := addRoutine(t, f, "def", "WARMUP", "", nil, false, [2]any{plank, 30})
+	addRoutine(t, f, "w2", "WARMUP", "", nil, false)
+	addRoutine(t, f, "old", "WARMUP", "", nil, true)
+	addRoutine(t, f, "theirs", "WARMUP", "", &f.other, false)
+	mine := addRoutine(t, f, "mine", "WARMUP", "", &f.owner, false)
+
+	c, err := f.svc.Card(ctx, f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(c.Main) != 2 || c.Main[0].Exercise.NameRu != "Подтягивания" || c.Cycles != 2 || c.HasVersion {
+		t.Fatalf("основная часть и круги: %+v", c)
+	}
+	if !c.Warmup.Include || c.Warmup.Selected == nil || *c.Warmup.Selected != def {
+		t.Fatalf("разминка по умолчанию — системный набор def: %+v", c.Warmup)
+	}
+	names := map[string]bool{}
+	for _, o := range c.Warmup.Options {
+		names[o.Name] = true
+	}
+	if len(c.Warmup.Options) != 3 || !names["def"] || !names["w2"] || !names["mine"] || names["old"] || names["theirs"] {
+		t.Fatalf("в выборе: системные и свои, без архивных и чужих: %+v", c.Warmup.Options)
+	}
+	_ = mine
+	if c.Cooldown.Selected != nil || len(c.Cooldown.Options) != 0 || !c.Cooldown.Include {
+		t.Fatalf("заминка без наборов: %+v", c.Cooldown)
+	}
+}
+
+// Выбор пользователя в профиле важнее системного набора по умолчанию.
+func TestCard_ProfileDefaultBeatsSystemDefault(t *testing.T) {
+	f := setup(t)
+	addRoutine(t, f, "def", "WARMUP", "", nil, false)
+	mine := addRoutine(t, f, "mine", "WARMUP", "", &f.owner, false)
+	cool := addRoutine(t, f, "c1", "COOLDOWN", "", nil, false)
+	setDefaults(t, f, f.owner, &mine, &cool)
+
+	c, err := f.svc.Card(context.Background(), f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Warmup.Selected == nil || *c.Warmup.Selected != mine || c.Cooldown.Selected == nil || *c.Cooldown.Selected != cool {
+		t.Fatalf("выбраны мои наборы из профиля: %+v / %+v", c.Warmup, c.Cooldown)
+	}
+}
+
+// Версия, перенесённая из старого приложения: наборы названы старыми идентификаторами (legacy_id),
+// разминка выключена, круги изменены — карточка открывается «как было».
+func TestCard_VersionWithLegacyIDs(t *testing.T) {
+	f := setup(t)
+	pull := exID(t, f, "pull")
+	addRoutine(t, f, "def", "WARMUP", "", nil, false)
+	chosen := addRoutine(t, f, "chosen", "WARMUP", "", nil, false)
+	cool := addRoutine(t, f, "c1", "COOLDOWN", "", nil, false)
+	setLegacy(t, f, "routines", chosen, "cmsn0i5go00071uqzkm7zeet1")
+	setLegacy(t, f, "exercises", pull, "cmqp3q6bv00ls3dqzxcovh4ft")
+	putVersion(t, f, f.owner, f.system, `{"at": 1796318071678, "kind": "my", "cycles": 3, "format": "SETS_REPS",
+		"warmupId": "cmsn0i5go00071uqzkm7zeet1", "cooldownId": "`+cool.String()+`", "includeWarmup": false, "includeCooldown": true,
+		"exercises": [{"id": "x1", "phase": "MAIN", "sets": 5, "reps": 12, "restSec": 20, "exercise": {"id": "cmqp3q6bv00ls3dqzxcovh4ft"}}]}`)
+
+	c, err := f.svc.Card(context.Background(), f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.HasVersion || c.Cycles != 3 {
+		t.Fatalf("версия и круги: %+v", c)
+	}
+	if c.Warmup.Include || c.Warmup.Selected == nil || *c.Warmup.Selected != chosen {
+		t.Fatalf("разминка: набор по старому id, выключена: %+v", c.Warmup)
+	}
+	if !c.Cooldown.Include || *c.Cooldown.Selected != cool {
+		t.Fatalf("заминка по новому uuid: %+v", c.Cooldown)
+	}
+	if len(c.Main) != 1 || c.Main[0].Exercise.NameRu != "Подтягивания" || *c.Main[0].Sets != 5 || *c.Main[0].Reps != 12 || *c.Main[0].RestSec != 20 {
+		t.Fatalf("упражнения из версии с правками: %+v", c.Main)
+	}
+}
+
+// Правки, сделанные прямо на тренировке (kind=play): список упражнений и круги.
+func TestCard_PlayVersionRows(t *testing.T) {
+	f := setup(t)
+	pull, plank := exID(t, f, "pull"), exID(t, f, "plank")
+	setLegacy(t, f, "exercises", pull, "legacy-pull")
+	setLegacy(t, f, "exercises", plank, "legacy-plank")
+	putVersion(t, f, f.owner, f.system, `{"at": 1, "kind": "play", "cycles": 5, "items": [
+		{"exerciseId": "legacy-plank", "reps": 10, "type": "TIME", "restSec": 15, "duration": 40},
+		{"exerciseId": "legacy-pull", "reps": 7, "type": "REPS", "restSec": 30, "duration": 30},
+		{"exerciseId": "legacy-missing", "reps": 7, "type": "REPS", "restSec": 30, "duration": 30}]}`)
+
+	c, err := f.svc.Card(context.Background(), f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !c.HasVersion || c.Cycles != 5 || len(c.Main) != 2 {
+		t.Fatalf("версия play: круги 5, упражнение с неизвестным id пропущено: %+v", c)
+	}
+	if c.Main[0].Exercise.NameRu != "Планка сбоку" || *c.Main[0].DurationSec != 40 || c.Main[1].Exercise.NameRu != "Подтягивания" || *c.Main[1].Reps != 7 {
+		t.Fatalf("порядок и значения из версии: %+v", c.Main)
+	}
+}
+
+// Версия другого пользователя не влияет; недоступная тренировка — «не найдено».
+func TestCard_OtherUsersVersionIgnored_AndAccess(t *testing.T) {
+	f := setup(t)
+	putVersion(t, f, f.other, f.system, `{"at": 1, "kind": "play", "cycles": 9, "items": []}`)
+	c, err := f.svc.Card(context.Background(), f.owner, f.system)
+	if err != nil || c.HasVersion || c.Cycles != 2 {
+		t.Fatalf("чужая версия не должна применяться: %+v %v", c, err)
+	}
+	if _, err := f.svc.Card(context.Background(), f.other, f.mine); err == nil {
+		t.Fatal("чужая личная тренировка должна быть недоступна")
+	}
+}

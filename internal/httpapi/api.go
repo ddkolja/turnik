@@ -82,6 +82,7 @@ type Social interface {
 
 type Catalog interface {
 	Plan(ctx context.Context, userID, workoutID uuid.UUID) (catalog.PlanInput, error)
+	Card(ctx context.Context, userID, workoutID uuid.UUID) (catalog.Card, error)
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
 	RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListRecommendPoolRow, error)
 	QuickWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error)
@@ -194,6 +195,7 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Delete("/sessions/{id}/exercises/{eid}", a.deleteSessionExercise)
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
+		r.With(a.authenticated).Get("/workouts/{id}/card", a.workoutCard)
 		r.With(a.authenticated).Get("/history", a.history)
 		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/dashboard", a.dashboardAPI)
@@ -527,6 +529,24 @@ func (a *api) workoutPlan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, plan)
+}
+
+func (a *api) workoutCard(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	card, err := a.Catalog.Card(r.Context(), p.User.ID, id)
+	if errors.Is(err, catalog.ErrNotFound) {
+		httpError(w, http.StatusNotFound, "тренировка не найдена")
+		return
+	}
+	if err != nil {
+		a.fail(w, "карточка тренировки", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, card)
 }
 
 func (a *api) listExercises(w http.ResponseWriter, r *http.Request) {

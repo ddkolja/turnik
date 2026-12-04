@@ -55,6 +55,9 @@ type Querier interface {
 	GetUserByIdentity(ctx context.Context, arg GetUserByIdentityParams) (User, error)
 	GetUserByLegacyID(ctx context.Context, legacyID *string) (User, error)
 	GetUserByVerifiedEmail(ctx context.Context, emailNormalized *string) (User, error)
+	GetUserRoutineDefaults(ctx context.Context, userID uuid.UUID) (GetUserRoutineDefaultsRow, error)
+	// Своя версия тренировки (перенесена из старого приложения как есть: kind my/play, наборы, круги).
+	GetUserWorkoutVersion(ctx context.Context, arg GetUserWorkoutVersionParams) ([]byte, error)
 	// Доступна системная, своя и публичная чужая; чужая личная неотличима от несуществующей.
 	GetWorkoutForUser(ctx context.Context, arg GetWorkoutForUserParams) (Workout, error)
 	HidePost(ctx context.Context, arg HidePostParams) error
@@ -76,6 +79,8 @@ type Querier interface {
 	ListComplexes(ctx context.Context) ([]ListComplexesRow, error)
 	ListDailyActivity(ctx context.Context, arg ListDailyActivityParams) ([]ListDailyActivityRow, error)
 	ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error)
+	// Упражнения по uuid или старому идентификатору (в версиях они названы старыми).
+	ListExerciseSpecsByRef(ctx context.Context, arg ListExerciseSpecsByRefParams) ([]ListExerciseSpecsByRefRow, error)
 	ListExercisesForUser(ctx context.Context, termUser uuid.UUID) ([]ListExercisesForUserRow, error)
 	ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error)
 	ListFavoriteExerciseIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
@@ -92,6 +97,8 @@ type Querier interface {
 	ListQuickWorkouts(ctx context.Context, ownerUserID *uuid.UUID) ([]ListQuickWorkoutsRow, error)
 	ListRecommendPool(ctx context.Context, ownerUserID *uuid.UUID) ([]ListRecommendPoolRow, error)
 	ListRoutineItems(ctx context.Context, arg ListRoutineItemsParams) ([]ListRoutineItemsRow, error)
+	// Наборы для выбора разминки/заминки: системные и свои, без архивных.
+	ListRoutinePicker(ctx context.Context, arg ListRoutinePickerParams) ([]ListRoutinePickerRow, error)
 	ListRoutinesByType(ctx context.Context, type_ string) ([]ListRoutinesByTypeRow, error)
 	ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) ([]SessionDiagnostic, error)
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)

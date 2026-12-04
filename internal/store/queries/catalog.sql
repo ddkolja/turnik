@@ -262,3 +262,27 @@ SELECT ru, en FROM (
 ) t
 WHERE ru IS NOT NULL AND en IS NOT NULL AND ru <> '' AND en <> '' AND ru <> en AND en !~ '[А-Яа-яЁё]'
 GROUP BY ru, en;
+
+-- name: GetUserWorkoutVersion :one
+-- Своя версия тренировки (перенесена из старого приложения как есть: kind my/play, наборы, круги).
+SELECT data FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2;
+
+-- name: ListRoutinePicker :many
+-- Наборы для выбора разминки/заминки: системные и свои, без архивных.
+SELECT r.id, r.legacy_id, r.name_ru, r.total_sec, r.is_default,
+       (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
+FROM routines r
+WHERE r.type = $1 AND NOT r.is_archived AND (r.owner_user_id IS NULL OR r.owner_user_id = $2)
+ORDER BY r.is_default DESC, r.sort_order, r.name_ru, r.id;
+
+-- name: GetUserRoutineDefaults :one
+SELECT default_warmup_id, default_cooldown_id FROM user_profiles WHERE user_id = $1;
+
+-- name: ListExerciseSpecsByRef :many
+-- Упражнения по uuid или старому идентификатору (в версиях они названы старыми).
+SELECT e.id, e.legacy_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru,
+       CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en,
+       e.exercise_type, e.default_reps, e.default_duration_sec, e.per_side, e.side_mode, e.is_weighted
+FROM exercises e
+WHERE (e.legacy_id = ANY(sqlc.arg(refs)::text[]) OR e.id::text = ANY(sqlc.arg(refs)::text[]))
+  AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(term_user)::uuid);

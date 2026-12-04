@@ -281,6 +281,14 @@ func (fakeCatalog) Plan(_ context.Context, _ uuid.UUID, id uuid.UUID) (catalog.P
 	}
 	return catalog.PlanInput{}, catalog.ErrNotFound
 }
+func (fakeCatalog) Card(_ context.Context, _ uuid.UUID, id uuid.UUID) (catalog.Card, error) {
+	if id.String() == "01234567-89ab-7def-8123-0000000000aa" {
+		return catalog.Card{WorkoutID: id, Name: "Тренировка", Cycles: 3, Main: []catalog.PlanItem{},
+			Warmup: catalog.PhaseChoice{Include: true, Options: []catalog.RoutineOption{}}, Cooldown: catalog.PhaseChoice{Options: []catalog.RoutineOption{}}}, nil
+	}
+	return catalog.Card{}, catalog.ErrNotFound
+}
+
 func (fakeCatalog) ListWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error) {
 	return []sqlcgen.ListWorkoutsForUserRow{{NameRu: "Тренировка"}}, nil
 }
@@ -437,6 +445,36 @@ func TestCatalogRoutes(t *testing.T) {
 		t.Fatalf("нет такой: %d, ждали 404", w.Code)
 	}
 	if w := do(h, "GET", "/v1/workouts/not-a-uuid/plan", "", hdr); w.Code != 400 {
+		t.Fatalf("плохой id: %d, ждали 400", w.Code)
+	}
+}
+
+func TestWorkoutCardRoute(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	hdr := map[string]string{"Authorization": "Bearer " + tok}
+	const card = "/v1/workouts/01234567-89ab-7def-8123-0000000000aa/card"
+
+	if w := do(h, "GET", card, "", nil); w.Code != 401 {
+		t.Fatalf("без токена: %d, ждали 401", w.Code)
+	}
+	w := do(h, "GET", card, "", hdr)
+	if w.Code != 200 {
+		t.Fatalf("карточка: %d %s", w.Code, w.Body)
+	}
+	var c struct {
+		Cycles int32
+		Warmup struct{ Include bool }
+		Main   []any
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &c); err != nil || c.Cycles != 3 || !c.Warmup.Include || c.Main == nil {
+		t.Fatalf("тело карточки: %s (%v)", w.Body, err)
+	}
+	if w := do(h, "GET", "/v1/workouts/01234567-89ab-7def-8123-0000000000bb/card", "", hdr); w.Code != 404 {
+		t.Fatalf("нет такой: %d, ждали 404", w.Code)
+	}
+	if w := do(h, "GET", "/v1/workouts/not-a-uuid/card", "", hdr); w.Code != 400 {
 		t.Fatalf("плохой id: %d, ждали 400", w.Code)
 	}
 }
