@@ -31,6 +31,14 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(go.waitForExistence(timeout: 10), "нет карточки тренировки с кнопкой «Начать»")
         XCTAssertTrue(a.switches["card-warmup-toggle"].exists, "в карточке нет переключателя разминки")
         out("PHONE card warmup=\(a.switches["card-warmup-toggle"].value as? String ?? "?") picker=\(a.buttons["card-warmup-picker"].label)")
+        // правка на карточке: «отдых у всех» меняется кнопкой, добавление упражнения доступно, кнопка старта закреплена
+        let restVal = a.staticTexts["card-rest-value"]
+        XCTAssertTrue(restVal.waitForExistence(timeout: 5), "нет строки «Отдых у всех»")
+        let before = restVal.label
+        a.buttons["card-rest-plus"].tap()
+        XCTAssertNotEqual(restVal.label, before, "«Отдых у всех» не изменился после +")
+        out("PHONE rest \(before) -> \(restVal.label)")
+        XCTAssertTrue(a.buttons["card-add"].exists || a.buttons["card-add"].waitForExistence(timeout: 2), "нет добавления упражнения")
         go.tap()
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         out("PHONE started step=\(a.staticTexts["step"].label) progress=\(a.descendants(matching: .any)["progress"].label)")

@@ -86,6 +86,8 @@ type Catalog interface {
 	StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch catalog.StartChoice) (catalog.PlanInput, error)
 	SearchWorkouts(ctx context.Context, userID uuid.UUID, f catalog.WorkoutFilter) ([]catalog.WorkoutHit, error)
 	WorkoutFilterOptions(ctx context.Context) (catalog.FilterOptions, error)
+	SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, in catalog.VersionInput) error
+	ResetVersion(ctx context.Context, userID, workoutID uuid.UUID) error
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
 	RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListRecommendPoolRow, error)
 	QuickWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error)
@@ -202,6 +204,8 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
 		r.With(a.authenticated).Get("/workouts/search", a.workoutSearch)
 		r.With(a.authenticated).Get("/workouts/filters", a.workoutFilters)
+		r.With(a.authenticated).Put("/workouts/{id}/version", a.saveVersion)
+		r.With(a.authenticated).Delete("/workouts/{id}/version", a.resetVersion)
 		r.With(a.authenticated).Get("/history", a.history)
 		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/dashboard", a.dashboardAPI)
@@ -556,6 +560,41 @@ func (a *api) workoutCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, card)
+}
+
+func (a *api) saveVersion(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	var in catalog.VersionInput
+	if !decode(w, r, &in) {
+		return
+	}
+	switch err := a.Catalog.SaveVersion(r.Context(), p.User.ID, id, in); {
+	case errors.Is(err, catalog.ErrNotFound):
+		httpError(w, http.StatusNotFound, "тренировка не найдена")
+	case errors.Is(err, catalog.ErrInvalid):
+		httpError(w, http.StatusUnprocessableEntity, "некорректная версия тренировки")
+	case err != nil:
+		a.fail(w, "сохранение версии", err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
+}
+
+func (a *api) resetVersion(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	if err := a.Catalog.ResetVersion(r.Context(), p.User.ID, id); err != nil {
+		a.fail(w, "сброс версии", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // csv разбивает значение query-параметра «a,b,c» на непустые части (параметр можно и повторять).

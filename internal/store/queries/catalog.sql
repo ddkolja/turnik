@@ -305,3 +305,11 @@ SELECT slug, name_ru, category FROM equipment ORDER BY category, name_ru;
 
 -- name: ListFilterCategories :many
 SELECT id, name_ru, icon_emoji FROM workout_categories ORDER BY sort_order, name_ru;
+
+-- name: SaveUserWorkoutVersion :exec
+-- Поля новой версии заменяют прежние; наборы разминки/заминки и прочее из старой версии остаются.
+INSERT INTO user_workout_versions (user_id, workout_id, data) VALUES ($1, $2, $3::jsonb)
+ON CONFLICT (user_id, workout_id) DO UPDATE SET data = user_workout_versions.data || EXCLUDED.data, updated_at = now();
+
+-- name: DeleteUserWorkoutVersion :exec
+DELETE FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2;

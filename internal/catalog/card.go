@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -61,6 +62,7 @@ type versionRow struct {
 	Reps        *int32 `json:"reps"`
 	DurationSec *int32 `json:"durationSec"`
 	RestSec     *int32 `json:"restSec"`
+	RestFixed   *bool  `json:"restFixed"`
 	Amrap       *bool  `json:"amrap"`
 	TargetReps  *int32 `json:"targetReps"`
 	ExerciseID  string `json:"exerciseId"`
@@ -178,12 +180,12 @@ func versionMain(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, v *v
 		ref                           string
 		id                            string
 		sets, reps, dur, rest, target *int32
-		amrap                         *bool
+		amrap, fixed                  *bool
 	}
 	var list []src
 	for _, r := range v.Exercises {
 		if r.Phase == "" || r.Phase == "MAIN" {
-			list = append(list, src{r.ref(), r.ID, r.Sets, r.Reps, r.DurationSec, r.RestSec, r.TargetReps, r.Amrap})
+			list = append(list, src{r.ref(), r.ID, r.Sets, r.Reps, r.DurationSec, r.RestSec, r.TargetReps, r.Amrap, r.RestFixed})
 		}
 	}
 	if len(list) == 0 {
@@ -220,7 +222,7 @@ func versionMain(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, v *v
 			id = fmt.Sprintf("v%d-%s", i, sp.ID)
 		}
 		out = append(out, PlanItem{
-			ID: id, Reps: l.reps, DurationSec: l.dur, RestSec: l.rest, Sets: l.sets, Amrap: l.amrap, TargetReps: l.target,
+			ID: id, Reps: l.reps, DurationSec: l.dur, RestSec: l.rest, RestFixed: l.fixed, Sets: l.sets, Amrap: l.amrap, TargetReps: l.target,
 			Exercise: ExerciseSpec{
 				ID: sp.ID.String(), NameRu: sp.NameRu, NameEn: &sp.NameEn, ExerciseType: &sp.ExerciseType,
 				DefaultReps: sp.DefaultReps, DefaultDurationSec: sp.DefaultDurationSec, PerSide: &sp.PerSide,
@@ -326,4 +328,65 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 		}
 	}
 	return p, nil
+}
+
+// VersionInput — то, что человек поправил на карточке: круги и список основной части.
+type VersionInput struct {
+	Cycles int32              `json:"cycles"`
+	Items  []VersionItemInput `json:"items"`
+}
+
+type VersionItemInput struct {
+	ExerciseID  uuid.UUID `json:"exerciseId"`
+	Sets        *int32    `json:"sets"`
+	Reps        *int32    `json:"reps"`
+	DurationSec *int32    `json:"durationSec"`
+	RestSec     *int32    `json:"restSec"`
+}
+
+// SaveVersion сохраняет свою версию тренировки (как «Твоя версия» в старом приложении). Отдых в ней фиксирован.
+func (s *Service) SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, in VersionInput) error {
+	if len(in.Items) == 0 || len(in.Items) > 60 || in.Cycles < 1 || in.Cycles > 20 {
+		return ErrInvalid
+	}
+	rows := make([]map[string]any, 0, len(in.Items))
+	for i, it := range in.Items {
+		for _, p := range []*int32{it.Sets, it.Reps, it.DurationSec, it.RestSec} {
+			if p != nil && (*p < 0 || *p > 3600) {
+				return ErrInvalid
+			}
+		}
+		rows = append(rows, map[string]any{
+			"id": fmt.Sprintf("m%d-%s", i, it.ExerciseID), "phase": "MAIN", "sets": it.Sets, "reps": it.Reps,
+			"durationSec": it.DurationSec, "restSec": it.RestSec, "restFixed": true, "exercise": map[string]any{"id": it.ExerciseID.String()},
+		})
+	}
+	data, err := json.Marshal(map[string]any{"kind": "my", "at": time.Now().UnixMilli(), "cycles": in.Cycles, "exercises": rows})
+	if err != nil {
+		return err
+	}
+	err = s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		if _, err := q.GetWorkoutForUser(ctx, sqlcgen.GetWorkoutForUserParams{ID: workoutID, OwnerUserID: &userID}); err != nil {
+			return err
+		}
+		return q.SaveUserWorkoutVersion(ctx, sqlcgen.SaveUserWorkoutVersionParams{UserID: userID, WorkoutID: workoutID, Column3: data})
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	if err != nil {
+		return fmt.Errorf("сохранение версии: %w", err)
+	}
+	return nil
+}
+
+// ResetVersion — «вернуть оригинал»: своя версия удаляется.
+func (s *Service) ResetVersion(ctx context.Context, userID, workoutID uuid.UUID) error {
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		return q.DeleteUserWorkoutVersion(ctx, sqlcgen.DeleteUserWorkoutVersionParams{UserID: userID, WorkoutID: workoutID})
+	})
+	if err != nil {
+		return fmt.Errorf("сброс версии: %w", err)
+	}
+	return nil
 }

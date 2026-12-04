@@ -302,6 +302,15 @@ func (fakeCatalog) SearchWorkouts(_ context.Context, _ uuid.UUID, f catalog.Work
 	return []catalog.WorkoutHit{}, nil
 }
 
+func (fakeCatalog) SaveVersion(_ context.Context, _ uuid.UUID, _ uuid.UUID, in catalog.VersionInput) error {
+	if len(in.Items) == 0 {
+		return catalog.ErrInvalid
+	}
+	return nil
+}
+
+func (fakeCatalog) ResetVersion(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+
 func (fakeCatalog) StartPlan(_ context.Context, _ uuid.UUID, id uuid.UUID, ch catalog.StartChoice) (catalog.PlanInput, error) {
 	if id.String() != "01234567-89ab-7def-8123-0000000000aa" {
 		return catalog.PlanInput{}, catalog.ErrNotFound
@@ -735,5 +744,25 @@ func TestWorkoutFiltersRoute(t *testing.T) {
 	w := do(h, "GET", "/v1/workouts/filters", "", map[string]string{"Authorization": "Bearer " + tok})
 	if w.Code != 200 || !strings.Contains(w.Body.String(), `"place":"OUTDOOR"`) || !strings.Contains(w.Body.String(), `"slug":"high_bar"`) {
 		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+}
+
+func TestWorkoutVersionRoutes(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	hdr := map[string]string{"Authorization": "Bearer " + tok}
+	const u = "/v1/workouts/01234567-89ab-7def-8123-0000000000aa/version"
+	if w := do(h, "PUT", u, `{}`, nil); w.Code != 401 {
+		t.Fatalf("без токена: %d", w.Code)
+	}
+	if w := do(h, "PUT", u, `{"cycles":2,"items":[{"exerciseId":"01234567-89ab-7def-8123-0000000000bb","reps":10}]}`, hdr); w.Code != 204 {
+		t.Fatalf("сохранение: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "PUT", u, `{"cycles":2,"items":[]}`, hdr); w.Code != 422 {
+		t.Fatalf("пустая версия: %d", w.Code)
+	}
+	if w := do(h, "DELETE", u, "", hdr); w.Code != 204 {
+		t.Fatalf("сброс: %d", w.Code)
 	}
 }

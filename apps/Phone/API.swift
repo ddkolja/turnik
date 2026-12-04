@@ -119,6 +119,19 @@ final class API: @unchecked Sendable {
         try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
     }
 
+    /// Сохранить свою версию тренировки (круги, упражнения с подходами, повторами и отдыхом).
+    func saveVersion(id: String, card: CardData) async throws {
+        let items: [[String: Any]] = card.main.map { it in
+            var d: [String: Any] = ["exerciseId": it.exercise.id, "sets": it.sets ?? 1, "restSec": it.restSec ?? 0]
+            if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else { d["reps"] = it.reps ?? 10 }
+            return d
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["cycles": card.cycles, "items": items])
+        _ = try await call("PUT", "v1/workouts/\(id)/version", body: body)
+    }
+    /// «Вернуть оригинал»: удалить свою версию.
+    func resetVersion(id: String) async throws { _ = try await call("DELETE", "v1/workouts/\(id)/version") }
+
     /// Сырой JSON входа плана: его же получат часы.
     func planData(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/plan") }
 

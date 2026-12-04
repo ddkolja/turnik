@@ -37,6 +37,7 @@ type Querier interface {
 	DeleteSessionExercise(ctx context.Context, id uuid.UUID) error
 	DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error
 	DeleteUserHard(ctx context.Context, id uuid.UUID) error
+	DeleteUserWorkoutVersion(ctx context.Context, arg DeleteUserWorkoutVersionParams) error
 	EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error
 	ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error)
 	FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error)
@@ -128,6 +129,8 @@ type Querier interface {
 	RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteWorkoutParams) (int64, error)
 	RevokeUserTokens(ctx context.Context, id uuid.UUID) error
 	RoutineTypeCounts(ctx context.Context) ([]RoutineTypeCountsRow, error)
+	// Поля новой версии заменяют прежние; наборы разминки/заминки и прочее из старой версии остаются.
+	SaveUserWorkoutVersion(ctx context.Context, arg SaveUserWorkoutVersionParams) error
 	SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error)
 	SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error)
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error

@@ -164,6 +164,20 @@ func (q *Queries) DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) er
 	return err
 }
 
+const deleteUserWorkoutVersion = `-- name: DeleteUserWorkoutVersion :exec
+DELETE FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2
+`
+
+type DeleteUserWorkoutVersionParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	WorkoutID uuid.UUID `json:"workoutId"`
+}
+
+func (q *Queries) DeleteUserWorkoutVersion(ctx context.Context, arg DeleteUserWorkoutVersionParams) error {
+	_, err := q.db.Exec(ctx, deleteUserWorkoutVersion, arg.UserID, arg.WorkoutID)
+	return err
+}
+
 const endOtherActivePrograms = `-- name: EndOtherActivePrograms :exec
 UPDATE user_programs SET status = 'ABANDONED', completed_at = now() WHERE user_id = $1 AND status = 'ACTIVE' AND program_id <> $2
 `
@@ -1917,6 +1931,23 @@ func (q *Queries) RoutineTypeCounts(ctx context.Context) ([]RoutineTypeCountsRow
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveUserWorkoutVersion = `-- name: SaveUserWorkoutVersion :exec
+INSERT INTO user_workout_versions (user_id, workout_id, data) VALUES ($1, $2, $3::jsonb)
+ON CONFLICT (user_id, workout_id) DO UPDATE SET data = user_workout_versions.data || EXCLUDED.data, updated_at = now()
+`
+
+type SaveUserWorkoutVersionParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	WorkoutID uuid.UUID `json:"workoutId"`
+	Column3   []byte    `json:"column3"`
+}
+
+// Поля новой версии заменяют прежние; наборы разминки/заминки и прочее из старой версии остаются.
+func (q *Queries) SaveUserWorkoutVersion(ctx context.Context, arg SaveUserWorkoutVersionParams) error {
+	_, err := q.db.Exec(ctx, saveUserWorkoutVersion, arg.UserID, arg.WorkoutID, arg.Column3)
+	return err
 }
 
 const startUserProgram = `-- name: StartUserProgram :exec

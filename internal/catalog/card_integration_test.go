@@ -196,3 +196,49 @@ func TestStartPlan_UsesCardChoicesAndDedupesCooldown(t *testing.T) {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// Правка на карточке: сохранённая версия читается карточкой и стартом, отдых из неё фиксирован, «вернуть оригинал» сбрасывает.
+func TestSaveVersion_RoundTripAndReset(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	pull, plank := exID(t, f, "pull"), exID(t, f, "plank")
+	i32 := func(v int32) *int32 { return &v }
+	in := catalog.VersionInput{Cycles: 3, Items: []catalog.VersionItemInput{
+		{ExerciseID: plank, DurationSec: i32(45), RestSec: i32(10), Sets: i32(1)},
+		{ExerciseID: pull, Reps: i32(9), RestSec: i32(25), Sets: i32(2)},
+	}}
+	if err := f.svc.SaveVersion(ctx, f.owner, f.system, in); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.svc.Card(ctx, f.owner, f.system)
+	if err != nil || !c.HasVersion || c.Cycles != 3 || len(c.Main) != 2 {
+		t.Fatalf("карточка после сохранения: %+v %v", c, err)
+	}
+	if c.Main[0].Exercise.NameRu != "Планка сбоку" || *c.Main[0].DurationSec != 45 || *c.Main[0].RestSec != 10 || c.Main[1].Exercise.NameRu != "Подтягивания" || *c.Main[1].Reps != 9 || *c.Main[1].Sets != 2 {
+		t.Fatalf("упражнения: %+v", c.Main)
+	}
+	p, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
+	if err != nil || p.Cycles != 3 || len(p.Main) != 2 || p.Main[0].RestFixed == nil || !*p.Main[0].RestFixed || *p.Main[0].RestSec != 10 {
+		t.Fatalf("старт берёт версию, отдых фиксирован: %+v %v", p, err)
+	}
+	// повторное сохранение заменяет, а не дублирует
+	in.Items = in.Items[:1]
+	if err := f.svc.SaveVersion(ctx, f.owner, f.system, in); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ = f.svc.Card(ctx, f.owner, f.system); len(c.Main) != 1 {
+		t.Fatalf("замена версии: %+v", c.Main)
+	}
+	if err := f.svc.ResetVersion(ctx, f.owner, f.system); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ = f.svc.Card(ctx, f.owner, f.system); c.HasVersion || len(c.Main) != 2 || c.Cycles != 2 {
+		t.Fatalf("после сброса — оригинал: %+v", c)
+	}
+	if err := f.svc.SaveVersion(ctx, f.other, f.mine, in); !errors.Is(err, catalog.ErrNotFound) {
+		t.Fatalf("чужая личная тренировка: %v", err)
+	}
+	if err := f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 3}); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("пустой список упражнений: %v", err)
+	}
+}

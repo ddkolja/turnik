@@ -14,32 +14,36 @@ struct CardPhase: Decodable {
     let options: [CardOption]
 }
 
-struct CardItem: Decodable, Identifiable {
-    struct Ex: Decodable { let nameRu: String; let nameEn: String? }
-    let id: String
-    let exercise: Ex
-    let sets: Int?
-    let reps: Int?
-    let durationSec: Int?
+/// Упражнение основной части на карточке; правится на месте, как на странице тренировки в старом приложении.
+struct CardItem: Decodable, Identifiable, Equatable {
+    struct Ex: Decodable, Equatable { let id: String; let nameRu: String; let nameEn: String?; let exerciseType: String? }
+    var id: String
+    var exercise: Ex
+    var sets: Int?
+    var reps: Int?
+    var durationSec: Int?
+    var restSec: Int?
+
+    var isTime: Bool { exercise.exerciseType == "TIME" || ((durationSec ?? 0) > 0 && (reps ?? 0) == 0) }
     var line: String {
         let s = max(sets ?? 1, 1)
-        if let d = durationSec, d > 0, reps == nil || reps == 0 { return s > 1 ? "\(s) × \(d) \(tr("с"))" : "\(d) \(tr("с"))" }
-        if let r = reps, r > 0 { return s > 1 ? "\(s) × \(r)" : "× \(r)" }
-        return ""
+        let v = isTime ? "\(durationSec ?? 0) \(tr("с"))" : "\(reps ?? 0)"
+        return s > 1 ? "\(s) × \(v)" : (isTime ? v : "× \(v)")
     }
 }
 
 struct CardData: Decodable {
     let name: String
-    let cycles: Int
+    var cycles: Int
     let cycleRestSec: Int
-    let main: [CardItem]
+    var main: [CardItem]
     var warmup: CardPhase
     var cooldown: CardPhase
-    let hasVersion: Bool
+    var hasVersion: Bool
 }
 
-/// Карточка тренировки перед стартом: разминка и заминка уже выбраны так, как человек делал раньше.
+/// Карточка тренировки перед стартом: видно, что делать; упражнения, круги и отдых правятся здесь,
+/// разминка и заминка уже выбраны так, как человек делал раньше.
 struct WorkoutCardView: View {
     let target: CardTarget
     @ObservedObject var m: Model
@@ -47,8 +51,10 @@ struct WorkoutCardView: View {
     @State private var card: CardData?
     @State private var error = ""
     @State private var starting = false
-    // Свой отдых: пока выключен, берётся из тренировки. Выбор помним между запусками.
-    @AppStorage("rest.between") private var restBetween = -1   // -1 — как в тренировке
+    @State private var dirty = false
+    @State private var editing: CardItem?
+    @State private var adding = false
+    @State private var reorder = false
 
     var body: some View {
         NavigationStack {
@@ -60,7 +66,25 @@ struct WorkoutCardView: View {
             .background(T.bg)
             .navigationTitle(target.title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("Закрыть")) { dismiss() }.accessibilityIdentifier("card-close") } }
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { Button(tr("Закрыть")) { dismiss() }.accessibilityIdentifier("card-close") }
+                ToolbarItem(placement: .topBarTrailing) {
+                    if card != nil { Button(reorder ? tr("Готово") : tr("Порядок")) { reorder.toggle() }.accessibilityIdentifier("card-reorder") }
+                }
+            }
+            .sheet(item: $editing) { it in
+                ItemEditor(item: it) { upd in
+                    if let i = card?.main.firstIndex(where: { $0.id == upd.id }) { card?.main[i] = upd; dirty = true }
+                }.presentationDetents([.medium])
+            }
+            .sheet(isPresented: $adding) {
+                CardExercisePicker { ex in
+                    let t = ex.exerciseType == "TIME"
+                    let it = CardItem(id: "n-\(UUID().uuidString)", exercise: .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType),
+                                      sets: ex.defaultSets ?? 1, reps: t ? nil : (ex.defaultReps ?? 10), durationSec: t ? (ex.defaultDurationSec ?? 30) : nil, restSec: 60)
+                    card?.main.append(it); dirty = true
+                }
+            }
         }
         .task { await load() }
     }
@@ -72,39 +96,65 @@ struct WorkoutCardView: View {
         }.padding()
     }
 
+    /// Общий отдых, если у всех упражнений он одинаковый (последнее в круге не считаем), иначе nil.
+    private func commonRest(_ c: CardData) -> Int? {
+        let r = c.main.dropLast().map { $0.restSec ?? 0 }
+        guard let f = r.first else { return c.main.first?.restSec ?? 0 }
+        return r.allSatisfy { $0 == f } ? f : nil
+    }
+
+    private func setAllRest(_ delta: Int) {
+        guard var c = card else { return }
+        let base = commonRest(c) ?? 0
+        let v = max(0, min(300, base + delta))
+        for i in c.main.indices { c.main[i].restSec = v }
+        card = c; dirty = true
+    }
+
     private func content(_ c: CardData) -> some View {
         List {
             Section {
-                LabeledContent(tr("Круги"), value: "\(c.cycles)")
-                if c.hasVersion { Label(tr("Ваша сохранённая версия"), systemImage: "bookmark.fill").foregroundStyle(T.accent).font(.footnote) }
-            }.listRowBackground(T.surface)
-            Section {
+                Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { card?.cycles = $0; dirty = true }), in: 1...20) {
+                    LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
+                }.accessibilityIdentifier("card-cycles")
                 HStack {
-                    Text(tr("Отдых между упражнениями"))
+                    Text(tr("Отдых у всех"))
                     Spacer()
-                    Menu {
-                        Picker(tr("Отдых"), selection: $restBetween) {
-                            Text(tr("Как в тренировке")).tag(-1)
-                            ForEach([0, 15, 30, 45, 60, 90, 120, 180], id: \.self) { v in Text(v == 0 ? tr("Без отдыха") : "\(v) \(tr("с"))").tag(v) }
-                        }
-                    } label: {
-                        Text(restBetween < 0 ? tr("как в тренировке") : restBetween == 0 ? tr("без отдыха") : "\(restBetween) \(tr("с"))")
-                            .foregroundStyle(T.accent)
-                    }.accessibilityIdentifier("card-rest-between")
-                }.font(.subheadline)
+                    Button { setAllRest(-5) } label: { Image(systemName: "minus.circle.fill").font(.title3) }.buttonStyle(.plain).accessibilityIdentifier("card-rest-minus")
+                    Text(commonRest(c).map { "\($0) \(tr("с"))" } ?? tr("разный"))
+                        .monospacedDigit().frame(minWidth: 58).foregroundStyle(T.accent).accessibilityIdentifier("card-rest-value")
+                    Button { setAllRest(5) } label: { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.plain).accessibilityIdentifier("card-rest-plus")
+                }
+                if c.hasVersion {
+                    HStack {
+                        Label(tr("Твоя версия с прошлого раза"), systemImage: "bookmark.fill").foregroundStyle(T.accent).font(.footnote)
+                        Spacer()
+                        Button(tr("Вернуть оригинал")) { Task { await resetOriginal() } }.font(.footnote).accessibilityIdentifier("card-reset")
+                    }
+                }
             }.listRowBackground(T.surface)
             phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { card?.warmup = $0 }))
             Section(tr("Основная часть")) {
                 ForEach(c.main) { it in
-                    HStack { Text(it.exercise.nameRu); Spacer(); Text(it.line).foregroundStyle(T.textSecondary).monospacedDigit() }
+                    Button { editing = it } label: {
+                        HStack {
+                            Text(it.exercise.nameRu).foregroundStyle(T.text)
+                            Spacer()
+                            Text(it.line).foregroundStyle(T.textSecondary).monospacedDigit()
+                            Text("· \(it.restSec ?? 0) \(tr("с"))").font(.caption).foregroundStyle(T.textSecondary).monospacedDigit()
+                        }
+                    }.accessibilityIdentifier("card-item-\(it.exercise.id)")
                 }
+                .onDelete { idx in card?.main.remove(atOffsets: idx); dirty = true }
+                .onMove { from, to in card?.main.move(fromOffsets: from, toOffset: to); dirty = true }
+                Button { adding = true } label: { Label(tr("Добавить упражнение"), systemImage: "plus") }.accessibilityIdentifier("card-add")
             }.listRowBackground(T.surface)
             phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { card?.cooldown = $0 }))
         }
+        .environment(\.editMode, .constant(reorder ? .active : .inactive))
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("card-list")
         .safeAreaInset(edge: .bottom) {
-            // Кнопка старта всегда на виду, а не в конце длинного списка.
             VStack(spacing: 6) {
                 if !error.isEmpty { Text(error).font(.footnote).foregroundStyle(T.heart).multilineTextAlignment(.center) }
                 Button { Task { await start() } } label: {
@@ -135,7 +185,12 @@ struct WorkoutCardView: View {
     }
 
     private func load() async {
-        do { card = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: target.id)) }
+        do { card = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: target.id)); dirty = false }
+        catch { self.error = error.localizedDescription }
+    }
+
+    private func resetOriginal() async {
+        do { try await API.shared.resetVersion(id: target.id); await load() }
         catch { self.error = error.localizedDescription }
     }
 
@@ -144,25 +199,60 @@ struct WorkoutCardView: View {
         starting = true; defer { starting = false }
         func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
         do {
-            var d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
-            if restBetween >= 0 { d = Self.applyRest(d, between: restBetween) }
+            if dirty { try await API.shared.saveVersion(id: target.id, card: c); dirty = false }
+            let d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
             m.planTitle = target.title
             guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
             m.cardTarget = nil
             m.act(.started)
         } catch { self.error = error.localizedDescription }
     }
+}
 
-    /// Свой отдых между упражнениями основной части; отдых между кругами остаётся как в тренировке.
-    static func applyRest(_ data: Data, between: Int) -> Data {
-        guard var o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-              var main = o["main"] as? [[String: Any]], !main.isEmpty else { return data }
-        for i in main.indices where i < main.count - 1 {
-            main[i]["restSec"] = between
-            main[i]["restFixed"] = true
+/// Правка одного упражнения: подходы, повторы или секунды, отдых.
+private struct ItemEditor: View {
+    @State var item: CardItem
+    let onSave: (CardItem) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Stepper(value: Binding(get: { item.sets ?? 1 }, set: { item.sets = $0 }), in: 1...20) { LabeledContent(tr("Подходы"), value: "\(item.sets ?? 1)") }
+                if item.isTime {
+                    Stepper(value: Binding(get: { item.durationSec ?? 30 }, set: { item.durationSec = $0 }), in: 5...600, step: 5) { LabeledContent(tr("Время"), value: "\(item.durationSec ?? 30) \(tr("с"))") }
+                } else {
+                    Stepper(value: Binding(get: { item.reps ?? 10 }, set: { item.reps = $0 }), in: 1...200) { LabeledContent(tr("Повторы"), value: "\(item.reps ?? 10)") }
+                }
+                Stepper(value: Binding(get: { item.restSec ?? 0 }, set: { item.restSec = $0 }), in: 0...300, step: 5) { LabeledContent(tr("Отдых"), value: "\(item.restSec ?? 0) \(tr("с"))") }
+            }
+            .navigationTitle(item.exercise.nameRu).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { onSave(item); dismiss() }.accessibilityIdentifier("item-done") } }
         }
-        o["main"] = main
-        o["restBetweenExerciseSec"] = between
-        return (try? JSONSerialization.data(withJSONObject: o)) ?? data
+    }
+}
+
+/// Выбор упражнения для добавления в тренировку (с поиском).
+private struct CardExercisePicker: View {
+    let onPick: (ExerciseRow) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var all: [ExerciseRow] = []
+    @State private var q = ""
+
+    private var shown: [ExerciseRow] {
+        q.isEmpty ? all : all.filter { $0.nameRu.localizedCaseInsensitiveContains(q) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List(shown) { ex in
+                Button { onPick(ex); dismiss() } label: {
+                    HStack { Text(ex.nameRu).foregroundStyle(T.text); Spacer(); Text(ex.category).font(.caption).foregroundStyle(T.textSecondary) }
+                }
+            }
+            .searchable(text: $q).navigationTitle(tr("Добавить упражнение")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Закрыть")) { dismiss() } } }
+            .task { all = (try? await API.shared.exercises()) ?? [] }
+        }
     }
 }
