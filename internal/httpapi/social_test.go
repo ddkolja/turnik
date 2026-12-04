@@ -249,3 +249,23 @@ func TestSocial_TelegramAppReturnPage(t *testing.T) {
 		t.Fatalf("страница возврата: %d %s", w.Code, w.Body)
 	}
 }
+
+// Telegram присылает id и auth_date числами JSON; нули на конце целых чисел нельзя отбрасывать,
+// иначе подпись пересчитывается по искажённым данным («подпись недействительна»).
+func TestSocial_TelegramAPI_NumericFieldsWithTrailingZeros(t *testing.T) {
+	for _, id := range []string{"1234567890", "5000000000", "42"} {
+		h := socialServer(t, true)
+		q := widgetQuery(func(f map[string]string) { f["id"] = id })
+		body := map[string]any{}
+		for k := range q {
+			body[k] = q.Get(k)
+		}
+		n, _ := strconv.ParseInt(q.Get("id"), 10, 64)
+		body["id"] = n
+		a, _ := strconv.ParseInt(q.Get("auth_date"), 10, 64)
+		body["auth_date"] = a
+		if w := doJSON(h, "/v1/auth/telegram", body); w.Code != 200 {
+			t.Errorf("id=%s auth_date=%d числами: %d %s", id, a, w.Code, w.Body)
+		}
+	}
+}

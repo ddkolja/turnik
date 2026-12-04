@@ -32,5 +32,7 @@
 	</array>
 	<key>WKCompanionAppBundleIdentifier</key>
 	<string>$(TURNIK_PHONE_BUNDLE_ID)</string>
+	<key>WKRunsIndependentlyOfCompanionApp</key>
+	<true/>
 </dict>
 </plist>

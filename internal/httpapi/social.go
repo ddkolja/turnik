@@ -111,7 +111,7 @@ func (a *api) telegramAPI(w http.ResponseWriter, r *http.Request) {
 			case string:
 				fields[k] = t
 			case float64:
-				fields[k] = strings.TrimRight(strings.TrimRight(formatFloat(t), "0"), ".")
+				fields[k] = formatNumber(t)
 			}
 		}
 		tg, err = auth.VerifyTelegramWidget(fields, a.TelegramBotToken, a.Now())
@@ -129,6 +129,16 @@ func (a *api) telegramAPI(w http.ResponseWriter, r *http.Request) {
 }
 
 func formatFloat(f float64) string { b, _ := json.Marshal(f); return strings.Trim(string(b), `"`) }
+
+// formatNumber — число JSON как строка для проверки подписи Telegram: целые без изменений,
+// у дробных убираются лишние нули справа (нули целой части отбрасывать нельзя).
+func formatNumber(f float64) string {
+	s := formatFloat(f)
+	if strings.Contains(s, ".") {
+		s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
+	}
+	return s
+}
 
 func telegramMessage(err error) string {
 	if errors.Is(err, auth.ErrTelegramExpired) {

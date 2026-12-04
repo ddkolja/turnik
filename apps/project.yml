@@ -23,7 +23,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIBackgroundModes: [processing]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         TurnikServerURL: $(TURNIK_SERVER_URL)
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
     dependencies:
@@ -34,7 +34,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik2
         TURNIK_PHONE_BUNDLE_ID: net.dieza.turnik2
         TURNIK_SERVER_URL: http://127.0.0.1:18080
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "2.0.0"
         CURRENT_PROJECT_VERSION: "1"
@@ -63,6 +63,7 @@ targets:
       path: Watch/Info.plist
       properties:
         WKApplication: true
+        WKRunsIndependentlyOfCompanionApp: true
         CFBundleDisplayName: Turnik
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)

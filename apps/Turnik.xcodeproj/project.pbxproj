@@ -525,7 +525,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TURNIK_PHONE_BUNDLE_ID = net.dieza.turnik2;
 				TURNIK_SERVER_URL = "http://127.0.0.1:18080";
 			};
@@ -573,7 +573,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 6.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 				TURNIK_PHONE_BUNDLE_ID = net.dieza.turnik;
 				TURNIK_SERVER_URL = "https://turnik.dieza.net";
 			};
