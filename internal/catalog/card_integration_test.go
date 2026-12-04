@@ -179,10 +179,16 @@ func TestStartPlan_UsesCardChoicesAndDedupesCooldown(t *testing.T) {
 	if len(p.Main) != 2 || p.Cycles != 2 {
 		t.Fatalf("основная часть и круги: %+v", p)
 	}
+	if p.WarmupName != "def" || p.CooldownName != "c1" {
+		t.Fatalf("названия наборов для записи тренировки: %q / %q", p.WarmupName, p.CooldownName)
+	}
 
 	p, err = f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{Warmup: &catalog.PhasePick{RoutineID: &other}, Cooldown: &catalog.PhasePick{Off: true}})
 	if err != nil || len(p.WarmupItems) != 1 || p.WarmupItems[0].Exercise.NameRu != "Подтягивания" || len(p.CooldownItems) != 0 {
 		t.Fatalf("выбор другой разминки и выключенная заминка: %+v %v", p, err)
+	}
+	if p.WarmupName != "other" || p.CooldownName != "" {
+		t.Fatalf("названия при ручном выборе: %q / %q", p.WarmupName, p.CooldownName)
 	}
 	if _, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{Warmup: &catalog.PhasePick{RoutineID: ptr(uuid.New())}}); !errors.Is(err, catalog.ErrNotFound) {
 		t.Fatalf("несуществующий набор: %v", err)

@@ -31,6 +31,8 @@ type HistoryItem struct {
 	DurationSec int32             `json:"durationSec"`
 	Kcal        *int32            `json:"kcal"`
 	HrAvg       *int16            `json:"hrAvg"`
+	Warmup      Phase             `json:"warmup"`
+	Cooldown    Phase             `json:"cooldown"`
 	Exercises   []HistoryExercise `json:"exercises"`
 }
 
@@ -50,7 +52,8 @@ func (s *Service) History(ctx context.Context, userID uuid.UUID, limit int32) ([
 		for i, r := range rows {
 			ids[i], at[r.ID] = r.ID, i
 			out = append(out, HistoryItem{ID: r.ID, WorkoutID: r.WorkoutID, WorkoutName: titlePtr(r.WorkoutName), StartedAt: r.StartedAt.Time,
-				DurationSec: r.DurationSec, Kcal: r.Kcal, HrAvg: r.HrAvg, Exercises: []HistoryExercise{}})
+				DurationSec: r.DurationSec, Kcal: r.Kcal, HrAvg: r.HrAvg, Exercises: []HistoryExercise{},
+				Warmup: Phase{Done: r.WarmupDone, Name: deref(r.WarmupName)}, Cooldown: Phase{Done: r.CooldownDone, Name: deref(r.CooldownName)}})
 		}
 		xs, err := q.ListExercisesOfSessions(ctx, ids)
 		if err != nil {
@@ -173,4 +176,11 @@ func (s *Service) Records(ctx context.Context, userID uuid.UUID, limit int32) ([
 		out = []Record{}
 	}
 	return out, nil
+}
+
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

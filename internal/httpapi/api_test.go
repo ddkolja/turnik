@@ -69,6 +69,7 @@ type fakeSessions struct {
 	patch sessions.SessionPatch
 	exp   sessions.ExercisePatch
 	added sessions.Exercise
+	last  sessions.Submission // последняя принятая отправка
 }
 
 func (f *fakeSessions) Submit(_ context.Context, _ uuid.UUID, in sessions.Submission) (sessions.Result, error) {
@@ -77,6 +78,7 @@ func (f *fakeSessions) Submit(_ context.Context, _ uuid.UUID, in sessions.Submis
 	}
 	created := !f.seen[in.ClientKey]
 	f.seen[in.ClientKey] = true
+	f.last = in
 	return sessions.Result{Session: sqlcgen.WorkoutSession{ID: uuid.MustParse("01234567-89ab-7def-8123-000000000001")}, Created: created}, nil
 }
 
@@ -532,6 +534,21 @@ func TestWorkoutSearchAndStartRoutes(t *testing.T) {
 	}
 	if w := do(h, "GET", "/v1/workouts/01234567-89ab-7def-8123-0000000000bb/start", "", hdr); w.Code != 404 {
 		t.Fatalf("нет такой: %d, ждали 404", w.Code)
+	}
+}
+
+func TestSubmitSessionPassesWarmupCooldownMarks(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	fs := &fakeSessions{seen: map[string]bool{}}
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: fs, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	body := `{"clientKey":"k1","status":"finished","startedAt":"2026-12-03T10:00:00Z","finishedAt":"2026-12-03T10:30:00Z","durationSec":1800,
+		"warmup":{"done":true,"name":"Разминка: всё тело"},"cooldown":{"done":false},"exercises":[],"events":[]}`
+	if w := do(h, "POST", "/v1/sync/sessions", body, map[string]string{"Authorization": "Bearer " + tok}); w.Code != 201 {
+		t.Fatalf("отправка: %d %s", w.Code, w.Body)
+	}
+	if !fs.last.Warmup.Done || fs.last.Warmup.Name != "Разминка: всё тело" || fs.last.Cooldown.Done {
+		t.Fatalf("отметки не дошли до сервиса: %+v / %+v", fs.last.Warmup, fs.last.Cooldown)
 	}
 }
 

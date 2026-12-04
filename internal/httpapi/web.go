@@ -4,6 +4,7 @@ import (
 	"embed"
 	"errors"
 	"fmt"
+	"github.com/ddkolja/turnik/internal/sessions"
 	"html/template"
 	"net/http"
 	"net/url"
@@ -400,7 +401,25 @@ type histRow struct {
 	WorkoutName    string
 	When, Duration string
 	Kcal, HrAvg    int
+	Phases         string // «✓ Разминка: название · ✓ Заминка: название»
 	Exercises      []histEx
+}
+
+func phasesLine(w, c sessions.Phase) string {
+	var out []string
+	for _, p := range []struct {
+		m sessions.Phase
+		t string
+	}{{w, "Разминка"}, {c, "Заминка"}} {
+		if p.m.Done {
+			s := "✓ " + p.t
+			if p.m.Name != "" {
+				s += ": " + p.m.Name
+			}
+			out = append(out, s)
+		}
+	}
+	return strings.Join(out, " · ")
 }
 
 type histEx struct{ Name, Line string }
@@ -427,7 +446,7 @@ func (a *api) webHistory(w http.ResponseWriter, r *http.Request) {
 	loc := tzFromCookie(r)
 	rows := make([]histRow, 0, len(h))
 	for _, x := range h {
-		row := histRow{When: x.StartedAt.In(loc).Format("02.01.2006 15:04"), Duration: durText(int(x.DurationSec))}
+		row := histRow{When: x.StartedAt.In(loc).Format("02.01.2006 15:04"), Duration: durText(int(x.DurationSec)), Phases: phasesLine(x.Warmup, x.Cooldown)}
 		if x.WorkoutName != nil {
 			row.WorkoutName = *x.WorkoutName
 		}

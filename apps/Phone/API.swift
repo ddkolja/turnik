@@ -146,7 +146,7 @@ final class API: @unchecked Sendable {
 
 /// Тело POST /v1/sync/sessions: итог из движка + журнал событий.
 enum SubmitBody {
-    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = []) -> Data? {
+    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", "")) -> Data? {
         let events = session.events
         guard let w = session.currentWorkout,
               let start = events.first(where: { $0.kind == .started })?.at,
@@ -178,6 +178,10 @@ enum SubmitBody {
             "events": events.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
         ]
         if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
+        // Разминка и заминка — одна отметка с названием набора, а не список упражнений.
+        let warmDone = state.results.contains { $0.phase == .warmup }, coolDone = state.results.contains { $0.phase == .cooldown }
+        body["warmup"] = ["done": warmDone, "name": warmDone ? phaseNames.warmup : ""] as [String: Any]
+        body["cooldown"] = ["done": coolDone, "name": coolDone ? phaseNames.cooldown : ""] as [String: Any]
         // Пульс и калории — только если часы их измерили (ноль — измерения нет, не выдумываем).
         if let v = session.vitals {
             if v.kcal > 0 { body["kcal"] = v.kcal }

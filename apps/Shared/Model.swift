@@ -50,6 +50,12 @@ final class Model: ObservableObject {
     private var phaseKey = ""
     private(set) var session: Session
     private(set) var planInput: PlanInput?
+    /// Названия выбранных разминки и заминки (из плана): в записи тренировки они идут одной отметкой.
+    private(set) var phaseNames: (warmup: String, cooldown: String) = ("", "")
+    private static func phaseNames(_ d: Data) -> (warmup: String, cooldown: String) {
+        let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any]
+        return (o?["warmupName"] as? String ?? "", o?["cooldownName"] as? String ?? "")
+    }
     private var planData: Data?
     let link = Link()
     let health: HealthFlag = PlatformHealth()
@@ -62,6 +68,7 @@ final class Model: ObservableObject {
         if let d = try? Data(contentsOf: docs.appendingPathComponent("plan.json")), let input = try? JSONDecoder().decode(PlanInput.self, from: d) {
             planInput = input
             planData = d
+            phaseNames = Model.phaseNames(d)
             session = Session(plan: buildPlan(input), journal: journal)
         } else {
             session = Session(plan: Model.samplePlan(), journal: journal)
@@ -125,6 +132,7 @@ final class Model: ObservableObject {
         self.planData = planData
         try? planData.write(to: docs.appendingPathComponent("plan.json"), options: .atomic)
         planInput = input
+        phaseNames = Model.phaseNames(planData)
         session = Session(plan: buildPlan(input), journal: journal)
         wire()
         if broadcast { link.send(.plan(planData)) }
@@ -221,7 +229,7 @@ final class Model: ObservableObject {
     private func submitIfFinished() {
         guard state.status == .finished || state.status == .closed, let w = session.currentWorkout,
               !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !submitting.contains(w),
-              let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights) else { return }
+              let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames) else { return }
         submitting.insert(w)
         Task { @MainActor in
             defer { submitting.remove(w) }

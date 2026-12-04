@@ -603,6 +603,10 @@ type WorkoutSession struct {
 	HrBpm                []int16            `json:"hrBpm"`
 	LegacyStartedAt      pgtype.Timestamptz `json:"legacyStartedAt"`
 	Title                *string            `json:"title"`
+	WarmupDone           bool               `json:"warmupDone"`
+	WarmupName           *string            `json:"warmupName"`
+	CooldownDone         bool               `json:"cooldownDone"`
+	CooldownName         *string            `json:"cooldownName"`
 }
 
 type WorkoutStart struct {

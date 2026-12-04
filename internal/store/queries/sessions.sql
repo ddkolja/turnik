@@ -3,8 +3,9 @@ SELECT * FROM workout_sessions WHERE user_id = $1 AND client_key = $2;
 
 -- name: InsertSession :one
 INSERT INTO workout_sessions (user_id, workout_id, client_key, status, started_at, finished_at, duration_sec,
-                              kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin, title)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                              kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin, title,
+                              warmup_done, warmup_name, cooldown_done, cooldown_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
 RETURNING *;
 
@@ -27,7 +28,8 @@ SELECT * FROM session_diagnostics WHERE session_id = $1 ORDER BY created_at;
 SELECT * FROM session_exercises WHERE session_id = $1 ORDER BY position;
 
 -- name: ListFinishedSessions :many
-SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, '') AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg
+SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, '') AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg,
+       s.warmup_done, s.warmup_name, s.cooldown_done, s.cooldown_name
 FROM workout_sessions s
 LEFT JOIN workouts w ON w.id = s.workout_id
 WHERE s.user_id = $1 AND s.status = 'finished'

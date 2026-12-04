@@ -395,23 +395,25 @@ func (a *api) logoutEverywhere(w http.ResponseWriter, r *http.Request) {
 }
 
 type submitDTO struct {
-	ClientKey    string       `json:"clientKey"`
-	WorkoutID    *uuid.UUID   `json:"workoutId"`
-	Status       string       `json:"status"`
-	StartedAt    time.Time    `json:"startedAt"`
-	FinishedAt   time.Time    `json:"finishedAt"`
-	DurationSec  int32        `json:"durationSec"`
-	Kcal         *int32       `json:"kcal"`
-	HrAvg        *int16       `json:"hrAvg"`
-	HrMax        *int16       `json:"hrMax"`
-	HrMin        *int16       `json:"hrMin"`
-	HrOffsets    []int32      `json:"hrOffsets"`
-	HrBpm        []int16      `json:"hrBpm"`
-	PlanVersion  int32        `json:"planVersion"`
-	DeviceOrigin string       `json:"deviceOrigin"`
-	Title        string       `json:"title"`
-	Exercises    []exerciseIn `json:"exercises"`
-	Events       []eventIn    `json:"events"`
+	ClientKey    string         `json:"clientKey"`
+	WorkoutID    *uuid.UUID     `json:"workoutId"`
+	Status       string         `json:"status"`
+	StartedAt    time.Time      `json:"startedAt"`
+	FinishedAt   time.Time      `json:"finishedAt"`
+	DurationSec  int32          `json:"durationSec"`
+	Kcal         *int32         `json:"kcal"`
+	HrAvg        *int16         `json:"hrAvg"`
+	HrMax        *int16         `json:"hrMax"`
+	HrMin        *int16         `json:"hrMin"`
+	HrOffsets    []int32        `json:"hrOffsets"`
+	HrBpm        []int16        `json:"hrBpm"`
+	PlanVersion  int32          `json:"planVersion"`
+	DeviceOrigin string         `json:"deviceOrigin"`
+	Title        string         `json:"title"`
+	Warmup       sessions.Phase `json:"warmup"`
+	Cooldown     sessions.Phase `json:"cooldown"`
+	Exercises    []exerciseIn   `json:"exercises"`
+	Events       []eventIn      `json:"events"`
 }
 
 type exerciseIn struct {
@@ -440,6 +442,7 @@ func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
 		ClientKey: in.ClientKey, WorkoutID: in.WorkoutID, Status: in.Status, StartedAt: in.StartedAt,
 		FinishedAt: in.FinishedAt, DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax,
 		HrMin: in.HrMin, HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin, Title: in.Title,
+		Warmup: in.Warmup, Cooldown: in.Cooldown,
 	}
 	for _, e := range in.Exercises {
 		sub.Exercises = append(sub.Exercises, sessions.Exercise{ExerciseID: e.ExerciseID, Name: e.Name, Sets: e.Sets, Reps: e.Reps, Weights: e.Weights, Skipped: e.Skipped})

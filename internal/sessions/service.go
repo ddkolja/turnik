@@ -60,8 +60,24 @@ type Submission struct {
 	PlanVersion  int32
 	DeviceOrigin string
 	Title        string // название сессии без тренировки из каталога («Сумма»); пусто — нет
+	Warmup       Phase  // была ли разминка и как называется набор
+	Cooldown     Phase  // то же для заминки
 	Exercises    []Exercise
 	Events       []Event
+}
+
+// Phase — разминка или заминка в записи: одна отметка и название набора, упражнения по отдельности не хранятся.
+type Phase struct {
+	Done bool   `json:"done"`
+	Name string `json:"name,omitempty"`
+}
+
+func namePtr(p Phase) *string {
+	if !p.Done || strings.TrimSpace(p.Name) == "" {
+		return nil
+	}
+	n := strings.TrimSpace(p.Name)
+	return &n
 }
 
 // Result — что вышло из отправки. Created=false: такой результат уже был принят.
@@ -101,6 +117,7 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 			FinishedAt:  pgtype.Timestamptz{Time: in.FinishedAt, Valid: true},
 			DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax, HrMin: in.HrMin,
 			HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin, Title: titlePtr(in.Title),
+			WarmupDone: in.Warmup.Done, WarmupName: namePtr(in.Warmup), CooldownDone: in.Cooldown.Done, CooldownName: namePtr(in.Cooldown),
 		})
 		if errors.Is(err, pgx.ErrNoRows) { // ключ уже есть — отдаём прежнюю запись
 			existing, getErr := q.GetSessionByClientKey(ctx, sqlcgen.GetSessionByClientKeyParams{UserID: userID, ClientKey: &key})

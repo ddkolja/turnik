@@ -193,3 +193,29 @@ func TestHistory_SessionTitleWhenNoWorkout(t *testing.T) {
 		t.Fatalf("название: %v, ждали «1000 отжиманий»", h[0].WorkoutName)
 	}
 }
+
+// Разминка и заминка в записи — одна отметка с названием набора, без списка упражнений.
+func TestHistory_WarmupCooldownAreFlagsWithNames(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	day := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+	with := onDay("w", day, 600, 80, []int32{8}, nil)
+	with.Warmup = sessions.Phase{Done: true, Name: "Разминка: всё тело"}
+	with.Cooldown = sessions.Phase{Done: true, Name: "После турника и брусьев"}
+	if _, err := svc.Submit(ctx, uid, with); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Submit(ctx, uid, onDay("n", day.AddDate(0, 0, -1), 600, 80, []int32{8}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	h, err := svc.History(ctx, uid, 10)
+	if err != nil || len(h) != 2 {
+		t.Fatalf("история: %+v %v", h, err)
+	}
+	if !h[0].Warmup.Done || h[0].Warmup.Name != "Разминка: всё тело" || !h[0].Cooldown.Done || h[0].Cooldown.Name != "После турника и брусьев" {
+		t.Fatalf("отметки разминки/заминки не дошли: %+v / %+v", h[0].Warmup, h[0].Cooldown)
+	}
+	if h[1].Warmup.Done || h[1].Cooldown.Done || h[1].Warmup.Name != "" {
+		t.Fatalf("без отметок — ничего не показываем: %+v", h[1])
+	}
+}

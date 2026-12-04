@@ -1,5 +1,6 @@
 {{define "content"}}<h1>Дневник</h1>
 {{range .Rows}}<details class="card"><summary><b>{{if .WorkoutName}}{{.WorkoutName}}{{else}}Тренировка{{end}}</b>
 <span class="dim"> · {{.When}} · {{.Duration}}{{if .Kcal}} · {{.Kcal}} ккал{{end}}{{if .HrAvg}} · пульс {{.HrAvg}}{{end}}</span></summary>
+{{if .Phases}}<div class="dim" style="font-size:12px;margin-top:4px">{{.Phases}}</div>{{end}}
 <ul class="plain">{{range .Exercises}}<li class="row"><span>{{.Name}}</span><span class="dim">{{.Line}}</span></li>{{else}}<li class="dim">Без упражнений основной части</li>{{end}}</ul></details>
 {{else}}<p class="dim">Пока нет завершённых тренировок</p>{{end}}{{end}}

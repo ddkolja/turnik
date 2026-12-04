@@ -13,6 +13,12 @@ struct HistoryExerciseRow: Decodable, Hashable {
     let skipped: Bool?
 }
 
+/// Разминка или заминка в записи: была ли и как называется набор.
+struct PhaseMark: Decodable, Hashable {
+    let done: Bool
+    let name: String?
+}
+
 struct HistoryRow: Decodable, Identifiable, Hashable {
     let id: String
     let workoutId: String?
@@ -21,7 +27,16 @@ struct HistoryRow: Decodable, Identifiable, Hashable {
     let durationSec: Int
     let kcal: Int?
     let hrAvg: Int?
+    let warmup: PhaseMark?
+    let cooldown: PhaseMark?
     let exercises: [HistoryExerciseRow]
+    /// «✓ Разминка: название · ✓ Заминка: название» — без списка упражнений.
+    var phasesLine: String {
+        [(warmup, tr("Разминка")), (cooldown, tr("Заминка"))].compactMap { m, t in
+            guard m?.done == true else { return nil }
+            return "✓ " + t + ((m?.name ?? "").isEmpty ? "" : ": " + m!.name!)
+        }.joined(separator: " · ")
+    }
 }
 
 struct StatsDayRow: Decodable, Identifiable, Hashable {
@@ -101,6 +116,7 @@ struct HistoryView: View {
                                 if let k = r.kcal { Label(tf("%@ ккал", k), systemImage: "flame.fill").foregroundStyle(T.accent) }
                                 if let h = r.hrAvg { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
                             }.font(.caption).foregroundStyle(T.textSecondary)
+                            if !r.phasesLine.isEmpty { Text(r.phasesLine).font(.system(size: 11)).foregroundStyle(T.textSecondary) }
                         }.accessibilityIdentifier("history-row-\(n)")
                     }
                     .listRowBackground(T.surface).listRowSeparatorTint(T.border)

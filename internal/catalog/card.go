@@ -284,7 +284,7 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 	p := PlanInput{WorkoutID: c.WorkoutID.String(), Main: c.Main, Cycles: c.Cycles, CycleRestSec: c.CycleRestSec,
 		RestBetweenExerciseSec: &rest, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
 
-	phase := func(choice PhaseChoice, pick *PhasePick) ([]PlanItem, error) {
+	phase := func(choice PhaseChoice, pick *PhasePick) ([]PlanItem, string, error) {
 		id := choice.Selected
 		include := choice.Include
 		if pick != nil {
@@ -294,20 +294,27 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 			}
 		}
 		if !include || id == nil {
-			return []PlanItem{}, nil
+			return []PlanItem{}, "", nil
 		}
-		_, rows, err := s.routineRows(ctx, userID, *id)
+		head, rows, err := s.routineRows(ctx, userID, *id)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
-		return routineItems(rows, 0), nil
+		items := routineItems(rows, 0)
+		if len(items) == 0 {
+			return items, "", nil
+		}
+		return items, head.NameRu, nil
 	}
-	if p.WarmupItems, err = phase(c.Warmup, ch.Warmup); err != nil {
+	if p.WarmupItems, p.WarmupName, err = phase(c.Warmup, ch.Warmup); err != nil {
 		return PlanInput{}, err
 	}
-	cool, err := phase(c.Cooldown, ch.Cooldown)
+	cool, coolName, err := phase(c.Cooldown, ch.Cooldown)
 	if err != nil {
 		return PlanInput{}, err
+	}
+	if len(cool) > 0 {
+		p.CooldownName = coolName
 	}
 	done := map[string]bool{}
 	for _, it := range p.WarmupItems {

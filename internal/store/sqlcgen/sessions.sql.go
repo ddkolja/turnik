@@ -102,7 +102,7 @@ func (q *Queries) GetOwnSessionForUpdate(ctx context.Context, arg GetOwnSessionF
 }
 
 const getSessionByClientKey = `-- name: GetSessionByClientKey :one
-SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title FROM workout_sessions WHERE user_id = $1 AND client_key = $2
+SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name FROM workout_sessions WHERE user_id = $1 AND client_key = $2
 `
 
 type GetSessionByClientKeyParams struct {
@@ -144,16 +144,21 @@ func (q *Queries) GetSessionByClientKey(ctx context.Context, arg GetSessionByCli
 		&i.HrBpm,
 		&i.LegacyStartedAt,
 		&i.Title,
+		&i.WarmupDone,
+		&i.WarmupName,
+		&i.CooldownDone,
+		&i.CooldownName,
 	)
 	return i, err
 }
 
 const insertSession = `-- name: InsertSession :one
 INSERT INTO workout_sessions (user_id, workout_id, client_key, status, started_at, finished_at, duration_sec,
-                              kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin, title)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+                              kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin, title,
+                              warmup_done, warmup_name, cooldown_done, cooldown_name)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
 ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
-RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title
+RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name
 `
 
 type InsertSessionParams struct {
@@ -173,6 +178,10 @@ type InsertSessionParams struct {
 	PlanVersion  int32              `json:"planVersion"`
 	DeviceOrigin string             `json:"deviceOrigin"`
 	Title        *string            `json:"title"`
+	WarmupDone   bool               `json:"warmupDone"`
+	WarmupName   *string            `json:"warmupName"`
+	CooldownDone bool               `json:"cooldownDone"`
+	CooldownName *string            `json:"cooldownName"`
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error) {
@@ -193,6 +202,10 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		arg.PlanVersion,
 		arg.DeviceOrigin,
 		arg.Title,
+		arg.WarmupDone,
+		arg.WarmupName,
+		arg.CooldownDone,
+		arg.CooldownName,
 	)
 	var i WorkoutSession
 	err := row.Scan(
@@ -226,6 +239,10 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		&i.HrBpm,
 		&i.LegacyStartedAt,
 		&i.Title,
+		&i.WarmupDone,
+		&i.WarmupName,
+		&i.CooldownDone,
+		&i.CooldownName,
 	)
 	return i, err
 }
@@ -370,7 +387,8 @@ func (q *Queries) ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.U
 }
 
 const listFinishedSessions = `-- name: ListFinishedSessions :many
-SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, '') AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg
+SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, '') AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg,
+       s.warmup_done, s.warmup_name, s.cooldown_done, s.cooldown_name
 FROM workout_sessions s
 LEFT JOIN workouts w ON w.id = s.workout_id
 WHERE s.user_id = $1 AND s.status = 'finished'
@@ -384,13 +402,17 @@ type ListFinishedSessionsParams struct {
 }
 
 type ListFinishedSessionsRow struct {
-	ID          uuid.UUID          `json:"id"`
-	WorkoutID   *uuid.UUID         `json:"workoutId"`
-	WorkoutName string             `json:"workoutName"`
-	StartedAt   pgtype.Timestamptz `json:"startedAt"`
-	DurationSec int32              `json:"durationSec"`
-	Kcal        *int32             `json:"kcal"`
-	HrAvg       *int16             `json:"hrAvg"`
+	ID           uuid.UUID          `json:"id"`
+	WorkoutID    *uuid.UUID         `json:"workoutId"`
+	WorkoutName  string             `json:"workoutName"`
+	StartedAt    pgtype.Timestamptz `json:"startedAt"`
+	DurationSec  int32              `json:"durationSec"`
+	Kcal         *int32             `json:"kcal"`
+	HrAvg        *int16             `json:"hrAvg"`
+	WarmupDone   bool               `json:"warmupDone"`
+	WarmupName   *string            `json:"warmupName"`
+	CooldownDone bool               `json:"cooldownDone"`
+	CooldownName *string            `json:"cooldownName"`
 }
 
 func (q *Queries) ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error) {
@@ -410,6 +432,10 @@ func (q *Queries) ListFinishedSessions(ctx context.Context, arg ListFinishedSess
 			&i.DurationSec,
 			&i.Kcal,
 			&i.HrAvg,
+			&i.WarmupDone,
+			&i.WarmupName,
+			&i.CooldownDone,
+			&i.CooldownName,
 		); err != nil {
 			return nil, err
 		}

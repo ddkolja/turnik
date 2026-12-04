@@ -61,6 +61,9 @@ type PlanInput struct {
 	RestBetweenExerciseSec *int32     `json:"restBetweenExerciseSec"`
 	WarmupItems            []PlanItem `json:"warmupItems"`
 	CooldownItems          []PlanItem `json:"cooldownItems"`
+	// Названия выбранных наборов: уходят в запись тренировки как одна отметка вместо списка упражнений.
+	WarmupName   string `json:"warmupName,omitempty"`
+	CooldownName string `json:"cooldownName,omitempty"`
 }
 
 // Plan собирает вход плана для тренировки, доступной пользователю.
