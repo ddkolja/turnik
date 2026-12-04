@@ -93,8 +93,14 @@ final class Model: ObservableObject {
     func debugInjectVitals() { gotVitals(140, 128, 171, 82, 96) }
     #endif
 
+    /// Когда в последний раз пришли показатели от часов: пока они идут, чтение «Здоровья» на телефоне их не перебивает.
+    private var lastRemoteVitals = Date.distantPast
+
     private func gotVitals(_ hr: Int, _ avg: Int, _ mx: Int, _ mn: Int, _ kcal: Int) {
         guard let w = session.currentWorkout else { return }
+        #if os(iOS)
+        if Date().timeIntervalSince(lastRemoteVitals) < 15 { return }
+        #endif
         let v = Vitals(workout: w, heartRate: hr, hrAvg: avg, hrMax: mx, hrMin: mn, kcal: kcal)
         session.setVitals(v)
         if Date().timeIntervalSince(lastVitalsSend) >= 3 { lastVitalsSend = Date(); link.send(.vitals(session.vitals ?? v)) }
@@ -106,6 +112,7 @@ final class Model: ObservableObject {
             planNote = install(planData: d, broadcast: false) ? tf("план: получен %@ Б", d.count) : tf("план: получен %@ Б, не разобран", d.count)
             return
         }
+        if case .vitals = m { lastRemoteVitals = Date() }
         try? session.receive(m)
         refresh()
     }
@@ -188,6 +195,12 @@ final class Model: ObservableObject {
         #if os(iOS)
         submitIfFinished()
         #endif
+    }
+
+    /// Часы: iPhone попросил начать тренировку — поднять сеанс HealthKit, если он ещё не жив (не дожидаясь экрана).
+    func startHealthIfNeeded() {
+        guard !health.alive else { return }
+        health.alive = true; health.lastEnd = "—"; health.start()
     }
 
     func act(_ k: EventKind) {
