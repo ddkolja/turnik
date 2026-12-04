@@ -47,6 +47,10 @@ struct WorkoutCardView: View {
     @State private var card: CardData?
     @State private var error = ""
     @State private var starting = false
+    // Свой отдых: пока выключен, берётся из тренировки. Выбор помним между запусками.
+    @AppStorage("rest.custom") private var restCustom = false
+    @AppStorage("rest.between") private var restBetween = 60
+    @AppStorage("rest.cycle") private var restCycle = 120
 
     var body: some View {
         NavigationStack {
@@ -76,6 +80,21 @@ struct WorkoutCardView: View {
                 LabeledContent(tr("Круги"), value: "\(c.cycles)")
                 if c.hasVersion { Label(tr("Ваша сохранённая версия"), systemImage: "bookmark.fill").foregroundStyle(T.accent).font(.footnote) }
             }.listRowBackground(T.surface)
+            Section(tr("Отдых")) {
+                Toggle(tr("Свой отдых"), isOn: $restCustom).tint(T.accent).accessibilityIdentifier("card-rest-toggle")
+                if restCustom {
+                    Stepper(value: $restBetween, in: 0...300, step: 5) {
+                        LabeledContent(tr("Между упражнениями"), value: "\(restBetween) \(tr("с"))")
+                    }.accessibilityIdentifier("card-rest-between")
+                    if c.cycles > 1 {
+                        Stepper(value: $restCycle, in: 0...600, step: 15) {
+                            LabeledContent(tr("Между кругами"), value: "\(restCycle) \(tr("с"))")
+                        }.accessibilityIdentifier("card-rest-cycle")
+                    }
+                } else {
+                    Text(tr("Как задано в тренировке")).font(.footnote).foregroundStyle(T.textSecondary)
+                }
+            }.listRowBackground(T.surface)
             phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { card?.warmup = $0 }))
             Section(tr("Основная часть")) {
                 ForEach(c.main) { it in
@@ -83,17 +102,21 @@ struct WorkoutCardView: View {
                 }
             }.listRowBackground(T.surface)
             phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { card?.cooldown = $0 }))
-            Section {
-                Button { Task { await start() } } label: {
-                    Text(starting ? tr("Загрузка…") : tr("Начать")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 6)
-                }
-                .buttonStyle(.borderedProminent).tint(T.accent).disabled(starting || c.main.isEmpty)
-                .accessibilityIdentifier("card-start")
-                if !error.isEmpty { Text(error).font(.footnote).foregroundStyle(T.heart) }
-            }.listRowBackground(Color.clear)
         }
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("card-list")
+        .safeAreaInset(edge: .bottom) {
+            // Кнопка старта всегда на виду, а не в конце длинного списка.
+            VStack(spacing: 6) {
+                if !error.isEmpty { Text(error).font(.footnote).foregroundStyle(T.heart).multilineTextAlignment(.center) }
+                Button { Task { await start() } } label: {
+                    Text(starting ? tr("Загрузка…") : tr("Начать тренировку")).font(.title3.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 10)
+                }
+                .buttonStyle(.borderedProminent).tint(T.accent).disabled(starting || c.main.isEmpty)
+                .accessibilityIdentifier("card-start")
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
+        }
     }
 
     @ViewBuilder private func phaseSection(_ title: String, id: String, binding: Binding<CardPhase>) -> some View {
@@ -123,11 +146,26 @@ struct WorkoutCardView: View {
         starting = true; defer { starting = false }
         func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
         do {
-            let d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
+            var d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
+            if restCustom { d = Self.applyRest(d, between: restBetween, cycle: restCycle) }
             m.planTitle = target.title
             guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
             m.cardTarget = nil
             m.act(.started)
         } catch { self.error = error.localizedDescription }
+    }
+
+    /// Свой отдых: у упражнений основной части — «между», у последнего в круге — «между кругами».
+    static func applyRest(_ data: Data, between: Int, cycle: Int) -> Data {
+        guard var o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+              var main = o["main"] as? [[String: Any]], !main.isEmpty else { return data }
+        for i in main.indices {
+            main[i]["restSec"] = i == main.count - 1 ? cycle : between
+            main[i]["restFixed"] = true
+        }
+        o["main"] = main
+        o["restBetweenExerciseSec"] = between
+        o["cycleRestSec"] = cycle
+        return (try? JSONSerialization.data(withJSONObject: o)) ?? data
     }
 }

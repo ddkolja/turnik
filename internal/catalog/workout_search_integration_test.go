@@ -83,7 +83,34 @@ func TestSearchWorkouts_QueryExercisesMusclesAndFilters(t *testing.T) {
 		t.Fatalf("избранное: %v", got)
 	}
 	rows, _ := f.svc.SearchWorkouts(ctx, f.owner, catalog.WorkoutFilter{Q: "mine"})
-	if len(rows) != 1 || !rows[0].Favorite || !rows[0].Own {
+	if len(rows) != 1 || !rows[0].Favorite || !rows[0].Own || rows[0].Slug == "" {
 		t.Fatalf("признаки в строке: %+v", rows)
+	}
+}
+
+// Справочник для экрана фильтров: оборудование сгруппировано по месту, категории по порядку.
+func TestWorkoutFilterOptions_GroupsEquipmentAndCategories(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for _, e := range [][3]string{{"bar", "Турник", "OUTDOOR"}, {"db", "Гантели", "HOME"}, {"bb", "Штанга", "GYM"}} {
+		if _, err := f.pool.Exec(ctx, `INSERT INTO equipment (slug, name_ru, name_en, category) VALUES ($1,$2,$2,$3)`, e[0], e[1], e[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o, err := f.svc.WorkoutFilterOptions(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.Categories) == 0 {
+		t.Fatalf("категории: %+v", o)
+	}
+	places := map[string][]string{}
+	for _, g := range o.Places {
+		for _, e := range g.Items {
+			places[g.Place] = append(places[g.Place], e.Slug)
+		}
+	}
+	if len(places["OUTDOOR"]) != 1 || places["OUTDOOR"][0] != "bar" || len(places["HOME"]) != 1 || len(places["GYM"]) != 1 {
+		t.Fatalf("оборудование по месту: %+v", places)
 	}
 }

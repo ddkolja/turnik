@@ -85,6 +85,7 @@ type Catalog interface {
 	Card(ctx context.Context, userID, workoutID uuid.UUID) (catalog.Card, error)
 	StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch catalog.StartChoice) (catalog.PlanInput, error)
 	SearchWorkouts(ctx context.Context, userID uuid.UUID, f catalog.WorkoutFilter) ([]catalog.WorkoutHit, error)
+	WorkoutFilterOptions(ctx context.Context) (catalog.FilterOptions, error)
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
 	RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListRecommendPoolRow, error)
 	QuickWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error)
@@ -200,6 +201,7 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/workouts/{id}/card", a.workoutCard)
 		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
 		r.With(a.authenticated).Get("/workouts/search", a.workoutSearch)
+		r.With(a.authenticated).Get("/workouts/filters", a.workoutFilters)
 		r.With(a.authenticated).Get("/history", a.history)
 		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/dashboard", a.dashboardAPI)
@@ -567,6 +569,15 @@ func csv(r *http.Request, key string) []string {
 		}
 	}
 	return out
+}
+
+func (a *api) workoutFilters(w http.ResponseWriter, r *http.Request) {
+	o, err := a.Catalog.WorkoutFilterOptions(r.Context())
+	if err != nil {
+		a.fail(w, "справочник фильтров", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, o)
 }
 
 func (a *api) workoutSearch(w http.ResponseWriter, r *http.Request) {

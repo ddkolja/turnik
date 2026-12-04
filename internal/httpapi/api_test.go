@@ -291,6 +291,10 @@ func (fakeCatalog) Card(_ context.Context, _ uuid.UUID, id uuid.UUID) (catalog.C
 	return catalog.Card{}, catalog.ErrNotFound
 }
 
+func (fakeCatalog) WorkoutFilterOptions(context.Context) (catalog.FilterOptions, error) {
+	return catalog.FilterOptions{Categories: []catalog.FilterCategory{}, Places: []catalog.FilterPlace{{Place: "OUTDOOR", Items: []catalog.FilterEquipment{{Slug: "high_bar", NameRu: "Турник"}}}}}, nil
+}
+
 func (fakeCatalog) SearchWorkouts(_ context.Context, _ uuid.UUID, f catalog.WorkoutFilter) ([]catalog.WorkoutHit, error) {
 	if f.Q == "пресс" && f.Favorites && len(f.Difficulty) == 2 && len(f.Equipment) == 1 && f.Equipment[0] == "bar" && len(f.Categories) == 1 {
 		return []catalog.WorkoutHit{{NameRu: "Найдена"}}, nil
@@ -718,5 +722,18 @@ func TestRegisterIsRateLimitedPerIP(t *testing.T) {
 	}
 	if w := do(h, "POST", "/v1/auth/register", ok, nil); w.Code != 429 {
 		t.Fatalf("после лимита ждали 429, получили %d", w.Code)
+	}
+}
+
+func TestWorkoutFiltersRoute(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	if w := do(h, "GET", "/v1/workouts/filters", "", nil); w.Code != 401 {
+		t.Fatalf("без входа: %d", w.Code)
+	}
+	w := do(h, "GET", "/v1/workouts/filters", "", map[string]string{"Authorization": "Bearer " + tok})
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"place":"OUTDOOR"`) || !strings.Contains(w.Body.String(), `"slug":"high_bar"`) {
+		t.Fatalf("%d %s", w.Code, w.Body)
 	}
 }

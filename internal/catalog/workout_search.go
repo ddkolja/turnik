@@ -27,6 +27,7 @@ type WorkoutFilter struct {
 // WorkoutHit — строка списка тренировок.
 type WorkoutHit struct {
 	ID              uuid.UUID  `json:"id"`
+	Slug            string     `json:"slug"`
 	NameRu          string     `json:"nameRu"`
 	NameEn          string     `json:"nameEn"`
 	Difficulty      int32      `json:"difficulty"`
@@ -118,7 +119,7 @@ func (s *Service) SearchWorkouts(ctx context.Context, userID uuid.UUID, f Workou
 				continue
 			}
 		}
-		out = append(out, ranked{WorkoutHit{ID: r.ID, NameRu: r.NameRu, NameEn: r.NameEn, Difficulty: r.Difficulty, DurationMinutes: r.DurationMinutes,
+		out = append(out, ranked{WorkoutHit{ID: r.ID, Slug: r.Slug, NameRu: r.NameRu, NameEn: r.NameEn, Difficulty: r.Difficulty, DurationMinutes: r.DurationMinutes,
 			WorkoutType: r.WorkoutType, CategoryID: r.CategoryID, OwnerUserID: r.OwnerUserID, Visibility: r.Visibility, Own: r.Own, Favorite: r.Favorite}, rank})
 	}
 	if q != "" {
@@ -154,4 +155,59 @@ func workoutRank(q, mq string, r sqlcgen.ListWorkoutSearchIndexRow) int {
 		return 100 + s
 	}
 	return 0
+}
+
+// FilterOptions — что показать на экране фильтров тренировок.
+type FilterOptions struct {
+	Categories []FilterCategory `json:"categories"`
+	Places     []FilterPlace    `json:"places"`
+}
+
+type FilterCategory struct {
+	ID     uuid.UUID `json:"id"`
+	NameRu string    `json:"nameRu"`
+	Icon   string    `json:"icon"`
+}
+
+type FilterPlace struct {
+	Place string            `json:"place"` // GYM | OUTDOOR | HOME | PORTABLE
+	Items []FilterEquipment `json:"items"`
+}
+
+type FilterEquipment struct {
+	Slug   string `json:"slug"`
+	NameRu string `json:"nameRu"`
+}
+
+// WorkoutFilterOptions — категории и оборудование, сгруппированное по месту (зал, улица, дом, с собой).
+func (s *Service) WorkoutFilterOptions(ctx context.Context) (FilterOptions, error) {
+	out := FilterOptions{Categories: []FilterCategory{}, Places: []FilterPlace{}}
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		cats, err := q.ListFilterCategories(ctx)
+		if err != nil {
+			return err
+		}
+		for _, c := range cats {
+			out.Categories = append(out.Categories, FilterCategory{ID: c.ID, NameRu: c.NameRu, Icon: c.IconEmoji})
+		}
+		eq, err := q.ListFilterEquipment(ctx)
+		if err != nil {
+			return err
+		}
+		idx := map[string]int{}
+		for _, e := range eq {
+			i, ok := idx[e.Category]
+			if !ok {
+				i = len(out.Places)
+				idx[e.Category] = i
+				out.Places = append(out.Places, FilterPlace{Place: e.Category, Items: []FilterEquipment{}})
+			}
+			out.Places[i].Items = append(out.Places[i].Items, FilterEquipment{Slug: e.Slug, NameRu: e.NameRu})
+		}
+		return nil
+	})
+	if err != nil {
+		return FilterOptions{}, fmt.Errorf("справочник фильтров: %w", err)
+	}
+	return out, nil
 }

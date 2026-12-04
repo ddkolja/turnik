@@ -87,6 +87,8 @@ type Querier interface {
 	ListFavoriteProgramIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFavoriteWorkoutIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 	ListFeed(ctx context.Context, arg ListFeedParams) ([]ListFeedRow, error)
+	ListFilterCategories(ctx context.Context) ([]ListFilterCategoriesRow, error)
+	ListFilterEquipment(ctx context.Context) ([]ListFilterEquipmentRow, error)
 	ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error)
 	ListGymMachines(ctx context.Context, dollar_1 []string) ([]ListGymMachinesRow, error)
 	ListIdentitiesOfUser(ctx context.Context, userID uuid.UUID) ([]ListIdentitiesOfUserRow, error)

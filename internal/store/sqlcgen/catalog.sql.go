@@ -927,6 +927,66 @@ func (q *Queries) ListFavoriteWorkoutIDs(ctx context.Context, userID uuid.UUID) 
 	return items, nil
 }
 
+const listFilterCategories = `-- name: ListFilterCategories :many
+SELECT id, name_ru, icon_emoji FROM workout_categories ORDER BY sort_order, name_ru
+`
+
+type ListFilterCategoriesRow struct {
+	ID        uuid.UUID `json:"id"`
+	NameRu    string    `json:"nameRu"`
+	IconEmoji string    `json:"iconEmoji"`
+}
+
+func (q *Queries) ListFilterCategories(ctx context.Context) ([]ListFilterCategoriesRow, error) {
+	rows, err := q.db.Query(ctx, listFilterCategories)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFilterCategoriesRow
+	for rows.Next() {
+		var i ListFilterCategoriesRow
+		if err := rows.Scan(&i.ID, &i.NameRu, &i.IconEmoji); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFilterEquipment = `-- name: ListFilterEquipment :many
+SELECT slug, name_ru, category FROM equipment ORDER BY category, name_ru
+`
+
+type ListFilterEquipmentRow struct {
+	Slug     string `json:"slug"`
+	NameRu   string `json:"nameRu"`
+	Category string `json:"category"`
+}
+
+func (q *Queries) ListFilterEquipment(ctx context.Context) ([]ListFilterEquipmentRow, error) {
+	rows, err := q.db.Query(ctx, listFilterEquipment)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListFilterEquipmentRow
+	for rows.Next() {
+		var i ListFilterEquipmentRow
+		if err := rows.Scan(&i.Slug, &i.NameRu, &i.Category); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listGymMachines = `-- name: ListGymMachines :many
 SELECT e.id, e.name_ru, e.muscle_group_primary, array_agg(q.slug ORDER BY q.slug)::text[] AS equip
 FROM exercises e
@@ -1597,7 +1657,7 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRo
 }
 
 const listWorkoutSearchIndex = `-- name: ListWorkoutSearchIndex :many
-SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.workout_type, w.category_id, w.owner_user_id, w.visibility,
+SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.workout_type, w.category_id, w.owner_user_id, w.visibility,
        (w.owner_user_id IS NOT DISTINCT FROM $1::uuid)::boolean AS own,
        EXISTS (SELECT 1 FROM user_favorite_workouts f WHERE f.workout_id = w.id AND f.user_id = $1::uuid)::boolean AS favorite,
        COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}')::text[] AS equipment_slugs,
@@ -1611,6 +1671,7 @@ ORDER BY w.name_ru, w.id
 
 type ListWorkoutSearchIndexRow struct {
 	ID              uuid.UUID  `json:"id"`
+	Slug            string     `json:"slug"`
 	NameRu          string     `json:"nameRu"`
 	NameEn          string     `json:"nameEn"`
 	Difficulty      int32      `json:"difficulty"`
@@ -1639,6 +1700,7 @@ func (q *Queries) ListWorkoutSearchIndex(ctx context.Context, me uuid.UUID) ([]L
 		var i ListWorkoutSearchIndexRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Slug,
 			&i.NameRu,
 			&i.NameEn,
 			&i.Difficulty,
