@@ -18,8 +18,20 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     @AppStorage(AppLang.key) private var lang = ""   // язык приходит с телефона
     var body: some Scene {
         WindowGroup {
-            NavigationStack { WorkoutView(m: model, title: tr("Часы")) }.tint(T.accent).environment(\.locale, AppLang.locale).id(lang)
+            WatchRoot(m: model).tint(T.accent).environment(\.locale, AppLang.locale).id(lang)
                 .onReceive(NotificationCenter.default.publisher(for: .turnikPhoneStartedWorkout)) { _ in model.startHealthIfNeeded() }
+        }
+    }
+}
+
+/// Нет тренировки — выбор тренировки (часы работают без телефона); идёт или закончена — плеер и итог.
+struct WatchRoot: View {
+    @ObservedObject var m: Model
+    var body: some View {
+        switch m.state.status {
+        // Отдельные стеки: карточка тренировки не должна остаться поверх плеера после старта.
+        case .idle, .closed, .discarded: NavigationStack { WatchLibrary(m: m) }
+        default: NavigationStack { WorkoutView(m: m, title: tr("Часы")) }
         }
     }
 }

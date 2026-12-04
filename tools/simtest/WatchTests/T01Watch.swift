@@ -24,4 +24,17 @@ final class T01Watch: XCTestCase {
         try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8)
         XCTAssertTrue(a.staticTexts["step"].exists, "на часах нет шага")
         out("WATCH note=\(a.staticTexts["plan-note"].label) step=\(a.staticTexts["step"].label) progress=\(a.descendants(matching: .any)["progress"].firstMatch.label) status=\(a.descendants(matching: .any)["status"].firstMatch.label)") }
+    /// Часы без телефона: список → карточка → старт, дальше идёт шаг плана. Токен часы получили от телефона заранее.
+    func testStandaloneStart() { let a = app()
+        let row = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'")).firstMatch
+        if !row.waitForExistence(timeout: 15) { try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8) }
+        XCTAssertTrue(row.exists, "на часах нет списка тренировок")
+        row.tap()
+        let go = a.buttons["watch-start"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10), "на часах нет карточки с «Старт»")
+        go.tap()
+        _ = a.staticTexts["step"].waitForExistence(timeout: 12)
+        try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8)
+        XCTAssertTrue(a.staticTexts["step"].exists, "с часов тренировка не началась")
+        out("WATCH standalone step=\(a.staticTexts["step"].label)") }
 }

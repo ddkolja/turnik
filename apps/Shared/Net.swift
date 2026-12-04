@@ -1,0 +1,66 @@
+import Foundation
+import Security
+
+/// Токен входа в Keychain (не в UserDefaults). На телефоне при смене уходит и на часы.
+enum TokenStore {
+    private static var q: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "net.dieza.turnik2.token"] }
+    static var token: String? {
+        get {
+            var r: AnyObject?
+            var query = q; query[kSecReturnData as String] = true; query[kSecMatchLimit as String] = kSecMatchLimitOne
+            guard SecItemCopyMatching(query as CFDictionary, &r) == errSecSuccess, let d = r as? Data else { return nil }
+            return String(data: d, encoding: .utf8)
+        }
+        set {
+            SecItemDelete(q as CFDictionary)
+            if let v = newValue, let d = v.data(using: .utf8) {
+                var add = q; add[kSecValueData as String] = d
+                SecItemAdd(add as CFDictionary, nil)
+            }
+            Link.pushLang()   // язык, токен и адрес сервера идут на часы одним контекстом
+        }
+    }
+}
+
+/// Минимальный клиент для часов (и общий путь отправки результата): список и поиск, карточка, план, результат.
+enum Net {
+    static let prod = "https://turnik.dieza.net"
+    /// Адрес сервера: пришёл с телефона, иначе из Info.plist, иначе боевой.
+    static var base: URL {
+        let s = UserDefaults.standard.string(forKey: "net.base") ?? (Bundle.main.object(forInfoDictionaryKey: "TurnikServerURL") as? String) ?? prod
+        return URL(string: s) ?? URL(string: prod)!
+    }
+    static var signedIn: Bool { TokenStore.token != nil }
+
+    struct Failure: LocalizedError { let status: Int; var errorDescription: String? { status == 401 ? tr("нужно войти на телефоне") : "\(tr("ошибка сервера")) \(status)" } }
+
+    static func call(_ method: String, _ path: String, body: Data? = nil) async throws -> Data {
+        var r = URLRequest(url: URL(string: path, relativeTo: base)!.absoluteURL); r.httpMethod = method; r.httpBody = body
+        r.timeoutInterval = 15
+        if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
+        if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
+        r.setValue(AppLang.code, forHTTPHeaderField: "X-Locale")
+        let (d, resp) = try await URLSession.shared.data(for: r)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(code) else { throw Failure(status: code) }
+        return d
+    }
+
+    static func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body) }
+
+    struct Workout: Decodable, Identifiable, Hashable {
+        let id: String; let nameRu: String; let difficulty: Int; let durationMinutes: Int; let own: Bool
+    }
+    static func workouts(query: String, favorites: Bool = false) async throws -> [Workout] {
+        var parts: [String] = []
+        let q = query.trimmingCharacters(in: .whitespaces)
+        if !q.isEmpty, let e = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) { parts.append("q=\(e)") }
+        if favorites { parts.append("fav=1") }
+        let path = "v1/workouts/search" + (parts.isEmpty ? "" : "?" + parts.joined(separator: "&"))
+        return try JSONDecoder().decode([Workout].self, from: try await call("GET", path))
+    }
+    static func card(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/card") }
+    static func startPlan(id: String, warmup: String, cooldown: String) async throws -> Data {
+        try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
+    }
+}

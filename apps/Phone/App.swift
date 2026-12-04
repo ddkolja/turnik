@@ -84,7 +84,9 @@ struct WorkoutsView: View {
     @State private var onlyMine = false
     @State private var onlyFav = false
     @State private var favs: Set<String> = []
-    @State private var level = 0                    // 0 — любая сложность
+    @State private var filter = WorkoutFilterState()
+    @State private var showFilters = false
+    @State private var searchTask: Task<Void, Never>?
     @State private var editing: EditTarget?
     @State private var showVolume = false
     @State private var showLog = false
@@ -92,14 +94,19 @@ struct WorkoutsView: View {
 
     private struct EditTarget: Identifiable { let id: String?; var key: String { id ?? "new" } }
 
-    var filtered: [WorkoutRow] {
-        rows.filter { (!onlyMine || $0.own) && (!onlyFav || favs.contains($0.id)) && (level == 0 || $0.difficulty == level)
-            && (query.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(query)) }
-    }
+    /// Список уже отфильтрован и отсортирован сервером (название, упражнения внутри, мышцы, оборудование, сложность).
+    var filtered: [WorkoutRow] { rows }
 
     private func reload() async {
-        do { rows = try await API.shared.workouts(); error = "" } catch { self.error = error.localizedDescription }
+        var f = filter; f.q = query; f.mine = onlyMine; f.fav = onlyFav
+        do { rows = try await API.shared.searchWorkouts(f); error = "" }
+        catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         favs = Set((try? await API.shared.favoriteIDs("workouts")) ?? [])
+    }
+
+    private func debounced(_ ms: UInt64 = 250) {
+        searchTask?.cancel()
+        searchTask = Task { try? await Task.sleep(nanoseconds: ms * 1_000_000); if !Task.isCancelled { await reload() } }
     }
 
     private func toggleFav(_ id: String) {
@@ -171,6 +178,10 @@ struct WorkoutsView: View {
             .accessibilityIdentifier("workouts-list")
             .scrollContentBackground(.hidden).background(T.bg)
             .searchable(text: $query)
+            .onChange(of: query) { _, _ in debounced() }
+            .onChange(of: onlyMine) { _, _ in debounced(0) }
+            .onChange(of: onlyFav) { _, _ in debounced(0) }
+            .sheet(isPresented: $showFilters) { WorkoutFiltersSheet(state: $filter) { debounced(0) } }
             .navigationTitle(tr("Тренировки"))
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(tr("Выйти"), action: onLogout).accessibilityIdentifier("logout") }
@@ -223,15 +234,16 @@ struct WorkoutsView: View {
     }
 
     private var filters: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                chip(tr("Все"), !onlyMine && !onlyFav, id: "filter-all") { onlyMine = false; onlyFav = false }
-                chip(tr("Мои"), onlyMine, id: "filter-mine") { onlyMine = true }
-                chip(tr("Избранное"), onlyFav, id: "filter-fav") { onlyFav.toggle() }
-                Rectangle().fill(T.border).frame(width: 1, height: 18)
-                chip(tr("Любая"), level == 0, id: "level-0") { level = 0 }
-                ForEach(1...5, id: \.self) { l in chip("\(l) ★", level == l, id: "level-\(l)") { level = l } }
-            }
+        HStack(spacing: 8) {
+            chip(tr("Все"), !onlyMine && !onlyFav, id: "filter-all") { onlyMine = false; onlyFav = false }
+            chip(tr("Мои"), onlyMine, id: "filter-mine") { onlyMine.toggle() }
+            chip(tr("Избранное"), onlyFav, id: "filter-fav") { onlyFav.toggle() }
+            Spacer(minLength: 0)
+            Button { showFilters = true } label: {
+                Label(filter.count > 0 ? "\(tr("Фильтры")) · \(filter.count)" : tr("Фильтры"), systemImage: "line.3.horizontal.decrease.circle")
+                    .font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 6)
+                    .background(filter.count > 0 ? T.accent : T.surface, in: Capsule()).foregroundStyle(filter.count > 0 ? .white : T.textSecondary)
+            }.buttonStyle(.plain).accessibilityIdentifier("filters-open")
         }
     }
 

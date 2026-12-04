@@ -24,6 +24,8 @@
 	<string>Пульс и калории тренировки</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Запись тренировки в Здоровье</string>
+	<key>TurnikServerURL</key>
+	<string>$(TURNIK_SERVER_URL)</string>
 	<key>WKApplication</key>
 	<true/>
 	<key>WKBackgroundModes</key>

@@ -223,7 +223,6 @@ final class Model: ObservableObject {
         refresh()
     }
 
-    #if os(iOS)
     /// Результат на сервер — один раз на тренировку (повтор безопасен: сервер идемпотентен по client_key).
     private var submitting = Set<UUID>()
     private func submitIfFinished() {
@@ -234,11 +233,10 @@ final class Model: ObservableObject {
         Task { @MainActor in
             defer { submitting.remove(w) }
             do {
-                try await API.shared.submit(body)
+                try await Net.submit(body)
                 UserDefaults.standard.set(true, forKey: "submitted.\(w)")
                 submitNote = tr("Сохранено на сервере")
             } catch { submitNote = tf("На сервер не ушло: %@", error.localizedDescription) }
         }
     }
-    #endif
 }

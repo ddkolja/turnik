@@ -2,6 +2,8 @@ import Foundation
 import WatchConnectivity
 import TurnikEngine
 
+extension Notification.Name { static let turnikAuthChanged = Notification.Name("turnik.authChanged") }
+
 /// Доставка сообщений между iPhone и часами через WatchConnectivity.
 final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
     var onMessage: (@Sendable (Message) -> Void)?
@@ -24,18 +26,31 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
     static func pushLang() {
         #if os(iOS)
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
-        try? WCSession.default.updateApplicationContext(["lang": AppLang.code])
+        var ctx: [String: Any] = ["lang": AppLang.code, "base": Net.base.absoluteString]
+        ctx["token"] = TokenStore.token ?? ""
+        try? WCSession.default.updateApplicationContext(ctx)
         #endif
     }
+    #if os(watchOS)
+    /// Язык, адрес сервера и токен входа с телефона: часы работают без телефона, но под той же учёткой.
+    private static func apply(_ c: [String: Any]) {
+        if let l = c["lang"] as? String { AppLang.code = l }
+        if let b = c["base"] as? String, !b.isEmpty { UserDefaults.standard.set(b, forKey: "net.base") }
+        if let t = c["token"] as? String, t != (TokenStore.token ?? "") {
+            TokenStore.token = t.isEmpty ? nil : t
+            NotificationCenter.default.post(name: .turnikAuthChanged, object: nil)
+        }
+    }
+    #endif
     func session(_ s: WCSession, didReceiveApplicationContext c: [String: Any]) {
         #if os(watchOS)
-        if let l = c["lang"] as? String { AppLang.code = l }
+        Link.apply(c)
         #endif
     }
 
     func session(_ s: WCSession, activationDidCompleteWith st: WCSessionActivationState, error: Error?) {
         #if os(watchOS)
-        if let l = s.receivedApplicationContext["lang"] as? String { AppLang.code = l }
+        Link.apply(s.receivedApplicationContext)
         #endif
         Link.pushLang()
         onActivated?()

@@ -18,6 +18,14 @@ final class E2EPhone: XCTestCase {
         let list = a.collectionViews["workouts-list"].exists || a.otherElements["workouts-list"].waitForExistence(timeout: 10) || a.buttons["logout"].waitForExistence(timeout: 10)
         if !list { try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8) }
         XCTAssertTrue(list, "после входа нет экрана тренировок; ошибка входа: \(a.staticTexts["login-error"].exists ? a.staticTexts["login-error"].label : "-")")
+        // окно фильтров: группы отдельно (сложность, место/оборудование), выбор сужает список, сброс возвращает
+        a.buttons["filters-open"].tap()
+        let bar = a.buttons["fchip-Турник"]
+        XCTAssertTrue(bar.waitForExistence(timeout: 8), "в фильтрах нет оборудования «Турник»")
+        XCTAssertTrue(a.buttons["fchip-3 ★"].exists, "в фильтрах нет сложности")
+        bar.tap(); a.buttons["fchip-3 ★"].tap()
+        out("PHONE filters applied clearEnabled=\(a.buttons["filters-clear"].isEnabled)")
+        a.buttons["filters-clear"].tap(); a.buttons["filters-done"].tap()
         let search = a.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
         for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }

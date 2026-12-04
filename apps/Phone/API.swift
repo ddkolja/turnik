@@ -2,25 +2,6 @@ import Foundation
 import Security
 import TurnikEngine
 
-/// Токен входа в Keychain (не в UserDefaults).
-enum TokenStore {
-    private static var q: [String: Any] { [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "net.dieza.turnik2.token"] }
-    static var token: String? {
-        get {
-            var r: AnyObject?
-            var query = q; query[kSecReturnData as String] = true; query[kSecMatchLimit as String] = kSecMatchLimitOne
-            guard SecItemCopyMatching(query as CFDictionary, &r) == errSecSuccess, let d = r as? Data else { return nil }
-            return String(data: d, encoding: .utf8)
-        }
-        set {
-            SecItemDelete(q as CFDictionary)
-            guard let v = newValue, let d = v.data(using: .utf8) else { return }
-            var add = q; add[kSecValueData as String] = d
-            SecItemAdd(add as CFDictionary, nil)
-        }
-    }
-}
-
 struct WorkoutRow: Decodable, Identifiable, Hashable {
     let id: String
     let slug: String
@@ -155,51 +136,4 @@ final class API: @unchecked Sendable {
     func deleteWorkout(id: String) async throws { _ = try await call("DELETE", "v1/workouts/\(id)") }
 
     func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body) }
-}
-
-/// Тело POST /v1/sync/sessions: итог из движка + журнал событий.
-enum SubmitBody {
-    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", "")) -> Data? {
-        let events = session.events
-        guard let w = session.currentWorkout,
-              let start = events.first(where: { $0.kind == .started })?.at,
-              let end = events.first(where: { $0.kind == .finished })?.at else { return nil }
-        func name(_ k: EventKind) -> String {
-            switch k {
-            case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"; case .timeAdjusted: "timeAdjusted"
-            case .stepBack: "stepBack"; case .resultEdited: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"
-            case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
-            }
-        }
-        let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        // Упражнения: только основные, подходы одного упражнения — в одну строку.
-        var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:]
-        for (n, r) in state.results.enumerated() where r.phase == .main {
-            if reps[r.id] == nil { order.append(r.id); names[r.id] = r.name }
-            reps[r.id, default: []].append(r.reps)
-            kg[r.id, default: []].append(n < weights.count ? weights[n] : 0)
-        }
-        let exercises: [[String: Any]] = order.map { id in
-            var d: [String: Any] = ["name": names[id] ?? "", "sets": reps[id]?.count ?? 0, "reps": reps[id] ?? []]
-            if let w = kg[id], w.contains(where: { $0 > 0 }) { d["weights"] = w }
-            if let ex = session.plan.first(where: { $0.id == id })?.exerciseId, UUID(uuidString: ex) != nil { d["exerciseId"] = ex }
-            return d
-        }
-        var body: [String: Any] = [
-            "clientKey": w.uuidString, "status": "finished", "startedAt": iso.string(from: start), "finishedAt": iso.string(from: end),
-            "durationSec": Int(state.summary.duration), "planVersion": 1, "deviceOrigin": "phone", "exercises": exercises,
-            "events": events.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
-        ]
-        if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
-        // Разминка и заминка — одна отметка с названием набора, а не список упражнений.
-        let warmDone = state.results.contains { $0.phase == .warmup }, coolDone = state.results.contains { $0.phase == .cooldown }
-        body["warmup"] = ["done": warmDone, "name": warmDone ? phaseNames.warmup : ""] as [String: Any]
-        body["cooldown"] = ["done": coolDone, "name": coolDone ? phaseNames.cooldown : ""] as [String: Any]
-        // Пульс и калории — только если часы их измерили (ноль — измерения нет, не выдумываем).
-        if let v = session.vitals {
-            if v.kcal > 0 { body["kcal"] = v.kcal }
-            if v.hrAvg >= 30, v.hrMax >= 30, v.hrMin >= 30 { body["hrAvg"] = v.hrAvg; body["hrMax"] = v.hrMax; body["hrMin"] = v.hrMin }
-        }
-        return try? JSONSerialization.data(withJSONObject: body)
-    }
 }
