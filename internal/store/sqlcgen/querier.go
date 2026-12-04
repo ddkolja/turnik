@@ -17,6 +17,7 @@ type Querier interface {
 	AddFavoriteWorkout(ctx context.Context, arg AddFavoriteWorkoutParams) error
 	AddPostMedia(ctx context.Context, arg AddPostMediaParams) error
 	AddPostView(ctx context.Context, arg AddPostViewParams) error
+	AddRoutineItems(ctx context.Context, arg AddRoutineItemsParams) error
 	AddUserGymItems(ctx context.Context, arg AddUserGymItemsParams) error
 	ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutParams) (int64, error)
 	BlockUser(ctx context.Context, arg BlockUserParams) error
@@ -28,6 +29,8 @@ type Querier interface {
 	CreatePost(ctx context.Context, arg CreatePostParams) (uuid.UUID, error)
 	CreateUser(ctx context.Context, displayName string) (User, error)
 	CreateUserGym(ctx context.Context, arg CreateUserGymParams) (uuid.UUID, error)
+	// Свой набор разминки/заминки (в старом приложении только эти два вида): sort_order 100, не системный.
+	CreateUserRoutine(ctx context.Context, arg CreateUserRoutineParams) (uuid.UUID, error)
 	DeactivateUserGyms(ctx context.Context, userID uuid.UUID) error
 	DeleteComment(ctx context.Context, id uuid.UUID) error
 	DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasurementParams) (int64, error)
@@ -37,9 +40,12 @@ type Querier interface {
 	DeleteSessionExercise(ctx context.Context, id uuid.UUID) error
 	DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error
 	DeleteUserHard(ctx context.Context, id uuid.UUID) error
+	DeleteUserRoutine(ctx context.Context, arg DeleteUserRoutineParams) (int64, error)
 	DeleteUserWorkoutVersion(ctx context.Context, arg DeleteUserWorkoutVersionParams) error
 	EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error
 	ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error)
+	// Какие из упражнений существуют, активны и доступны пользователю (системные или свои).
+	ExistingActiveExerciseIDs(ctx context.Context, arg ExistingActiveExerciseIDsParams) ([]uuid.UUID, error)
 	FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error)
 	GetActiveUserProgram(ctx context.Context, arg GetActiveUserProgramParams) (GetActiveUserProgramRow, error)
 	GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, error)
@@ -61,6 +67,7 @@ type Querier interface {
 	GetUserWorkoutVersion(ctx context.Context, arg GetUserWorkoutVersionParams) ([]byte, error)
 	// Доступна системная, своя и публичная чужая; чужая личная неотличима от несуществующей.
 	GetWorkoutForUser(ctx context.Context, arg GetWorkoutForUserParams) (Workout, error)
+	GetWorkoutOwnership(ctx context.Context, id uuid.UUID) (GetWorkoutOwnershipRow, error)
 	HidePost(ctx context.Context, arg HidePostParams) error
 	InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error)
 	InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error
@@ -77,6 +84,8 @@ type Querier interface {
 	LikePost(ctx context.Context, arg LikePostParams) error
 	ListAchievementDefs(ctx context.Context) ([]ListAchievementDefsRow, error)
 	ListComments(ctx context.Context, postID uuid.UUID) ([]ListCommentsRow, error)
+	// «Тренировки пользователей»: собранные людьми и открытые для всех (PUBLIC) или выпущенные в каталог (CATALOG).
+	ListCommunityWorkouts(ctx context.Context, author *uuid.UUID) ([]ListCommunityWorkoutsRow, error)
 	ListComplexes(ctx context.Context) ([]ListComplexesRow, error)
 	ListDailyActivity(ctx context.Context, arg ListDailyActivityParams) ([]ListDailyActivityRow, error)
 	ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error)
@@ -93,6 +102,7 @@ type Querier interface {
 	ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error)
 	ListGymMachines(ctx context.Context, dollar_1 []string) ([]ListGymMachinesRow, error)
 	ListIdentitiesOfUser(ctx context.Context, userID uuid.UUID) ([]ListIdentitiesOfUserRow, error)
+	ListOwnRoutinesByType(ctx context.Context, arg ListOwnRoutinesByTypeParams) ([]ListOwnRoutinesByTypeRow, error)
 	ListPostMedia(ctx context.Context, dollar_1 []uuid.UUID) ([]ListPostMediaRow, error)
 	ListProgramDays(ctx context.Context, programID uuid.UUID) ([]ListProgramDaysRow, error)
 	ListProgramWeekNumbers(ctx context.Context, programID uuid.UUID) ([]int32, error)
@@ -133,6 +143,10 @@ type Querier interface {
 	SaveUserWorkoutVersion(ctx context.Context, arg SaveUserWorkoutVersionParams) error
 	SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error)
 	SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error)
+	SetDefaultCooldown(ctx context.Context, arg SetDefaultCooldownParams) error
+	SetDefaultWarmup(ctx context.Context, arg SetDefaultWarmupParams) error
+	// PRIVATE снимает публикацию, остальное ставит дату публикации заново (как в старом приложении).
+	SetWorkoutVisibility(ctx context.Context, arg SetWorkoutVisibilityParams) (int64, error)
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error
 	UnblockUser(ctx context.Context, arg UnblockUserParams) error
 	UnlikePost(ctx context.Context, arg UnlikePostParams) (int64, error)

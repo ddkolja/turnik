@@ -1,15 +1,19 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"net/http"
+	"sort"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/i18n"
 )
 
 // Наборы и практики на сайте: сводка, список по виду, вокал по типам голоса, карточка набора.
@@ -115,7 +119,84 @@ func (a *api) webPractice(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 		return
 	}
-	a.render(w, http.StatusOK, "practice", pageData{Title: pm.Name, Active: "workouts", User: user(r), Back: "/routines", Sub: pm.Sub, Accent: pm.Accent, Sets: toRows(list)})
+	pd := pageData{Title: pm.Name, Active: "workouts", User: user(r), Back: "/routines", Sub: pm.Sub, Accent: pm.Accent, Sets: toRows(list)}
+	if pm.Type == "WARMUP" || pm.Type == "COOLDOWN" { // свои наборы бывают только у разминки и заминки
+		own, err := a.Catalog.ListOwnRoutines(r.Context(), user(r).ID, pm.Type)
+		if err != nil {
+			a.Log.Error("свои наборы (сайт)", "err", err)
+			http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+			return
+		}
+		pd.MySets, pd.NewSetHref = toRows(own), "/routines/new?type="+strings.ToLower(pm.Type)
+	}
+	a.render(w, http.StatusOK, "practice", pd)
+}
+
+// webRoutineNew — конструктор своего набора разминки или заминки (как /routines/new в старом приложении).
+func (a *api) webRoutineNew(w http.ResponseWriter, r *http.Request) {
+	u := user(r)
+	typ, title, back := "warmup", "Новая разминка", "/practice/warmup"
+	if r.URL.Query().Get("type") == "cooldown" {
+		typ, title, back = "cooldown", "Новая заминка", "/practice/cooldown"
+	}
+	list, err := a.Catalog.ListExercises(r.Context(), u.ID)
+	if err != nil {
+		a.Log.Error("упражнения (набор)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	type item struct {
+		ID     string `json:"id"`
+		Name   string `json:"name"`
+		Group  string `json:"group"`
+		DurSec int32  `json:"dur"`
+	}
+	en := wantsEnglish(r)
+	pool := []item{}
+	for _, e := range list {
+		it := item{ID: e.ID.String(), Name: e.NameRu, Group: muscleLabels[e.MuscleGroupPrimary], DurSec: 30}
+		if e.DefaultDurationSec != nil && *e.DefaultDurationSec > 0 {
+			it.DurSec = *e.DefaultDurationSec
+		}
+		if en {
+			it.Name = i18n.Catalog(e.NameRu)
+		}
+		pool = append(pool, it)
+	}
+	sort.Slice(pool, func(i, j int) bool { return pool[i].Name < pool[j].Name })
+	b, _ := json.Marshal(pool)
+	a.render(w, http.StatusOK, "routine_new", pageData{Title: title, Active: "workouts", User: u, Back: back, Section: typ, Pool: template.JS(b)})
+}
+
+func (a *api) webRoutineDelete(w http.ResponseWriter, r *http.Request) {
+	if !sameOrigin(r) {
+		http.Error(w, "межсайтовый запрос отклонён", http.StatusForbidden)
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	u := user(r)
+	d, err := a.Catalog.Routine(r.Context(), u.ID, id)
+	if errors.Is(err, catalog.ErrNotFound) || (err == nil && !d.Own) {
+		http.NotFound(w, r)
+		return
+	}
+	if err == nil {
+		err = a.Catalog.DeleteRoutine(r.Context(), u.ID, id)
+	}
+	if err != nil {
+		a.Log.Error("удаление набора (сайт)", "err", err)
+		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
+		return
+	}
+	back := routineBack[d.Type]
+	if back == "" {
+		back = "/routines"
+	}
+	http.Redirect(w, r, back, http.StatusSeeOther)
 }
 
 func (a *api) webVocal(w http.ResponseWriter, r *http.Request) {

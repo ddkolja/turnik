@@ -1,0 +1,287 @@
+import Foundation
+
+// Правки оставшейся части тренировки. Перенос из PlayerClient.tsx: deleteExercise, removePhase, removeExerciseById,
+// setRestFor, changeGlobalRest, swapPlan, movePlan, setRepsFor, setDurationFor, setSetsFor, addRound, setTotalRounds,
+// replaceExercise, addExercise, skip. Правим строго то, что впереди: уже сделанное не возвращается в очередь.
+
+extension Timeline {
+    /// Первый шаг, который ещё предстоит: на отдыхе текущий уже сделан (кроме повтора того же шага).
+    var editFrom: Int {
+        switch phase {
+        case .rest: return repeating ? step : min(step + 1, plan.count)
+        default: return min(step, plan.count)
+        }
+    }
+
+    private func ahead(_ i: Int, _ ex: String, _ ph: PlanStep.Phase) -> Bool {
+        i >= editFrom && plan[i].exerciseId == ex && plan[i].phase == ph
+    }
+
+    /// После структурной правки номера шагов поплыли: повторы, выставленные руками по номеру, сбрасываем.
+    private mutating func dropOverridesAhead() { let f = editFrom; overrides = overrides.filter { $0.key < f } }
+
+    private func standingOn(_ ex: String, _ ph: PlanStep.Phase) -> Bool {
+        (phase == .exercise || phase == .intro) && plan.indices.contains(step) && plan[step].exerciseId == ex && plan[step].phase == ph
+    }
+
+    /// Стоим на месте, которое правка затронула: показываем то, что теперь здесь.
+    private mutating func reenter(at t: TimeInterval, exercise: Bool) {
+        if step >= plan.count { phase = .done; duration = nil; step = plan.count; return }
+        exercise ? enterExercise(step, at: t) : enterStep(step, at: t)
+    }
+
+    mutating func apply(_ edit: PlanEdit, at t: TimeInterval) {
+        guard phase != .none, phase != .done else { return }
+        let from = editFrom
+        let standing = phase == .exercise || phase == .intro
+        switch edit {
+        case .removeExercise(let ex, let ph):
+            let hitCurrent = standingOn(ex, ph)
+            let next = plan.enumerated().filter { !($0.offset >= from && $0.element.exerciseId == ex && $0.element.phase == ph) }.map(\.element)
+            guard !next.isEmpty else { return }
+            plan = next; dropOverridesAhead()
+            if hitCurrent { reenter(at: t, exercise: true) }
+        case .removePhase(let ph):
+            let hitCurrent = standing && plan.indices.contains(step) && plan[step].phase == ph
+            let next = plan.enumerated().filter { !($0.offset >= from && $0.element.phase == ph) }.map(\.element)
+            guard !next.isEmpty else { return }
+            plan = next; dropOverridesAhead()
+            if hitCurrent { step = min(step, plan.count - 1); reenter(at: t, exercise: false) }
+        case .setRest(let ex, let ph, let sec):
+            let v = max(0, min(300, sec))
+            for i in plan.indices where ahead(i, ex, ph) && plan[i].side != .left {   // между «левой» и «правой» отдыха нет
+                plan[i].restSec = v; plan[i].restUser = true
+            }
+        case .setReps(let ex, let ph, let reps):
+            let v = max(1, min(999, reps))
+            for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .reps { plan[i].reps = v; overrides[i] = nil }
+        case .setDuration(let ex, let ph, let sec):
+            let v = max(5, min(1800, sec))
+            for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .time { plan[i].duration = v }
+            if phase == .exercise, plan.indices.contains(step), plan[step].exerciseId == ex, plan[step].phase == ph, plan[step].type == .time {
+                enterExercise(step, at: t)
+            }
+        case .setSets(let ex, let ph, let total): setSets(ex, ph, total: total)
+        case .swap(let a, let b, let ph):
+            swapBlocks(a, b, ph)
+            if phase == .exercise { enterExercise(step, at: t) }
+        case .move(let f, let to, let ph): moveBlock(f, to, ph)
+        case .addRound: addRound()
+        case .setRounds(let n): setRounds(n)
+        case .replace(let ex, let ph, let spec): replace(ex, ph, spec, at: t)
+        case .add(let after, let ph, let spec): add(after, ph, spec)
+        case .globalRest(let v):
+            options.restOverride = v
+            for i in plan.indices where plan[i].restUser { plan[i].restUser = false }
+        }
+    }
+
+    // MARK: порядок
+
+    private func rounds(_ ph: PlanStep.Phase) -> [Int] {
+        var seen: [Int] = []
+        let f = editFrom
+        guard f < plan.count else { return [] }
+        for i in f..<plan.count where plan[i].phase == ph && !seen.contains(plan[i].setIndex) { seen.append(plan[i].setIndex) }
+        return seen
+    }
+
+    private func indices(round r: Int, _ ph: PlanStep.Phase) -> [Int] {
+        let f = editFrom
+        guard f < plan.count else { return [] }
+        return (f..<plan.count).filter { plan[$0].phase == ph && plan[$0].setIndex == r }
+    }
+
+    private mutating func swapBlocks(_ a: String, _ b: String, _ ph: PlanStep.Phase) {
+        for r in rounds(ph) {
+            let idxs = indices(round: r, ph)
+            let aIdx = idxs.filter { plan[$0].exerciseId == a }, bIdx = idxs.filter { plan[$0].exerciseId == b }
+            guard let a0 = aIdx.first, let b0 = bIdx.first else { continue }
+            let positions = (aIdx + bIdx).sorted()
+            let blockA = aIdx.map { plan[$0] }, blockB = bIdx.map { plan[$0] }
+            let ordered = a0 < b0 ? blockB + blockA : blockA + blockB
+            for (k, pos) in positions.enumerated() { plan[pos] = ordered[k] }
+        }
+        dropOverridesAhead()
+    }
+
+    private mutating func moveBlock(_ from: String, _ to: String, _ ph: PlanStep.Phase) {
+        guard from != to else { return }
+        for r in rounds(ph) {
+            let idxs = indices(round: r, ph)
+            guard !idxs.isEmpty else { continue }
+            let block = idxs.map { plan[$0] }
+            var order: [String] = []
+            for s in block where !s.exerciseId.isEmpty && !order.contains(s.exerciseId) { order.append(s.exerciseId) }
+            guard let f = order.firstIndex(of: from), let t = order.firstIndex(of: to) else { continue }
+            let moved = order.remove(at: f); order.insert(moved, at: t)
+            var rebuilt: [PlanStep] = []
+            for id in order { rebuilt += block.filter { $0.exerciseId == id } }
+            let rests = block.map(\.restSec)    // отдых остаётся привязан к позиции
+            for k in rebuilt.indices { rebuilt[k].restSec = rests[k] }
+            for (k, pos) in idxs.enumerated() { plan[pos] = rebuilt[k] }
+        }
+        dropOverridesAhead()
+    }
+
+    // MARK: подходы и круги
+
+    private mutating func setSets(_ ex: String, _ ph: PlanStep.Phase, total: Int) {
+        let want = max(1, min(30, total))
+        let protectTo = phase == .exercise ? step : editFrom - 1
+        var out: [PlanStep] = []
+        var i = 0
+        while i < plan.count {
+            let st = plan[i]
+            guard st.exerciseId == ex, st.phase == ph else { out.append(st); i += 1; continue }
+            let start = i
+            var block: [PlanStep] = []
+            while i < plan.count, plan[i].exerciseId == ex, plan[i].phase == ph, plan[i].setIndex == st.setIndex { block.append(plan[i]); i += 1 }
+            // Подход — по номеру: «левая/правая» делят один номер на два шага.
+            var units: [[PlanStep]] = [], unitStart: [Int] = []
+            for (k, b) in block.enumerated() {
+                if let last = units.last, (last[0].setNo ?? 1) == (b.setNo ?? 1), last.count < 2, last[0].side == .left, b.side == .right {
+                    units[units.count - 1].append(b)
+                } else { units.append([b]); unitStart.append(start + k) }
+            }
+            let frozen = unitStart.filter { $0 <= protectTo }.count
+            let keep = max(want, max(1, frozen))                       // ниже уже сделанного не опускаем
+            let tailRest = units.last!.last!.restSec
+            let midRest = units.count > 1 ? max(units[0].last!.restSec, 0) : max(tailRest, 30)
+            func baseId(_ s: PlanStep) -> String { s.id.replacingOccurrences(of: "(-s\\d+)+$", with: "", options: .regularExpression) }
+            var next = Array(units.prefix(keep))
+            while next.count < keep {
+                let src = units.last!
+                let n = next.count + 1
+                next.append(src.enumerated().map { k, x in var y = x; y.id = "\(baseId(x))-s\(n)-n\(k)"; return y })
+            }
+            for u in next.indices {
+                let isLast = u == next.count - 1
+                for k in next[u].indices {
+                    next[u][k].setNo = u + 1; next[u][k].setsTotal = next.count
+                    if k == next[u].count - 1 { next[u][k].restSec = isLast ? tailRest : midRest }
+                }
+            }
+            out += next.flatMap { $0 }
+        }
+        plan = out; dropOverridesAhead()
+    }
+
+    private var mainRounds: Int { plan.first { $0.phase == .main }?.totalSets ?? 1 }
+
+    private var currentRound: Int {
+        if plan.indices.contains(step), plan[step].phase == .main { return plan[step].setIndex }
+        if plan.indices.contains(step + 1), plan[step + 1].phase == .main { return plan[step + 1].setIndex }
+        let anyMainAhead = plan.indices.contains(step) && plan[step...].contains { $0.phase == .main }
+        return anyMainAhead ? 1 : mainRounds
+    }
+
+    private mutating func addRound() {
+        let total = mainRounds
+        let last = plan.filter { $0.phase == .main && $0.setIndex == total }
+        guard !last.isEmpty, let lastIdx = plan.lastIndex(where: { $0.phase == .main }) else { return }
+        let nt = total + 1
+        let hasCooldown = plan.contains { $0.phase == .cooldown }
+        let copy = last.enumerated().map { k, s -> PlanStep in
+            var c = s; c.id = "\(s.id)-r\(nt)"; c.setIndex = nt; c.totalSets = nt
+            c.restSec = k == last.count - 1 ? (hasCooldown ? 60 : 0) : s.restSec
+            return c
+        }
+        var out = plan.map { s -> PlanStep in var t = s; if t.phase == .main { t.totalSets = nt }; return t }
+        if out[lastIdx].phase == .main { out[lastIdx].restSec = max(out[lastIdx].restSec, 90) }   // снова отдых между кругами
+        out.insert(contentsOf: copy, at: lastIdx + 1)
+        plan = out
+    }
+
+    private mutating func setRounds(_ n: Int) {
+        let cur = mainRounds
+        if n > cur { for _ in cur..<min(n, cur + 5) { addRound() }; return }
+        let clamped = max(currentRound, min(cur, max(1, n)))
+        guard clamped != cur else { return }
+        let hasCooldown = plan.contains { $0.phase == .cooldown }
+        let kept = plan.filter { !($0.phase == .main && $0.setIndex > clamped) }
+        plan = kept.enumerated().map { i, s in
+            guard s.phase == .main else { return s }
+            var t = s
+            let isLastMain = kept[(i + 1)...].allSatisfy { $0.phase != .main }
+            t.totalSets = clamped
+            if isLastMain { t.restSec = hasCooldown ? 60 : 0 }   // последнее упражнение перетекает в заминку или конец
+            return t
+        }
+        dropOverridesAhead()
+    }
+
+    // MARK: замена и добавление
+
+    private func item(_ spec: ExerciseSpec, id: String) -> PlanItem {
+        PlanItem(id: id, reps: spec.defaultReps, durationSec: spec.defaultDurationSec, exercise: spec)
+    }
+
+    /// Круги упражнения впереди: подряд идущие шаги с тем же упражнением и номером круга.
+    private func blocks(of ex: String, _ ph: PlanStep.Phase) -> [Range<Int>] {
+        var out: [Range<Int>] = []
+        var i = editFrom
+        while i < plan.count {
+            guard plan[i].exerciseId == ex, plan[i].phase == ph else { i += 1; continue }
+            let start = i
+            while i < plan.count, plan[i].exerciseId == ex, plan[i].phase == ph, plan[i].setIndex == plan[start].setIndex { i += 1 }
+            out.append(start..<i)
+        }
+        return out
+    }
+
+    /// Заменить упражнение (во всех оставшихся кругах) выбранным. Шаги собираются заново:
+    /// «левая/правая», повторы и время — от нового, чужое вручную выставленное не переносится.
+    private mutating func replace(_ ex: String, _ ph: PlanStep.Phase, _ spec: ExerciseSpec, at t: TimeInterval) {
+        let hitCurrent = standingOn(ex, ph)
+        for r in blocks(of: ex, ph).reversed() {
+            let old = Array(plan[r])
+            var out: [PlanStep] = []
+            var i = 0
+            while i < old.count {   // подход = один шаг или пара «левая/правая»
+                let pair = i + 1 < old.count && old[i].side == .left && old[i + 1].side == .right
+                let unit = Array(old[i..<(i + (pair ? 2 : 1))])
+                let before = out.count
+                pushSplit(&out, item(spec, id: spec.id), cycle: unit[0].setIndex, totalSets: unit[0].totalSets, phase: ph, rest: unit.last!.restSec)
+                for k in before..<out.count { out[k].setNo = unit[0].setNo; out[k].setsTotal = unit[0].setsTotal; out[k].id += "-s\(unit[0].setNo ?? 1)" }
+                i += unit.count
+            }
+            plan.replaceSubrange(r, with: out)
+        }
+        dropOverridesAhead()
+        if hitCurrent { enterExercise(step, at: t) }
+    }
+
+    /// Добавить упражнение ПОСЛЕ данного — в каждый оставшийся круг, чтобы стало частью связки, а не разовой вставкой.
+    private mutating func add(_ after: String, _ ph: PlanStep.Phase, _ spec: ExerciseSpec) {
+        for r in blocks(of: after, ph).reversed() {
+            let last = plan[r.upperBound - 1]
+            var out: [PlanStep] = []
+            // у односторонних повторы чётные — иначе на две стороны не делится поровну
+            var s = spec
+            if s.perSide == true, s.exerciseType == "REPS", let d = s.defaultReps, d % 2 == 1 { s.defaultReps = d + 1 }
+            pushSplit(&out, item(s, id: "added-\(spec.id)"), cycle: last.setIndex, totalSets: last.totalSets, phase: ph, rest: last.restSec)
+            for k in out.indices { out[k].id += "-\(r.upperBound)"; out[k].setNo = 1; out[k].setsTotal = 1 }
+            plan.insert(contentsOf: out, at: r.upperBound)
+        }
+        dropOverridesAhead()
+    }
+
+    // MARK: пропуск
+
+    /// «Пропустить упражнение». Недоделанное с повторами в основной части засчитывается, остальное — пропуск.
+    mutating func skip(at t: TimeInterval, reps: Int) {
+        guard phase == .exercise, plan.indices.contains(step) else { return }
+        let cur = effective(step)
+        if cur.phase == .main, cur.type == .reps, reps > 0 { finishExercise(at: t, reps: reps); return }
+        skippedCount += 1
+        // Шаг уходит без результата в итоге: переход как после выполненного, запись помечена пропуском.
+        let spent = t - phaseStart
+        log.append((step, 0))
+        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: 0, seconds: Int(spent.rounded()), skipped: true))
+        repeating = false
+        let rest = restAfter(step, spent: spent)
+        if rest > 0 && step + 1 < plan.count { phase = .rest; phaseStart = t; duration = TimeInterval(rest) }
+        else { enterStep(step + 1, at: t) }
+    }
+}

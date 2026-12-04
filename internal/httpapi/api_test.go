@@ -354,7 +354,7 @@ func (fakeCatalog) ListExercises(context.Context, uuid.UUID) ([]sqlcgen.ListExer
 }
 func (fakeCatalog) Workout(_ context.Context, _, id uuid.UUID) (catalog.WorkoutDetail, error) {
 	if id.String() == "01234567-89ab-7def-8123-0000000000aa" {
-		return catalog.WorkoutDetail{ID: id, Name: "Моя", Own: true, Items: []catalog.ItemView{}}, nil
+		return catalog.WorkoutDetail{ID: id, Name: "Моя", Own: true, Visibility: "PRIVATE", Items: []catalog.ItemView{}}, nil
 	}
 	return catalog.WorkoutDetail{}, catalog.ErrNotFound
 }

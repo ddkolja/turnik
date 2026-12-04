@@ -1,0 +1,204 @@
+{
+ "title": "Своё упражнение — Turnik",
+ "url": "/exercises/new",
+ "headings": [
+  "h1: Своё упражнение"
+ ],
+ "controls": [
+  {
+   "tag": "a",
+   "text": "TURNIK",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Тренировки",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Упражнения",
+   "href": "/exercises"
+  },
+  {
+   "tag": "a",
+   "text": "Дневник",
+   "href": "/history"
+  },
+  {
+   "tag": "a",
+   "text": "Лента",
+   "href": "/community"
+  },
+  {
+   "tag": "a",
+   "text": "Прогресс",
+   "href": "/stats"
+  },
+  {
+   "tag": "a",
+   "text": "Профиль",
+   "href": "/me"
+  },
+  {
+   "tag": "button",
+   "text": "Выйти"
+  },
+  {
+   "tag": "a",
+   "text": "← Упражнения",
+   "href": "/exercises"
+  },
+  {
+   "tag": "input",
+   "text": "",
+   "name": "nameRu"
+  },
+  {
+   "tag": "input",
+   "text": "",
+   "name": "nameEn"
+  },
+  {
+   "tag": "select",
+   "text": "Силовое Кардио Гибкость Баланс Разминка Заминка",
+   "name": "category",
+   "value": "STRENGTH"
+  },
+  {
+   "tag": "select",
+   "text": "Грудь Спина Плечи Руки Пресс Ноги Фуллбоди Кардио",
+   "name": "muscleGroupPrimary",
+   "value": "FULL_BODY"
+  },
+  {
+   "tag": "input",
+   "text": "CHEST",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "CHEST"
+  },
+  {
+   "tag": "input",
+   "text": "BACK",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "BACK"
+  },
+  {
+   "tag": "input",
+   "text": "SHOULDERS",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "SHOULDERS"
+  },
+  {
+   "tag": "input",
+   "text": "ARMS",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "ARMS"
+  },
+  {
+   "tag": "input",
+   "text": "CORE",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "CORE"
+  },
+  {
+   "tag": "input",
+   "text": "LEGS",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "LEGS"
+  },
+  {
+   "tag": "input",
+   "text": "FULL_BODY",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "FULL_BODY"
+  },
+  {
+   "tag": "input",
+   "text": "CARDIO_GROUP",
+   "type": "checkbox",
+   "name": "muscleGroupsSecondary",
+   "value": "CARDIO_GROUP"
+  },
+  {
+   "tag": "select",
+   "text": "Повторения Время",
+   "name": "exerciseType",
+   "value": "REPS"
+  },
+  {
+   "tag": "input",
+   "text": "10",
+   "name": "defaultReps",
+   "value": "10"
+  },
+  {
+   "tag": "input",
+   "text": "30",
+   "name": "defaultDurationSec",
+   "value": "30"
+  },
+  {
+   "tag": "input",
+   "text": "3",
+   "name": "difficulty",
+   "value": "3"
+  },
+  {
+   "tag": "textarea",
+   "text": "",
+   "name": "descriptionRu"
+  },
+  {
+   "tag": "textarea",
+   "text": "",
+   "name": "tipsRu"
+  },
+  {
+   "tag": "button",
+   "text": "Создать"
+  }
+ ],
+ "texts": [
+  "TURNIK",
+  "Тренировки",
+  "Упражнения",
+  "Дневник",
+  "Лента",
+  "Прогресс",
+  "Профиль",
+  "Выйти",
+  "← Упражнения",
+  "Своё упражнение",
+  "Название",
+  "Название по-английски (необязательно)",
+  "Категория",
+  "Основная группа мышц",
+  "Дополнительные группы",
+  "Грудь",
+  "Спина",
+  "Плечи",
+  "Руки",
+  "Пресс",
+  "Ноги",
+  "Фуллбоди",
+  "Кардио",
+  "Тип",
+  "Повторений по умолчанию",
+  "Секунд по умолчанию",
+  "Сложность (1–5)",
+  "Описание",
+  "Совет (необязательно)",
+  "Создать"
+ ],
+ "status": 200,
+ "finalPath": "/exercises/new",
+ "scrollHeight": 1621
+}

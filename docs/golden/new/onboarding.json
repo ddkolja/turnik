@@ -1,0 +1,117 @@
+{
+ "title": "Подбор программы — Turnik",
+ "url": "/onboarding",
+ "headings": [
+  "h1: Подбор программы",
+  "h2: Чего хотите достичь?"
+ ],
+ "controls": [
+  {
+   "tag": "a",
+   "text": "TURNIK",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Тренировки",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Упражнения",
+   "href": "/exercises"
+  },
+  {
+   "tag": "a",
+   "text": "Дневник",
+   "href": "/history"
+  },
+  {
+   "tag": "a",
+   "text": "Лента",
+   "href": "/community"
+  },
+  {
+   "tag": "a",
+   "text": "Прогресс",
+   "href": "/stats"
+  },
+  {
+   "tag": "a",
+   "text": "Профиль",
+   "href": "/me"
+  },
+  {
+   "tag": "button",
+   "text": "Выйти"
+  },
+  {
+   "tag": "a",
+   "text": "Профиль"
+  },
+  {
+   "tag": "input",
+   "text": "LOSE_FAT",
+   "type": "checkbox",
+   "name": "goal",
+   "value": "LOSE_FAT"
+  },
+  {
+   "tag": "input",
+   "text": "GAIN_MUSCLE",
+   "type": "checkbox",
+   "name": "goal",
+   "value": "GAIN_MUSCLE"
+  },
+  {
+   "tag": "input",
+   "text": "STRENGTH",
+   "type": "checkbox",
+   "name": "goal",
+   "value": "STRENGTH"
+  },
+  {
+   "tag": "input",
+   "text": "ENDURANCE",
+   "type": "checkbox",
+   "name": "goal",
+   "value": "ENDURANCE"
+  },
+  {
+   "tag": "input",
+   "text": "MAINTAIN",
+   "type": "checkbox",
+   "name": "goal",
+   "value": "MAINTAIN"
+  },
+  {
+   "tag": "button",
+   "text": "Продолжить",
+   "type": "button",
+   "disabled": true
+  }
+ ],
+ "texts": [
+  "TURNIK",
+  "Тренировки",
+  "Упражнения",
+  "Дневник",
+  "Лента",
+  "Прогресс",
+  "Профиль",
+  "Выйти",
+  "Подбор программы",
+  "Шаг 1 из 5",
+  "Чего хотите достичь?",
+  "Можно выбрать несколько",
+  "Рельеф",
+  "Масса",
+  "Сила",
+  "Выносливость",
+  "Поддержание",
+  "Продолжить"
+ ],
+ "status": 200,
+ "finalPath": "/onboarding",
+ "scrollHeight": 1621
+}

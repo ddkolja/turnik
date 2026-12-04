@@ -1,0 +1,56 @@
+{
+ "title": "Turnik — Тренировки с собственным весом",
+ "url": "/history/cmt624sxd000001s7hke03e7t",
+ "headings": [
+  "h1: 500"
+ ],
+ "controls": [
+  {
+   "tag": "a",
+   "text": "Назад",
+   "href": "/history"
+  },
+  {
+   "tag": "button",
+   "text": "Ещё"
+  },
+  {
+   "tag": "a",
+   "text": "500",
+   "href": "/workout/wsu-pat-500?open=1"
+  },
+  {
+   "tag": "button",
+   "text": "В избранное"
+  },
+  {
+   "tag": "button",
+   "text": "Поделиться"
+  },
+  {
+   "tag": "a",
+   "text": "Повторить",
+   "href": "/workout/wsu-pat-500?open=1"
+  }
+ ],
+ "texts": [
+  "TURNIK",
+  "23 августа",
+  "Тренировка завершена",
+  "500",
+  "ВРЕМЯ",
+  "мин",
+  "УПРАЖНЕНИЙ",
+  "ККАЛ",
+  "XP",
+  "+90",
+  "Сохранено в профиле",
+  "Что сделано",
+  "Отжимания",
+  "50 повторов",
+  "Повторить"
+ ],
+ "status": 200,
+ "finalPath": "/history/cmt624sxd000001s7hke03e7t",
+ "scrollHeight": 844
+}

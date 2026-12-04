@@ -13,6 +13,8 @@ struct ExerciseRow: Decodable, Identifiable, Hashable {
     let defaultReps: Int?
     let defaultSets: Int?
     let defaultDurationSec: Int?
+    let nameEn: String?
+    let perSide: Bool?
 }
 
 struct WorkoutDetail: Decodable {

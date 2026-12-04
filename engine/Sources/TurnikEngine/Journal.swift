@@ -4,7 +4,7 @@ import Foundation
 /// Состояние тренировки восстанавливается как `reduce(plan, journal.events, now)`.
 public final class Journal: @unchecked Sendable {
     private struct Row: Codable {
-        var id: UUID, seq: Int, at: Double, k: String, reps: Int?, i: Int?, w: UUID?
+        var id: UUID, seq: Int, at: Double, k: String, reps: Int?, i: Int?, w: UUID?, p: Data?
     }
 
     private let url: URL
@@ -47,7 +47,7 @@ public final class Journal: @unchecked Sendable {
     }
 
     private static func row(_ e: Event) -> Row {
-        var reps: Int?, idx: Int?
+        var reps: Int?, idx: Int?, payload: Data?
         let k: String
         switch e.kind {
         case .started: k = "started"
@@ -60,11 +60,13 @@ public final class Journal: @unchecked Sendable {
         case .resultEdited(let i, let r): k = "resultEdited"; idx = i; reps = r
         case .resultRemoved(let i): k = "resultRemoved"; idx = i
         case .plannedRepsSet(let s, let r): k = "plannedRepsSet"; idx = s; reps = r
+        case .planEdited(let ed): k = "planEdited"; payload = try? JSONEncoder().encode(ed)
+        case .skipped(let r): k = "skipped"; reps = r
         case .finished: k = "finished"
         case .discarded: k = "discarded"
         case .summaryDismissed: k = "summaryDismissed"
         }
-        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps, i: idx, w: e.workout)
+        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps, i: idx, w: e.workout, p: payload)
     }
 
     private static func event(_ r: Row) -> Event? {
@@ -80,6 +82,10 @@ public final class Journal: @unchecked Sendable {
         case "resultEdited": kind = .resultEdited(index: r.i ?? -1, reps: r.reps ?? 0)
         case "resultRemoved": kind = .resultRemoved(index: r.i ?? -1)
         case "plannedRepsSet": kind = .plannedRepsSet(step: r.i ?? -1, reps: r.reps ?? 0)
+        case "planEdited":
+            guard let d = r.p, let ed = try? JSONDecoder().decode(PlanEdit.self, from: d) else { return nil }
+            kind = .planEdited(ed)
+        case "skipped": kind = .skipped(reps: r.reps ?? 0)
         case "finished": kind = .finished
         case "discarded": kind = .discarded
         case "summaryDismissed": kind = .summaryDismissed

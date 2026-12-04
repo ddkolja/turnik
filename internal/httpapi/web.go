@@ -47,7 +47,7 @@ func pct(a, b int) int {
 }
 
 func init() {
-	for _, p := range []string{"login", "log", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition", "volume"} {
+	for _, p := range []string{"login", "log", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition", "volume", "routine_new", "workouts_users"} {
 		files := []string{"web/layout.html", "web/" + p + ".html"}
 		if strings.HasPrefix(p, "community") {
 			files = append(files, "web/postcard.html")
@@ -77,7 +77,10 @@ type pageData struct {
 	Cx                                catalog.Complex
 	CxKind                            string
 	Tiles                             []tile
-	Sets                              []setRow
+	Sets, MySets                      []setRow
+	NewSetHref                        string
+	Community                         []catalog.CommunityWorkout
+	AuthorFilter                      string
 	Voices                            []voiceGroup
 	Rt                                catalog.RoutineDetail
 	RtItems                           []rtItem
@@ -209,7 +212,9 @@ func (a *api) webRoutes(r chi.Router) {
 	}))
 	r.Get("/workout/{id}", legacy(func(r *http.Request) string { return "/workouts/" + chi.URLParam(r, "id") }))
 	r.Get("/profile", legacy(func(*http.Request) string { return "/me" }))
+	r.Method("GET", "/workouts/users", a.webAuth(a.webWorkoutsByUsers))
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
+	r.Method("POST", "/workouts/{id}/visibility", a.webAuth(a.webWorkoutVisibility))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))
 	r.Method("GET", "/dashboard", a.webAuth(a.webDashboard))
@@ -247,6 +252,8 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/practice/{type}", a.webAuth(a.webPractice))
 	r.Method("GET", "/vocal", a.webAuth(a.webVocal))
 	r.Method("GET", "/routine/{id}", a.webAuth(a.webRoutine))
+	r.Method("GET", "/routines/new", a.webAuth(a.webRoutineNew))
+	r.Method("POST", "/routine/{id}/delete", a.webAuth(a.webRoutineDelete))
 	r.Method("GET", "/complexes", a.webAuth(a.webComplexes))
 	r.Method("GET", "/complexes/{id}", a.webAuth(a.webComplex))
 	r.Method("GET", "/plans", a.webAuth(a.webPlans))

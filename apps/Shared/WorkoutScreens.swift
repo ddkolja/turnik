@@ -97,6 +97,7 @@ extension Model {
 struct WorkoutView: View {
     @ObservedObject var m: Model
     let title: String
+    @State private var editing = false
 
     var body: some View {
         Group {
@@ -112,7 +113,9 @@ struct WorkoutView: View {
                                 onAdjust: { m.act(.timeAdjusted(seconds: $0)) },
                                 onWeight: { m.bumpWeight($0) },
                                 onBack: { m.act(.stepBack) },
-                                onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) })
+                                onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
+                                onEdit: { editing = true })
+                    .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 } else { PhonePause(m: m) }
                 #else
                 pausedScreen

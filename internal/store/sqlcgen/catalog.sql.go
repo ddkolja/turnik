@@ -9,6 +9,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const activateUserGym = `-- name: ActivateUserGym :exec
@@ -64,6 +65,23 @@ type AddFavoriteWorkoutParams struct {
 
 func (q *Queries) AddFavoriteWorkout(ctx context.Context, arg AddFavoriteWorkoutParams) error {
 	_, err := q.db.Exec(ctx, addFavoriteWorkout, arg.UserID, arg.WorkoutID)
+	return err
+}
+
+const addRoutineItems = `-- name: AddRoutineItems :exec
+INSERT INTO routine_items (routine_id, exercise_id, order_index, duration_sec)
+SELECT $1::uuid, t.ex, (t.ord - 1)::int, ($2::int[])[t.ord]
+FROM unnest($3::uuid[]) WITH ORDINALITY AS t(ex, ord)
+`
+
+type AddRoutineItemsParams struct {
+	RoutineID   uuid.UUID   `json:"routineId"`
+	Durations   []int32     `json:"durations"`
+	ExerciseIds []uuid.UUID `json:"exerciseIds"`
+}
+
+func (q *Queries) AddRoutineItems(ctx context.Context, arg AddRoutineItemsParams) error {
+	_, err := q.db.Exec(ctx, addRoutineItems, arg.RoutineID, arg.Durations, arg.ExerciseIds)
 	return err
 }
 
@@ -126,6 +144,35 @@ func (q *Queries) CreateUserGym(ctx context.Context, arg CreateUserGymParams) (u
 	return id, err
 }
 
+const createUserRoutine = `-- name: CreateUserRoutine :one
+INSERT INTO routines (slug, owner_user_id, type, name_ru, name_en, total_sec, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6, 100) RETURNING id
+`
+
+type CreateUserRoutineParams struct {
+	Slug        string     `json:"slug"`
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+	Type        string     `json:"type"`
+	NameRu      string     `json:"nameRu"`
+	NameEn      string     `json:"nameEn"`
+	TotalSec    int32      `json:"totalSec"`
+}
+
+// Свой набор разминки/заминки (в старом приложении только эти два вида): sort_order 100, не системный.
+func (q *Queries) CreateUserRoutine(ctx context.Context, arg CreateUserRoutineParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createUserRoutine,
+		arg.Slug,
+		arg.OwnerUserID,
+		arg.Type,
+		arg.NameRu,
+		arg.NameEn,
+		arg.TotalSec,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const deactivateUserGyms = `-- name: DeactivateUserGyms :exec
 UPDATE user_gyms SET is_active = false WHERE user_id = $1 AND is_active
 `
@@ -162,6 +209,23 @@ type DeleteUserGymParams struct {
 func (q *Queries) DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error {
 	_, err := q.db.Exec(ctx, deleteUserGym, arg.ID, arg.UserID)
 	return err
+}
+
+const deleteUserRoutine = `-- name: DeleteUserRoutine :execrows
+DELETE FROM routines WHERE id = $1 AND owner_user_id = $2
+`
+
+type DeleteUserRoutineParams struct {
+	ID          uuid.UUID  `json:"id"`
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+}
+
+func (q *Queries) DeleteUserRoutine(ctx context.Context, arg DeleteUserRoutineParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserRoutine, arg.ID, arg.OwnerUserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteUserWorkoutVersion = `-- name: DeleteUserWorkoutVersion :exec
@@ -206,6 +270,36 @@ func (q *Queries) ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) 
 	var exercise_type string
 	err := row.Scan(&exercise_type)
 	return exercise_type, err
+}
+
+const existingActiveExerciseIDs = `-- name: ExistingActiveExerciseIDs :many
+SELECT id FROM exercises WHERE id = ANY($1::uuid[]) AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2::uuid)
+`
+
+type ExistingActiveExerciseIDsParams struct {
+	Ids []uuid.UUID `json:"ids"`
+	Me  uuid.UUID   `json:"me"`
+}
+
+// Какие из упражнений существуют, активны и доступны пользователю (системные или свои).
+func (q *Queries) ExistingActiveExerciseIDs(ctx context.Context, arg ExistingActiveExerciseIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, existingActiveExerciseIDs, arg.Ids, arg.Me)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const firstWorkoutCategory = `-- name: FirstWorkoutCategory :one
@@ -360,7 +454,7 @@ func (q *Queries) GetProgram(ctx context.Context, arg GetProgramParams) (GetProg
 }
 
 const getRoutineForUser = `-- name: GetRoutineForUser :one
-SELECT id, type, name_ru, total_sec FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2)
+SELECT id, type, name_ru, total_sec, owner_user_id FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2)
 `
 
 type GetRoutineForUserParams struct {
@@ -369,10 +463,11 @@ type GetRoutineForUserParams struct {
 }
 
 type GetRoutineForUserRow struct {
-	ID       uuid.UUID `json:"id"`
-	Type     string    `json:"type"`
-	NameRu   string    `json:"nameRu"`
-	TotalSec int32     `json:"totalSec"`
+	ID          uuid.UUID  `json:"id"`
+	Type        string     `json:"type"`
+	NameRu      string     `json:"nameRu"`
+	TotalSec    int32      `json:"totalSec"`
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
 }
 
 func (q *Queries) GetRoutineForUser(ctx context.Context, arg GetRoutineForUserParams) (GetRoutineForUserRow, error) {
@@ -383,6 +478,7 @@ func (q *Queries) GetRoutineForUser(ctx context.Context, arg GetRoutineForUserPa
 		&i.Type,
 		&i.NameRu,
 		&i.TotalSec,
+		&i.OwnerUserID,
 	)
 	return i, err
 }
@@ -422,7 +518,7 @@ func (q *Queries) GetUserWorkoutVersion(ctx context.Context, arg GetUserWorkoutV
 
 const getWorkoutForUser = `-- name: GetWorkoutForUser :one
 SELECT id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason FROM workouts
-WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility = 'PUBLIC')
+WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility IN ('PUBLIC', 'CATALOG'))
 `
 
 type GetWorkoutForUserParams struct {
@@ -465,6 +561,23 @@ func (q *Queries) GetWorkoutForUser(ctx context.Context, arg GetWorkoutForUserPa
 		&i.IsArchived,
 		&i.ArchivedReason,
 	)
+	return i, err
+}
+
+const getWorkoutOwnership = `-- name: GetWorkoutOwnership :one
+SELECT owner_user_id, created_by, is_archived FROM workouts WHERE id = $1
+`
+
+type GetWorkoutOwnershipRow struct {
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+	CreatedBy   string     `json:"createdBy"`
+	IsArchived  bool       `json:"isArchived"`
+}
+
+func (q *Queries) GetWorkoutOwnership(ctx context.Context, id uuid.UUID) (GetWorkoutOwnershipRow, error) {
+	row := q.db.QueryRow(ctx, getWorkoutOwnership, id)
+	var i GetWorkoutOwnershipRow
+	err := row.Scan(&i.OwnerUserID, &i.CreatedBy, &i.IsArchived)
 	return i, err
 }
 
@@ -657,6 +770,64 @@ func (q *Queries) ListAchievementDefs(ctx context.Context) ([]ListAchievementDef
 			&i.IconEmoji,
 			&i.ConditionType,
 			&i.ConditionValue,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listCommunityWorkouts = `-- name: ListCommunityWorkouts :many
+SELECT w.id, w.name_ru, w.name_en, w.duration_minutes, w.difficulty, w.cycles, w.visibility, w.published_at,
+       w.owner_user_id AS author_id, u.display_name AS author_name,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+FROM workouts w JOIN users u ON u.id = w.owner_user_id
+WHERE NOT w.is_archived AND w.created_by = 'USER' AND w.visibility IN ('PUBLIC', 'CATALOG') AND u.deleted_at IS NULL
+  AND ($1::uuid IS NULL OR w.owner_user_id = $1::uuid)
+ORDER BY w.published_at DESC NULLS LAST, w.id
+LIMIT 100
+`
+
+type ListCommunityWorkoutsRow struct {
+	ID              uuid.UUID          `json:"id"`
+	NameRu          string             `json:"nameRu"`
+	NameEn          string             `json:"nameEn"`
+	DurationMinutes int32              `json:"durationMinutes"`
+	Difficulty      int32              `json:"difficulty"`
+	Cycles          int32              `json:"cycles"`
+	Visibility      string             `json:"visibility"`
+	PublishedAt     pgtype.Timestamptz `json:"publishedAt"`
+	AuthorID        *uuid.UUID         `json:"authorId"`
+	AuthorName      string             `json:"authorName"`
+	Exercises       int32              `json:"exercises"`
+}
+
+// «Тренировки пользователей»: собранные людьми и открытые для всех (PUBLIC) или выпущенные в каталог (CATALOG).
+func (q *Queries) ListCommunityWorkouts(ctx context.Context, author *uuid.UUID) ([]ListCommunityWorkoutsRow, error) {
+	rows, err := q.db.Query(ctx, listCommunityWorkouts, author)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCommunityWorkoutsRow
+	for rows.Next() {
+		var i ListCommunityWorkoutsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.NameEn,
+			&i.DurationMinutes,
+			&i.Difficulty,
+			&i.Cycles,
+			&i.Visibility,
+			&i.PublishedAt,
+			&i.AuthorID,
+			&i.AuthorName,
+			&i.Exercises,
 		); err != nil {
 			return nil, err
 		}
@@ -1042,6 +1213,55 @@ func (q *Queries) ListGymMachines(ctx context.Context, dollar_1 []string) ([]Lis
 	return items, nil
 }
 
+const listOwnRoutinesByType = `-- name: ListOwnRoutinesByType :many
+SELECT r.id, r.name_ru, r.total_sec, r.is_default, r.subgroup,
+       (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
+FROM routines r
+WHERE r.type = $1 AND r.owner_user_id = $2 AND NOT r.is_archived
+ORDER BY r.name_ru, r.id
+`
+
+type ListOwnRoutinesByTypeParams struct {
+	Type        string     `json:"type"`
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+}
+
+type ListOwnRoutinesByTypeRow struct {
+	ID        uuid.UUID `json:"id"`
+	NameRu    string    `json:"nameRu"`
+	TotalSec  int32     `json:"totalSec"`
+	IsDefault bool      `json:"isDefault"`
+	Subgroup  *string   `json:"subgroup"`
+	Items     int32     `json:"items"`
+}
+
+func (q *Queries) ListOwnRoutinesByType(ctx context.Context, arg ListOwnRoutinesByTypeParams) ([]ListOwnRoutinesByTypeRow, error) {
+	rows, err := q.db.Query(ctx, listOwnRoutinesByType, arg.Type, arg.OwnerUserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOwnRoutinesByTypeRow
+	for rows.Next() {
+		var i ListOwnRoutinesByTypeRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.TotalSec,
+			&i.IsDefault,
+			&i.Subgroup,
+			&i.Items,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProgramDays = `-- name: ListProgramDays :many
 SELECT pw.week_number, pd.day_number, pd.is_rest_day, w.id AS workout_id, w.name_ru AS workout_name, w.duration_minutes,
        (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
@@ -1166,7 +1386,7 @@ SELECT w.id, w.name_ru, w.name_en, w.duration_minutes, c.name_ru AS category_ru,
        (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
 FROM workouts w
 LEFT JOIN workout_categories c ON c.id = w.category_id
-WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.is_featured DESC, w.difficulty ASC, w.name_ru, w.id
 LIMIT 8
 `
@@ -1215,7 +1435,7 @@ SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.estimated
        (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
 FROM workouts w
 LEFT JOIN workout_categories c ON c.id = w.category_id
-WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id
 `
 
@@ -1679,7 +1899,7 @@ SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.w
        COALESCE((SELECT array_agg(DISTINCT we.exercise_id::text) FROM workout_exercises we WHERE we.workout_id = w.id), '{}')::text[] AS exercise_ids,
        COALESCE((SELECT array_agg(e.muscle_group_primary) FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id AND we.phase = 'MAIN'), '{}')::text[] AS main_muscles
 FROM workouts w
-WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1::uuid OR w.visibility = 'PUBLIC')
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1::uuid OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id
 `
 
@@ -1744,7 +1964,7 @@ const listWorkoutsForUser = `-- name: ListWorkoutsForUser :many
 SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility,
        (owner_user_id IS NOT DISTINCT FROM $1)::boolean AS own
 FROM workouts
-WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC')
+WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'CATALOG')
 ORDER BY name_ru, id
 `
 
@@ -1798,7 +2018,7 @@ const listWorkoutsWithExercise = `-- name: ListWorkoutsWithExercise :many
 SELECT DISTINCT w.id, w.name_ru, w.duration_minutes, w.workout_type
 FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
 WHERE we.exercise_id = $2 AND NOT w.is_archived
-  AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+  AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id
 LIMIT 80
 `
@@ -1950,6 +2170,56 @@ func (q *Queries) SaveUserWorkoutVersion(ctx context.Context, arg SaveUserWorkou
 	return err
 }
 
+const setDefaultCooldown = `-- name: SetDefaultCooldown :exec
+INSERT INTO user_profiles (user_id, default_cooldown_id) VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE SET default_cooldown_id = EXCLUDED.default_cooldown_id
+`
+
+type SetDefaultCooldownParams struct {
+	UserID            uuid.UUID  `json:"userId"`
+	DefaultCooldownID *uuid.UUID `json:"defaultCooldownId"`
+}
+
+func (q *Queries) SetDefaultCooldown(ctx context.Context, arg SetDefaultCooldownParams) error {
+	_, err := q.db.Exec(ctx, setDefaultCooldown, arg.UserID, arg.DefaultCooldownID)
+	return err
+}
+
+const setDefaultWarmup = `-- name: SetDefaultWarmup :exec
+INSERT INTO user_profiles (user_id, default_warmup_id) VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE SET default_warmup_id = EXCLUDED.default_warmup_id
+`
+
+type SetDefaultWarmupParams struct {
+	UserID          uuid.UUID  `json:"userId"`
+	DefaultWarmupID *uuid.UUID `json:"defaultWarmupId"`
+}
+
+func (q *Queries) SetDefaultWarmup(ctx context.Context, arg SetDefaultWarmupParams) error {
+	_, err := q.db.Exec(ctx, setDefaultWarmup, arg.UserID, arg.DefaultWarmupID)
+	return err
+}
+
+const setWorkoutVisibility = `-- name: SetWorkoutVisibility :execrows
+UPDATE workouts SET visibility = $2::text,
+       published_at = CASE WHEN $2::text = 'PRIVATE' THEN NULL ELSE now() END
+WHERE id = $1 AND created_by = 'USER'
+`
+
+type SetWorkoutVisibilityParams struct {
+	ID         uuid.UUID `json:"id"`
+	Visibility string    `json:"visibility"`
+}
+
+// PRIVATE снимает публикацию, остальное ставит дату публикации заново (как в старом приложении).
+func (q *Queries) SetWorkoutVisibility(ctx context.Context, arg SetWorkoutVisibilityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWorkoutVisibility, arg.ID, arg.Visibility)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const startUserProgram = `-- name: StartUserProgram :exec
 INSERT INTO user_programs (user_id, program_id, status) VALUES ($1, $2, 'ACTIVE')
 `
@@ -2053,7 +2323,7 @@ func (q *Queries) UpdateUserGym(ctx context.Context, arg UpdateUserGymParams) (i
 }
 
 const workoutVisible = `-- name: WorkoutVisible :one
-SELECT EXISTS (SELECT 1 FROM workouts WHERE id = $2 AND NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC'))::boolean
+SELECT EXISTS (SELECT 1 FROM workouts WHERE id = $2 AND NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility IN ('PUBLIC', 'CATALOG')))::boolean
 `
 
 type WorkoutVisibleParams struct {

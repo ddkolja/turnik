@@ -55,6 +55,53 @@ final class E2EPhone: XCTestCase {
         out("PHONE after2 step=\(a.staticTexts["step"].label)")
     }
 
+
+    /// «Изменить тренировку» посреди занятия: круги, замена упражнения, пропуск. Результат смотрим по экрану плеера.
+    func testPlanEditor() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки"); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10), "нет кнопки «Начать»"); go.tap()
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        // дойти до основной части
+        for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") || a.staticTexts["status"].label.contains("ЗАМИНКА") {
+            let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) }
+        }
+        let st0 = a.staticTexts["status"].label
+        out("PHONE main status=\(st0) step=\(a.staticTexts["step"].label)")
+        XCTAssertTrue(st0.contains("КРУГ"), "не в основной части: \(st0)")
+        func total(_ s: String) -> Int { Int(s.split(separator: "/").last.map(String.init) ?? "") ?? -1 }
+        let rounds0 = total(st0)
+        // круги +1
+        a.buttons["edit-plan"].tap()
+        let rs = a.steppers["pe-rounds"]; XCTAssertTrue(rs.waitForExistence(timeout: 5), "нет «Кругов в тренировке»")
+        rs.buttons.element(boundBy: 1).tap(); sleep(1)
+        a.buttons["pe-done"].tap(); sleep(1)
+        let st1 = a.staticTexts["status"].label
+        out("PHONE rounds \(rounds0) -> \(total(st1))")
+        XCTAssertEqual(total(st1), rounds0 + 1, "круг не добавился")
+        // замена текущего упражнения
+        let was = a.staticTexts["step"].label
+        a.buttons["edit-plan"].tap(); sleep(2)
+        let rep = a.descendants(matching: .any)["pe-replace-current"]
+        if !rep.exists { try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8) }
+        XCTAssertTrue(rep.exists, "нет «Заменить упражнение»"); rep.tap()
+        let pick = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'")).element(boundBy: 3)
+        XCTAssertTrue(pick.waitForExistence(timeout: 8), "нет списка упражнений"); let newName = pick.label; pick.tap(); sleep(2)
+        let now = a.staticTexts["step"].label
+        out("PHONE replace \(was) -> \(now) (выбрано: \(newName))")
+        XCTAssertNotEqual(now, was, "упражнение не заменилось")
+        // пропуск текущего
+        a.buttons["edit-plan"].tap(); sleep(2)
+        let sk = a.descendants(matching: .any)["pe-skip"]; XCTAssertTrue(sk.exists, "нет «Пропустить упражнение»"); sk.tap(); sleep(2)
+        out("PHONE after skip status=\(a.staticTexts["status"].label) step=\(a.staticTexts["step"].exists ? a.staticTexts["step"].label : "-")")
+        XCTAssertTrue(a.buttons["edit-plan"].exists, "плеер пропал после пропуска")
+    }
+
     func testFinishAndDone() {
         let a = app()
         if a.buttons["pause"].waitForExistence(timeout: 3) { a.buttons["pause"].tap(); sleep(1) }
@@ -430,12 +477,19 @@ final class E2EPhone: XCTestCase {
 
     func login(_ a: XCUIApplication) {
         let tab = a.buttons["tab-workouts"], e = a.textFields["login-email"]
+        // приложение могло восстановить незавершённую тренировку из журнала: выходим без записи
+        if a.buttons["pause"].waitForExistence(timeout: 4) {
+            a.buttons["pause"].tap()
+            let d = a.buttons["discard"]; if d.waitForExistence(timeout: 5) { d.tap() }
+            let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else if a.buttons["Выйти без сохранения"].firstMatch.exists { a.buttons["Выйти без сохранения"].firstMatch.tap() }
+        }
         for _ in 0..<20 where !tab.exists && !e.exists { usleep(500_000) }
         if tab.exists { return }
         XCTAssertTrue(e.exists, "нет экрана входа")
         e.tap(); e.typeText("qa@local.test")
         let p = a.secureTextFields["login-password"]; p.tap(); sleep(1); p.typeText("qapass123")
         a.buttons["login-button"].tap()
+        XCTAssertTrue(tab.waitForExistence(timeout: 15), "после входа нет главного экрана")
     }
 
     /// Упражнения: каталог, поиск по словам, практики, раскрытие карточки, избранное, своё упражнение.
@@ -593,6 +647,98 @@ final class E2EPhone: XCTestCase {
         let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5), "нет «Выйти без сохранения»"); d.tap()
         let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
         XCTAssertTrue(a.buttons["tab-workouts"].waitForExistence(timeout: 8), "после выхода нет главного экрана")
+    }
+
+    /// Свой набор разминки: создание в конструкторе, появление в «Моих наборах», удаление.
+    func testRoutineBuilder() {
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let nav = a.buttons["nav-routines"]
+        for _ in 0..<6 where !nav.exists || !nav.isHittable { a.swipeUp() }
+        nav.tap()
+        let warm = a.buttons["practice-warmup"]; XCTAssertTrue(warm.waitForExistence(timeout: 10), "нет плитки «Разминка»"); warm.tap()
+        let add = a.buttons["rb-open"]; XCTAssertTrue(add.waitForExistence(timeout: 10), "нет кнопки «Свой набор»"); add.tap()
+        let name = "QA Набор \(Int.random(in: 100...999))"
+        let n = a.textFields["rb-name"]; XCTAssertTrue(n.waitForExistence(timeout: 5), "не открылся конструктор"); n.tap(); n.typeText(name)
+        XCTAssertFalse(a.buttons["rb-save"].isEnabled, "сохранить можно без упражнений")
+        for i in 0..<2 {
+            a.buttons["rb-add"].tap()
+            let first = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'")).element(boundBy: i)
+            XCTAssertTrue(first.waitForExistence(timeout: 8), "каталог упражнений пуст"); first.tap()
+            if i == 0 { XCTAssertFalse(a.buttons["rb-save"].isEnabled, "сохранить можно с одним упражнением") }
+        }
+        out("PHONE builder total=\(a.staticTexts["rb-total"].label)")
+        XCTAssertTrue(a.buttons["rb-save"].isEnabled, "с двумя упражнениями сохранить нельзя")
+        a.buttons["rb-save"].tap()
+        let row = a.buttons["routine-\(name)"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "свой набор не появился в списке")
+        out("PHONE own routine listed=\(row.label)")
+        row.tap()
+        let del = a.buttons["routine-delete"]
+        for _ in 0..<6 where !del.exists || !del.isHittable { a.swipeUp() }
+        XCTAssertTrue(del.exists, "у своего набора нет «Удалить набор»"); del.tap()
+        let ok = a.buttons.matching(identifier: "routine-delete-confirm").firstMatch; XCTAssertTrue(ok.waitForExistence(timeout: 5), "нет подтверждения удаления"); ok.tap()
+        XCTAssertTrue(a.buttons["rb-open"].waitForExistence(timeout: 10), "после удаления не вернулись к списку")
+        XCTAssertFalse(a.buttons["routine-\(name)"].exists, "набор остался в списке после удаления")
+    }
+
+    /// «Тренировки пользователей» и видимость своей тренировки. Свою тренировку и её slug готовит run_community.sh (QA_SLUG, QA_NAME).
+    func testCommunityVisibility() {
+        let env = ProcessInfo.processInfo.environment
+        let slug = env["QA_SLUG"] ?? "qa-visibility", name = env["QA_NAME"] ?? "QA Видимость"
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        // 1) раздел пользователей: опубликованная владельцем в каталог тренировка видна другому аккаунту
+        let nav = a.buttons["nav-users"]
+        for _ in 0..<6 where !nav.exists || !nav.isHittable { a.swipeUp() }
+        XCTAssertTrue(nav.exists, "нет перехода «Тренировки пользователей»"); nav.tap()
+        let pub = a.buttons["community-Турнички от Николая Куприкова vol. 1"]
+        XCTAssertTrue(pub.waitForExistence(timeout: 10), "в разделе нет тренировки, выпущенной в каталог")
+        out("PHONE community has catalog workout label=\(pub.label)")
+        XCTAssertFalse(a.buttons["community-\(name)"].exists, "личная тренировка попала в раздел")
+        a.navigationBars.buttons.firstMatch.tap()
+        // 2) своя тренировка: карточка → «Открыта всем»
+        let search = a.searchFields.firstMatch; XCTAssertTrue(search.waitForExistence(timeout: 8), "нет поиска")
+        search.tap(); search.typeText(name)
+        let row = a.buttons["workout-\(slug)"]; XCTAssertTrue(row.waitForExistence(timeout: 10), "своей тренировки нет в списке"); row.tap()
+        let seg = a.segmentedControls["card-visibility"]
+        for _ in 0..<6 where !seg.exists || !seg.isHittable { a.swipeUp() }
+        XCTAssertTrue(seg.waitForExistence(timeout: 8), "у своей тренировки нет переключателя видимости")
+        let hint = a.staticTexts["card-visibility-hint"]
+        for _ in 0..<4 where !hint.exists { a.swipeUp() }
+        out("PHONE visibility before hint=\(hint.exists ? hint.label : "нет подсказки в дереве")")
+        for _ in 0..<4 where !seg.isHittable { a.swipeDown() }
+        seg.buttons["Открыта всем"].tap()
+        sleep(1)
+        XCTAssertEqual(hint.label, "Появилась в разделе «Тренировки пользователей».", "подсказка не сменилась на «Открыта всем»")
+        out("PHONE visibility after hint=\(a.staticTexts["card-visibility-hint"].label)")
+        a.buttons["card-close"].tap()
+    }
+
+    /// Вернуть «Только я» (после проверки в базе).
+    func testCommunityVisibilityBack() {
+        let env = ProcessInfo.processInfo.environment
+        let slug = env["QA_SLUG"] ?? "qa-visibility", name = env["QA_NAME"] ?? "QA Видимость"
+        let a = app(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let nav = a.buttons["nav-users"]
+        for _ in 0..<6 where !nav.exists || !nav.isHittable { a.swipeUp() }
+        nav.tap()
+        let mine = a.buttons["community-\(name)"]
+        XCTAssertTrue(mine.waitForExistence(timeout: 10), "открытая тренировка не появилась в разделе пользователей")
+        out("PHONE community has own public label=\(mine.label)")
+        mine.tap()
+        let seg = a.segmentedControls["card-visibility"]
+        for _ in 0..<6 where !seg.exists || !seg.isHittable { a.swipeUp() }
+        XCTAssertTrue(seg.waitForExistence(timeout: 8), "нет переключателя")
+        seg.buttons["Только я"].tap()
+        let hint = a.staticTexts["card-visibility-hint"]
+        for _ in 0..<4 where !hint.exists { a.swipeUp() }
+        XCTAssertTrue(hint.waitForExistence(timeout: 8), "нет подсказки")
+        XCTAssertEqual(hint.label, "Никто, кроме тебя, её не видит.", "подсказка не сменилась на «Только я»")
+        _ = slug
+        sleep(1)
+        a.buttons["card-close"].tap()
     }
 
     /// Прогресс: календарь месяца, листание назад, тренировки месяца, переход в сделанную тренировку.

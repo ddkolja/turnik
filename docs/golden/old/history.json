@@ -1,0 +1,63 @@
+{
+ "title": "Turnik — Тренировки с собственным весом",
+ "url": "/history",
+ "headings": [
+  "h1: Законченные тренировки"
+ ],
+ "controls": [
+  {
+   "tag": "a",
+   "text": "500 23.08.2026",
+   "href": "/history/cmt624sxd000001s7hke03e7t"
+  },
+  {
+   "tag": "button",
+   "text": "Удалить"
+  },
+  {
+   "tag": "a",
+   "text": "Тренировки",
+   "href": "/workouts"
+  },
+  {
+   "tag": "a",
+   "text": "Упражнения",
+   "href": "/exercises"
+  },
+  {
+   "tag": "a",
+   "text": "Дневник",
+   "href": "/profile"
+  },
+  {
+   "tag": "a",
+   "text": "Лента",
+   "href": "/community"
+  },
+  {
+   "tag": "a",
+   "text": "Прогресс",
+   "href": "/progress"
+  },
+  {
+   "tag": "a",
+   "text": "Профиль",
+   "href": "/me"
+  }
+ ],
+ "texts": [
+  "Законченные тренировки",
+  "Всё, что ты сделал",
+  "500",
+  "23.08.2026",
+  "Тренировки",
+  "Упражнения",
+  "Дневник",
+  "Лента",
+  "Прогресс",
+  "Профиль"
+ ],
+ "status": 200,
+ "finalPath": "/history",
+ "scrollHeight": 844
+}

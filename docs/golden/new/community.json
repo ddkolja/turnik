@@ -1,0 +1,222 @@
+{
+ "title": "Сообщество — Turnik",
+ "url": "/community",
+ "headings": [
+  "h1: Сообщество"
+ ],
+ "controls": [
+  {
+   "tag": "a",
+   "text": "TURNIK",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Тренировки",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Упражнения",
+   "href": "/exercises"
+  },
+  {
+   "tag": "a",
+   "text": "Дневник",
+   "href": "/history"
+  },
+  {
+   "tag": "a",
+   "text": "Лента",
+   "href": "/community"
+  },
+  {
+   "tag": "a",
+   "text": "Прогресс",
+   "href": "/stats"
+  },
+  {
+   "tag": "a",
+   "text": "Профиль",
+   "href": "/me"
+  },
+  {
+   "tag": "button",
+   "text": "Выйти"
+  },
+  {
+   "tag": "a",
+   "text": "Все",
+   "href": "/community"
+  },
+  {
+   "tag": "a",
+   "text": "Друзья",
+   "href": "/community?tab=friends"
+  },
+  {
+   "tag": "textarea",
+   "text": "Чем поделишься? Расскажи о тренировке…",
+   "name": "content"
+  },
+  {
+   "tag": "input",
+   "text": "Ссылка на ролик (Instagram или YouTube)",
+   "name": "videoUrl"
+  },
+  {
+   "tag": "input",
+   "text": "",
+   "type": "file",
+   "name": "file"
+  },
+  {
+   "tag": "input",
+   "text": "1",
+   "type": "checkbox",
+   "name": "friends",
+   "value": "1"
+  },
+  {
+   "tag": "button",
+   "text": "Опубликовать"
+  },
+  {
+   "tag": "summary",
+   "text": "⋯"
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": "♡ 0"
+  },
+  {
+   "tag": "a",
+   "text": "💬 0",
+   "href": "/community/01a23d45-e5d1-70b2-bd75-0813284d50e3"
+  },
+  {
+   "tag": "summary",
+   "text": "⋯"
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": "♡ 0"
+  },
+  {
+   "tag": "a",
+   "text": "💬 0",
+   "href": "/community/01a23d45-e3d3-7e83-b048-d3232efc9312"
+  },
+  {
+   "tag": "summary",
+   "text": "⋯"
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": "♡ 0"
+  },
+  {
+   "tag": "a",
+   "text": "💬 0",
+   "href": "/community/01a23ae5-6215-72b1-99b0-0f4ac394a750"
+  },
+  {
+   "tag": "summary",
+   "text": "⋯"
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": "♡ 2"
+  },
+  {
+   "tag": "a",
+   "text": "💬 0",
+   "href": "/community/01a23ae5-6215-728b-8f8d-c3862e9ee9aa"
+  },
+  {
+   "tag": "summary",
+   "text": "⋯"
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": "♡ 0"
+  },
+  {
+   "tag": "a",
+   "text": "💬 0",
+   "href": "/community/01a23ae5-6214-78db-95a7-608284859c64"
+  }
+ ],
+ "texts": [
+  "TURNIK",
+  "Тренировки",
+  "Упражнения",
+  "Дневник",
+  "Лента",
+  "Прогресс",
+  "Профиль",
+  "Выйти",
+  "Сообщество",
+  "Делись прогрессом и поддерживай других",
+  "Все",
+  "Друзья",
+  "Фото или видео (до 4)",
+  "Только друзьям",
+  "Опубликовать",
+  "QA Проверка",
+  "20 ч назад",
+  "Удалить",
+  "через API",
+  "♡ 0",
+  "💬 0",
+  "👁 1",
+  "Тест загрузки с сайта",
+  "Коля",
+  "23.11.2026",
+  "Пожаловаться",
+  "Заблокировать",
+  "Зимний вариант",
+  "👁 4",
+  "16.09.2026",
+  "Лес и турники. А также много всего интересного",
+  "♡ 2",
+  "👁 6",
+  "Чем я поделюсь? Я поделюсь с тем, что меня выкурили дети со спортивной площадки",
+  "👁 5"
+ ],
+ "status": 200,
+ "finalPath": "/community",
+ "scrollHeight": 1826
+}

@@ -40,6 +40,8 @@ struct CardData: Decodable {
     var warmup: CardPhase
     var cooldown: CardPhase
     var hasVersion: Bool
+    var own: Bool?          // это моя тренировка: можно решить, кто её видит
+    var visibility: String? // PRIVATE | PUBLIC | CATALOG
 }
 
 /// Карточка тренировки перед стартом: видно, что делать; упражнения, круги и отдых правятся здесь,
@@ -55,6 +57,7 @@ struct WorkoutCardView: View {
     @State private var editing: CardItem?
     @State private var adding = false
     @State private var reorder = false
+    @State private var visError = ""
 
     var body: some View {
         NavigationStack {
@@ -150,6 +153,7 @@ struct WorkoutCardView: View {
                 Button { adding = true } label: { Label(tr("Добавить упражнение"), systemImage: "plus") }.accessibilityIdentifier("card-add")
             }.listRowBackground(T.surface)
             phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { card?.cooldown = $0 }))
+            if c.own == true { visibilitySection(c) }
         }
         .environment(\.editMode, .constant(reorder ? .active : .inactive))
         .scrollContentBackground(.hidden)
@@ -164,6 +168,32 @@ struct WorkoutCardView: View {
                 .accessibilityIdentifier("card-start")
             }
             .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
+        }
+    }
+
+    /// Кто видит свою тренировку (как «Кто видит эту тренировку» на странице старого приложения).
+    @ViewBuilder private func visibilitySection(_ c: CardData) -> some View {
+        let cur = card?.visibility ?? c.visibility ?? "PRIVATE"
+        Section(tr("Кто видит эту тренировку")) {
+            if cur == "CATALOG" {
+                Text(tr("Стоит в общем каталоге рядом с готовыми тренировками.")).font(.footnote).foregroundStyle(T.textSecondary)
+            } else {
+                Picker("", selection: Binding(get: { cur }, set: { setVisibility($0) })) {
+                    Text(tr("Только я")).tag("PRIVATE"); Text(tr("Открыта всем")).tag("PUBLIC")
+                }.pickerStyle(.segmented).accessibilityIdentifier("card-visibility")
+                Text(cur == "PUBLIC" ? tr("Появилась в разделе «Тренировки пользователей».") : tr("Никто, кроме тебя, её не видит."))
+                    .font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("card-visibility-hint")
+            }
+            if !visError.isEmpty { Text(visError).font(.footnote).foregroundStyle(T.heart) }
+        }.listRowBackground(T.surface)
+    }
+
+    private func setVisibility(_ v: String) {
+        let prev = card?.visibility
+        card?.visibility = v; visError = ""
+        Task {
+            do { try await API.shared.setVisibility(workoutId: target.id, v) }
+            catch { card?.visibility = prev; visError = error.localizedDescription }
         }
     }
 

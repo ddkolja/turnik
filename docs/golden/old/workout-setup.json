@@ -1,0 +1,112 @@
+{
+ "title": "Turnik — Тренировки с собственным весом",
+ "url": "/workout/mbw-mission-fit/setup",
+ "headings": [
+  "h3: ОСНОВНАЯ ЧАСТЬ"
+ ],
+ "controls": [
+  {
+   "tag": "button",
+   "text": ""
+  },
+  {
+   "tag": "input",
+   "text": "1",
+   "type": "number",
+   "value": "1"
+  },
+  {
+   "tag": "input",
+   "text": "20",
+   "type": "number",
+   "value": "20"
+  },
+  {
+   "tag": "input",
+   "text": "30",
+   "type": "number",
+   "value": "30"
+  },
+  {
+   "tag": "input",
+   "text": "1",
+   "type": "number",
+   "value": "1"
+  },
+  {
+   "tag": "input",
+   "text": "50",
+   "type": "number",
+   "value": "50"
+  },
+  {
+   "tag": "input",
+   "text": "30",
+   "type": "number",
+   "value": "30"
+  },
+  {
+   "tag": "input",
+   "text": "1",
+   "type": "number",
+   "value": "1"
+  },
+  {
+   "tag": "input",
+   "text": "20",
+   "type": "number",
+   "value": "20"
+  },
+  {
+   "tag": "input",
+   "text": "30",
+   "type": "number",
+   "value": "30"
+  },
+  {
+   "tag": "input",
+   "text": "45",
+   "type": "number",
+   "value": "45"
+  },
+  {
+   "tag": "input",
+   "text": "30",
+   "type": "number",
+   "value": "30"
+  },
+  {
+   "tag": "input",
+   "text": "45",
+   "type": "number",
+   "value": "45"
+  },
+  {
+   "tag": "input",
+   "text": "30",
+   "type": "number",
+   "value": "30"
+  },
+  {
+   "tag": "button",
+   "text": "Начать тренировку"
+  }
+ ],
+ "texts": [
+  "Настройка тренировки",
+  "ОСНОВНАЯ ЧАСТЬ",
+  "Отжимания",
+  "Подходы",
+  "Повторы",
+  "Отдых (с)",
+  "Скручивания",
+  "Приседания",
+  "Боковая планка (правая сторона)",
+  "Время (с)",
+  "Боковая планка (левая сторона)",
+  "Начать тренировку"
+ ],
+ "status": 200,
+ "finalPath": "/workout/mbw-mission-fit/setup",
+ "scrollHeight": 844
+}

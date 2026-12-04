@@ -1,0 +1,13 @@
+{
+ "title": "Turnik — Тренировки с собственным весом",
+ "url": "/offline/play",
+ "headings": [],
+ "controls": [],
+ "texts": [
+  "Нет связи",
+  "Не указано, какую тренировку открыть"
+ ],
+ "status": 200,
+ "finalPath": "/offline/play",
+ "scrollHeight": 844
+}

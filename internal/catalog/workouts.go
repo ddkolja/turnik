@@ -63,6 +63,7 @@ type WorkoutDetail struct {
 	CycleRestSec           int32      `json:"cycleRestSec"`
 	RestBetweenExerciseSec int32      `json:"restBetweenExerciseSec"`
 	Own                    bool       `json:"own"`
+	Visibility             string     `json:"visibility"`
 	Items                  []ItemView `json:"items"`
 }
 
@@ -267,7 +268,7 @@ func (s *Service) Workout(ctx context.Context, userID, id uuid.UUID) (WorkoutDet
 			return err
 		}
 		d = WorkoutDetail{ID: w.ID, Name: w.NameRu, Description: w.DescriptionRu, Cycles: w.Cycles, CycleRestSec: w.CycleRestSec,
-			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Items: []ItemView{}}
+			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Visibility: w.Visibility, Items: []ItemView{}}
 		for _, r := range rows {
 			d.Items = append(d.Items, ItemView{ID: r.ID, ExerciseID: r.ExerciseID, NameRu: r.NameRu, ExerciseType: r.ExerciseType,
 				Phase: r.Phase, Sets: r.Sets, Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec})

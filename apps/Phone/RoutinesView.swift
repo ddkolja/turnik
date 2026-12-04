@@ -15,6 +15,7 @@ struct RoutineExercise: Decodable, Identifiable, Hashable {
 struct RoutineDetail: Decodable {
     let id: String, type: String, name: String
     let totalSec: Int
+    let own: Bool?   // свой набор: его можно удалить (старый сервер поля не присылает)
     let items: [RoutineExercise]
 }
 private struct HubReply: Decodable { let counts: [String: Int] }
@@ -110,8 +111,31 @@ struct PracticeListView: View {
     @ObservedObject var m: Model
     let practice: Practice
     @State private var rows: [RoutineRow] = []
+    @State private var mine: [RoutineRow] = []
+    @State private var building = false
     @State private var loaded = false
     @State private var error = ""
+
+    /// Свои наборы бывают только у разминки и заминки (как в старом приложении).
+    private var canBuild: Bool { practice == .warmup || practice == .cooldown }
+
+    private func load() async {
+        do {
+            rows = try await API.shared.routines(type: practice.type)
+            mine = canBuild ? try await API.shared.ownRoutines(type: practice.type) : []
+            error = ""
+        } catch { self.error = error.localizedDescription }
+        loaded = true
+    }
+
+    private func link(_ r: RoutineRow) -> some View {
+        NavigationLink { RoutineDetailView(m: m, id: r.id, onDeleted: { Task { await load() } }) } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(r.name + (r.isDefault ? " ★" : "")).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
+                Text(tf("%@ упр. · %@ мин", r.items, max(1, (r.totalSec + 30) / 60))).font(.caption).foregroundStyle(T.textSecondary)
+            }
+        }.listRowBackground(T.surface).accessibilityIdentifier("routine-\(r.name)")
+    }
 
     private var groups: [(String, [RoutineRow])] {
         guard practice == .vocal else { return [("", rows)] }
@@ -125,31 +149,33 @@ struct PracticeListView: View {
         List {
             Text(practice.sub).font(.subheadline).foregroundStyle(T.textSecondary).listRowBackground(Color.clear)
             if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear) }
+            if canBuild {
+                Button { building = true } label: { Label(tr("Свой набор"), systemImage: "plus.circle.fill").font(.system(size: 16, weight: .bold)) }
+                    .listRowBackground(T.surface).accessibilityIdentifier("rb-open")
+                if !mine.isEmpty { Section(tr("Мои наборы")) { ForEach(mine) { link($0) } } }
+            }
             ForEach(groups, id: \.0) { g in
-                Section(g.0.isEmpty ? "" : (Voices.names[g.0] ?? g.0)) {
-                    ForEach(g.1) { r in
-                        NavigationLink { RoutineDetailView(m: m, id: r.id) } label: {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(r.name + (r.isDefault ? " ★" : "")).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
-                                Text(tf("%@ упр. · %@ мин", r.items, max(1, (r.totalSec + 30) / 60))).font(.caption).foregroundStyle(T.textSecondary)
-                            }
-                        }.listRowBackground(T.surface).accessibilityIdentifier("routine-\(r.name)")
-                    }
+                Section(g.0.isEmpty ? (canBuild && !mine.isEmpty ? tr("Готовые наборы") : "") : (Voices.names[g.0] ?? g.0)) {
+                    ForEach(g.1) { link($0) }
                 }
             }
             if loaded && rows.isEmpty && error.isEmpty { Text("—").foregroundStyle(T.textSecondary).listRowBackground(Color.clear) }
         }
         .scrollContentBackground(.hidden).background(T.bg).navigationTitle(practice.title).navigationBarTitleDisplayMode(.inline)
-        .task { do { rows = try await API.shared.routines(type: practice.type); error = "" } catch { self.error = error.localizedDescription }; loaded = true }
+        .task { await load() }
+        .sheet(isPresented: $building) { RoutineBuilderView(type: practice.type) { Task { await load() } } }
     }
 }
 
 struct RoutineDetailView: View {
     @ObservedObject var m: Model
     let id: String
+    var onDeleted: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
     @State private var d: RoutineDetail?
     @State private var error = ""
     @State private var open: RoutineExercise?
+    @State private var confirmDelete = false
 
     var body: some View {
         List {
@@ -171,11 +197,21 @@ struct RoutineDetailView: View {
                 } label: {
                     Text(tr("НАЧАТЬ")).font(.system(size: 16, weight: .heavy)).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }.listRowBackground(T.accent).foregroundStyle(.white).disabled(d.items.isEmpty).accessibilityIdentifier("routine-start")
+                if d.own == true {
+                    Button(role: .destructive) { confirmDelete = true } label: { Text(tr("Удалить набор")).frame(maxWidth: .infinity) }
+                        .listRowBackground(T.surface).accessibilityIdentifier("routine-delete")
+                }
             } else if error.isEmpty { ProgressView().listRowBackground(Color.clear) }
             if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear).accessibilityIdentifier("routine-error") }
         }
         .scrollContentBackground(.hidden).background(T.bg).navigationTitle(d?.name ?? tr("Набор")).navigationBarTitleDisplayMode(.inline)
         .task { do { d = try await API.shared.routine(id) } catch { self.error = error.localizedDescription } }
+        .confirmationDialog(tr("Удалить набор?"), isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button(tr("Удалить"), role: .destructive) {
+                Task { do { try await API.shared.deleteRoutine(id: id); onDeleted(); dismiss() } catch { self.error = error.localizedDescription } }
+            }.accessibilityIdentifier("routine-delete-confirm")
+            Button(tr("Отмена"), role: .cancel) {}
+        }
         .sheet(item: $open) { it in
             NavigationStack {
                 ScrollView {

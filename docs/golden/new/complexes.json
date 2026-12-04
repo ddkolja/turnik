@@ -1,0 +1,104 @@
+{
+ "title": "Видео — Turnik",
+ "url": "/complexes",
+ "headings": [
+  "h1: Видео"
+ ],
+ "controls": [
+  {
+   "tag": "a",
+   "text": "TURNIK",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Тренировки",
+   "href": "/"
+  },
+  {
+   "tag": "a",
+   "text": "Упражнения",
+   "href": "/exercises"
+  },
+  {
+   "tag": "a",
+   "text": "Дневник",
+   "href": "/history"
+  },
+  {
+   "tag": "a",
+   "text": "Лента",
+   "href": "/community"
+  },
+  {
+   "tag": "a",
+   "text": "Прогресс",
+   "href": "/stats"
+  },
+  {
+   "tag": "a",
+   "text": "Профиль",
+   "href": "/me"
+  },
+  {
+   "tag": "button",
+   "text": "Выйти"
+  },
+  {
+   "tag": "a",
+   "text": "← Упражнения",
+   "href": "/exercises"
+  },
+  {
+   "tag": "a",
+   "text": "Комплексы упражнений",
+   "href": "/complexes"
+  },
+  {
+   "tag": "a",
+   "text": "Тренировки роликом",
+   "href": "/complexes?kind=WORKOUT"
+  },
+  {
+   "tag": "a",
+   "text": "Приседания оздоровительные",
+   "href": "/complexes/01a23ae5-621e-7617-8afc-6fa280330f0c"
+  },
+  {
+   "tag": "a",
+   "text": "Расслабление шеи",
+   "href": "/complexes/01a23ae5-621e-760e-850c-1555f0bd1346"
+  },
+  {
+   "tag": "a",
+   "text": "Осанка",
+   "href": "/complexes/01a23ae5-621e-75ee-a0c2-a30033f3995a"
+  },
+  {
+   "tag": "a",
+   "text": "Шея",
+   "href": "/complexes/01a23ae5-621d-7e4a-a52b-9779d19ebc45"
+  }
+ ],
+ "texts": [
+  "TURNIK",
+  "Тренировки",
+  "Упражнения",
+  "Дневник",
+  "Лента",
+  "Прогресс",
+  "Профиль",
+  "Выйти",
+  "← Упражнения",
+  "Видео",
+  "Комплексы упражнений",
+  "Тренировки роликом",
+  "Приседания оздоровительные",
+  "Расслабление шеи",
+  "Осанка",
+  "Шея"
+ ],
+ "status": 200,
+ "finalPath": "/complexes",
+ "scrollHeight": 1621
+}

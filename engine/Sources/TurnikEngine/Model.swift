@@ -3,7 +3,7 @@ import Foundation
 /// Шаг плана. План неизменяемый: версия плана — часть журнала.
 public struct PlanStep: Sendable, Equatable {
     public enum StepType: String, Sendable, Equatable { case time = "TIME", reps = "REPS" }
-    public enum Phase: String, Sendable, Equatable { case warmup = "WARMUP", main = "MAIN", cooldown = "COOLDOWN" }
+    public enum Phase: String, Sendable, Equatable, Codable { case warmup = "WARMUP", main = "MAIN", cooldown = "COOLDOWN" }
     public enum Side: String, Sendable, Equatable { case left = "L", right = "R" }
 
     public var id: String
@@ -54,7 +54,31 @@ public enum EventKind: Sendable, Equatable {
     case resultRemoved(index: Int)
     /// Повторы упражнения впереди (шаг плана с номером `step`), выставленные руками, например на отдыхе.
     case plannedRepsSet(step: Int, reps: Int)
+    /// Правка оставшейся части тренировки (замена, порядок, подходы, круги, отдых). Действует только на то, что впереди.
+    case planEdited(PlanEdit)
+    /// «Пропустить упражнение»: шаг не делался, в итог не идёт (недоделанное с повторами засчитывается).
+    case skipped(reps: Int)
     case finished, discarded, summaryDismissed
+}
+
+/// Правки плана по ходу занятия. Каждая действует на упражнение во ВСЕХ оставшихся кругах — иначе порядок в кругах разъедется.
+public enum PlanEdit: Sendable, Equatable, Codable {
+    case removeExercise(exerciseId: String, phase: PlanStep.Phase)
+    case removePhase(PlanStep.Phase)
+    case setRest(exerciseId: String, phase: PlanStep.Phase, seconds: Int)
+    case setReps(exerciseId: String, phase: PlanStep.Phase, reps: Int)
+    case setDuration(exerciseId: String, phase: PlanStep.Phase, seconds: Int)
+    /// Сколько подходов должно быть ВСЕГО в круге, считая уже сделанные.
+    case setSets(exerciseId: String, phase: PlanStep.Phase, total: Int)
+    case swap(a: String, b: String, phase: PlanStep.Phase)
+    case move(from: String, to: String, phase: PlanStep.Phase)
+    case addRound
+    case setRounds(Int)
+    case replace(exerciseId: String, phase: PlanStep.Phase, with: ExerciseSpec)
+    /// Добавить упражнение после данного во все оставшиеся круги.
+    case add(after: String, phase: PlanStep.Phase, exercise: ExerciseSpec)
+    /// Общий «отдых у всех»; nil — снять. Выставленное руками на отдельных упражнениях сбрасывается.
+    case globalRest(Int?)
 }
 
 /// Событие журнала. `id` — идемпотентность, `seq` — порядок, нумерует основное устройство.
@@ -112,6 +136,11 @@ public struct StepResult: Sendable, Equatable {
     /// Повторения: отмеченные человеком, иначе по плану. Для шагов по времени — 0.
     public let reps: Int
     public let seconds: Int
+    /// Пропущено, а не сделано: в итог и историю не идёт.
+    public let skipped: Bool
+    public init(id: String, name: String, phase: PlanStep.Phase, reps: Int, seconds: Int, skipped: Bool = false) {
+        self.id = id; self.name = name; self.phase = phase; self.reps = reps; self.seconds = seconds; self.skipped = skipped
+    }
 }
 
 /// Итог тренировки: в списке только основные упражнения; разминка и заминка остаются в общем времени.
@@ -137,9 +166,13 @@ public struct WorkoutState: Sendable, Equatable {
     /// Повторы шагов впереди, выставленные руками: номер шага плана → повторы.
     public internal(set) var repsOverrides: [Int: Int] = [:]
     public internal(set) var results: [StepResult] = []
+    /// Сколько упражнений пропущено.
+    public internal(set) var skippedCount = 0
+    /// План с учётом правок по ходу занятия.
+    public internal(set) var plan: [PlanStep] = []
     public var summary: Summary {
         var merged: [StepResult] = []
-        for r in results where r.phase == .main {
+        for r in results where r.phase == .main && !r.skipped {
             if let i = merged.firstIndex(where: { $0.id == r.id }) {
                 let o = merged[i]
                 merged[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: o.reps + r.reps, seconds: o.seconds + r.seconds)

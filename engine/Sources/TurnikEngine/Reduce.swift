@@ -51,6 +51,10 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             if tl.removeResult(i) { state.completedSteps = max(0, state.completedSteps - 1) }
         case (.plannedRepsSet(let i, let reps), .running), (.plannedRepsSet(let i, let reps), .paused):
             tl.setPlannedReps(step: i, reps: reps)
+        case (.planEdited(let edit), .running), (.planEdited(let edit), .paused):
+            tl.apply(edit, at: clock(e.at))
+        case (.skipped(let reps), .running):
+            tl.skip(at: active(e.at), reps: reps)
         case (.finished, .running), (.finished, .paused):
             state.status = .finished
             endAt = e.at
@@ -73,8 +77,10 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
     }
 
     state.results = tl.results
+    state.plan = tl.plan
+    state.skippedCount = tl.skippedCount
     state.repsOverrides = tl.overrides
-    state.targetDone = plan.indices.contains(tl.step) ? (tl.accum[plan[tl.step].id] ?? 0) : 0
+    state.targetDone = tl.plan.indices.contains(tl.step) ? (tl.accum[tl.plan[tl.step].id] ?? 0) : 0
     switch state.status {
     case .running:
         tl.advance(to: active(now))

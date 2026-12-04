@@ -79,6 +79,8 @@ enum Wire {
             case .resultEdited(let i, let r): d["k"] = "redit"; d["i"] = i; d["reps"] = r
             case .resultRemoved(let i): d["k"] = "rdel"; d["i"] = i
             case .plannedRepsSet(let s, let r): d["k"] = "nreps"; d["i"] = s; d["reps"] = r
+            case .planEdited(let ed): d["k"] = "pedit"; d["p"] = (try? JSONEncoder().encode(ed)) ?? Data()
+            case .skipped(let r): d["k"] = "skipx"; d["reps"] = r
             case .finished: d["k"] = "finished"
             case .discarded: d["k"] = "discarded"
             case .summaryDismissed: d["k"] = "dismissed"
@@ -109,6 +111,10 @@ enum Wire {
             case "redit": kind = .resultEdited(index: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)
             case "rdel": kind = .resultRemoved(index: d["i"] as? Int ?? -1)
             case "nreps": kind = .plannedRepsSet(step: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)
+            case "pedit":
+                guard let b = d["p"] as? Data, let ed = try? JSONDecoder().decode(PlanEdit.self, from: b) else { return nil }
+                kind = .planEdited(ed)
+            case "skipx": kind = .skipped(reps: d["reps"] as? Int ?? 0)
             case "finished": kind = .finished
             case "discarded": kind = .discarded
             case "dismissed": kind = .summaryDismissed

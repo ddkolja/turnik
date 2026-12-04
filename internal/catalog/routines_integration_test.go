@@ -86,3 +86,84 @@ func TestRoutines_DetailAndPlan(t *testing.T) {
 		t.Fatal("в плане набора нет разминки и заминки")
 	}
 }
+
+func TestRoutines_CreateDeleteDefault(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	plank, pull := exID(t, f, "plank"), exID(t, f, "pull")
+	in := func(items ...catalog.RoutineItemInput) catalog.RoutineInput {
+		return catalog.RoutineInput{Type: "WARMUP", Name: "  Моя разминка ", Items: items}
+	}
+
+	if _, err := f.svc.CreateRoutine(ctx, f.owner, catalog.RoutineInput{Type: "VOCAL", Name: "x", Items: in(catalog.RoutineItemInput{ExerciseID: plank}, catalog.RoutineItemInput{ExerciseID: pull}).Items}); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("чужой вид: %v", err)
+	}
+	if _, err := f.svc.CreateRoutine(ctx, f.owner, catalog.RoutineInput{Type: "WARMUP", Name: " ", Items: in(catalog.RoutineItemInput{ExerciseID: plank}, catalog.RoutineItemInput{ExerciseID: pull}).Items}); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("без названия: %v", err)
+	}
+	if _, err := f.svc.CreateRoutine(ctx, f.owner, in(catalog.RoutineItemInput{ExerciseID: plank})); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("одно упражнение: %v", err)
+	}
+	if _, err := f.svc.CreateRoutine(ctx, f.owner, in(catalog.RoutineItemInput{ExerciseID: plank}, catalog.RoutineItemInput{ExerciseID: uuid.New()})); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("второе упражнение не существует: %v", err)
+	}
+
+	id, err := f.svc.CreateRoutine(ctx, f.owner, in(
+		catalog.RoutineItemInput{ExerciseID: plank, DurationSec: 1},
+		catalog.RoutineItemInput{ExerciseID: uuid.New(), DurationSec: 60},
+		catalog.RoutineItemInput{ExerciseID: pull},
+		catalog.RoutineItemInput{ExerciseID: plank, DurationSec: 999}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := f.svc.Routine(ctx, f.owner, id)
+	if err != nil || d.Name != "Моя разминка" || d.Type != "WARMUP" || len(d.Items) != 3 || d.TotalSec != 5+30+180 ||
+		d.Items[0].DurationSec != 5 || d.Items[1].DurationSec != 30 || d.Items[2].DurationSec != 180 {
+		t.Fatalf("карточка (длительность 5..180, по умолчанию 30, неизвестное отброшено): %+v %v", d, err)
+	}
+	if !d.Own {
+		t.Fatalf("свой набор не помечен как свой")
+	}
+	if _, err := f.svc.Routine(ctx, f.other, id); !errors.Is(err, catalog.ErrNotFound) {
+		t.Fatalf("чужой набор не виден: %v", err)
+	}
+	if own, err := f.svc.ListOwnRoutines(ctx, f.owner, "WARMUP"); err != nil || len(own) != 1 || own[0].ID != id || own[0].Items != 3 {
+		t.Fatalf("список своих: %+v %v", own, err)
+	}
+	if own, _ := f.svc.ListOwnRoutines(ctx, f.other, "WARMUP"); len(own) != 0 {
+		t.Fatalf("чужие наборы в моём списке: %+v", own)
+	}
+	if list, _ := f.svc.ListRoutines(ctx, "WARMUP"); len(list) != 0 {
+		t.Fatalf("свой набор не попадает в системный список: %+v", list)
+	}
+
+	if err := f.svc.SetDefaultRoutine(ctx, f.owner, "COOLDOWN", id); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("набор другого вида: %v", err)
+	}
+	if err := f.svc.SetDefaultRoutine(ctx, f.other, "WARMUP", id); !errors.Is(err, catalog.ErrNotFound) {
+		t.Fatalf("чужой набор по умолчанию: %v", err)
+	}
+	if err := f.svc.SetDefaultRoutine(ctx, f.owner, "WARMUP", id); err != nil {
+		t.Fatal(err)
+	}
+	var def *uuid.UUID
+	if err := f.pool.QueryRow(ctx, `SELECT default_warmup_id FROM user_profiles WHERE user_id = $1`, f.owner).Scan(&def); err != nil || def == nil || *def != id {
+		t.Fatalf("по умолчанию не записан: %v %v", def, err)
+	}
+
+	if err := f.svc.DeleteRoutine(ctx, f.other, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Routine(ctx, f.owner, id); err != nil {
+		t.Fatalf("чужой не удалил: %v", err)
+	}
+	if err := f.svc.DeleteRoutine(ctx, f.owner, id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.Routine(ctx, f.owner, id); !errors.Is(err, catalog.ErrNotFound) {
+		t.Fatalf("после удаления: %v", err)
+	}
+	if err := f.pool.QueryRow(ctx, `SELECT default_warmup_id FROM user_profiles WHERE user_id = $1`, f.owner).Scan(&def); err != nil || def != nil {
+		t.Fatalf("выбор по умолчанию не сброшен: %v %v", def, err)
+	}
+}

@@ -1,13 +1,13 @@
 -- name: GetWorkoutForUser :one
 -- Доступна системная, своя и публичная чужая; чужая личная неотличима от несуществующей.
 SELECT * FROM workouts
-WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility = 'PUBLIC');
+WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility IN ('PUBLIC', 'CATALOG'));
 
 -- name: ListWorkoutsForUser :many
 SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility,
        (owner_user_id IS NOT DISTINCT FROM $1)::boolean AS own
 FROM workouts
-WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC')
+WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'CATALOG')
 ORDER BY name_ru, id;
 
 -- name: ListWorkoutPlanRows :many
@@ -45,7 +45,7 @@ ORDER BY q.name_ru, q.id;
 SELECT DISTINCT w.id, w.name_ru, w.duration_minutes, w.workout_type
 FROM workouts w JOIN workout_exercises we ON we.workout_id = w.id
 WHERE we.exercise_id = $2 AND NOT w.is_archived
-  AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+  AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id
 LIMIT 80;
 
@@ -74,7 +74,7 @@ DELETE FROM user_favorite_workouts WHERE user_id = $1 AND workout_id = $2;
 INSERT INTO user_favorite_workouts (user_id, workout_id) VALUES ($1, $2) ON CONFLICT DO NOTHING;
 
 -- name: WorkoutVisible :one
-SELECT EXISTS (SELECT 1 FROM workouts WHERE id = $2 AND NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility = 'PUBLIC'))::boolean;
+SELECT EXISTS (SELECT 1 FROM workouts WHERE id = $2 AND NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibility IN ('PUBLIC', 'CATALOG')))::boolean;
 
 -- name: ListWorkoutItems :many
 SELECT we.id, we.exercise_id, we.order_index, we.sets, we.reps, we.duration_sec, we.rest_sec, we.phase,
@@ -174,7 +174,7 @@ WHERE r.type = $1 AND r.owner_user_id IS NULL AND NOT r.is_archived
 ORDER BY COALESCE(r.subgroup, ''), r.sort_order, r.name_ru, r.id;
 
 -- name: GetRoutineForUser :one
-SELECT id, type, name_ru, total_sec FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2);
+SELECT id, type, name_ru, total_sec, owner_user_id FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2);
 
 -- name: ListRoutineItems :many
 SELECT i.id, i.duration_sec, e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
@@ -223,7 +223,7 @@ SELECT w.id, w.name_ru, w.name_en, w.duration_minutes, c.name_ru AS category_ru,
        (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
 FROM workouts w
 LEFT JOIN workout_categories c ON c.id = w.category_id
-WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.is_featured DESC, w.difficulty ASC, w.name_ru, w.id
 LIMIT 8;
 
@@ -238,7 +238,7 @@ SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.estimated
        (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
 FROM workouts w
 LEFT JOIN workout_categories c ON c.id = w.category_id
-WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'PUBLIC')
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id;
 
 -- name: ListTranslations :many
@@ -297,7 +297,7 @@ SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.w
        COALESCE((SELECT array_agg(DISTINCT we.exercise_id::text) FROM workout_exercises we WHERE we.workout_id = w.id), '{}')::text[] AS exercise_ids,
        COALESCE((SELECT array_agg(e.muscle_group_primary) FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id AND we.phase = 'MAIN'), '{}')::text[] AS main_muscles
 FROM workouts w
-WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = sqlc.arg(me)::uuid OR w.visibility = 'PUBLIC')
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = sqlc.arg(me)::uuid OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id;
 
 -- name: ListFilterEquipment :many
@@ -313,3 +313,55 @@ ON CONFLICT (user_id, workout_id) DO UPDATE SET data = user_workout_versions.dat
 
 -- name: DeleteUserWorkoutVersion :exec
 DELETE FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2;
+
+-- name: CreateUserRoutine :one
+-- Свой набор разминки/заминки (в старом приложении только эти два вида): sort_order 100, не системный.
+INSERT INTO routines (slug, owner_user_id, type, name_ru, name_en, total_sec, sort_order)
+VALUES ($1, $2, $3, $4, $5, $6, 100) RETURNING id;
+
+-- name: AddRoutineItems :exec
+INSERT INTO routine_items (routine_id, exercise_id, order_index, duration_sec)
+SELECT sqlc.arg(routine_id)::uuid, t.ex, (t.ord - 1)::int, (sqlc.arg(durations)::int[])[t.ord]
+FROM unnest(sqlc.arg(exercise_ids)::uuid[]) WITH ORDINALITY AS t(ex, ord);
+
+-- name: ExistingActiveExerciseIDs :many
+-- Какие из упражнений существуют, активны и доступны пользователю (системные или свои).
+SELECT id FROM exercises WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND is_active AND (owner_user_id IS NULL OR owner_user_id = sqlc.arg(me)::uuid);
+
+-- name: DeleteUserRoutine :execrows
+DELETE FROM routines WHERE id = $1 AND owner_user_id = $2;
+
+-- name: SetDefaultWarmup :exec
+INSERT INTO user_profiles (user_id, default_warmup_id) VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE SET default_warmup_id = EXCLUDED.default_warmup_id;
+
+-- name: SetDefaultCooldown :exec
+INSERT INTO user_profiles (user_id, default_cooldown_id) VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE SET default_cooldown_id = EXCLUDED.default_cooldown_id;
+
+-- name: ListOwnRoutinesByType :many
+SELECT r.id, r.name_ru, r.total_sec, r.is_default, r.subgroup,
+       (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
+FROM routines r
+WHERE r.type = $1 AND r.owner_user_id = $2 AND NOT r.is_archived
+ORDER BY r.name_ru, r.id;
+
+-- name: GetWorkoutOwnership :one
+SELECT owner_user_id, created_by, is_archived FROM workouts WHERE id = $1;
+
+-- name: SetWorkoutVisibility :execrows
+-- PRIVATE снимает публикацию, остальное ставит дату публикации заново (как в старом приложении).
+UPDATE workouts SET visibility = sqlc.arg(visibility)::text,
+       published_at = CASE WHEN sqlc.arg(visibility)::text = 'PRIVATE' THEN NULL ELSE now() END
+WHERE id = $1 AND created_by = 'USER';
+
+-- name: ListCommunityWorkouts :many
+-- «Тренировки пользователей»: собранные людьми и открытые для всех (PUBLIC) или выпущенные в каталог (CATALOG).
+SELECT w.id, w.name_ru, w.name_en, w.duration_minutes, w.difficulty, w.cycles, w.visibility, w.published_at,
+       w.owner_user_id AS author_id, u.display_name AS author_name,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+FROM workouts w JOIN users u ON u.id = w.owner_user_id
+WHERE NOT w.is_archived AND w.created_by = 'USER' AND w.visibility IN ('PUBLIC', 'CATALOG') AND u.deleted_at IS NULL
+  AND (sqlc.narg(author)::uuid IS NULL OR w.owner_user_id = sqlc.narg(author)::uuid)
+ORDER BY w.published_at DESC NULLS LAST, w.id
+LIMIT 100;

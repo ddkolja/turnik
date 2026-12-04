@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -18,6 +19,8 @@ func (a *api) exerciseReply(w http.ResponseWriter, what string, err error) bool 
 		return false
 	case errors.Is(err, catalog.ErrExerciseNotFound), errors.Is(err, catalog.ErrNotFound), errors.Is(err, catalog.ErrProgramNotFound):
 		httpError(w, http.StatusNotFound, "не найдено")
+	case errors.Is(err, catalog.ErrForbidden):
+		httpError(w, http.StatusForbidden, "нет прав на это действие")
 	case errors.Is(err, catalog.ErrInvalid):
 		httpError(w, http.StatusUnprocessableEntity, err.Error())
 	default:
@@ -199,6 +202,15 @@ func (a *api) listRoutines(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
+func (a *api) listOwnRoutines(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	list, err := a.Catalog.ListOwnRoutines(r.Context(), p.User.ID, strings.ToUpper(chi.URLParam(r, "type")))
+	if a.exerciseReply(w, "свои наборы", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
 func (a *api) getRoutine(w http.ResponseWriter, r *http.Request) {
 	p := r.Context().Value(principalKey).(principal)
 	id, ok := pathUUID(w, r, "набора")
@@ -210,6 +222,60 @@ func (a *api) getRoutine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, d)
+}
+
+// routineKind принимает «warmup»/«cooldown» (как в старом приложении) и WARMUP/COOLDOWN.
+func routineKind(s string) string { return strings.ToUpper(strings.TrimSpace(s)) }
+
+func (a *api) createRoutine(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in struct {
+		Type  string `json:"type"`
+		Name  string `json:"name"`
+		Items []struct {
+			ExerciseID  uuid.UUID `json:"exerciseId"`
+			DurationSec int32     `json:"durationSec"`
+		} `json:"items"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	ri := catalog.RoutineInput{Type: routineKind(in.Type), Name: in.Name}
+	for _, it := range in.Items {
+		ri.Items = append(ri.Items, catalog.RoutineItemInput{ExerciseID: it.ExerciseID, DurationSec: it.DurationSec})
+	}
+	id, err := a.Catalog.CreateRoutine(r.Context(), p.User.ID, ri)
+	if a.exerciseReply(w, "создание набора", err) {
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"ok": true, "id": id})
+}
+
+func (a *api) deleteRoutine(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "набора")
+	if !ok {
+		return
+	}
+	if a.exerciseReply(w, "удаление набора", a.Catalog.DeleteRoutine(r.Context(), p.User.ID, id)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *api) setDefaultRoutine(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in struct {
+		Type      string    `json:"type"`
+		RoutineID uuid.UUID `json:"routineId"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if a.exerciseReply(w, "набор по умолчанию", a.Catalog.SetDefaultRoutine(r.Context(), p.User.ID, routineKind(in.Type), in.RoutineID)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *api) routinePlan(w http.ResponseWriter, r *http.Request) {
@@ -290,6 +356,43 @@ func (a *api) deleteGym(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if a.exerciseReply(w, "удаление площадки", a.Catalog.DeleteGym(r.Context(), p.User.ID, id)) {
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// «Тренировки пользователей» и видимость своей тренировки.
+
+func (a *api) communityWorkouts(w http.ResponseWriter, r *http.Request) {
+	var author *uuid.UUID
+	if v := r.URL.Query().Get("author"); v != "" {
+		id, err := uuid.Parse(v)
+		if err != nil {
+			httpError(w, http.StatusBadRequest, "некорректный id автора")
+			return
+		}
+		author = &id
+	}
+	list, err := a.Catalog.CommunityWorkouts(r.Context(), author)
+	if a.exerciseReply(w, "тренировки пользователей", err) {
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+func (a *api) setWorkoutVisibility(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := pathUUID(w, r, "тренировки")
+	if !ok {
+		return
+	}
+	var in struct {
+		Visibility string `json:"visibility"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if a.exerciseReply(w, "видимость тренировки", a.Catalog.SetWorkoutVisibility(r.Context(), p.User.ID, p.User.IsAdmin, id, in.Visibility)) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

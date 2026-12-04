@@ -35,8 +35,11 @@ public protocol HealthControl: AnyObject {
 
 /// Тренировка на одном устройстве: журнал + движок + согласование с соседом.
 public final class Session: @unchecked Sendable {
-    public let plan: [PlanStep]
+    /// План, с которым сессия создана. Правки по ходу занятия живут в журнале — актуальный план в `plan`.
+    public let basePlan: [PlanStep]
     public let options: RunOptions
+    private let planCache = NSLock()
+    private var cachedPlan: (count: Int, workout: UUID?, plan: [PlanStep])?
     let journal: Journal
     public var transport: Transport?
     public var health: HealthControl?
@@ -46,7 +49,7 @@ public final class Session: @unchecked Sendable {
     public var vitals: Vitals? { latestVitals.flatMap { $0.workout == currentWorkout ? $0 : nil } }
 
     public init(plan: [PlanStep], options: RunOptions = RunOptions(), journal: Journal) {
-        self.plan = plan; self.options = options; self.journal = journal
+        self.basePlan = plan; self.options = options; self.journal = journal
     }
 
     /// Текущая тренировка — та, что началась последней. События прошлых тренировок состояние не трогают.
@@ -60,7 +63,20 @@ public final class Session: @unchecked Sendable {
     /// События текущей тренировки (для отправки на сервер).
     public var events: [Event] { currentEvents() }
 
-    public func state() -> WorkoutState { reduce(plan: plan, events: currentEvents(), now: now(), options: options) }
+    /// Актуальный план: исходный плюс правки по ходу занятия (замена, порядок, подходы, круги, отдых). Не зависит от времени.
+    public var plan: [PlanStep] {
+        let evs = currentEvents()
+        guard evs.contains(where: { if case .planEdited = $0.kind { return true } else { return false } }) else { return basePlan }
+        let w = currentWorkout
+        return planCache.withLock {
+            if let c = cachedPlan, c.count == evs.count, c.workout == w { return c.plan }
+            let p = reduce(plan: basePlan, events: evs, now: now(), options: options).plan
+            cachedPlan = (evs.count, w, p)
+            return p
+        }
+    }
+
+    public func state() -> WorkoutState { reduce(plan: basePlan, events: currentEvents(), now: now(), options: options) }
     public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq) }
 
     /// Действие человека на этом устройстве: пишем в журнал и сообщаем соседу.

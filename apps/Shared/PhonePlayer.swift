@@ -27,6 +27,7 @@ struct PhonePlayer: View {
     var onWeight: ((Double) -> Void)?
     var onBack: (() -> Void)?
     var onNextReps: ((Int, Int) -> Void)?
+    var onEdit: (() -> Void)?
 
     @AppStorage("soundOn") private var sound = true
     @State private var editing = false
@@ -69,6 +70,11 @@ struct PhonePlayer: View {
                 Text(mmss(m.elapsed)).font(.system(size: 22.4, weight: .black)).monospacedDigit().tracking(1)
             }
             Spacer()
+            if let onEdit {
+                Button { haptic(.click); onEdit() } label: {
+                    Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .bold)).foregroundStyle(P.gray).frame(width: 38, height: 38)
+                }.accessibilityIdentifier("edit-plan").accessibilityLabel(tr("Изменить тренировку"))
+            }
             Button { sound.toggle(); haptic(.click) } label: {
                 Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 20, weight: .bold))
                     .foregroundStyle(sound ? P.gray : P.accent).frame(width: 38, height: 38)

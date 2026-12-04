@@ -5,8 +5,8 @@ import Foundation
 // поэтому замороженное приложение сразу показывает верное состояние.
 
 struct Timeline {
-    let plan: [PlanStep]
-    let options: RunOptions
+    var plan: [PlanStep]
+    var options: RunOptions
 
     var phase: StepPhase = .none
     var step = 0
@@ -22,6 +22,7 @@ struct Timeline {
     /// По записи на каждый результат: номер шага плана и сколько повторов ушло в накопительную цель.
     var log: [(index: Int, accum: Int)] = []
     var overrides: [Int: Int] = [:]
+    var skippedCount = 0
 
     init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options }
 

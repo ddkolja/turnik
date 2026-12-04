@@ -11,15 +11,19 @@ enum SubmitBody {
         func name(_ k: EventKind) -> String {
             switch k {
             case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"; case .timeAdjusted: "timeAdjusted"
-            case .stepBack: "stepBack"; case .resultEdited: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"
+            case .stepBack: "stepBack"; case .resultEdited: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"; case .planEdited: "planEdited"; case .skipped: "skipped"
             case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
             }
         }
+        /// Правки плана и «пропустить» живут в журнале устройства; на сервер их шлём, когда он их принимает (миграция 20261204000003).
+        func serverUnknown(_ k: EventKind) -> Bool { if case .planEdited = k { return true }; if case .skipped = k { return true }; return false }
         let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         // Упражнения: только основные, подходы одного упражнения — в одну строку.
         var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:]
+        var skippedIds = Set<String>()
         for (n, r) in state.results.enumerated() where r.phase == .main {
             if reps[r.id] == nil { order.append(r.id); names[r.id] = r.name }
+            if r.skipped { skippedIds.insert(r.id); continue }   // пропущенный подход в повторы не идёт
             reps[r.id, default: []].append(r.reps)
             kg[r.id, default: []].append(n < weights.count ? weights[n] : 0)
         }
@@ -27,12 +31,13 @@ enum SubmitBody {
             var d: [String: Any] = ["name": names[id] ?? "", "sets": reps[id]?.count ?? 0, "reps": reps[id] ?? []]
             if let w = kg[id], w.contains(where: { $0 > 0 }) { d["weights"] = w }
             if let ex = session.plan.first(where: { $0.id == id })?.exerciseId, UUID(uuidString: ex) != nil { d["exerciseId"] = ex }
+            if skippedIds.contains(id), (reps[id] ?? []).isEmpty { d["skipped"] = true }   // пропущено целиком
             return d
         }
         var body: [String: Any] = [
             "clientKey": w.uuidString, "status": "finished", "startedAt": iso.string(from: start), "finishedAt": iso.string(from: end),
             "durationSec": Int(state.summary.duration), "planVersion": 1, "deviceOrigin": "phone", "exercises": exercises,
-            "events": events.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
+            "events": events.filter { !serverUnknown($0.kind) }.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
         ]
         if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
         // Разминка и заминка — одна отметка с названием набора, а не список упражнений.

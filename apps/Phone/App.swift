@@ -124,7 +124,7 @@ struct WorkoutsView: View {
                 Section {
                     navCard(tr("Программы"), tr("план на недели"), "calendar", id: "nav-programs") { ProgramsView(m: m) }
                     navCard(tr("Комплексы упражнений"), tr("ролики"), "play.rectangle", id: "nav-complexes") { ComplexesView() }
-                    navCard(tr("Тренировки пользователей"), tr("каталог сообщества"), "person.2", id: "nav-users") { ComingSoonView(icon: "person.2", title: tr("Тренировки пользователей"), text: tr("Тренировки сообщества переносятся из старого приложения.")) }
+                    navCard(tr("Тренировки пользователей"), tr("каталог сообщества"), "person.2", id: "nav-users") { CommunityWorkoutsView(m: m) }
                     navCard(tr("Разминки и заминки"), tr("свои наборы"), "figure.flexibility", id: "nav-routines") { RoutinesHubView(m: m) }
                     HStack(spacing: 10) {
                         miniCard(tr("Сумма"), tr("цель на подходы"), "sum", id: "nav-volume") { ComingSoonView(icon: "sum", title: tr("Сумма"), text: tr("Цель на подходы переносится из старого приложения.")) }

@@ -1,0 +1,72 @@
+name: deploy
+# Проверки на каждый пуш и PR; выкладка на сервер — только пуш в main (или ручной запуск).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:19-alpine
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: turnik_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TURNIK_TEST_DATABASE_URL: postgres://postgres:ci@localhost:5432/turnik_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Схема базы из миграций
+        run: |
+          for f in migrations/*.sql; do
+            psql "$TURNIK_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+      - run: go vet -tags integration ./...
+      - run: go test -tags integration -count=1 -p 1 ./...
+
+  deploy:
+    needs: test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - name: Сборка под linux/amd64
+        run: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o turnik-server ./cmd/turnik-server
+      - name: Доступ к серверу
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host sniper\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/deploy_key\n  StrictHostKeyChecking yes\n' "$HOST" > ~/.ssh/config
+      - name: Выкладка
+        run: |
+          D=/home/ubuntu/turnik-incoming-${GITHUB_SHA::8}
+          ssh sniper "rm -rf $D && mkdir -p $D"
+          scp turnik-server deploy/remote-deploy.sh sniper:$D/
+          scp -r migrations sniper:$D/migrations
+          ssh sniper "bash $D/remote-deploy.sh $D ${GITHUB_SHA::8}; rc=\$?; rm -rf $D; exit \$rc"
+      - name: Проверка снаружи
+        run: |
+          for i in 1 2 3 4 5; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' https://turnik.dieza.net/healthz); [ "$c" = 200 ] && exit 0; sleep 3
+          done
+          echo "healthz снаружи: $c"; exit 1

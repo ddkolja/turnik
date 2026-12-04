@@ -1,0 +1,45 @@
+{
+ "title": "Turnik — Тренировки с собственным весом",
+ "url": "/login",
+ "headings": [
+  "h1: С возвращением!"
+ ],
+ "controls": [
+  {
+   "tag": "input",
+   "text": "Email",
+   "type": "email"
+  },
+  {
+   "tag": "input",
+   "text": "Пароль",
+   "type": "password"
+  },
+  {
+   "tag": "button",
+   "text": "Войти",
+   "type": "submit"
+  },
+  {
+   "tag": "button",
+   "text": "Войти через Apple",
+   "type": "button"
+  },
+  {
+   "tag": "button",
+   "text": "Нет аккаунта? Зарегистрироваться"
+  }
+ ],
+ "texts": [
+  "turnik",
+  "С возвращением!",
+  "Войди, чтобы продолжить тренировки",
+  "Войти",
+  "или",
+  "Войти через Apple",
+  "Нет аккаунта? Зарегистрироваться"
+ ],
+ "status": 200,
+ "finalPath": "/login",
+ "scrollHeight": 844
+}

@@ -1,0 +1,69 @@
+{{define "content"}}<div class="row" style="gap:10px;margin-bottom:6px"><a href="{{.Back}}" class="btn ghost" aria-label="Назад" style="padding:8px 12px;text-decoration:none">‹</a><h1 style="margin:0">{{.Title}}</h1></div>
+<script type="application/json" id="rb-pool">{{.Pool}}</script>
+<div id="rb-i18n" hidden><i data-k="sec">с</i><i data-k="none">Ничего не найдено</i><i data-k="empty">Добавьте минимум 2 упражнения</i><i data-k="name">Укажите название</i><i data-k="saving">Сохраняю…</i><i data-k="save">Сохранить набор</i><i data-k="fail">Не удалось сохранить. Проверьте связь и попробуйте ещё раз.</i><i data-k="total">Всего</i></div>
+<label class="dim" for="rb-name">Название</label>
+<input id="rb-name" maxlength="60" placeholder="Например: Разминка перед турником" style="width:100%;margin-bottom:10px">
+<div class="dim" id="rb-total" style="font-weight:800;text-transform:uppercase;font-size:.8rem;margin:10px 0"></div>
+<div id="rb-rows"></div>
+<button type="button" id="rb-add" class="card" style="width:100%;text-align:center;background:transparent;color:var(--accent);border-style:dashed;font-weight:800">+ Добавить упражнение</button>
+<div id="rb-picker" class="card" hidden><input id="rb-q" type="search" placeholder="Найти упражнение…" style="width:100%"><ul class="plain" id="rb-list"></ul></div>
+<p class="dim" id="rb-error" style="color:var(--danger)" hidden></p>
+<button type="button" id="rb-save" style="width:100%;margin-top:14px;padding:16px">Сохранить набор</button>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var pool = JSON.parse($('rb-pool').textContent), kind = {{.Section}};
+  var T = {}; document.querySelectorAll('#rb-i18n i').forEach(function (i) { T[i.dataset.k] = i.textContent; });
+  var items = [], saving = false;
+  function el(tag, text, css) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (css) e.style.cssText = css; return e; }
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function err(msg) { $('rb-error').textContent = msg || ''; $('rb-error').hidden = !msg; }
+  function render() {
+    var box = $('rb-rows'); box.innerHTML = '';
+    var total = items.reduce(function (a, i) { return a + i.dur; }, 0);
+    $('rb-total').textContent = T.total + ': ' + fmt(total) + ' · ' + items.length;
+    if (!items.length) box.appendChild(el('div', T.empty, 'text-align:center;color:var(--dim);padding:20px 0'));
+    items.forEach(function (it, i) {
+      var card = el('div', null, 'display:flex;align-items:center;gap:6px;padding:10px;margin-bottom:8px'); card.className = 'card';
+      card.appendChild(el('b', it.name, 'flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'));
+      function btn(t, fn, css) { var b = el('button', t, css || 'min-width:30px'); b.type = 'button'; b.className = 'ghost'; b.onclick = fn; return b; }
+      card.appendChild(btn('−', function () { it.dur = Math.max(5, it.dur - 5); render(); }));
+      card.appendChild(el('b', it.dur + ' ' + T.sec, 'min-width:48px;text-align:center'));
+      card.appendChild(btn('+', function () { it.dur = Math.min(180, it.dur + 5); render(); }));
+      card.appendChild(btn('▲', function () { if (i > 0) { items.splice(i - 1, 0, items.splice(i, 1)[0]); render(); } }));
+      card.appendChild(btn('▼', function () { if (i < items.length - 1) { items.splice(i + 1, 0, items.splice(i, 1)[0]); render(); } }));
+      card.appendChild(btn('✕', function () { items.splice(i, 1); render(); }, 'min-width:30px;color:var(--danger)'));
+      box.appendChild(card);
+    });
+  }
+  function renderList() {
+    var q = $('rb-q').value.trim().toLowerCase(), ul = $('rb-list'); ul.innerHTML = '';
+    var shown = pool.filter(function (e) { return !q || e.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 60);
+    if (!shown.length) { var li = el('li', T.none); li.className = 'dim'; ul.appendChild(li); return; }
+    shown.forEach(function (e) {
+      var li = el('li'); li.className = 'row'; var a = el('a', e.name); a.href = '#'; a.dataset.id = e.id;
+      a.onclick = function (ev) { ev.preventDefault(); $('rb-picker').hidden = true; $('rb-q').value = ''; items.push({ id: e.id, name: e.name, dur: Math.min(180, Math.max(5, e.dur || 30)) }); err(''); render(); };
+      li.appendChild(a); li.appendChild(el('span', e.group, 'color:var(--dim);font-size:.8rem')); ul.appendChild(li);
+    });
+  }
+  async function save() {
+    if (saving) return;
+    var name = $('rb-name').value.trim();
+    if (!name) { err(T.name); return; }
+    if (items.length < 2) { err(T.empty); return; }
+    saving = true; err(''); $('rb-save').disabled = true; $('rb-save').textContent = T.saving;
+    try {
+      var res = await fetch('/v1/routines', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type: kind, name: name, items: items.map(function (i) { return { exerciseId: i.id, durationSec: i.dur }; }) }) });
+      if (res.status === 401) { location.assign('/login'); return; }
+      if (!res.ok) throw new Error(String(res.status));
+      var d = await res.json(); location.assign('/routine/' + d.id); return;
+    } catch (e) { err(T.fail); }
+    saving = false; $('rb-save').disabled = false; $('rb-save').textContent = T.save;
+  }
+  $('rb-add').onclick = function () { $('rb-picker').hidden = !$('rb-picker').hidden; if (!$('rb-picker').hidden) { renderList(); $('rb-q').focus(); } };
+  $('rb-q').oninput = renderList;
+  $('rb-save').onclick = save;
+  render();
+})();
+</script>{{end}}

@@ -1,0 +1,7 @@
+{{define "content"}}<p><a class="dim" href="/">← Каталог тренировок</a></p>
+<h1>{{.Title}}</h1>
+<p class="dim">{{if .AuthorFilter}}Тренировки, которые этот человек открыл для всех.{{else}}Их собрали сами занимающиеся и открыли для всех. Это не готовые программы из каталога — тут кто во что горазд, и в этом весь смысл.{{end}}</p>
+{{range .Community}}<a class="card" style="display:block" href="/workouts/{{.ID}}"><b>{{.Name}}</b>
+<div class="dim">{{.DurationMinutes}} мин · {{.Exercises}} упр. · {{if gt .Cycles 1}}{{.Cycles}} круга{{else}}1 круг{{end}}</div>
+<div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px"><span class="author" style="color:var(--text);font-weight:700;font-size:.85rem">{{.AuthorName}}</span>{{if .InCatalog}}<span class="tag" style="background:rgba(46,213,115,.18);color:var(--good-text)">в каталоге</span>{{end}}</div></a>
+{{else}}<div class="card" style="text-align:center"><p class="dim">Пока никто ничего не открыл. Собери свою в приложении на телефоне и опубликуй первым.</p></div>{{end}}{{end}}

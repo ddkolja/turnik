@@ -3,4 +3,10 @@
 <div class="dim">Кругов: {{.W.Cycles}} · отдых между кругами {{.W.CycleRestSec}} с · между упражнениями {{.W.RestBetweenExerciseSec}} с</div>
 {{range .Groups}}{{if .Items}}<div class="card"><b>{{.Title}}</b><ul class="plain">
 {{range .Items}}<li class="row"><span>{{.NameRu}}</span><span class="dim">{{if eq .ExerciseType "TIME"}}{{if .DurationSec}}{{.DurationSec}} с{{end}}{{else}}{{if .Reps}}{{.Reps}} повт.{{end}}{{end}}{{if .Sets}} × {{.Sets}}{{end}}</span></li>{{end}}</ul></div>{{end}}{{end}}
+{{if .W.Own}}<div class="card" id="visibility"><b>Кто видит эту тренировку</b>
+<form method="post" action="/workouts/{{.W.ID}}/visibility" class="chips">
+<button name="visibility" value="PRIVATE" class="chip{{if eq .W.Visibility "PRIVATE"}} on{{end}}" style="border:0">Только я</button>
+<button name="visibility" value="PUBLIC" class="chip{{if eq .W.Visibility "PUBLIC"}} on{{end}}" style="border:0">Открыта всем</button>
+{{if .User.IsAdmin}}<button name="visibility" value="CATALOG" class="chip{{if eq .W.Visibility "CATALOG"}} on{{end}}" style="border:0">В общий каталог</button>{{end}}</form>
+<div class="dim">{{if eq .W.Visibility "PUBLIC"}}Появилась в разделе «Тренировки пользователей».{{else if eq .W.Visibility "CATALOG"}}Стоит в общем каталоге рядом с готовыми тренировками.{{else}}Никто, кроме тебя, её не видит.{{end}}</div></div>{{end}}
 <p class="dim">Запустить тренировку можно в приложении на телефоне или часах.</p>{{end}}

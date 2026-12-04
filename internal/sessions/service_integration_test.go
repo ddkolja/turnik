@@ -174,6 +174,35 @@ func TestSubmit_AcceptsEditEvents(t *testing.T) {
 	}
 }
 
+// Правка плана по ходу занятия и «пропустить упражнение»: события принимаются, пропущенное упражнение хранится с флагом.
+func TestSubmit_AcceptsPlanEditAndSkip(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	in := submission("planedit-1")
+	in.Events = []sessions.Event{
+		{ID: uuid.New(), Seq: 1, Type: "started", At: t0(0)},
+		{ID: uuid.New(), Seq: 2, Type: "planEdited", At: t0(20)},
+		{ID: uuid.New(), Seq: 3, Type: "skipped", At: t0(30)},
+		{ID: uuid.New(), Seq: 4, Type: "finished", At: t0(60)},
+	}
+	in.Exercises = []sessions.Exercise{
+		{Name: "Отжимания", Sets: 2, Reps: []int32{10, 9}},
+		{Name: "Планка", Sets: 0, Reps: []int32{}, Skipped: true},
+	}
+	if _, err := svc.Submit(ctx, uid, in); err != nil {
+		t.Fatalf("приём с правкой плана и пропуском: %v", err)
+	}
+	pool, err := pgxpool.New(ctx, os.Getenv("TURNIK_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	var skipped bool
+	if err := pool.QueryRow(ctx, "SELECT skipped FROM session_exercises WHERE name = 'Планка'").Scan(&skipped); err != nil || !skipped {
+		t.Fatalf("пропущенное упражнение не сохранено с флагом: skipped=%v err=%v", skipped, err)
+	}
+}
+
 // Вес отягощения по подходам сохраняется рядом с повторами.
 func TestSubmit_StoresWeightsPerSet(t *testing.T) {
 	svc, _, uid := setup(t)

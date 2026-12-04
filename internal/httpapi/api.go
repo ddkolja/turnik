@@ -89,6 +89,8 @@ type Catalog interface {
 	SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, in catalog.VersionInput) error
 	ResetVersion(ctx context.Context, userID, workoutID uuid.UUID) error
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
+	SetWorkoutVisibility(ctx context.Context, userID uuid.UUID, isAdmin bool, id uuid.UUID, visibility string) error
+	CommunityWorkouts(ctx context.Context, author *uuid.UUID) ([]catalog.CommunityWorkout, error)
 	RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListRecommendPoolRow, error)
 	QuickWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error)
 	AchievementDefs(ctx context.Context) ([]sqlcgen.ListAchievementDefsRow, error)
@@ -107,6 +109,10 @@ type Catalog interface {
 	ListRoutines(ctx context.Context, typ string) ([]catalog.RoutineSummary, error)
 	Routine(ctx context.Context, userID, id uuid.UUID) (catalog.RoutineDetail, error)
 	RoutinePlan(ctx context.Context, userID, id uuid.UUID) (catalog.PlanInput, error)
+	ListOwnRoutines(ctx context.Context, userID uuid.UUID, typ string) ([]catalog.RoutineSummary, error)
+	CreateRoutine(ctx context.Context, userID uuid.UUID, in catalog.RoutineInput) (uuid.UUID, error)
+	DeleteRoutine(ctx context.Context, userID, id uuid.UUID) error
+	SetDefaultRoutine(ctx context.Context, userID uuid.UUID, kind string, id uuid.UUID) error
 	GymMachines(ctx context.Context) ([]catalog.Machine, error)
 	ListGyms(ctx context.Context, userID uuid.UUID) ([]catalog.Gym, error)
 	SaveGym(ctx context.Context, userID uuid.UUID, in catalog.GymInput) (uuid.UUID, error)
@@ -202,6 +208,8 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
 		r.With(a.authenticated).Get("/workouts/{id}/card", a.workoutCard)
 		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
+		r.With(a.authenticated).Get("/workouts/community", a.communityWorkouts)
+		r.With(a.authenticated).Patch("/workouts/{id}/visibility", a.setWorkoutVisibility)
 		r.With(a.authenticated).Get("/workouts/search", a.workoutSearch)
 		r.With(a.authenticated).Get("/workouts/filters", a.workoutFilters)
 		r.With(a.authenticated).Put("/workouts/{id}/version", a.saveVersion)
@@ -235,6 +243,10 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Delete("/gyms/{id}", a.deleteGym)
 		r.With(a.authenticated).Get("/routines", a.routineHub)
 		r.With(a.authenticated).Get("/routines/by-type/{type}", a.listRoutines)
+		r.With(a.authenticated).Get("/routines/own/{type}", a.listOwnRoutines)
+		r.With(a.authenticated).Post("/routines", a.createRoutine)
+		r.With(a.authenticated).Put("/routines/default", a.setDefaultRoutine)
+		r.With(a.authenticated).Delete("/routines/{id}", a.deleteRoutine)
 		r.With(a.authenticated).Get("/routines/{id}", a.getRoutine)
 		r.With(a.authenticated).Get("/routines/{id}/plan", a.routinePlan)
 		r.With(a.authenticated).Get("/programs", a.listPrograms)

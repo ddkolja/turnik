@@ -1,5 +1,5 @@
 {{define "content"}}<p><a href="{{.Back}}">← Назад</a></p><h1>{{.Rt.Name}}</h1>
 <div class="dim">{{len .RtItems}} упр. · {{.RtMin}}</div><p class="dim">Запуск набора — в приложении на телефоне или часах.</p>
 {{range .RtItems}}<div class="card"><div class="row"><b>{{.Name}}</b><span class="dim">{{.Label}}</span></div>
-{{if .PerSide}}<div style="color:#ffb14e;font-size:.85rem">↔ На каждую сторону</div>{{end}}
-{{if .Description}}<p style="white-space:pre-line">{{.Description}}</p>{{end}}{{if .Tips}}<p class="dim">{{.Tips}}</p>{{end}}</div>{{end}}{{end}}
+{{if .PerSide}}<div style="color:var(--warn);font-size:.85rem">↔ На каждую сторону</div>{{end}}
+{{if .Description}}<p style="white-space:pre-line">{{.Description}}</p>{{end}}{{if .Tips}}<p class="dim">{{.Tips}}</p>{{end}}</div>{{end}}{{if .Rt.Own}}<form method="post" action="/routine/{{.Rt.ID}}/delete" style="margin-top:14px"><button class="ghost" style="width:100%;padding:12px;color:var(--danger)">Удалить набор</button></form>{{end}}{{end}}
