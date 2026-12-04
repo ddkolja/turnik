@@ -61,6 +61,7 @@
 		DEF97B6A50C59D95845F6E95 /* WorkoutEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */; };
 		E0EACD1385389E498F74222C /* TurnikEngine in Frameworks */ = {isa = PBXBuildFile; productRef = B33669165872327D3193E5D0 /* TurnikEngine */; };
 		E0FCDF7DD103140F1C40CB35 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3891252BC791973B12A57C0D /* FavoritesView.swift */; };
+		E15DCD1753E237A496049C02 /* WorkoutCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 839F8401B169E9B3913F2722 /* WorkoutCard.swift */; };
 		E87B527E7D4215056CE61B40 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
 		EAD011BD299F68C8858A7BBA /* LogView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 431208C232A44D7B45318CC0 /* LogView.swift */; };
 		F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */; };
@@ -113,6 +114,7 @@
 		73CDD06771F15D73621BFB11 /* HistoryStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStats.swift; sourceTree = "<group>"; };
 		7E69EE90F2DB5C5BE589590F /* go.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = go.wav; sourceTree = "<group>"; };
 		830D6008158ACE4C368CD79A /* ProgressMonth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressMonth.swift; sourceTree = "<group>"; };
+		839F8401B169E9B3913F2722 /* WorkoutCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutCard.swift; sourceTree = "<group>"; };
 		8A095391EF2D7E60A12E3D35 /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		918A6B510F153D39A3FACBB5 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
 		9713EEA98AA5BD00ACB501F5 /* Model.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Model.swift; sourceTree = "<group>"; };
@@ -246,6 +248,7 @@
 				99E51280258BC2940D5FA740 /* SessionEditView.swift */,
 				DC144406434FF80B3D6293F9 /* SocialLogin.swift */,
 				3389DCCA70B49EFC675B38F3 /* VolumeView.swift */,
+				839F8401B169E9B3913F2722 /* WorkoutCard.swift */,
 				B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */,
 			);
 			path = Phone;
@@ -411,6 +414,7 @@
 				631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */,
 				A098F964D4538909E0DE41A7 /* Theme.swift in Sources */,
 				FFA666D42B60F7EE90C0E0DA /* VolumeView.swift in Sources */,
+				E15DCD1753E237A496049C02 /* WorkoutCard.swift in Sources */,
 				DEF97B6A50C59D95845F6E95 /* WorkoutEditor.swift in Sources */,
 				D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */,
 			);

@@ -16,6 +16,7 @@ final class E2EPhone: XCTestCase {
             a.buttons["login-button"].tap()
         }
         let list = a.collectionViews["workouts-list"].exists || a.otherElements["workouts-list"].waitForExistence(timeout: 10) || a.buttons["logout"].waitForExistence(timeout: 10)
+        if !list { try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8) }
         XCTAssertTrue(list, "после входа нет экрана тренировок; ошибка входа: \(a.staticTexts["login-error"].exists ? a.staticTexts["login-error"].label : "-")")
         let search = a.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
@@ -25,6 +26,12 @@ final class E2EPhone: XCTestCase {
         if !row.waitForExistence(timeout: 10) { try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8) }
         XCTAssertTrue(row.exists, "после входа нет списка тренировок")
         row.tap()
+        // карточка перед стартом: разминка включена и набор выбран заранее (из профиля или сохранённой версии)
+        let go = a.buttons["card-start"]
+        XCTAssertTrue(go.waitForExistence(timeout: 10), "нет карточки тренировки с кнопкой «Начать»")
+        XCTAssertTrue(a.switches["card-warmup-toggle"].exists, "в карточке нет переключателя разминки")
+        out("PHONE card warmup=\(a.switches["card-warmup-toggle"].value as? String ?? "?") picker=\(a.buttons["card-warmup-picker"].label)")
+        go.tap()
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         out("PHONE started step=\(a.staticTexts["step"].label) progress=\(a.descendants(matching: .any)["progress"].label)")
         // отметить два шага, затем завершить

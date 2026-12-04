@@ -13,15 +13,15 @@ final class T01Watch: XCTestCase {
     func testStart() {
         let a = app()
         if a.buttons["new"].waitForExistence(timeout: 3) { tap("new") } else { tap("start") }
-        out("WATCH started status=\(a.descendants(matching: .any)["status"].label)")
+        out("WATCH started status=\(a.descendants(matching: .any)["status"].firstMatch.label)")
     }
     func testDone() { let a = app()
         for _ in 0..<3 where !a.buttons["done"].isHittable { a.swipeUp() }
-        tap("done"); out("WATCH status=\(a.descendants(matching: .any)["status"].label)") }
-    func testReport2() { let a = app(); out("WATCH status=\(a.descendants(matching: .any)["status"].label) dur=\(a.staticTexts["summary-duration"].exists ? a.staticTexts["summary-duration"].label : "-")") }
+        tap("done"); out("WATCH status=\(a.descendants(matching: .any)["status"].firstMatch.label)") }
+    func testReport2() { let a = app(); out("WATCH status=\(a.descendants(matching: .any)["status"].firstMatch.label) dur=\(a.staticTexts["summary-duration"].exists ? a.staticTexts["summary-duration"].label : "-")") }
     func testStepTitle() { let a = app()
         _ = a.staticTexts["step"].waitForExistence(timeout: 12)
         try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8)
         XCTAssertTrue(a.staticTexts["step"].exists, "на часах нет шага")
-        out("WATCH note=\(a.staticTexts["plan-note"].label) step=\(a.staticTexts["step"].label) progress=\(a.descendants(matching: .any)["progress"].label) status=\(a.descendants(matching: .any)["status"].label)") }
+        out("WATCH note=\(a.staticTexts["plan-note"].label) step=\(a.staticTexts["step"].label) progress=\(a.descendants(matching: .any)["progress"].firstMatch.label) status=\(a.descendants(matching: .any)["status"].firstMatch.label)") }
 }

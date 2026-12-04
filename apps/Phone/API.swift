@@ -112,6 +112,13 @@ final class API: @unchecked Sendable {
         try JSONDecoder().decode([WorkoutRow].self, from: try await call("GET", "v1/workouts"))
     }
 
+    /// Карточка тренировки: что в ней, какие разминка и заминка выбраны (с учётом профиля и сохранённых версий).
+    func cardData(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/card") }
+    /// План для старта с выбранными разминкой и заминкой (`none` — без неё, либо id набора).
+    func startPlanData(id: String, warmup: String, cooldown: String) async throws -> Data {
+        try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
+    }
+
     /// Сырой JSON входа плана: его же получат часы.
     func planData(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/plan") }
 

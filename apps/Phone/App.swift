@@ -15,6 +15,7 @@ struct RootView: View {
 
     var body: some View {
         content.onReceive(NotificationCenter.default.publisher(for: .turnikUnauthorized)) { _ in loggedIn = false }
+            .sheet(item: $m.cardTarget) { WorkoutCardView(target: $0, m: m) }
             .task(id: loggedIn) {   // язык интерфейса — из профиля, как на сайте
                 guard loggedIn, let me = try? await API.shared.me() else { return }
                 AppLang.code = me.locale
@@ -249,9 +250,7 @@ struct WorkoutsView: View {
 /// Загрузить план тренировки и запустить её (из «Тренировок» и «Дневника»).
 @MainActor func startWorkout(_ m: Model, _ w: WorkoutRow) async throws { try await startWorkout(m, id: w.id, title: w.nameRu) }
 
+/// Открывает карточку тренировки: там выбираются разминка и заминка, и по кнопке «Начать» идёт старт.
 @MainActor func startWorkout(_ m: Model, id: String, title: String) async throws {
-    let d = try await API.shared.planData(id: id)
-    m.planTitle = title
-    guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
-    m.act(.started)
+    m.cardTarget = CardTarget(id: id, title: title)
 }

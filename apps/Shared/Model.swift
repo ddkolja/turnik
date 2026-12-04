@@ -17,11 +17,19 @@ class HealthFlag: NSObject, HealthControl {
     func end(save: Bool) { alive = false; closedWorkout = current(); lastEnd = save ? tr("закрыт с записью") : tr("закрыт без записи") }
 }
 
+/// Какую тренировку показать в карточке перед стартом.
+struct CardTarget: Identifiable, Equatable {
+    let id: String
+    let title: String
+}
+
 @MainActor
 final class Model: ObservableObject {
     @Published var state = WorkoutState()
     @Published var healthText = tr("нет")
     @Published var planTitle = ""
+    /// Тренировка, для которой открыта карточка перед стартом (только телефон; на часах не используется).
+    @Published var cardTarget: CardTarget?
     @Published var submitNote = ""
     /// Диагностика приёма плана (видна на экране): что пришло и разобралось ли.
     @Published var planNote = tr("план: свой")
