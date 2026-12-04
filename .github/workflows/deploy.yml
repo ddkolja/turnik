@@ -64,9 +64,7 @@ jobs:
           scp turnik-server deploy/remote-deploy.sh sniper:$D/
           scp -r migrations sniper:$D/migrations
           ssh sniper "bash $D/remote-deploy.sh $D ${GITHUB_SHA::8}; rc=\$?; rm -rf $D; exit \$rc"
-      - name: Проверка снаружи
+      - name: Проверка через nginx на сервере
+        # Cloudflare режет запросы с серверов GitHub (403), поэтому идём на сам сервер, минуя Cloudflare.
         run: |
-          for i in 1 2 3 4 5; do
-            c=$(curl -s -o /dev/null -w '%{http_code}' https://turnik.dieza.net/healthz); [ "$c" = 200 ] && exit 0; sleep 3
-          done
-          echo "healthz снаружи: $c"; exit 1
+          ssh sniper 'for p in /healthz /login; do c=$(curl -sk --resolve turnik.dieza.net:443:127.0.0.1 -o /dev/null -w "%{http_code}" https://turnik.dieza.net$p); echo "$p $c"; [ "$c" = 200 ] || exit 1; done'
