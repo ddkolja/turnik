@@ -11,8 +11,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/ddkolja/turnik-next/internal/social"
-	"github.com/ddkolja/turnik-next/internal/uploads"
+	"github.com/ddkolja/turnik/internal/social"
+	"github.com/ddkolja/turnik/internal/uploads"
 )
 
 // uploadBodyLimit — запрос с видео: сам файл до 600 МБ плюс поля формы.

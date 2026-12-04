@@ -13,8 +13,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // ErrEmailTaken: подтверждённая почта уже принадлежит другой учётке. Вторую

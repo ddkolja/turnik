@@ -2,6 +2,6 @@
 
 package sessions_test
 
-import "github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+import "github.com/ddkolja/turnik/internal/store/sqlcgen"
 
 type sqlcgenQueries = sqlcgen.Queries

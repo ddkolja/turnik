@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ddkolja/turnik-next/internal/account"
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 const botToken = "123456:TEST"

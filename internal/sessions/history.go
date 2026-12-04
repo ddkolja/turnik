@@ -8,16 +8,18 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // HistoryExercise — строка упражнения в истории.
 type HistoryExercise struct {
-	Name    string    `json:"name"`
-	Sets    int32     `json:"sets"`
-	Reps    []int32   `json:"reps"`
-	Weights []float64 `json:"weights"`
-	Skipped bool      `json:"skipped"`
+	ID         uuid.UUID  `json:"id"`
+	ExerciseID *uuid.UUID `json:"exerciseId"`
+	Name       string     `json:"name"`
+	Sets       int32      `json:"sets"`
+	Reps       []int32    `json:"reps"`
+	Weights    []float64  `json:"weights"`
+	Skipped    bool       `json:"skipped"`
 }
 
 // HistoryItem — одна завершённая тренировка.
@@ -61,7 +63,7 @@ func (s *Service) History(ctx context.Context, userID uuid.UUID, limit int32) ([
 				kg = append(kg, f.Float64)
 			}
 			i := at[x.SessionID]
-			out[i].Exercises = append(out[i].Exercises, HistoryExercise{Name: x.Name, Sets: x.Sets, Reps: x.Reps, Weights: kg, Skipped: x.Skipped})
+			out[i].Exercises = append(out[i].Exercises, HistoryExercise{ID: x.ID, ExerciseID: x.ExerciseID, Name: x.Name, Sets: x.Sets, Reps: x.Reps, Weights: kg, Skipped: x.Skipped})
 		}
 		return nil
 	})

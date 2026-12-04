@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // ErrProgramNotFound — программы нет или она скрыта.

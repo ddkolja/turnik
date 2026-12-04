@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/store"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/store"
 )
 
 type fixture struct {

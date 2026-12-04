@@ -54,3 +54,17 @@ func TestWebProgress_SessionResult(t *testing.T) {
 		t.Errorf("плохой id: %d", w.Code)
 	}
 }
+
+// Страница сделанной тренировки позволяет править: шапка, повторы и вес, замена, удаление, добавление, удаление всей записи.
+func TestWebProgress_SessionEditableData(t *testing.T) {
+	h, _, tok := profileServer(t)
+	b := get(h, "/history/"+sesOK, "session_token="+tok).Body.String()
+	for _, want := range []string{`id="sess-data"`, exRowOK, `"reps":[8,7]`, `id="sess-pool"`, "/v1/sessions/", `id="sess-save-head"`, `id="sess-delete"`, `id="sess-add"`} {
+		if !strings.Contains(b, want) {
+			t.Errorf("нет %q", want)
+		}
+	}
+	if strings.Contains(b, "Дыхание квадратом") {
+		t.Error("практики в выборе для добавления не нужны")
+	}
+}

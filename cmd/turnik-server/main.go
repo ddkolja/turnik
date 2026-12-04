@@ -13,17 +13,17 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ddkolja/turnik-next/internal/account"
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/config"
-	"github.com/ddkolja/turnik-next/internal/httpapi"
-	"github.com/ddkolja/turnik-next/internal/i18n"
-	"github.com/ddkolja/turnik-next/internal/profile"
-	"github.com/ddkolja/turnik-next/internal/sessions"
-	"github.com/ddkolja/turnik-next/internal/social"
-	"github.com/ddkolja/turnik-next/internal/store"
-	"github.com/ddkolja/turnik-next/internal/uploads"
+	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/config"
+	"github.com/ddkolja/turnik/internal/httpapi"
+	"github.com/ddkolja/turnik/internal/i18n"
+	"github.com/ddkolja/turnik/internal/profile"
+	"github.com/ddkolja/turnik/internal/sessions"
+	"github.com/ddkolja/turnik/internal/social"
+	"github.com/ddkolja/turnik/internal/store"
+	"github.com/ddkolja/turnik/internal/uploads"
 )
 
 func main() {

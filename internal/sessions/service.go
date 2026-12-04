@@ -13,7 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // ErrInvalid — присланный результат противоречит сам себе.

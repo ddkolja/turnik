@@ -9,7 +9,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik/internal/catalog"
 )
 
 // Наборы и практики на сайте: сводка, список по виду, вокал по типам голоса, карточка набора.

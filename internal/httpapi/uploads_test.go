@@ -15,9 +15,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/social"
-	"github.com/ddkolja/turnik-next/internal/uploads"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/social"
+	"github.com/ddkolja/turnik/internal/uploads"
 )
 
 func uploadServer(t *testing.T) (h http.Handler, hdr map[string]string, cookie string, created *[]social.PostInput) {

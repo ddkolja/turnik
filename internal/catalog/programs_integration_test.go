@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik/internal/catalog"
 )
 
 func addProgram(t *testing.T, f fixture, slug string, active bool) uuid.UUID {

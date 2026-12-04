@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/onboarding"
-	"github.com/ddkolja/turnik-next/internal/profile"
+	"github.com/ddkolja/turnik/internal/onboarding"
+	"github.com/ddkolja/turnik/internal/profile"
 )
 
 // Анкета подбора программы (в старом приложении /onboarding и /onboarding/result):

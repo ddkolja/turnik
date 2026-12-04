@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik/internal/catalog"
 )
 
 func addRoutine(t *testing.T, f fixture, slug, typ, sub string, owner *uuid.UUID, archived bool, items ...[2]any) uuid.UUID {

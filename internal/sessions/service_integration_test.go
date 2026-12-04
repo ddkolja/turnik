@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/ddkolja/turnik-next/internal/sessions"
-	"github.com/ddkolja/turnik-next/internal/store"
+	"github.com/ddkolja/turnik/internal/sessions"
+	"github.com/ddkolja/turnik/internal/store"
 )
 
 func setup(t *testing.T) (*sessions.Service, *store.Store, uuid.UUID) {

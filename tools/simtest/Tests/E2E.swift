@@ -309,6 +309,45 @@ final class E2EPhone: XCTestCase {
         a.buttons["log-close"].tap()
     }
 
+    /// Правка сделанной тренировки: повторы, минуты, удаление упражнения, удаление записи.
+    func testSessionEdit() {
+        let a = app(); login(a)
+        a.buttons["tab-progress"].tap()
+        let row = a.buttons["month-row-0"]
+        for _ in 0..<10 where !row.exists || !row.isHittable { a.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "нет записи в месяце"); row.tap()
+        XCTAssertTrue(a.staticTexts["session-title"].waitForExistence(timeout: 8))
+        func edit() { let b = a.buttons["session-edit"]; XCTAssertTrue(b.waitForExistence(timeout: 5), "нет «Править»"); b.tap() }
+        func replace(_ f: XCUIElement, _ text: String) {
+            // курсор в конец: нажатие у правого края поля (иначе в выровненном вправо поле он встаёт в начало)
+            f.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
+            let n = ((f.value as? String) ?? "").count
+            f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(n, 1)) + text)
+            out("PHONE field \(f.identifier) value=\(f.value as? String ?? "?")")
+        }
+        edit()
+        let reps = a.textFields["se-reps-0"]; XCTAssertTrue(reps.waitForExistence(timeout: 5), "нет поля повторов")
+        replace(reps, "20 15")
+        a.buttons["se-save-0"].tap()
+        let ex = a.descendants(matching: .any)["session-ex-0"]
+        XCTAssertTrue(ex.waitForExistence(timeout: 8)); sleep(1)
+        out("PHONE after reps: \(ex.label)")
+        XCTAssertTrue(ex.label.contains("20 · 15"), "повторы не обновились: \(ex.label)")
+        edit()
+        let min = a.textFields["se-min"]; XCTAssertTrue(min.waitForExistence(timeout: 5)); replace(min, "55")
+        a.buttons["se-save-head"].tap(); sleep(2)
+        out("PHONE head error shown=\(a.staticTexts["Не получилось сохранить"].exists)")
+        XCTAssertEqual(a.staticTexts["session-time"].label, "55:00", "минуты не обновились")
+        edit()
+        let del = a.buttons["se-delete-0"]; XCTAssertTrue(del.waitForExistence(timeout: 5)); del.tap()
+        XCTAssertTrue(a.staticTexts["Без упражнений основной части"].waitForExistence(timeout: 8), "упражнение не убралось")
+        edit()
+        let all = a.buttons["se-delete-session"]; for _ in 0..<6 where !all.isHittable { a.swipeUp() }
+        all.tap()
+        let confirm = a.buttons["Удалить"]; XCTAssertTrue(confirm.waitForExistence(timeout: 5)); confirm.tap()
+        XCTAssertTrue(a.buttons["tab-progress"].waitForExistence(timeout: 8), "после удаления не вернулись")
+    }
+
     /// Тема профиля: «Светлая» переключает интерфейс на светлую схему, «Системная» возвращает (симулятор в тёмной).
     func testTheme() {
         let a = app(); login(a)

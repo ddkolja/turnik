@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ddkolja/turnik-next/internal/profile"
+	"github.com/ddkolja/turnik/internal/profile"
 )
 
 func progressFixture(t *testing.T) (http.Handler, *fakeProfiles, string) {

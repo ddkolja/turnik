@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // «Мои площадки»: зал или площадка с набором снарядов; активная одна и служит фильтром при подборе упражнений.

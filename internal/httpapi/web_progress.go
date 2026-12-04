@@ -1,15 +1,19 @@
 package httpapi
 
 import (
+	"encoding/json"
 	"fmt"
+	"html/template"
 	"net/http"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/sessions"
+	"github.com/ddkolja/turnik/internal/i18n"
+	"github.com/ddkolja/turnik/internal/sessions"
 )
 
 // «Прогресс» на сайте: календарь месяца с листанием, тренировки месяца (или дня), результат сделанной тренировки.
@@ -109,6 +113,30 @@ type sessView struct {
 	Name, When, Time, Kcal, Hr, WorkoutID string
 	Done                                  int
 	Exercises                             []sessEx
+	Data, Pool                            template.JS // данные для правки на странице: сама запись и упражнения для замены/добавления
+}
+
+// sessionEditData — запись как её видит правка на странице (JSON безопасен для <script>: < > & экранируются).
+func sessionEditData(h sessions.HistoryItem, loc *time.Location) template.JS {
+	type exRow struct {
+		ID      string    `json:"id"`
+		Name    string    `json:"name"`
+		Reps    []int32   `json:"reps"`
+		Weights []float64 `json:"weights"`
+		Skipped bool      `json:"skipped"`
+	}
+	d := struct {
+		ID         string  `json:"id"`
+		FinishedAt string  `json:"finishedAt"` // местное время для поля даты
+		Minutes    int     `json:"minutes"`
+		Kcal       *int32  `json:"kcal"`
+		Exercises  []exRow `json:"exercises"`
+	}{ID: h.ID.String(), FinishedAt: h.StartedAt.Add(time.Duration(h.DurationSec) * time.Second).In(loc).Format("2006-01-02T15:04"), Minutes: int((h.DurationSec + 30) / 60), Kcal: h.Kcal, Exercises: []exRow{}}
+	for _, e := range h.Exercises {
+		d.Exercises = append(d.Exercises, exRow{ID: e.ID.String(), Name: e.Name, Reps: append([]int32{}, e.Reps...), Weights: append([]float64{}, e.Weights...), Skipped: e.Skipped})
+	}
+	b, _ := json.Marshal(d)
+	return template.JS(b)
 }
 
 func (a *api) webSession(w http.ResponseWriter, r *http.Request) {
@@ -162,8 +190,35 @@ func (a *api) webSession(w http.ResponseWriter, r *http.Request) {
 			}
 			s.Exercises = append(s.Exercises, x)
 		}
+		s.Data = sessionEditData(h, tzFromCookie(r))
+		s.Pool = a.sessionPool(r, u.ID)
 		a.render(w, http.StatusOK, "result", pageData{Title: s.Name, Active: "stats", User: u, Sess: s})
 		return
 	}
 	http.NotFound(w, r)
+}
+
+// sessionPool — упражнения для замены и добавления в сделанную тренировку (без практик).
+func (a *api) sessionPool(r *http.Request, uid uuid.UUID) template.JS {
+	type item struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	pool := []item{}
+	if list, err := a.Catalog.ListExercises(r.Context(), uid); err == nil {
+		en := wantsEnglish(r)
+		for _, e := range list {
+			if isPractice(e.Category) {
+				continue
+			}
+			n := e.NameRu
+			if en {
+				n = i18n.Catalog(n)
+			}
+			pool = append(pool, item{ID: e.ID.String(), Name: n})
+		}
+	}
+	sort.Slice(pool, func(i, j int) bool { return pool[i].Name < pool[j].Name })
+	b, _ := json.Marshal(pool)
+	return template.JS(b)
 }

@@ -4,6 +4,8 @@ import Charts
 // История и статистика: данные с сервера (GET /v1/history, GET /v1/stats).
 
 struct HistoryExerciseRow: Decodable, Hashable {
+    let id: String?
+    let exerciseId: String?
     let name: String
     let sets: Int
     let reps: [Int]

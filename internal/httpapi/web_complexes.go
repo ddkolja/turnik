@@ -5,7 +5,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik/internal/catalog"
 )
 
 // Ролики: комплексы упражнений и тренировки роликом.

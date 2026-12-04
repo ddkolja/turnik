@@ -60,3 +60,34 @@ GROUP BY x.name
 HAVING max(r) > 0
 ORDER BY max(r) DESC, x.name
 LIMIT $2;
+
+-- name: GetOwnSessionForUpdate :one
+SELECT id, started_at, finished_at, duration_sec, kcal FROM workout_sessions
+WHERE id = $1 AND user_id = $2 AND status = 'finished' FOR UPDATE;
+
+-- name: UpdateOwnSession :exec
+UPDATE workout_sessions SET duration_sec = $3, kcal = $4, started_at = $5, finished_at = $6 WHERE id = $1 AND user_id = $2;
+
+-- name: DeleteOwnSession :execrows
+DELETE FROM workout_sessions WHERE id = $1 AND user_id = $2;
+
+-- name: GetOwnSessionExerciseForUpdate :one
+SELECT x.* FROM session_exercises x
+JOIN workout_sessions s ON s.id = x.session_id
+WHERE x.id = $1 AND x.session_id = $2 AND s.user_id = $3 FOR UPDATE OF x;
+
+-- name: UpdateSessionExercise :exec
+UPDATE session_exercises SET exercise_id = $2, name = $3, sets = $4, reps = $5, weights = $6, skipped = $7 WHERE id = $1;
+
+-- name: DeleteSessionExercise :exec
+DELETE FROM session_exercises WHERE id = $1;
+
+-- name: NextSessionExercisePosition :one
+SELECT COALESCE(max(position) + 1, 0)::int FROM session_exercises WHERE session_id = $1;
+
+-- name: InsertSessionExerciseReturning :one
+INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped)
+VALUES ($1, $2, $3, $4, $5, $6, $7, false) RETURNING id;
+
+-- name: VisibleExerciseName :one
+SELECT name_ru FROM exercises WHERE id = $1 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2);

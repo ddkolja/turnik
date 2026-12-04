@@ -13,12 +13,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 
-	"github.com/ddkolja/turnik-next/internal/account"
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/ratelimit"
-	"github.com/ddkolja/turnik-next/internal/sessions"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/ratelimit"
+	"github.com/ddkolja/turnik/internal/sessions"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 var testUser = sqlcgen.User{ID: uuid.MustParse("01234567-89ab-7def-8123-456789abcdef"), DisplayName: "Иван"}
@@ -63,7 +63,13 @@ func (fakeAccounts) RegisterEmail(_ context.Context, name, email, password strin
 	return testUser, nil
 }
 
-type fakeSessions struct{ seen map[string]bool }
+type fakeSessions struct {
+	seen  map[string]bool
+	calls []string // что вызывали при правке сделанной тренировки
+	patch sessions.SessionPatch
+	exp   sessions.ExercisePatch
+	added sessions.Exercise
+}
 
 func (f *fakeSessions) Submit(_ context.Context, _ uuid.UUID, in sessions.Submission) (sessions.Result, error) {
 	if in.FinishedAt.Before(in.StartedAt) {
@@ -197,7 +203,7 @@ func (f *fakeSessions) History(_ context.Context, _ uuid.UUID, limit int32) ([]s
 	name, kcal, hr := "Тренировка проверки", int32(90), int16(120)
 	wid := uuid.MustParse("01234567-89ab-7def-8123-0000000000aa")
 	return []sessions.HistoryItem{{ID: uuid.MustParse(sesOK), WorkoutID: &wid, WorkoutName: &name, StartedAt: time.Now().UTC(), DurationSec: limit, Kcal: &kcal, HrAvg: &hr,
-		Exercises: []sessions.HistoryExercise{{Name: "Подтягивания", Sets: 2, Reps: []int32{8, 7}, Weights: []float64{0, 0}}, {Name: "Отжимания", Sets: 1, Reps: []int32{}, Skipped: true}}}}, nil
+		Exercises: []sessions.HistoryExercise{{ID: uuid.MustParse("01234567-89ab-7def-8123-0000000000d2"), Name: "Подтягивания", Sets: 2, Reps: []int32{8, 7}, Weights: []float64{0, 0}}, {Name: "Отжимания", Sets: 1, Reps: []int32{}, Skipped: true}}}}, nil
 }
 func (f *fakeSessions) Stats(_ context.Context, _ uuid.UUID, loc *time.Location, _ time.Time) (sessions.Stats, error) {
 	return sessions.Stats{Workouts: 7, TotalSec: 7200, Kcal: 640, StreakDays: 2, Week: []sessions.StatsDay{{Day: loc.String(), Workouts: 1, Seconds: 600}},
@@ -222,6 +228,22 @@ func (brokenSessions) Records(context.Context, uuid.UUID, int32) ([]sessions.Rec
 
 func (brokenSessions) Submit(context.Context, uuid.UUID, sessions.Submission) (sessions.Result, error) {
 	return sessions.Result{}, context.DeadlineExceeded
+}
+
+var errBroken = errors.New("сбой")
+
+func (brokenSessions) UpdateSession(context.Context, uuid.UUID, uuid.UUID, sessions.SessionPatch) error {
+	return errBroken
+}
+func (brokenSessions) DeleteSession(context.Context, uuid.UUID, uuid.UUID) error { return errBroken }
+func (brokenSessions) UpdateExercise(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, sessions.ExercisePatch) error {
+	return errBroken
+}
+func (brokenSessions) DeleteExercise(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return errBroken
+}
+func (brokenSessions) AddExercise(context.Context, uuid.UUID, uuid.UUID, sessions.Exercise) (uuid.UUID, error) {
+	return uuid.Nil, errBroken
 }
 
 func TestErrorPaths(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/ddkolja/turnik-next/internal/profile"
+	"github.com/ddkolja/turnik/internal/profile"
 )
 
 // Профиль, настройки, вес и удаление учётки (замена /api/profile, /api/settings/*, /api/weight, /api/auth/account).

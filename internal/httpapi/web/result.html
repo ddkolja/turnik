@@ -2,4 +2,93 @@
 <div class="grid"><div class="card"><div class="big">{{.Sess.Time}}</div><div class="dim">ВРЕМЯ</div></div><div class="card"><div class="big">{{.Sess.Done}}</div><div class="dim">УПРАЖНЕНИЙ</div></div>
 <div class="card"><div class="big">{{.Sess.Kcal}}</div><div class="dim">ККАЛ</div></div><div class="card"><div class="big">{{.Sess.Hr}}</div><div class="dim">ПУЛЬС</div></div></div>
 {{if .Sess.WorkoutID}}<p><a href="/workouts/{{.Sess.WorkoutID}}">Открыть тренировку →</a></p>{{end}}
-<div class="card"><ul class="plain">{{range .Sess.Exercises}}<li class="row"><span {{if .Skipped}}class="dim"{{end}}>{{.Name}}</span><span class="dim">{{.Line}}</span></li>{{else}}<li class="dim">Без упражнений основной части</li>{{end}}</ul></div>{{end}}
+<div class="card"><ul class="plain">{{range .Sess.Exercises}}<li class="row"><span {{if .Skipped}}class="dim"{{end}}>{{.Name}}</span><span class="dim">{{.Line}}</span></li>{{else}}<li class="dim">Без упражнений основной части</li>{{end}}</ul></div>
+
+<h2>Править запись</h2>
+<script type="application/json" id="sess-data">{{.Sess.Data}}</script>
+<script type="application/json" id="sess-pool">{{.Sess.Pool}}</script>
+<div id="sess-i18n" hidden><i data-k="fail">Не получилось сохранить</i><i data-k="confirmEx">Убрать это упражнение из тренировки?</i><i data-k="confirmSess">Удалить эту тренировку целиком?</i><i data-k="reps">повторы / секунды по подходам: 12 10 8</i><i data-k="kg">вес, кг (на все подходы)</i><i data-k="skipped">пропущено</i><i data-k="save">Сохранить</i><i data-k="replace">Заменить</i><i data-k="remove">Убрать</i><i data-k="none">Ничего не найдено</i><i data-k="saved">Сохранено</i></div>
+<div class="card" id="sess-head"><div class="row" style="gap:8px;flex-wrap:wrap">
+<label class="dim">Когда закончил<br><input type="datetime-local" id="sess-when"></label>
+<label class="dim">Минут<br><input id="sess-min" inputmode="numeric" style="width:90px"></label>
+<label class="dim">Ккал<br><input id="sess-kcal" inputmode="numeric" style="width:90px"></label></div>
+<div class="row" style="margin-top:10px"><button type="button" id="sess-save-head">Сохранить</button><span class="dim" id="sess-head-msg"></span></div></div>
+<div id="sess-rows"></div>
+<div class="card"><b>Добавить упражнение</b>
+<div class="row" style="gap:8px;margin-top:8px"><input id="sess-add-reps" placeholder="повторы: 12 10 8" style="flex:1"><button type="button" id="sess-add">Выбрать…</button></div>
+<div id="sess-picker" hidden><input id="sess-q" type="search" placeholder="Найти упражнение…" style="width:100%;margin-top:8px"><ul class="plain" id="sess-list"></ul></div></div>
+<p><button type="button" class="ghost" id="sess-delete" style="color:#ff6b6b">Удалить тренировку</button></p>
+<p class="dim" id="sess-error" hidden></p>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var S = JSON.parse($('sess-data').textContent), pool = JSON.parse($('sess-pool').textContent), T = {};
+  document.querySelectorAll('#sess-i18n i').forEach(function (i) { T[i.dataset.k] = i.textContent; });
+  var base = '/v1/sessions/' + S.id, pickMode = null;
+  function el(tag, text, css) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (css) e.style.cssText = css; return e; }
+  async function api(method, path, body) {
+    var res = await fetch(base + path, { method: method, credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    if (res.status === 401) { location.assign('/login'); throw new Error('401'); }
+    if (!res.ok) throw new Error(String(res.status));
+    return res;
+  }
+  function fail() { $('sess-error').textContent = T.fail; $('sess-error').hidden = false; }
+  function nums(text) { return text.split(/[^0-9]+/).filter(Boolean).map(function (n) { return parseInt(n, 10); }); }
+
+  $('sess-when').value = S.finishedAt; $('sess-min').value = S.minutes; $('sess-kcal').value = S.kcal == null ? '' : S.kcal;
+  $('sess-save-head').onclick = async function () {
+    var b = {}, m = parseInt($('sess-min').value, 10), k = parseInt($('sess-kcal').value, 10);
+    if (isFinite(m) && m >= 0) b.durationSec = m * 60;
+    if (isFinite(k) && k >= 0) b.kcal = k;
+    if ($('sess-when').value) b.finishedAt = new Date($('sess-when').value).toISOString();
+    try { await api('PATCH', '', b); location.reload(); } catch (e) { fail(); }
+  };
+
+  function renderRows() {
+    var box = $('sess-rows'); box.innerHTML = '';
+    S.exercises.forEach(function (x) {
+      var card = el('div', null, 'padding:12px;margin-bottom:10px'); card.className = 'card'; card.dataset.id = x.id;
+      card.appendChild(el('b', x.name));
+      var line = el('div', null, 'display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center');
+      var reps = el('input'); reps.value = x.reps.join(' '); reps.placeholder = T.reps; reps.style.cssText = 'flex:1;min-width:140px'; reps.className = 'ex-reps';
+      var top = x.weights.reduce(function (a, b) { return Math.max(a, b); }, 0);
+      var kg = el('input'); kg.value = top > 0 ? String(top) : ''; kg.placeholder = T.kg; kg.style.cssText = 'width:150px'; kg.className = 'ex-kg'; kg.setAttribute('inputmode', 'decimal');
+      var sk = el('label', null, 'color:var(--dim)'); var cb = el('input'); cb.type = 'checkbox'; cb.checked = x.skipped; cb.className = 'ex-skip'; sk.appendChild(cb); sk.appendChild(document.createTextNode(' ' + T.skipped));
+      line.appendChild(reps); line.appendChild(kg); line.appendChild(sk); card.appendChild(line);
+      var btns = el('div', null, 'display:flex;gap:8px;margin-top:8px');
+      var save = el('button', T.save); save.type = 'button'; save.className = 'ex-save';
+      save.onclick = async function () {
+        var r = nums(reps.value), w = parseFloat(kg.value.replace(',', '.'));
+        var b = { reps: r, weights: (isFinite(w) && w > 0) ? r.map(function () { return w; }) : [], skipped: cb.checked };
+        try { await api('PATCH', '/exercises/' + x.id, b); location.reload(); } catch (e) { fail(); }
+      };
+      var rep = el('button', T.replace); rep.type = 'button'; rep.className = 'ghost ex-replace'; rep.onclick = function () { pickMode = { replace: x.id }; openPicker(); };
+      var del = el('button', T.remove); del.type = 'button'; del.className = 'ghost ex-delete'; del.style.color = '#ff6b6b';
+      del.onclick = async function () { if (!confirm(T.confirmEx)) return; try { await api('DELETE', '/exercises/' + x.id); location.reload(); } catch (e) { fail(); } };
+      btns.appendChild(save); btns.appendChild(rep); btns.appendChild(del); card.appendChild(btns); box.appendChild(card);
+    });
+  }
+  function renderList() {
+    var q = $('sess-q').value.trim().toLowerCase(), ul = $('sess-list'); ul.innerHTML = '';
+    var shown = pool.filter(function (e) { return !q || e.name.toLowerCase().indexOf(q) >= 0; }).slice(0, 60);
+    if (!shown.length) { var li = el('li', T.none); li.className = 'dim'; ul.appendChild(li); return; }
+    shown.forEach(function (e) {
+      var li = el('li'); li.className = 'row'; var a = el('a', e.name); a.href = '#'; a.dataset.id = e.id;
+      a.onclick = async function (ev) {
+        ev.preventDefault();
+        try {
+          if (pickMode && pickMode.replace) await api('PATCH', '/exercises/' + pickMode.replace, { exerciseId: e.id });
+          else await api('POST', '/exercises', { exerciseId: e.id, reps: nums($('sess-add-reps').value).length ? nums($('sess-add-reps').value) : [10] });
+          location.reload();
+        } catch (er) { fail(); }
+      };
+      li.appendChild(a); ul.appendChild(li);
+    });
+  }
+  function openPicker() { $('sess-picker').hidden = false; renderList(); $('sess-q').focus(); $('sess-picker').scrollIntoView({ block: 'center' }); }
+  $('sess-add').onclick = function () { pickMode = null; openPicker(); };
+  $('sess-q').oninput = renderList;
+  $('sess-delete').onclick = async function () { if (!confirm(T.confirmSess)) return; try { await api('DELETE', ''); location.assign('/stats'); } catch (e) { fail(); } };
+  renderRows();
+})();
+</script>{{end}}

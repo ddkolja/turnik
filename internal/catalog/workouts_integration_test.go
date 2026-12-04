@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
+	"github.com/ddkolja/turnik/internal/catalog"
 )
 
 func exID(t *testing.T, f fixture, slug string) uuid.UUID {

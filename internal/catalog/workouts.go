@@ -11,7 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // ErrInvalid — входные данные тренировки не прошли проверку; текст ошибки можно показывать человеку.

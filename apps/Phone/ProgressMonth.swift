@@ -102,7 +102,11 @@ struct MonthProgressView: View {
 
 /// Сделанная тренировка: итог (время, упражнения, ккал, пульс) и результаты по упражнениям.
 struct SessionResultView: View {
-    let row: HistoryRow
+    @State private var current: HistoryRow
+    @State private var editing = false
+    @Environment(\.dismiss) private var dismiss
+    init(row: HistoryRow) { _current = State(initialValue: row) }
+    private var row: HistoryRow { current }
     private var done: [HistoryExerciseRow] { row.exercises.filter { !($0.skipped ?? false) } }
 
     var body: some View {
@@ -128,6 +132,15 @@ struct SessionResultView: View {
             }.padding(16)
         }
         .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Тренировка")).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Править")) { editing = true }.accessibilityIdentifier("session-edit") } }
+        .sheet(isPresented: $editing) {
+            SessionEditView(row: current, onChanged: { Task { await refresh() } }, onDeleted: { editing = false; dismiss() })
+        }
+    }
+
+    /// Свежая запись с сервера после правки.
+    private func refresh() async {
+        if let fresh = try? await API.shared.history().first(where: { $0.id == current.id }) { current = fresh }
     }
 
     private func stat(_ t: String, _ v: String, _ id: String) -> some View {

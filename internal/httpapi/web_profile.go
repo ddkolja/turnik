@@ -11,9 +11,9 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/profile"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/profile"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // Страницы профиля на сайте: те же правила, что у API (profile.Apply), формы вместо JSON.

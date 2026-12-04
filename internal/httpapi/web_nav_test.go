@@ -33,3 +33,24 @@ func TestWebNav_SixSectionsInOldOrder(t *testing.T) {
 		}
 	}
 }
+
+// Адреса старого приложения (закладки, обёртка iPhone грузит сайт) ведут на новые страницы, а не в 404.
+func TestWebLegacyPaths_RedirectToNewPages(t *testing.T) {
+	h, _, tok := profileServer(t)
+	cookie := "session_token=" + tok
+	for _, c := range []struct{ from, to string }{
+		{"/workouts", "/"},
+		{"/workouts?q=hiit", "/?q=hiit"},
+		{"/workout/0b0d3c1e-1111-4222-8333-444455556666", "/workouts/0b0d3c1e-1111-4222-8333-444455556666"},
+		{"/profile", "/me"},
+	} {
+		w := get(h, c.from, cookie)
+		if w.Code != http.StatusMovedPermanently && w.Code != http.StatusPermanentRedirect {
+			t.Errorf("%s: код %d, ожидался постоянный редирект", c.from, w.Code)
+			continue
+		}
+		if loc := w.Header().Get("Location"); loc != c.to {
+			t.Errorf("%s: Location %q, ожидался %q", c.from, loc, c.to)
+		}
+	}
+}

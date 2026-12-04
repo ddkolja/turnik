@@ -546,5 +546,17 @@
  "без веса": "no weight",
  "Не удалось записать. Проверь связь и попробуй ещё раз.": "Couldn't save. Check your connection and try again.",
  "Уже потренировался — просто впиши, что сделал. Ни таймера, ни кругов: выбираешь упражнение и записываешь подходы. Попадёт в историю и в прогресс.": "Already trained? Just enter what you did. No timer, no rounds: pick an exercise and log your sets. It goes into history and progress.",
- "с": "s"
+ "с": "s",
+ "Править": "Edit",
+ "Править запись": "Edit entry",
+ "Когда закончил": "Finished at",
+ "Минут": "Minutes",
+ "Ккал": "Kcal",
+ "Выбрать…": "Choose…",
+ "Удалить тренировку": "Delete workout",
+ "Удалить эту тренировку целиком?": "Delete this workout entirely?",
+ "Не получилось сохранить": "Couldn't save",
+ "повторы / секунды по подходам: 12 10 8": "reps / seconds per set: 12 10 8",
+ "вес, кг (на все подходы)": "weight, kg (all sets)",
+ "повторы: 12 10 8": "reps: 12 10 8"
 }

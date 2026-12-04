@@ -1,4 +1,4 @@
-# agent.md — Turnik (новая версия)
+# agent.md — Turnik
 
 Единственный файл правил. `CLAUDE.md` НЕ СОЗДАВАТЬ (запрет владельца).
 
@@ -8,3 +8,6 @@
 - SQL — только в `internal/store/queries/*.sql` (sqlc), DDL — только в `migrations/` (Atlas). Правила в БД не пишем.
 - Прод не трогать без разрешения владельца. Тестовая БД — локальная `turnik_next_test` на :5433.
 - Выкладка — через GitHub CI/CD (описание внести после показа владельцем).
+
+- Названия: этот проект — `turnik` (GitHub `ddkolja/turnik`, на сервере `/home/ubuntu/turnik`, контейнер `turnik-server`, база `turnik`, прод `turnik.dieza.net`). Старое приложение на Next.js — `turnik-archive` (`/Users/nikolai/Coding/turnik-archive`, GitHub `ddkolja/turnik-archive`, на сервере `/home/ubuntu/turnik-archive`, контейнер `turnik-archive-app`, база `turnik_archive`): только архив для справки, не выкладывать (его `deploy.sh` отключён).
+- Общий контейнер PostgreSQL `turnik-db` описан в `turnik-archive/docker-compose.yml` (проект compose `turnik`, тома `turnik_*`); не пересоздавать без проверки. Его каталог инициализации лежит по пути `/home/ubuntu/turnik/docker/postgres/init`.

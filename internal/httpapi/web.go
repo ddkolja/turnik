@@ -13,10 +13,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/account"
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // Сайт: страницы на html/template в том же сервере, вход по тому же cookie, что и у API.
@@ -196,6 +196,18 @@ func (a *api) webRoutes(r chi.Router) {
 		r.Get(path, a.publicPage(pg[0], pg[1]))
 	}
 	r.Method("GET", "/", a.webAuth(a.webWorkouts))
+	// Адреса старого приложения: закладки и обёртка iPhone, которая грузит сайт.
+	legacy := func(to func(*http.Request) string) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) { http.Redirect(w, r, to(r), http.StatusMovedPermanently) }
+	}
+	r.Get("/workouts", legacy(func(r *http.Request) string {
+		if q := r.URL.RawQuery; q != "" {
+			return "/?" + q
+		}
+		return "/"
+	}))
+	r.Get("/workout/{id}", legacy(func(r *http.Request) string { return "/workouts/" + chi.URLParam(r, "id") }))
+	r.Get("/profile", legacy(func(*http.Request) string { return "/me" }))
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("GET", "/history", a.webAuth(a.webHistory))
 	r.Method("GET", "/stats", a.webAuth(a.webStats))

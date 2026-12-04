@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/sessions"
+	"github.com/ddkolja/turnik/internal/sessions"
 )
 
 // day возвращает submission, начатый в полдень указанного дня (UTC).

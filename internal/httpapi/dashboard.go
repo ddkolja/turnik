@@ -7,8 +7,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/dashboard"
-	"github.com/ddkolja/turnik-next/internal/profile"
+	"github.com/ddkolja/turnik/internal/dashboard"
+	"github.com/ddkolja/turnik/internal/profile"
 )
 
 // Главная страница (в старом приложении /dashboard): серия, опыт, неделя, быстрые тренировки, достижения, подсказка про расчёт калорий.

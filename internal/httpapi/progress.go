@@ -9,7 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/progress"
+	"github.com/ddkolja/turnik/internal/progress"
 )
 
 // Экран «Прогресс» целиком (в старом приложении /progress): кольцо дня, календарь, плитки, тепловая карта, серия,

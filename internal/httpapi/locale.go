@@ -7,7 +7,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/ddkolja/turnik-next/internal/i18n"
+	"github.com/ddkolja/turnik/internal/i18n"
 )
 
 // Язык сайта (как в старом приложении): cookie locale=en включает английский. Страницы и короткие сообщения

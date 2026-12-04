@@ -8,10 +8,10 @@ import (
 	"testing"
 
 	"context"
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/profile"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/profile"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 	"github.com/google/uuid"
 )
 

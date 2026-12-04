@@ -12,6 +12,95 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteOwnSession = `-- name: DeleteOwnSession :execrows
+DELETE FROM workout_sessions WHERE id = $1 AND user_id = $2
+`
+
+type DeleteOwnSessionParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) DeleteOwnSession(ctx context.Context, arg DeleteOwnSessionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOwnSession, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteSessionExercise = `-- name: DeleteSessionExercise :exec
+DELETE FROM session_exercises WHERE id = $1
+`
+
+func (q *Queries) DeleteSessionExercise(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSessionExercise, id)
+	return err
+}
+
+const getOwnSessionExerciseForUpdate = `-- name: GetOwnSessionExerciseForUpdate :one
+SELECT x.id, x.session_id, x.position, x.exercise_id, x.name, x.sets, x.reps, x.weights, x.skipped, x.duration_sec, x.was_substituted, x.original_exercise_id FROM session_exercises x
+JOIN workout_sessions s ON s.id = x.session_id
+WHERE x.id = $1 AND x.session_id = $2 AND s.user_id = $3 FOR UPDATE OF x
+`
+
+type GetOwnSessionExerciseForUpdateParams struct {
+	ID        uuid.UUID `json:"id"`
+	SessionID uuid.UUID `json:"sessionId"`
+	UserID    uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) GetOwnSessionExerciseForUpdate(ctx context.Context, arg GetOwnSessionExerciseForUpdateParams) (SessionExercise, error) {
+	row := q.db.QueryRow(ctx, getOwnSessionExerciseForUpdate, arg.ID, arg.SessionID, arg.UserID)
+	var i SessionExercise
+	err := row.Scan(
+		&i.ID,
+		&i.SessionID,
+		&i.Position,
+		&i.ExerciseID,
+		&i.Name,
+		&i.Sets,
+		&i.Reps,
+		&i.Weights,
+		&i.Skipped,
+		&i.DurationSec,
+		&i.WasSubstituted,
+		&i.OriginalExerciseID,
+	)
+	return i, err
+}
+
+const getOwnSessionForUpdate = `-- name: GetOwnSessionForUpdate :one
+SELECT id, started_at, finished_at, duration_sec, kcal FROM workout_sessions
+WHERE id = $1 AND user_id = $2 AND status = 'finished' FOR UPDATE
+`
+
+type GetOwnSessionForUpdateParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+}
+
+type GetOwnSessionForUpdateRow struct {
+	ID          uuid.UUID          `json:"id"`
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
+	FinishedAt  pgtype.Timestamptz `json:"finishedAt"`
+	DurationSec int32              `json:"durationSec"`
+	Kcal        *int32             `json:"kcal"`
+}
+
+func (q *Queries) GetOwnSessionForUpdate(ctx context.Context, arg GetOwnSessionForUpdateParams) (GetOwnSessionForUpdateRow, error) {
+	row := q.db.QueryRow(ctx, getOwnSessionForUpdate, arg.ID, arg.UserID)
+	var i GetOwnSessionForUpdateRow
+	err := row.Scan(
+		&i.ID,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.DurationSec,
+		&i.Kcal,
+	)
+	return i, err
+}
+
 const getSessionByClientKey = `-- name: GetSessionByClientKey :one
 SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title FROM workout_sessions WHERE user_id = $1 AND client_key = $2
 `
@@ -213,6 +302,36 @@ func (q *Queries) InsertSessionExercise(ctx context.Context, arg InsertSessionEx
 	return err
 }
 
+const insertSessionExerciseReturning = `-- name: InsertSessionExerciseReturning :one
+INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped)
+VALUES ($1, $2, $3, $4, $5, $6, $7, false) RETURNING id
+`
+
+type InsertSessionExerciseReturningParams struct {
+	SessionID  uuid.UUID        `json:"sessionId"`
+	Position   int32            `json:"position"`
+	ExerciseID *uuid.UUID       `json:"exerciseId"`
+	Name       string           `json:"name"`
+	Sets       int32            `json:"sets"`
+	Reps       []int32          `json:"reps"`
+	Weights    []pgtype.Numeric `json:"weights"`
+}
+
+func (q *Queries) InsertSessionExerciseReturning(ctx context.Context, arg InsertSessionExerciseReturningParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertSessionExerciseReturning,
+		arg.SessionID,
+		arg.Position,
+		arg.ExerciseID,
+		arg.Name,
+		arg.Sets,
+		arg.Reps,
+		arg.Weights,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const listExercisesOfSessions = `-- name: ListExercisesOfSessions :many
 SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id FROM session_exercises WHERE session_id = ANY($1::uuid[]) ORDER BY session_id, position
 `
@@ -369,6 +488,17 @@ func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID)
 	return items, nil
 }
 
+const nextSessionExercisePosition = `-- name: NextSessionExercisePosition :one
+SELECT COALESCE(max(position) + 1, 0)::int FROM session_exercises WHERE session_id = $1
+`
+
+func (q *Queries) NextSessionExercisePosition(ctx context.Context, sessionID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, nextSessionExercisePosition, sessionID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const personalRecords = `-- name: PersonalRecords :many
 SELECT x.name, max(r)::int AS reps
 FROM session_exercises x
@@ -473,4 +603,72 @@ func (q *Queries) SessionTotals(ctx context.Context, userID uuid.UUID) (SessionT
 		&i.Reps,
 	)
 	return i, err
+}
+
+const updateOwnSession = `-- name: UpdateOwnSession :exec
+UPDATE workout_sessions SET duration_sec = $3, kcal = $4, started_at = $5, finished_at = $6 WHERE id = $1 AND user_id = $2
+`
+
+type UpdateOwnSessionParams struct {
+	ID          uuid.UUID          `json:"id"`
+	UserID      uuid.UUID          `json:"userId"`
+	DurationSec int32              `json:"durationSec"`
+	Kcal        *int32             `json:"kcal"`
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
+	FinishedAt  pgtype.Timestamptz `json:"finishedAt"`
+}
+
+func (q *Queries) UpdateOwnSession(ctx context.Context, arg UpdateOwnSessionParams) error {
+	_, err := q.db.Exec(ctx, updateOwnSession,
+		arg.ID,
+		arg.UserID,
+		arg.DurationSec,
+		arg.Kcal,
+		arg.StartedAt,
+		arg.FinishedAt,
+	)
+	return err
+}
+
+const updateSessionExercise = `-- name: UpdateSessionExercise :exec
+UPDATE session_exercises SET exercise_id = $2, name = $3, sets = $4, reps = $5, weights = $6, skipped = $7 WHERE id = $1
+`
+
+type UpdateSessionExerciseParams struct {
+	ID         uuid.UUID        `json:"id"`
+	ExerciseID *uuid.UUID       `json:"exerciseId"`
+	Name       string           `json:"name"`
+	Sets       int32            `json:"sets"`
+	Reps       []int32          `json:"reps"`
+	Weights    []pgtype.Numeric `json:"weights"`
+	Skipped    bool             `json:"skipped"`
+}
+
+func (q *Queries) UpdateSessionExercise(ctx context.Context, arg UpdateSessionExerciseParams) error {
+	_, err := q.db.Exec(ctx, updateSessionExercise,
+		arg.ID,
+		arg.ExerciseID,
+		arg.Name,
+		arg.Sets,
+		arg.Reps,
+		arg.Weights,
+		arg.Skipped,
+	)
+	return err
+}
+
+const visibleExerciseName = `-- name: VisibleExerciseName :one
+SELECT name_ru FROM exercises WHERE id = $1 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2)
+`
+
+type VisibleExerciseNameParams struct {
+	ID          uuid.UUID  `json:"id"`
+	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+}
+
+func (q *Queries) VisibleExerciseName(ctx context.Context, arg VisibleExerciseNameParams) (string, error) {
+	row := q.db.QueryRow(ctx, visibleExerciseName, arg.ID, arg.OwnerUserID)
+	var name_ru string
+	err := row.Scan(&name_ru)
+	return name_ru, err
 }

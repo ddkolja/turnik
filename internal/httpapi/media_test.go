@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/ddkolja/turnik-next/internal/auth"
+	"github.com/ddkolja/turnik/internal/auth"
 )
 
 func mediaServer(t *testing.T) (http.Handler, string) {

@@ -31,8 +31,10 @@ type Querier interface {
 	DeactivateUserGyms(ctx context.Context, userID uuid.UUID) error
 	DeleteComment(ctx context.Context, id uuid.UUID) error
 	DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasurementParams) (int64, error)
+	DeleteOwnSession(ctx context.Context, arg DeleteOwnSessionParams) (int64, error)
 	DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error
 	DeletePost(ctx context.Context, id uuid.UUID) error
+	DeleteSessionExercise(ctx context.Context, id uuid.UUID) error
 	DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error
 	DeleteUserHard(ctx context.Context, id uuid.UUID) error
 	EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error
@@ -42,6 +44,8 @@ type Querier interface {
 	GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, error)
 	GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error)
 	GetExerciseVisible(ctx context.Context, arg GetExerciseVisibleParams) (GetExerciseVisibleRow, error)
+	GetOwnSessionExerciseForUpdate(ctx context.Context, arg GetOwnSessionExerciseForUpdateParams) (SessionExercise, error)
+	GetOwnSessionForUpdate(ctx context.Context, arg GetOwnSessionForUpdateParams) (GetOwnSessionForUpdateRow, error)
 	GetPostOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
 	GetProfileRow(ctx context.Context, id uuid.UUID) (GetProfileRowRow, error)
 	GetProgram(ctx context.Context, arg GetProgramParams) (GetProgramRow, error)
@@ -58,6 +62,7 @@ type Querier interface {
 	InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error
 	InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error
 	InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error
+	InsertSessionExerciseReturning(ctx context.Context, arg InsertSessionExerciseReturningParams) (uuid.UUID, error)
 	InsertUserExercise(ctx context.Context, arg InsertUserExerciseParams) (uuid.UUID, error)
 	InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error)
 	InsertWeightEntry(ctx context.Context, arg InsertWeightEntryParams) (uuid.UUID, error)
@@ -100,6 +105,7 @@ type Querier interface {
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 	ListWorkoutsWithExercise(ctx context.Context, arg ListWorkoutsWithExerciseParams) ([]ListWorkoutsWithExerciseRow, error)
 	MarkHealthLinked(ctx context.Context, userID uuid.UUID) error
+	NextSessionExercisePosition(ctx context.Context, sessionID uuid.UUID) (int32, error)
 	PersonalRecords(ctx context.Context, arg PersonalRecordsParams) ([]PersonalRecordsRow, error)
 	PostExists(ctx context.Context, id uuid.UUID) (bool, error)
 	ProgramExists(ctx context.Context, id uuid.UUID) (bool, error)
@@ -116,13 +122,16 @@ type Querier interface {
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error
 	UnblockUser(ctx context.Context, arg UnblockUserParams) error
 	UnlikePost(ctx context.Context, arg UnlikePostParams) (int64, error)
+	UpdateOwnSession(ctx context.Context, arg UpdateOwnSessionParams) error
 	UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutParams) (Workout, error)
+	UpdateSessionExercise(ctx context.Context, arg UpdateSessionExerciseParams) error
 	UpdateUserBasics(ctx context.Context, arg UpdateUserBasicsParams) error
 	UpdateUserGym(ctx context.Context, arg UpdateUserGymParams) (int64, error)
 	UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryParams) error
 	UpsertDailyActivity(ctx context.Context, arg UpsertDailyActivityParams) error
 	UpsertProfile(ctx context.Context, arg UpsertProfileParams) error
 	UpsertReport(ctx context.Context, arg UpsertReportParams) error
+	VisibleExerciseName(ctx context.Context, arg VisibleExerciseNameParams) (string, error)
 	WeightEntryOnOrAfter(ctx context.Context, arg WeightEntryOnOrAfterParams) (uuid.UUID, error)
 	WorkoutVisible(ctx context.Context, arg WorkoutVisibleParams) (bool, error)
 }

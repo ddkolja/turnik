@@ -13,9 +13,9 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/i18n"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/i18n"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
 // Страницы упражнений на сайте: каталог (разделы, поиск, мышцы, избранное), карточка, своё упражнение.

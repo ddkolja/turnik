@@ -11,9 +11,9 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
-	"github.com/ddkolja/turnik-next/internal/uploads"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/uploads"
 )
 
 var (

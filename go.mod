@@ -1,4 +1,4 @@
-module github.com/ddkolja/turnik-next
+module github.com/ddkolja/turnik
 
 go 1.27.4
 

@@ -15,15 +15,15 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
-	"github.com/ddkolja/turnik-next/internal/account"
-	"github.com/ddkolja/turnik-next/internal/auth"
-	"github.com/ddkolja/turnik-next/internal/catalog"
-	"github.com/ddkolja/turnik-next/internal/profile"
-	"github.com/ddkolja/turnik-next/internal/ratelimit"
-	"github.com/ddkolja/turnik-next/internal/sessions"
-	"github.com/ddkolja/turnik-next/internal/social"
-	"github.com/ddkolja/turnik-next/internal/store/sqlcgen"
-	"github.com/ddkolja/turnik-next/internal/uploads"
+	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/auth"
+	"github.com/ddkolja/turnik/internal/catalog"
+	"github.com/ddkolja/turnik/internal/profile"
+	"github.com/ddkolja/turnik/internal/ratelimit"
+	"github.com/ddkolja/turnik/internal/sessions"
+	"github.com/ddkolja/turnik/internal/social"
+	"github.com/ddkolja/turnik/internal/store/sqlcgen"
+	"github.com/ddkolja/turnik/internal/uploads"
 )
 
 const (
@@ -57,6 +57,11 @@ type Sessions interface {
 	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
 	Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (sessions.Stats, error)
 	Records(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.Record, error)
+	UpdateSession(ctx context.Context, userID, id uuid.UUID, p sessions.SessionPatch) error
+	DeleteSession(ctx context.Context, userID, id uuid.UUID) error
+	UpdateExercise(ctx context.Context, userID, sessionID, exID uuid.UUID, p sessions.ExercisePatch) error
+	DeleteExercise(ctx context.Context, userID, sessionID, exID uuid.UUID) error
+	AddExercise(ctx context.Context, userID, sessionID uuid.UUID, ex sessions.Exercise) (uuid.UUID, error)
 }
 
 // Social — лента сообщества.
@@ -182,6 +187,11 @@ func New(d Deps) http.Handler {
 		}
 		r.With(a.authenticated).Post("/auth/logout-everywhere", a.logoutEverywhere)
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
+		r.With(a.authenticated).Patch("/sessions/{id}", a.patchSession)
+		r.With(a.authenticated).Delete("/sessions/{id}", a.deleteSession)
+		r.With(a.authenticated).Post("/sessions/{id}/exercises", a.addSessionExercise)
+		r.With(a.authenticated).Patch("/sessions/{id}/exercises/{eid}", a.patchSessionExercise)
+		r.With(a.authenticated).Delete("/sessions/{id}/exercises/{eid}", a.deleteSessionExercise)
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
 		r.With(a.authenticated).Get("/history", a.history)
