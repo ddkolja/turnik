@@ -83,6 +83,8 @@ type Social interface {
 type Catalog interface {
 	Plan(ctx context.Context, userID, workoutID uuid.UUID) (catalog.PlanInput, error)
 	Card(ctx context.Context, userID, workoutID uuid.UUID) (catalog.Card, error)
+	StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch catalog.StartChoice) (catalog.PlanInput, error)
+	SearchWorkouts(ctx context.Context, userID uuid.UUID, f catalog.WorkoutFilter) ([]catalog.WorkoutHit, error)
 	ListWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error)
 	RecommendPool(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListRecommendPoolRow, error)
 	QuickWorkouts(ctx context.Context, userID uuid.UUID) ([]sqlcgen.ListQuickWorkoutsRow, error)
@@ -196,6 +198,8 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
 		r.With(a.authenticated).Get("/workouts/{id}/card", a.workoutCard)
+		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
+		r.With(a.authenticated).Get("/workouts/search", a.workoutSearch)
 		r.With(a.authenticated).Get("/history", a.history)
 		r.With(a.authenticated).Get("/stats", a.stats)
 		r.With(a.authenticated).Get("/dashboard", a.dashboardAPI)
@@ -547,6 +551,94 @@ func (a *api) workoutCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, card)
+}
+
+// csv разбивает значение query-параметра «a,b,c» на непустые части (параметр можно и повторять).
+func csv(r *http.Request, key string) []string {
+	var out []string
+	for _, v := range r.URL.Query()[key] {
+		for _, part := range strings.Split(v, ",") {
+			if part = strings.TrimSpace(part); part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
+}
+
+func (a *api) workoutSearch(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	f := catalog.WorkoutFilter{Q: r.URL.Query().Get("q"), Formats: csv(r, "format"), Equipment: csv(r, "equip"), Exercises: csv(r, "ex"),
+		Favorites: r.URL.Query().Get("fav") == "1", MineOnly: r.URL.Query().Get("mine") == "1"}
+	for _, v := range csv(r, "cat") {
+		id, err := uuid.Parse(v)
+		if err != nil {
+			httpError(w, http.StatusBadRequest, "некорректная категория")
+			return
+		}
+		f.Categories = append(f.Categories, id)
+	}
+	for _, v := range csv(r, "diff") {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 1 || n > 5 {
+			httpError(w, http.StatusBadRequest, "некорректная сложность")
+			return
+		}
+		f.Difficulty = append(f.Difficulty, int32(n))
+	}
+	list, err := a.Catalog.SearchWorkouts(r.Context(), p.User.ID, f)
+	if err != nil {
+		a.fail(w, "поиск тренировок", err)
+		return
+	}
+	if list == nil {
+		list = []catalog.WorkoutHit{}
+	}
+	writeJSON(w, http.StatusOK, list)
+}
+
+// pickParam читает ?warmup= / ?cooldown=: «none» выключает фазу, uuid выбирает набор, пусто — как в карточке.
+func pickParam(r *http.Request, key string) (*catalog.PhasePick, bool) {
+	v := r.URL.Query().Get(key)
+	switch v {
+	case "":
+		return nil, true
+	case "none":
+		return &catalog.PhasePick{Off: true}, true
+	}
+	id, err := uuid.Parse(v)
+	if err != nil {
+		return nil, false
+	}
+	return &catalog.PhasePick{RoutineID: &id}, true
+}
+
+func (a *api) workoutStart(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	var ch catalog.StartChoice
+	var okW, okC bool
+	if ch.Warmup, okW = pickParam(r, "warmup"); !okW {
+		httpError(w, http.StatusBadRequest, "некорректный набор разминки")
+		return
+	}
+	if ch.Cooldown, okC = pickParam(r, "cooldown"); !okC {
+		httpError(w, http.StatusBadRequest, "некорректный набор заминки")
+		return
+	}
+	plan, err := a.Catalog.StartPlan(r.Context(), p.User.ID, id, ch)
+	if errors.Is(err, catalog.ErrNotFound) {
+		httpError(w, http.StatusNotFound, "тренировка или набор не найдены")
+		return
+	}
+	if err != nil {
+		a.fail(w, "план старта", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, plan)
 }
 
 func (a *api) listExercises(w http.ResponseWriter, r *http.Request) {

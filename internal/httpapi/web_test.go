@@ -24,6 +24,20 @@ func (xssCatalog) ListWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListWorkou
 	}, nil
 }
 
+// SearchWorkouts применяет к тем же данным условия, которые страница передаёт сервису (сам поиск проверен в catalog).
+func (c xssCatalog) SearchWorkouts(ctx context.Context, u uuid.UUID, f catalog.WorkoutFilter) ([]catalog.WorkoutHit, error) {
+	all, _ := c.ListWorkouts(ctx, u)
+	out := []catalog.WorkoutHit{}
+	for _, x := range all {
+		if (f.MineOnly && !x.Own) || (len(f.Difficulty) > 0 && x.Difficulty != f.Difficulty[0]) ||
+			(f.Q != "" && !strings.Contains(strings.ToLower(x.NameRu), strings.ToLower(f.Q))) {
+			continue
+		}
+		out = append(out, catalog.WorkoutHit{ID: x.ID, NameRu: x.NameRu, Difficulty: x.Difficulty, DurationMinutes: x.DurationMinutes, Own: x.Own})
+	}
+	return out, nil
+}
+
 func webServer(t *testing.T) (http.Handler, string) {
 	t.Helper()
 	signer := auth.NewSigner([]byte("k"))

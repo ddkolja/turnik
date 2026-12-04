@@ -4,9 +4,12 @@ package catalog_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
+
+	"github.com/ddkolja/turnik/internal/catalog"
 )
 
 func setLegacy(t *testing.T, f fixture, table string, id uuid.UUID, legacy string) {
@@ -152,3 +155,38 @@ func TestCard_OtherUsersVersionIgnored_AndAccess(t *testing.T) {
 		t.Fatal("чужая личная тренировка должна быть недоступна")
 	}
 }
+
+// Старт: план строится из карточки — разминка из выбранного набора (по таймеру), заминка без повторов разминки.
+func TestStartPlan_UsesCardChoicesAndDedupesCooldown(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	plank, pull := exID(t, f, "plank"), exID(t, f, "pull")
+	addRoutine(t, f, "def", "WARMUP", "", nil, false, [2]any{plank, 30})
+	other := addRoutine(t, f, "other", "WARMUP", "", nil, false, [2]any{pull, 20})
+	cool := addRoutine(t, f, "c1", "COOLDOWN", "", nil, false, [2]any{plank, 40}, [2]any{pull, 25})
+	setDefaults(t, f, f.owner, nil, &cool)
+
+	p, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.WarmupItems) != 1 || p.WarmupItems[0].Exercise.NameRu != "Планка сбоку" || *p.WarmupItems[0].DurationSec != 30 || *p.WarmupItems[0].Exercise.ExerciseType != "TIME" {
+		t.Fatalf("разминка по умолчанию: %+v", p.WarmupItems)
+	}
+	if len(p.CooldownItems) != 1 || p.CooldownItems[0].Exercise.NameRu != "Подтягивания" {
+		t.Fatalf("заминка без упражнений из разминки: %+v", p.CooldownItems)
+	}
+	if len(p.Main) != 2 || p.Cycles != 2 {
+		t.Fatalf("основная часть и круги: %+v", p)
+	}
+
+	p, err = f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{Warmup: &catalog.PhasePick{RoutineID: &other}, Cooldown: &catalog.PhasePick{Off: true}})
+	if err != nil || len(p.WarmupItems) != 1 || p.WarmupItems[0].Exercise.NameRu != "Подтягивания" || len(p.CooldownItems) != 0 {
+		t.Fatalf("выбор другой разминки и выключенная заминка: %+v %v", p, err)
+	}
+	if _, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{Warmup: &catalog.PhasePick{RoutineID: ptr(uuid.New())}}); !errors.Is(err, catalog.ErrNotFound) {
+		t.Fatalf("несуществующий набор: %v", err)
+	}
+}
+
+func ptr[T any](v T) *T { return &v }

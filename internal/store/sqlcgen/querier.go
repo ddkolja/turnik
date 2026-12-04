@@ -109,6 +109,8 @@ type Querier interface {
 	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)
 	ListWorkoutItems(ctx context.Context, arg ListWorkoutItemsParams) ([]ListWorkoutItemsRow, error)
 	ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRowsParams) ([]ListWorkoutPlanRowsRow, error)
+	// Всё, что нужно для поиска и фильтров списка тренировок за один запрос.
+	ListWorkoutSearchIndex(ctx context.Context, me uuid.UUID) ([]ListWorkoutSearchIndexRow, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 	ListWorkoutsWithExercise(ctx context.Context, arg ListWorkoutsWithExerciseParams) ([]ListWorkoutsWithExerciseRow, error)
 	MarkHealthLinked(ctx context.Context, userID uuid.UUID) error

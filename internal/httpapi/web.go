@@ -355,22 +355,18 @@ func user(r *http.Request) *sqlcgen.User {
 
 func (a *api) webWorkouts(w http.ResponseWriter, r *http.Request) {
 	u := user(r)
-	all, err := a.Catalog.ListWorkouts(r.Context(), u.ID)
+	mine := r.URL.Query().Get("mine") == "1"
+	var level int
+	fmt.Sscanf(r.URL.Query().Get("level"), "%d", &level)
+	f := catalog.WorkoutFilter{Q: r.URL.Query().Get("q"), MineOnly: mine}
+	if level != 0 {
+		f.Difficulty = []int32{int32(level)}
+	}
+	rows, err := a.Catalog.SearchWorkouts(r.Context(), u.ID, f)
 	if err != nil {
 		a.Log.Error("список (сайт)", "err", err)
 		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
 		return
-	}
-	q := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("q")))
-	mine := r.URL.Query().Get("mine") == "1"
-	var level int
-	fmt.Sscanf(r.URL.Query().Get("level"), "%d", &level)
-	rows := []sqlcgen.ListWorkoutsForUserRow{}
-	for _, x := range all {
-		if (mine && !x.Own) || (level != 0 && int(x.Difficulty) != level) || (q != "" && !strings.Contains(strings.ToLower(x.NameRu), q)) {
-			continue
-		}
-		rows = append(rows, x)
 	}
 	a.render(w, 200, "workouts", pageData{Title: "Тренировки", Active: "workouts", User: u, Q: r.URL.Query().Get("q"), Mine: mine, Level: level, Rows: rows})
 }

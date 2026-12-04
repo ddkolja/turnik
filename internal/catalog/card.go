@@ -261,3 +261,62 @@ func fillChoice(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, typ, 
 	}
 	return nil
 }
+
+// PhasePick — явный выбор для разминки или заминки при старте: выключить или взять другой набор.
+type PhasePick struct {
+	Off       bool
+	RoutineID *uuid.UUID
+}
+
+// StartChoice — переопределения карточки при старте; пустое значение означает «как в карточке».
+type StartChoice struct {
+	Warmup, Cooldown *PhasePick
+}
+
+// StartPlan собирает план для старта из карточки (версия, круги, выбранные наборы) с учётом выбора на экране.
+// Упражнения заминки, уже сделанные в разминке, пропускаются.
+func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch StartChoice) (PlanInput, error) {
+	c, err := s.Card(ctx, userID, workoutID)
+	if err != nil {
+		return PlanInput{}, err
+	}
+	rest := c.RestBetweenExerciseSec
+	p := PlanInput{WorkoutID: c.WorkoutID.String(), Main: c.Main, Cycles: c.Cycles, CycleRestSec: c.CycleRestSec,
+		RestBetweenExerciseSec: &rest, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
+
+	phase := func(choice PhaseChoice, pick *PhasePick) ([]PlanItem, error) {
+		id := choice.Selected
+		include := choice.Include
+		if pick != nil {
+			include = !pick.Off
+			if pick.RoutineID != nil {
+				id, include = pick.RoutineID, !pick.Off
+			}
+		}
+		if !include || id == nil {
+			return []PlanItem{}, nil
+		}
+		_, rows, err := s.routineRows(ctx, userID, *id)
+		if err != nil {
+			return nil, err
+		}
+		return routineItems(rows, 0), nil
+	}
+	if p.WarmupItems, err = phase(c.Warmup, ch.Warmup); err != nil {
+		return PlanInput{}, err
+	}
+	cool, err := phase(c.Cooldown, ch.Cooldown)
+	if err != nil {
+		return PlanInput{}, err
+	}
+	done := map[string]bool{}
+	for _, it := range p.WarmupItems {
+		done[it.Exercise.ID] = true
+	}
+	for _, it := range cool {
+		if !done[it.Exercise.ID] {
+			p.CooldownItems = append(p.CooldownItems, it)
+		}
+	}
+	return p, nil
+}

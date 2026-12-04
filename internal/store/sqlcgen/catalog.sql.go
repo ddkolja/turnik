@@ -1596,6 +1596,74 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRo
 	return items, nil
 }
 
+const listWorkoutSearchIndex = `-- name: ListWorkoutSearchIndex :many
+SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.workout_type, w.category_id, w.owner_user_id, w.visibility,
+       (w.owner_user_id IS NOT DISTINCT FROM $1::uuid)::boolean AS own,
+       EXISTS (SELECT 1 FROM user_favorite_workouts f WHERE f.workout_id = w.id AND f.user_id = $1::uuid)::boolean AS favorite,
+       COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}')::text[] AS equipment_slugs,
+       COALESCE((SELECT string_agg(e.name_ru || ' ' || e.name_en, ' ') FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id), '')::text AS search_text,
+       COALESCE((SELECT array_agg(DISTINCT we.exercise_id::text) FROM workout_exercises we WHERE we.workout_id = w.id), '{}')::text[] AS exercise_ids,
+       COALESCE((SELECT array_agg(e.muscle_group_primary) FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id AND we.phase = 'MAIN'), '{}')::text[] AS main_muscles
+FROM workouts w
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1::uuid OR w.visibility = 'PUBLIC')
+ORDER BY w.name_ru, w.id
+`
+
+type ListWorkoutSearchIndexRow struct {
+	ID              uuid.UUID  `json:"id"`
+	NameRu          string     `json:"nameRu"`
+	NameEn          string     `json:"nameEn"`
+	Difficulty      int32      `json:"difficulty"`
+	DurationMinutes int32      `json:"durationMinutes"`
+	WorkoutType     string     `json:"workoutType"`
+	CategoryID      uuid.UUID  `json:"categoryId"`
+	OwnerUserID     *uuid.UUID `json:"ownerUserId"`
+	Visibility      string     `json:"visibility"`
+	Own             bool       `json:"own"`
+	Favorite        bool       `json:"favorite"`
+	EquipmentSlugs  []string   `json:"equipmentSlugs"`
+	SearchText      string     `json:"searchText"`
+	ExerciseIds     []string   `json:"exerciseIds"`
+	MainMuscles     []string   `json:"mainMuscles"`
+}
+
+// Всё, что нужно для поиска и фильтров списка тренировок за один запрос.
+func (q *Queries) ListWorkoutSearchIndex(ctx context.Context, me uuid.UUID) ([]ListWorkoutSearchIndexRow, error) {
+	rows, err := q.db.Query(ctx, listWorkoutSearchIndex, me)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkoutSearchIndexRow
+	for rows.Next() {
+		var i ListWorkoutSearchIndexRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.NameRu,
+			&i.NameEn,
+			&i.Difficulty,
+			&i.DurationMinutes,
+			&i.WorkoutType,
+			&i.CategoryID,
+			&i.OwnerUserID,
+			&i.Visibility,
+			&i.Own,
+			&i.Favorite,
+			&i.EquipmentSlugs,
+			&i.SearchText,
+			&i.ExerciseIds,
+			&i.MainMuscles,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkoutsForUser = `-- name: ListWorkoutsForUser :many
 SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility,
        (owner_user_id IS NOT DISTINCT FROM $1)::boolean AS own

@@ -286,3 +286,16 @@ SELECT e.id, e.legacy_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALES
 FROM exercises e
 WHERE (e.legacy_id = ANY(sqlc.arg(refs)::text[]) OR e.id::text = ANY(sqlc.arg(refs)::text[]))
   AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(term_user)::uuid);
+
+-- name: ListWorkoutSearchIndex :many
+-- Всё, что нужно для поиска и фильтров списка тренировок за один запрос.
+SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.workout_type, w.category_id, w.owner_user_id, w.visibility,
+       (w.owner_user_id IS NOT DISTINCT FROM sqlc.arg(me)::uuid)::boolean AS own,
+       EXISTS (SELECT 1 FROM user_favorite_workouts f WHERE f.workout_id = w.id AND f.user_id = sqlc.arg(me)::uuid)::boolean AS favorite,
+       COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}')::text[] AS equipment_slugs,
+       COALESCE((SELECT string_agg(e.name_ru || ' ' || e.name_en, ' ') FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id), '')::text AS search_text,
+       COALESCE((SELECT array_agg(DISTINCT we.exercise_id::text) FROM workout_exercises we WHERE we.workout_id = w.id), '{}')::text[] AS exercise_ids,
+       COALESCE((SELECT array_agg(e.muscle_group_primary) FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id AND we.phase = 'MAIN'), '{}')::text[] AS main_muscles
+FROM workouts w
+WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = sqlc.arg(me)::uuid OR w.visibility = 'PUBLIC')
+ORDER BY w.name_ru, w.id;

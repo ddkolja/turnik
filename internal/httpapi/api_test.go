@@ -289,6 +289,24 @@ func (fakeCatalog) Card(_ context.Context, _ uuid.UUID, id uuid.UUID) (catalog.C
 	return catalog.Card{}, catalog.ErrNotFound
 }
 
+func (fakeCatalog) SearchWorkouts(_ context.Context, _ uuid.UUID, f catalog.WorkoutFilter) ([]catalog.WorkoutHit, error) {
+	if f.Q == "пресс" && f.Favorites && len(f.Difficulty) == 2 && len(f.Equipment) == 1 && f.Equipment[0] == "bar" && len(f.Categories) == 1 {
+		return []catalog.WorkoutHit{{NameRu: "Найдена"}}, nil
+	}
+	return []catalog.WorkoutHit{}, nil
+}
+
+func (fakeCatalog) StartPlan(_ context.Context, _ uuid.UUID, id uuid.UUID, ch catalog.StartChoice) (catalog.PlanInput, error) {
+	if id.String() != "01234567-89ab-7def-8123-0000000000aa" {
+		return catalog.PlanInput{}, catalog.ErrNotFound
+	}
+	cycles := int32(1)
+	if ch.Warmup != nil && ch.Warmup.Off && ch.Cooldown != nil && ch.Cooldown.RoutineID != nil {
+		cycles = 7
+	}
+	return catalog.PlanInput{WorkoutID: id.String(), Cycles: cycles, Main: []catalog.PlanItem{}}, nil
+}
+
 func (fakeCatalog) ListWorkouts(context.Context, uuid.UUID) ([]sqlcgen.ListWorkoutsForUserRow, error) {
 	return []sqlcgen.ListWorkoutsForUserRow{{NameRu: "Тренировка"}}, nil
 }
@@ -476,6 +494,44 @@ func TestWorkoutCardRoute(t *testing.T) {
 	}
 	if w := do(h, "GET", "/v1/workouts/not-a-uuid/card", "", hdr); w.Code != 400 {
 		t.Fatalf("плохой id: %d, ждали 400", w.Code)
+	}
+}
+
+func TestWorkoutSearchAndStartRoutes(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Catalog: fakeCatalog{}, Signer: signer})
+	tok, _ := signer.Sign(testUser.ID.String(), auth.KindSession)
+	hdr := map[string]string{"Authorization": "Bearer " + tok}
+
+	if w := do(h, "GET", "/v1/workouts/search", "", nil); w.Code != 401 {
+		t.Fatalf("без токена: %d", w.Code)
+	}
+	url := "/v1/workouts/search?q=%D0%BF%D1%80%D0%B5%D1%81%D1%81&fav=1&diff=2,3&equip=bar&cat=01234567-89ab-7def-8123-0000000000cc"
+	if w := do(h, "GET", url, "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), "Найдена") {
+		t.Fatalf("поиск с фильтрами: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "GET", "/v1/workouts/search?diff=abc", "", hdr); w.Code != 400 {
+		t.Fatalf("плохая сложность: %d, ждали 400", w.Code)
+	}
+	if w := do(h, "GET", "/v1/workouts/search?cat=zzz", "", hdr); w.Code != 400 {
+		t.Fatalf("плохая категория: %d, ждали 400", w.Code)
+	}
+	if w := do(h, "GET", "/v1/workouts/search", "", hdr); w.Code != 200 || strings.TrimSpace(w.Body.String()) != "[]" {
+		t.Fatalf("пустой результат должен быть [] а не null: %d %s", w.Code, w.Body)
+	}
+
+	const start = "/v1/workouts/01234567-89ab-7def-8123-0000000000aa/start"
+	if w := do(h, "GET", start, "", hdr); w.Code != 200 || !strings.Contains(w.Body.String(), `"cycles":1`) {
+		t.Fatalf("старт по умолчанию: %d %s", w.Code, w.Body)
+	}
+	if w := do(h, "GET", start+"?warmup=none&cooldown=01234567-89ab-7def-8123-0000000000dd", "", hdr); !strings.Contains(w.Body.String(), `"cycles":7`) {
+		t.Fatalf("выбор разминки/заминки не дошёл: %s", w.Body)
+	}
+	if w := do(h, "GET", start+"?warmup=zzz", "", hdr); w.Code != 400 {
+		t.Fatalf("плохой набор: %d, ждали 400", w.Code)
+	}
+	if w := do(h, "GET", "/v1/workouts/01234567-89ab-7def-8123-0000000000bb/start", "", hdr); w.Code != 404 {
+		t.Fatalf("нет такой: %d, ждали 404", w.Code)
 	}
 }
 

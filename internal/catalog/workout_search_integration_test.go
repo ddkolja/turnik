@@ -1,0 +1,89 @@
+//go:build integration
+
+package catalog_test
+
+import (
+	"context"
+	"testing"
+
+	"github.com/ddkolja/turnik/internal/catalog"
+)
+
+func ids(rows []catalog.WorkoutHit) map[string]bool {
+	m := map[string]bool{}
+	for _, r := range rows {
+		m[r.NameRu] = true
+	}
+	return m
+}
+
+func TestSearchWorkouts_QueryExercisesMusclesAndFilters(t *testing.T) {
+	f := setup(t) // system: подтягивания (BACK) + планка (CORE) в основной части, разминка skin; mine/private без упражнений
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `UPDATE exercises SET muscle_group_primary = 'CORE' WHERE slug = 'plank'`); err != nil {
+		t.Fatal(err)
+	}
+	search := func(fl catalog.WorkoutFilter) map[string]bool {
+		rows, err := f.svc.SearchWorkouts(ctx, f.owner, fl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids(rows)
+	}
+
+	if got := search(catalog.WorkoutFilter{}); len(got) != 3 {
+		t.Fatalf("без условий — все доступные: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Q: "подтягивания"}); len(got) != 1 || !got["system"] {
+		t.Fatalf("поиск по упражнению внутри тренировки: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Q: "пресс"}); len(got) != 1 || !got["system"] {
+		t.Fatalf("«пресс» — мышца CORE (планка — половина основной части): %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Q: "ноги"}); len(got) != 0 {
+		t.Fatalf("«ноги» нет ни в одной: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Q: "mine"}); len(got) != 1 || !got["mine"] {
+		t.Fatalf("поиск по названию: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Difficulty: []int32{2}}); len(got) != 3 {
+		t.Fatalf("сложность 2: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Difficulty: []int32{5}}); len(got) != 0 {
+		t.Fatalf("сложность 5: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Formats: []string{"CIRCUIT"}}); len(got) != 3 {
+		t.Fatalf("формат: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Formats: []string{"SETS_REPS"}}); len(got) != 0 {
+		t.Fatalf("формат другой: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Exercises: []string{exID(t, f, "pull").String(), exID(t, f, "plank").String()}}); len(got) != 1 || !got["system"] {
+		t.Fatalf("все выбранные упражнения должны быть в тренировке: %v", got)
+	}
+	if got := search(catalog.WorkoutFilter{Exercises: []string{exID(t, f, "pull").String(), exID(t, f, "skin").String()}}); len(got) != 1 {
+		t.Fatalf("разминочное упражнение тоже считается: %v", got)
+	}
+
+	var eq string
+	if err := f.pool.QueryRow(ctx, `INSERT INTO equipment (slug, name_ru, name_en, category) VALUES ('bar','Турник','Bar','OUTDOOR') RETURNING id`).Scan(&eq); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.pool.Exec(ctx, `UPDATE workouts SET equipment_ids = ARRAY[$1::uuid] WHERE id = $2`, eq, f.system); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(catalog.WorkoutFilter{Equipment: []string{"bar"}}); len(got) != 1 || !got["system"] {
+		t.Fatalf("оборудование «турник»: %v", got)
+	}
+
+	if _, err := f.pool.Exec(ctx, `INSERT INTO user_favorite_workouts (user_id, workout_id) VALUES ($1, $2)`, f.owner, f.mine); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(catalog.WorkoutFilter{Favorites: true}); len(got) != 1 || !got["mine"] {
+		t.Fatalf("избранное: %v", got)
+	}
+	rows, _ := f.svc.SearchWorkouts(ctx, f.owner, catalog.WorkoutFilter{Q: "mine"})
+	if len(rows) != 1 || !rows[0].Favorite || !rows[0].Own {
+		t.Fatalf("признаки в строке: %+v", rows)
+	}
+}

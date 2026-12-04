@@ -158,14 +158,20 @@ func (s *Service) RoutinePlan(ctx context.Context, userID, id uuid.UUID) (PlanIn
 	if head.Type == "VOCAL" {
 		rest = 10
 	}
+	p := PlanInput{WorkoutID: "routine-" + head.ID.String(), Main: routineItems(rows, rest), Cycles: 1, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
+	return p, nil
+}
+
+// routineItems превращает упражнения набора в строки плана: всё по таймеру, одно подход, отдых rest секунд.
+func routineItems(rows []sqlcgen.ListRoutineItemsRow, rest int32) []PlanItem {
 	one, tru, tm := int32(1), true, "TIME"
-	p := PlanInput{WorkoutID: "routine-" + head.ID.String(), Main: []PlanItem{}, Cycles: 1, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
+	out := []PlanItem{}
 	for _, r := range rows {
 		dur := deref32(&r.DurationSec, deref32(r.DefaultDurationSec, 30))
 		perSide, name := r.PerSide, r.NameEn
-		p.Main = append(p.Main, PlanItem{ID: r.ID.String(), DurationSec: &dur, RestSec: &rest, Sets: &one, RestFixed: &tru,
+		out = append(out, PlanItem{ID: r.ID.String(), DurationSec: &dur, RestSec: &rest, Sets: &one, RestFixed: &tru,
 			Exercise: ExerciseSpec{ID: r.ExerciseID.String(), NameRu: r.NameRu, NameEn: &name, ExerciseType: &tm,
 				DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &perSide, SideMode: r.SideMode, IsWeighted: &r.IsWeighted}})
 	}
-	return p, nil
+	return out
 }
