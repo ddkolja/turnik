@@ -48,9 +48,7 @@ struct WorkoutCardView: View {
     @State private var error = ""
     @State private var starting = false
     // Свой отдых: пока выключен, берётся из тренировки. Выбор помним между запусками.
-    @AppStorage("rest.custom") private var restCustom = false
-    @AppStorage("rest.between") private var restBetween = 60
-    @AppStorage("rest.cycle") private var restCycle = 120
+    @AppStorage("rest.between") private var restBetween = -1   // -1 — как в тренировке
 
     var body: some View {
         NavigationStack {
@@ -80,20 +78,20 @@ struct WorkoutCardView: View {
                 LabeledContent(tr("Круги"), value: "\(c.cycles)")
                 if c.hasVersion { Label(tr("Ваша сохранённая версия"), systemImage: "bookmark.fill").foregroundStyle(T.accent).font(.footnote) }
             }.listRowBackground(T.surface)
-            Section(tr("Отдых")) {
-                Toggle(tr("Свой отдых"), isOn: $restCustom).tint(T.accent).accessibilityIdentifier("card-rest-toggle")
-                if restCustom {
-                    Stepper(value: $restBetween, in: 0...300, step: 5) {
-                        LabeledContent(tr("Между упражнениями"), value: "\(restBetween) \(tr("с"))")
+            Section {
+                HStack {
+                    Text(tr("Отдых между упражнениями"))
+                    Spacer()
+                    Menu {
+                        Picker(tr("Отдых"), selection: $restBetween) {
+                            Text(tr("Как в тренировке")).tag(-1)
+                            ForEach([0, 15, 30, 45, 60, 90, 120, 180], id: \.self) { v in Text(v == 0 ? tr("Без отдыха") : "\(v) \(tr("с"))").tag(v) }
+                        }
+                    } label: {
+                        Text(restBetween < 0 ? tr("как в тренировке") : restBetween == 0 ? tr("без отдыха") : "\(restBetween) \(tr("с"))")
+                            .foregroundStyle(T.accent)
                     }.accessibilityIdentifier("card-rest-between")
-                    if c.cycles > 1 {
-                        Stepper(value: $restCycle, in: 0...600, step: 15) {
-                            LabeledContent(tr("Между кругами"), value: "\(restCycle) \(tr("с"))")
-                        }.accessibilityIdentifier("card-rest-cycle")
-                    }
-                } else {
-                    Text(tr("Как задано в тренировке")).font(.footnote).foregroundStyle(T.textSecondary)
-                }
+                }.font(.subheadline)
             }.listRowBackground(T.surface)
             phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { card?.warmup = $0 }))
             Section(tr("Основная часть")) {
@@ -147,7 +145,7 @@ struct WorkoutCardView: View {
         func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
         do {
             var d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
-            if restCustom { d = Self.applyRest(d, between: restBetween, cycle: restCycle) }
+            if restBetween >= 0 { d = Self.applyRest(d, between: restBetween) }
             m.planTitle = target.title
             guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
             m.cardTarget = nil
@@ -155,17 +153,16 @@ struct WorkoutCardView: View {
         } catch { self.error = error.localizedDescription }
     }
 
-    /// Свой отдых: у упражнений основной части — «между», у последнего в круге — «между кругами».
-    static func applyRest(_ data: Data, between: Int, cycle: Int) -> Data {
+    /// Свой отдых между упражнениями основной части; отдых между кругами остаётся как в тренировке.
+    static func applyRest(_ data: Data, between: Int) -> Data {
         guard var o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               var main = o["main"] as? [[String: Any]], !main.isEmpty else { return data }
-        for i in main.indices {
-            main[i]["restSec"] = i == main.count - 1 ? cycle : between
+        for i in main.indices where i < main.count - 1 {
+            main[i]["restSec"] = between
             main[i]["restFixed"] = true
         }
         o["main"] = main
         o["restBetweenExerciseSec"] = between
-        o["cycleRestSec"] = cycle
         return (try? JSONSerialization.data(withJSONObject: o)) ?? data
     }
 }
