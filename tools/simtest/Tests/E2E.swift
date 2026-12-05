@@ -475,6 +475,39 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.buttons["card-start"].waitForExistence(timeout: 5), "после возврата на вкладку нет «Начать»")
     }
 
+    /// Профиль → Подключения → Устройства: добавить, переименовать, удалить с подтверждением.
+    func testDevices() {
+        let a = app(); login(a)
+        a.buttons["tab-profile"].tap()
+        let row = a.buttons["integration-devices"]
+        for _ in 0..<8 where !row.exists || !row.isHittable { a.swipeUp() }
+        XCTAssertTrue(row.exists, "в профиле нет «Устройства»"); row.tap()
+        XCTAssertTrue(a.buttons["device-add"].waitForExistence(timeout: 8), "нет «Добавить устройство»")
+        // чистим то, что осталось от прошлых прогонов
+        for _ in 0..<12 {
+            let old = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'device-' AND NOT identifier IN {'device-add','device-type','device-name','device-save','device-rename','device-delete'}")).firstMatch
+            guard old.waitForExistence(timeout: 1) else { break }
+            old.tap(); a.buttons["device-delete"].tap(); a.buttons["device-delete-ok"].firstMatch.tap(); sleep(1)
+        }
+        a.buttons["device-add"].tap()
+        let name = a.textFields["device-name"]; XCTAssertTrue(name.waitForExistence(timeout: 5)); name.tap(); name.typeText("Polar Vantage")
+        a.buttons["device-save"].tap()
+        let made = a.buttons.matching(NSPredicate(format: "label CONTAINS 'Polar Vantage'")).firstMatch
+        XCTAssertTrue(made.waitForExistence(timeout: 8), "устройство не появилось в списке")
+        out("PHONE device added=\(made.label)")
+        made.tap()
+        let rn = a.textFields["device-rename"]; XCTAssertTrue(rn.waitForExistence(timeout: 5))
+        rn.tap(); rn.press(forDuration: 1.0); if a.menuItems["Select All"].waitForExistence(timeout: 2) { a.menuItems["Select All"].tap() }
+        rn.typeText("Polar Grit X")
+        a.buttons["device-rename-save"].tap()
+        let renamed = a.buttons.matching(NSPredicate(format: "label CONTAINS 'Polar Grit X'")).firstMatch
+        XCTAssertTrue(renamed.waitForExistence(timeout: 8), "переименование не сохранилось")
+        renamed.tap(); a.buttons["device-delete"].tap()
+        let ok = a.buttons["device-delete-ok"].firstMatch; XCTAssertTrue(ok.waitForExistence(timeout: 4), "нет подтверждения удаления"); ok.tap()
+        XCTAssertTrue(a.staticTexts["devices-empty"].waitForExistence(timeout: 8), "после удаления список не пуст")
+        a.buttons["devices-done"].tap()
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)

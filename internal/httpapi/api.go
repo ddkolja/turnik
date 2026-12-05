@@ -52,6 +52,14 @@ type Profiles interface {
 	Activity(ctx context.Context, id uuid.UUID, now time.Time) (map[string]profile.ActivityStat, int, error)
 }
 
+// Devices — подключённые часы, весы, пульсометры.
+type Devices interface {
+	Devices(ctx context.Context, userID uuid.UUID) ([]profile.Device, error)
+	AddDevice(ctx context.Context, userID uuid.UUID, kind, name, source string) (profile.Device, error)
+	RenameDevice(ctx context.Context, userID, id uuid.UUID, name string) (profile.Device, error)
+	DeleteDevice(ctx context.Context, userID, id uuid.UUID) error
+}
+
 type Sessions interface {
 	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
 	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
@@ -132,6 +140,7 @@ type Deps struct {
 	Catalog  Catalog
 	Social   Social
 	Profiles Profiles
+	Devices  Devices
 	Signer   *auth.Signer
 	Secure   bool // cookie только по HTTPS (в проде true)
 	Log      *slog.Logger
@@ -209,6 +218,10 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
 		r.With(a.authenticated).Get("/workouts/{id}/card", a.workoutCard)
 		r.With(a.authenticated).Get("/workouts/{id}/stats", a.workoutStats)
+		r.With(a.authenticated).Get("/devices", a.listDevices)
+		r.With(a.authenticated).Post("/devices", a.addDevice)
+		r.With(a.authenticated).Patch("/devices/{id}", a.renameDevice)
+		r.With(a.authenticated).Delete("/devices/{id}", a.deleteDevice)
 		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
 		r.With(a.authenticated).Get("/workouts/community", a.communityWorkouts)
 		r.With(a.authenticated).Patch("/workouts/{id}/visibility", a.setWorkoutVisibility)

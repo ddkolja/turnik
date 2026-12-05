@@ -70,3 +70,31 @@ SELECT day, steps, calories FROM daily_activity WHERE user_id = $1 AND day >= $2
 -- name: MarkHealthLinked :exec
 INSERT INTO user_profiles (user_id, health_linked_at) VALUES ($1, now())
 ON CONFLICT (user_id) DO UPDATE SET health_linked_at = COALESCE(user_profiles.health_linked_at, now());
+
+-- name: ListUserDevices :many
+SELECT id, kind, name, source, last_seen_at FROM user_devices WHERE user_id = $1 ORDER BY created_at, id;
+
+-- name: FindUserDeviceByName :one
+SELECT id FROM user_devices WHERE user_id = $1 AND lower(name) = lower($2) LIMIT 1;
+
+-- name: CountUserDevices :one
+SELECT count(*)::int FROM user_devices WHERE user_id = $1;
+
+-- name: InsertUserDevice :one
+INSERT INTO user_devices (user_id, kind, name, source, last_seen_at)
+VALUES ($1, $2, $3, $4, CASE WHEN $4 = 'MANUAL' THEN NULL ELSE now() END)
+RETURNING id, kind, name, source, last_seen_at;
+
+-- name: TouchUserDevice :one
+UPDATE user_devices SET kind = $3,
+       source = CASE WHEN $4 = 'MANUAL' THEN source ELSE $4 END,
+       last_seen_at = CASE WHEN $4 = 'MANUAL' THEN last_seen_at ELSE now() END
+WHERE id = $1 AND user_id = $2
+RETURNING id, kind, name, source, last_seen_at;
+
+-- name: DeleteUserDevice :execrows
+DELETE FROM user_devices WHERE id = $1 AND user_id = $2;
+
+-- name: RenameUserDevice :one
+UPDATE user_devices SET name = $3 WHERE id = $1 AND user_id = $2
+RETURNING id, kind, name, source, last_seen_at;

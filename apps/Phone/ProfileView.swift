@@ -156,6 +156,7 @@ struct ProfileView: View {
     @State private var body_ = false
     @State private var onboarding = false
     @State private var gyms = false
+    @State private var devicesOpen = false
     @State private var askLogout = false
     @State private var askDelete = false
     @State private var deleting = false
@@ -172,6 +173,7 @@ struct ProfileView: View {
             }
             .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Профиль")).navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $editing) { if let p { ProfileEditor(p: p) { self.p = $0 } } }
+            .sheet(isPresented: $devicesOpen) { DevicesView() }
             .sheet(isPresented: $gyms) { NavigationStack { GymView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { gyms = false }.accessibilityIdentifier("gyms-close") } } } }
             .sheet(isPresented: $onboarding) { OnboardingView { Task { await load() } } }
             .sheet(isPresented: $body_) { BodyDataView(p: p) { Task { await load() } } }
@@ -313,6 +315,10 @@ struct ProfileView: View {
             Button { Task { await ActivitySync.shared.connect(); await load() } } label: {
                 Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Подключить"), on: p.healthLinked) }
             }.buttonStyle(.plain).accessibilityIdentifier("integration-health")
+            Divider().overlay(T.border)
+            Button { devicesOpen = true } label: {
+                Row(icon: "applewatch", title: tr("Устройства")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("integration-devices")
         }
         Card(label: tr("О приложении")) {
             Row(icon: "info.circle", title: tr("Версия")) { Text(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0").foregroundStyle(T.textSecondary) }

@@ -35,7 +35,7 @@ func TestWorkoutStats_RecordsAndComparison(t *testing.T) {
 	}
 	now := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
 	a := onDay("w1", now.AddDate(0, 0, -2), 900, 80, []int32{8, 8}, nil) // 16 повторов, 900 с
-	b := onDay("w2", now, 700, 90, []int32{10, 10}, nil)                  // 20 повторов, 700 с — лучше
+	b := onDay("w2", now, 700, 90, []int32{10, 10}, nil)                 // 20 повторов, 700 с — лучше
 	a.WorkoutID, b.WorkoutID = &wid, &wid
 	if _, err := svc.Submit(ctx, uid, a); err != nil {
 		t.Fatal(err)

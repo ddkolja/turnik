@@ -23,6 +23,17 @@ func (q *Queries) CountFinishedSessions(ctx context.Context, userID uuid.UUID) (
 	return column_1, err
 }
 
+const countUserDevices = `-- name: CountUserDevices :one
+SELECT count(*)::int FROM user_devices WHERE user_id = $1
+`
+
+func (q *Queries) CountUserDevices(ctx context.Context, userID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countUserDevices, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteOwnMeasurement = `-- name: DeleteOwnMeasurement :execrows
 DELETE FROM body_measurements WHERE id = $1 AND user_id = $2
 `
@@ -40,6 +51,23 @@ func (q *Queries) DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasure
 	return result.RowsAffected(), nil
 }
 
+const deleteUserDevice = `-- name: DeleteUserDevice :execrows
+DELETE FROM user_devices WHERE id = $1 AND user_id = $2
+`
+
+type DeleteUserDeviceParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) DeleteUserDevice(ctx context.Context, arg DeleteUserDeviceParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteUserDevice, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteUserHard = `-- name: DeleteUserHard :exec
 DELETE FROM users WHERE id = $1
 `
@@ -47,6 +75,22 @@ DELETE FROM users WHERE id = $1
 func (q *Queries) DeleteUserHard(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteUserHard, id)
 	return err
+}
+
+const findUserDeviceByName = `-- name: FindUserDeviceByName :one
+SELECT id FROM user_devices WHERE user_id = $1 AND lower(name) = lower($2) LIMIT 1
+`
+
+type FindUserDeviceByNameParams struct {
+	UserID uuid.UUID `json:"userId"`
+	Lower  string    `json:"lower"`
+}
+
+func (q *Queries) FindUserDeviceByName(ctx context.Context, arg FindUserDeviceByNameParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, findUserDeviceByName, arg.UserID, arg.Lower)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getProfileRow = `-- name: GetProfileRow :one
@@ -125,6 +169,45 @@ func (q *Queries) GetProfileRow(ctx context.Context, id uuid.UUID) (GetProfileRo
 		&i.CurrentStreak,
 		&i.LongestStreak,
 		&i.StreakFreezeCount,
+	)
+	return i, err
+}
+
+const insertUserDevice = `-- name: InsertUserDevice :one
+INSERT INTO user_devices (user_id, kind, name, source, last_seen_at)
+VALUES ($1, $2, $3, $4, CASE WHEN $4 = 'MANUAL' THEN NULL ELSE now() END)
+RETURNING id, kind, name, source, last_seen_at
+`
+
+type InsertUserDeviceParams struct {
+	UserID uuid.UUID `json:"userId"`
+	Kind   string    `json:"kind"`
+	Name   string    `json:"name"`
+	Source string    `json:"source"`
+}
+
+type InsertUserDeviceRow struct {
+	ID         uuid.UUID          `json:"id"`
+	Kind       string             `json:"kind"`
+	Name       string             `json:"name"`
+	Source     string             `json:"source"`
+	LastSeenAt pgtype.Timestamptz `json:"lastSeenAt"`
+}
+
+func (q *Queries) InsertUserDevice(ctx context.Context, arg InsertUserDeviceParams) (InsertUserDeviceRow, error) {
+	row := q.db.QueryRow(ctx, insertUserDevice,
+		arg.UserID,
+		arg.Kind,
+		arg.Name,
+		arg.Source,
+	)
+	var i InsertUserDeviceRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Name,
+		&i.Source,
+		&i.LastSeenAt,
 	)
 	return i, err
 }
@@ -235,6 +318,44 @@ func (q *Queries) ListIdentitiesOfUser(ctx context.Context, userID uuid.UUID) ([
 	return items, nil
 }
 
+const listUserDevices = `-- name: ListUserDevices :many
+SELECT id, kind, name, source, last_seen_at FROM user_devices WHERE user_id = $1 ORDER BY created_at, id
+`
+
+type ListUserDevicesRow struct {
+	ID         uuid.UUID          `json:"id"`
+	Kind       string             `json:"kind"`
+	Name       string             `json:"name"`
+	Source     string             `json:"source"`
+	LastSeenAt pgtype.Timestamptz `json:"lastSeenAt"`
+}
+
+func (q *Queries) ListUserDevices(ctx context.Context, userID uuid.UUID) ([]ListUserDevicesRow, error) {
+	rows, err := q.db.Query(ctx, listUserDevices, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserDevicesRow
+	for rows.Next() {
+		var i ListUserDevicesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Name,
+			&i.Source,
+			&i.LastSeenAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWeightEntries = `-- name: ListWeightEntries :many
 SELECT id, measured_at, weight_kg FROM body_measurements
 WHERE user_id = $1 AND weight_kg IS NOT NULL ORDER BY measured_at DESC LIMIT $2
@@ -279,6 +400,79 @@ ON CONFLICT (user_id) DO UPDATE SET health_linked_at = COALESCE(user_profiles.he
 func (q *Queries) MarkHealthLinked(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, markHealthLinked, userID)
 	return err
+}
+
+const renameUserDevice = `-- name: RenameUserDevice :one
+UPDATE user_devices SET name = $3 WHERE id = $1 AND user_id = $2
+RETURNING id, kind, name, source, last_seen_at
+`
+
+type RenameUserDeviceParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+	Name   string    `json:"name"`
+}
+
+type RenameUserDeviceRow struct {
+	ID         uuid.UUID          `json:"id"`
+	Kind       string             `json:"kind"`
+	Name       string             `json:"name"`
+	Source     string             `json:"source"`
+	LastSeenAt pgtype.Timestamptz `json:"lastSeenAt"`
+}
+
+func (q *Queries) RenameUserDevice(ctx context.Context, arg RenameUserDeviceParams) (RenameUserDeviceRow, error) {
+	row := q.db.QueryRow(ctx, renameUserDevice, arg.ID, arg.UserID, arg.Name)
+	var i RenameUserDeviceRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Name,
+		&i.Source,
+		&i.LastSeenAt,
+	)
+	return i, err
+}
+
+const touchUserDevice = `-- name: TouchUserDevice :one
+UPDATE user_devices SET kind = $3,
+       source = CASE WHEN $4 = 'MANUAL' THEN source ELSE $4 END,
+       last_seen_at = CASE WHEN $4 = 'MANUAL' THEN last_seen_at ELSE now() END
+WHERE id = $1 AND user_id = $2
+RETURNING id, kind, name, source, last_seen_at
+`
+
+type TouchUserDeviceParams struct {
+	ID      uuid.UUID   `json:"id"`
+	UserID  uuid.UUID   `json:"userId"`
+	Kind    string      `json:"kind"`
+	Column4 interface{} `json:"column4"`
+}
+
+type TouchUserDeviceRow struct {
+	ID         uuid.UUID          `json:"id"`
+	Kind       string             `json:"kind"`
+	Name       string             `json:"name"`
+	Source     string             `json:"source"`
+	LastSeenAt pgtype.Timestamptz `json:"lastSeenAt"`
+}
+
+func (q *Queries) TouchUserDevice(ctx context.Context, arg TouchUserDeviceParams) (TouchUserDeviceRow, error) {
+	row := q.db.QueryRow(ctx, touchUserDevice,
+		arg.ID,
+		arg.UserID,
+		arg.Kind,
+		arg.Column4,
+	)
+	var i TouchUserDeviceRow
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Name,
+		&i.Source,
+		&i.LastSeenAt,
+	)
+	return i, err
 }
 
 const updateUserBasics = `-- name: UpdateUserBasics :exec

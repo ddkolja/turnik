@@ -24,6 +24,7 @@ type Querier interface {
 	ClearUserGymItems(ctx context.Context, gymID uuid.UUID) error
 	CountFinishedSessions(ctx context.Context, userID uuid.UUID) (int32, error)
 	CountReports(ctx context.Context, postID uuid.UUID) (int32, error)
+	CountUserDevices(ctx context.Context, userID uuid.UUID) (int32, error)
 	CreateComment(ctx context.Context, arg CreateCommentParams) (CreateCommentRow, error)
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error)
 	CreatePost(ctx context.Context, arg CreatePostParams) (uuid.UUID, error)
@@ -38,6 +39,7 @@ type Querier interface {
 	DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error
 	DeletePost(ctx context.Context, id uuid.UUID) error
 	DeleteSessionExercise(ctx context.Context, id uuid.UUID) error
+	DeleteUserDevice(ctx context.Context, arg DeleteUserDeviceParams) (int64, error)
 	DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error
 	DeleteUserHard(ctx context.Context, id uuid.UUID) error
 	DeleteUserRoutine(ctx context.Context, arg DeleteUserRoutineParams) (int64, error)
@@ -46,6 +48,7 @@ type Querier interface {
 	ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error)
 	// Какие из упражнений существуют, активны и доступны пользователю (системные или свои).
 	ExistingActiveExerciseIDs(ctx context.Context, arg ExistingActiveExerciseIDsParams) ([]uuid.UUID, error)
+	FindUserDeviceByName(ctx context.Context, arg FindUserDeviceByNameParams) (uuid.UUID, error)
 	FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error)
 	GetActiveUserProgram(ctx context.Context, arg GetActiveUserProgramParams) (GetActiveUserProgramRow, error)
 	GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, error)
@@ -74,6 +77,7 @@ type Querier interface {
 	InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error
 	InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error
 	InsertSessionExerciseReturning(ctx context.Context, arg InsertSessionExerciseReturningParams) (uuid.UUID, error)
+	InsertUserDevice(ctx context.Context, arg InsertUserDeviceParams) (InsertUserDeviceRow, error)
 	InsertUserExercise(ctx context.Context, arg InsertUserExerciseParams) (uuid.UUID, error)
 	InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error)
 	InsertWeightEntry(ctx context.Context, arg InsertWeightEntryParams) (uuid.UUID, error)
@@ -120,6 +124,7 @@ type Querier interface {
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
 	// Пары «русский текст → английский» из каталога для перевода сайта; без перевода и с русским «английским» — пропускаются.
 	ListTranslations(ctx context.Context) ([]ListTranslationsRow, error)
+	ListUserDevices(ctx context.Context, userID uuid.UUID) ([]ListUserDevicesRow, error)
 	ListUserGymItems(ctx context.Context, dollar_1 []uuid.UUID) ([]UserGymItem, error)
 	ListUserGyms(ctx context.Context, userID uuid.UUID) ([]ListUserGymsRow, error)
 	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)
@@ -140,6 +145,7 @@ type Querier interface {
 	RemoveFavoriteExercise(ctx context.Context, arg RemoveFavoriteExerciseParams) (int64, error)
 	RemoveFavoriteProgram(ctx context.Context, arg RemoveFavoriteProgramParams) (int64, error)
 	RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteWorkoutParams) (int64, error)
+	RenameUserDevice(ctx context.Context, arg RenameUserDeviceParams) (RenameUserDeviceRow, error)
 	RevokeUserTokens(ctx context.Context, id uuid.UUID) error
 	RoutineTypeCounts(ctx context.Context) ([]RoutineTypeCountsRow, error)
 	// Поля новой версии заменяют прежние; наборы разминки/заминки и прочее из старой версии остаются.
@@ -151,6 +157,7 @@ type Querier interface {
 	// PRIVATE снимает публикацию, остальное ставит дату публикации заново (как в старом приложении).
 	SetWorkoutVisibility(ctx context.Context, arg SetWorkoutVisibilityParams) (int64, error)
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error
+	TouchUserDevice(ctx context.Context, arg TouchUserDeviceParams) (TouchUserDeviceRow, error)
 	UnblockUser(ctx context.Context, arg UnblockUserParams) error
 	UnlikePost(ctx context.Context, arg UnlikePostParams) (int64, error)
 	UpdateOwnSession(ctx context.Context, arg UpdateOwnSessionParams) error
