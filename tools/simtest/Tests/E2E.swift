@@ -433,6 +433,27 @@ final class E2EPhone: XCTestCase {
         let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
     }
 
+    /// Карточка тренировки: сердечко переключается, в меню «Сделать свою версию» для системной тренировки.
+    func testCardActions() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let fav = a.buttons["card-fav"]; XCTAssertTrue(fav.waitForExistence(timeout: 10), "на карточке нет сердечка")
+        let was = fav.label
+        fav.tap(); sleep(2)
+        XCTAssertNotEqual(a.buttons["card-fav"].label, was, "сердечко не переключилось")
+        a.buttons["card-fav"].tap(); sleep(2)
+        XCTAssertEqual(a.buttons["card-fav"].label, was, "второй тап не вернул сердечко")
+        a.buttons["card-more"].tap()
+        XCTAssertTrue(a.buttons["card-copy"].waitForExistence(timeout: 4), "в меню нет «Сделать свою версию»")
+        XCTAssertFalse(a.buttons["card-delete"].exists, "удалить можно только свою тренировку")
+        out("PHONE card fav=\(was) copy=yes")
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)

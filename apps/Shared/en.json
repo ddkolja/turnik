@@ -714,5 +714,8 @@
  "Журнал тренировки": "Workout log",
  "Пока ничего не происходило": "Nothing has happened yet",
  "Состояние": "State",
- "Показать %@": "Show %@"
+ "Показать %@": "Show %@",
+ "Ещё": "More",
+ "Сделать свою версию": "Make my own version",
+ "Копия создана: она в «Мои» и в списке тренировок.": "Copy created: find it under “Mine” and in the workout list."
 }

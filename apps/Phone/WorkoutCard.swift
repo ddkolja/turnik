@@ -58,6 +58,9 @@ struct WorkoutCardView: View {
     @State private var adding = false
     @State private var reorder = false
     @State private var visError = ""
+    @State private var isFav = false
+    @State private var askDelete = false
+    @State private var note = ""
 
     var body: some View {
         NavigationStack {
@@ -72,7 +75,17 @@ struct WorkoutCardView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button(tr("Закрыть")) { dismiss() }.accessibilityIdentifier("card-close") }
                 ToolbarItem(placement: .topBarTrailing) {
-                    if card != nil { Button(reorder ? tr("Готово") : tr("Порядок")) { reorder.toggle() }.accessibilityIdentifier("card-reorder") }
+                    if let c = card {
+                        HStack(spacing: 6) {
+                            Button { Task { await toggleFav() } } label: { Image(systemName: isFav ? "heart.fill" : "heart").foregroundStyle(isFav ? Color(red: 1, green: 0.30, blue: 0.43) : T.text) }
+                                .accessibilityIdentifier("card-fav").accessibilityLabel(isFav ? tr("Убрать из избранного") : tr("В избранное"))
+                            Menu {
+                                Button(reorder ? tr("Готово") : tr("Порядок")) { reorder.toggle() }.accessibilityIdentifier("card-reorder")
+                                if c.own != true { Button { Task { await makeCopy() } } label: { Label(tr("Сделать свою версию"), systemImage: "doc.on.doc") }.accessibilityIdentifier("card-copy") }
+                                if c.own == true { Button(role: .destructive) { askDelete = true } label: { Label(tr("Удалить тренировку"), systemImage: "trash") }.accessibilityIdentifier("card-delete") }
+                            } label: { Image(systemName: "ellipsis.circle") }.accessibilityIdentifier("card-more").accessibilityLabel(tr("Ещё"))
+                        }
+                    }
                 }
             }
             .sheet(item: $editing) { it in
@@ -89,7 +102,12 @@ struct WorkoutCardView: View {
                 }
             }
         }
-        .task { await load() }
+        .task { await load(); isFav = ((try? await API.shared.favoriteIDs("workouts")) ?? []).contains(target.id) }
+        .confirmationDialog(tr("Удалить тренировку?"), isPresented: $askDelete, titleVisibility: .visible) {
+            Button(tr("Удалить тренировку"), role: .destructive) { Task { await deleteIt() } }.accessibilityIdentifier("card-delete-ok")
+            Button(tr("Отмена"), role: .cancel) {}
+        }
+        .alert(note, isPresented: Binding(get: { !note.isEmpty }, set: { if !$0 { note = "" } })) { Button("OK", role: .cancel) {} }
     }
 
     private var errorView: some View {
@@ -217,6 +235,19 @@ struct WorkoutCardView: View {
     private func load() async {
         do { card = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: target.id)); dirty = false }
         catch { self.error = error.localizedDescription }
+    }
+
+    private func toggleFav() async {
+        let was = isFav; isFav.toggle()
+        do { isFav = try await API.shared.toggleFavorite("workouts", id: target.id) } catch { isFav = was; self.error = error.localizedDescription }
+    }
+    private func makeCopy() async {
+        do { try await API.shared.copyWorkout(id: target.id); note = tr("Копия создана: она в «Мои» и в списке тренировок.") }
+        catch { note = error.localizedDescription }
+    }
+    private func deleteIt() async {
+        do { try await API.shared.deleteWorkout(id: target.id); dismiss() }
+        catch { note = error.localizedDescription }
     }
 
     private func resetOriginal() async {
