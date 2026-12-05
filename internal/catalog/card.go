@@ -332,7 +332,7 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 			p.CooldownItems = append(p.CooldownItems, it)
 		}
 	}
-	return p, nil
+	return s.withLegacy(ctx, p)
 }
 
 // VersionInput — то, что человек поправил на карточке: круги и список основной части.

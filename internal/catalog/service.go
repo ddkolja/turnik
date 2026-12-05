@@ -38,6 +38,8 @@ type ExerciseSpec struct {
 	PerSide            *bool   `json:"perSide"`
 	SideMode           *string `json:"sideMode"`
 	IsWeighted         *bool   `json:"isWeighted"`
+	// LegacyID — идентификатор упражнения в старом приложении; по нему играется записанное голосом название.
+	LegacyID *string `json:"legacyId,omitempty"`
 }
 
 type PlanItem struct {
@@ -115,7 +117,7 @@ func (s *Service) Plan(ctx context.Context, userID, workoutID uuid.UUID) (PlanIn
 	if err != nil {
 		return PlanInput{}, fmt.Errorf("план тренировки: %w", err)
 	}
-	return out, nil
+	return s.withLegacy(ctx, out)
 }
 
 // ListWorkouts возвращает тренировки, доступные пользователю: системные, свои и публичные.
@@ -190,4 +192,45 @@ func (s *Service) Translations(ctx context.Context) (map[string]string, error) {
 		out[r.Ru] = r.En
 	}
 	return out, nil
+}
+
+// withLegacy проставляет старые идентификаторы упражнений во всех частях плана (для озвучки названий).
+func (s *Service) withLegacy(ctx context.Context, p PlanInput) (PlanInput, error) {
+	ids := map[uuid.UUID]struct{}{}
+	for _, part := range [][]PlanItem{p.Main, p.WarmupItems, p.CooldownItems} {
+		for _, it := range part {
+			if id, err := uuid.Parse(it.Exercise.ID); err == nil {
+				ids[id] = struct{}{}
+			}
+		}
+	}
+	if len(ids) == 0 {
+		return p, nil
+	}
+	list := make([]uuid.UUID, 0, len(ids))
+	for id := range ids {
+		list = append(list, id)
+	}
+	legacy := map[string]string{}
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		rows, err := q.ListExerciseLegacyIDs(ctx, list)
+		for _, r := range rows {
+			if r.LegacyID != nil {
+				legacy[r.ID.String()] = *r.LegacyID
+			}
+		}
+		return err
+	})
+	if err != nil {
+		return p, fmt.Errorf("старые идентификаторы упражнений: %w", err)
+	}
+	for _, part := range [][]PlanItem{p.Main, p.WarmupItems, p.CooldownItems} {
+		for i := range part {
+			if l, ok := legacy[part[i].Exercise.ID]; ok {
+				l := l
+				part[i].Exercise.LegacyID = &l
+			}
+		}
+	}
+	return p, nil
 }

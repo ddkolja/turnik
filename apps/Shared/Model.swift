@@ -30,6 +30,8 @@ final class Model: ObservableObject {
     @Published var planTitle = ""
     /// Идущая тренировка свёрнута: человек в каталоге, плеер ждёт (карточка «Продолжить»). Журнал и таймеры не трогаются.
     @Published var minimized = false
+    /// Последняя озвученная фраза (имена файлов) — отладочная строка и проверка в эмуляторе.
+    @Published var voiceNote = ""
     /// Тренировка, для которой открыта карточка перед стартом (только телефон; на часах не используется).
     @Published var cardTarget: CardTarget?
     @Published var submitNote = ""
@@ -81,6 +83,9 @@ final class Model: ObservableObject {
             session = Session(plan: Model.samplePlan(), journal: journal)
         }
         wire()
+        #if os(iOS)
+        Cues.shared.onSpeak = { [weak self] (f: [String]) in Task { @MainActor in self?.voiceNote = f.joined(separator: " ") } }
+        #endif
         // Тренировку бросили на часы: не втаскивать человека в плеер, а показать «Продолжить / Записать / Удалить» в каталоге.
         if state0Active, let last = session.events.last?.at, Date().timeIntervalSince(last) > Model.staleAfter { minimized = true; staleOnLaunch = true }
         link.onMessage = { [weak self] m in Task { @MainActor in self?.receive(m) } }

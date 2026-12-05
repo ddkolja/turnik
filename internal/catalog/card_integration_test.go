@@ -245,3 +245,35 @@ func TestSaveVersion_RoundTripAndReset(t *testing.T) {
 		t.Fatalf("пустой список упражнений: %v", err)
 	}
 }
+
+// В плане у каждого упражнения есть старый идентификатор: по нему на устройстве находится записанное голосом название.
+func TestStartPlan_ExercisesCarryLegacyID(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	plank, pull := exID(t, f, "plank"), exID(t, f, "pull")
+	setLegacy(t, f, "exercises", plank, "legacy-plank")
+	setLegacy(t, f, "exercises", pull, "legacy-pull")
+	addRoutine(t, f, "def", "WARMUP", "", nil, false, [2]any{plank, 30})
+
+	p, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.WarmupItems) != 1 || p.WarmupItems[0].Exercise.LegacyID == nil || *p.WarmupItems[0].Exercise.LegacyID != "legacy-plank" {
+		t.Fatalf("у упражнения разминки нет старого id: %+v", p.WarmupItems)
+	}
+	for _, it := range p.Main {
+		if it.Exercise.LegacyID == nil {
+			t.Fatalf("у упражнения основной части нет старого id: %+v", it.Exercise)
+		}
+	}
+	plain, err := f.svc.Plan(ctx, f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, it := range plain.Main {
+		if it.Exercise.LegacyID == nil {
+			t.Fatalf("Plan: у упражнения нет старого id: %+v", it.Exercise)
+		}
+	}
+}

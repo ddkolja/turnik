@@ -11,9 +11,12 @@ public struct ExerciseSpec: Codable, Sendable, Equatable {
     public var perSide: Bool?
     public var sideMode: String?              // "EACH" | …
     public var isWeighted: Bool?
+    /// Идентификатор упражнения в старом приложении: по нему находится записанное голосом название.
+    public var legacyId: String?
 
     public init(id: String, nameRu: String, nameEn: String? = nil, exerciseType: String? = nil, defaultReps: Int? = nil,
-                defaultDurationSec: Int? = nil, perSide: Bool? = nil, sideMode: String? = nil, isWeighted: Bool? = nil) {
+                defaultDurationSec: Int? = nil, perSide: Bool? = nil, sideMode: String? = nil, isWeighted: Bool? = nil, legacyId: String? = nil) {
+        self.legacyId = legacyId
         self.id = id; self.nameRu = nameRu; self.nameEn = nameEn; self.exerciseType = exerciseType
         self.defaultReps = defaultReps; self.defaultDurationSec = defaultDurationSec
         self.perSide = perSide; self.sideMode = sideMode; self.isWeighted = isWeighted

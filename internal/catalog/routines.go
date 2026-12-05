@@ -181,7 +181,7 @@ func (s *Service) RoutinePlan(ctx context.Context, userID, id uuid.UUID) (PlanIn
 		rest = 10
 	}
 	p := PlanInput{WorkoutID: "routine-" + head.ID.String(), Main: routineItems(rows, rest), Cycles: 1, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
-	return p, nil
+	return s.withLegacy(ctx, p)
 }
 
 // routineItems превращает упражнения набора в строки плана: всё по таймеру, одно подход, отдых rest секунд.

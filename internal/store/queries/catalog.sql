@@ -367,3 +367,7 @@ WHERE NOT w.is_archived AND w.created_by = 'USER' AND w.visibility IN ('PUBLIC',
   AND (sqlc.narg(author)::uuid IS NULL OR w.owner_user_id = sqlc.narg(author)::uuid)
 ORDER BY w.published_at DESC NULLS LAST, w.id
 LIMIT 100;
+
+-- name: ListExerciseLegacyIDs :many
+-- Старые идентификаторы упражнений: по ним на устройстве находятся записанные голосом названия.
+SELECT id, legacy_id FROM exercises WHERE id = ANY($1::uuid[]) AND legacy_id IS NOT NULL;

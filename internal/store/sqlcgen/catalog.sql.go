@@ -910,6 +910,36 @@ func (q *Queries) ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUI
 	return items, nil
 }
 
+const listExerciseLegacyIDs = `-- name: ListExerciseLegacyIDs :many
+SELECT id, legacy_id FROM exercises WHERE id = ANY($1::uuid[]) AND legacy_id IS NOT NULL
+`
+
+type ListExerciseLegacyIDsRow struct {
+	ID       uuid.UUID `json:"id"`
+	LegacyID *string   `json:"legacyId"`
+}
+
+// Старые идентификаторы упражнений: по ним на устройстве находятся записанные голосом названия.
+func (q *Queries) ListExerciseLegacyIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]ListExerciseLegacyIDsRow, error) {
+	rows, err := q.db.Query(ctx, listExerciseLegacyIDs, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListExerciseLegacyIDsRow
+	for rows.Next() {
+		var i ListExerciseLegacyIDsRow
+		if err := rows.Scan(&i.ID, &i.LegacyID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExerciseSpecsByRef = `-- name: ListExerciseSpecsByRef :many
 SELECT e.id, e.legacy_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru,
        CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en,

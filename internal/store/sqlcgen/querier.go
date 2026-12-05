@@ -89,6 +89,8 @@ type Querier interface {
 	ListComplexes(ctx context.Context) ([]ListComplexesRow, error)
 	ListDailyActivity(ctx context.Context, arg ListDailyActivityParams) ([]ListDailyActivityRow, error)
 	ListExerciseEquipment(ctx context.Context, exerciseID uuid.UUID) ([]ListExerciseEquipmentRow, error)
+	// Старые идентификаторы упражнений: по ним на устройстве находятся записанные голосом названия.
+	ListExerciseLegacyIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]ListExerciseLegacyIDsRow, error)
 	// Упражнения по uuid или старому идентификатору (в версиях они названы старыми).
 	ListExerciseSpecsByRef(ctx context.Context, arg ListExerciseSpecsByRefParams) ([]ListExerciseSpecsByRefRow, error)
 	ListExercisesForUser(ctx context.Context, termUser uuid.UUID) ([]ListExercisesForUserRow, error)

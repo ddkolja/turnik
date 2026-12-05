@@ -569,6 +569,7 @@ struct DebugFooter: View {
         VStack(spacing: 0) {
             Text(tf("сеанс Health: %@", m.healthText)).accessibilityIdentifier("health")
             Text(m.planNote).accessibilityIdentifier("plan-note")
+            Text(m.voiceNote).lineLimit(1).accessibilityIdentifier("voice-note")
             Button { m.debugInjectVitals() } label: { Color.white.opacity(0.02).frame(width: 60, height: 22) }.accessibilityIdentifier("debug-vitals")
         }.font(.system(size: 8)).foregroundStyle(.gray).padding(.bottom, 1)
     }

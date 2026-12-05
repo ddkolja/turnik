@@ -57,6 +57,7 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
     s.countUp = runUntilStop.contains(d.id)
     s.perSide = d.perSide ?? false
     s.exerciseId = d.id
+    s.voiceId = d.legacyId ?? ""
     s.noPlannedReps = planned == 0
     return s
 }

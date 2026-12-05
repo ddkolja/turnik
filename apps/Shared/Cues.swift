@@ -35,20 +35,55 @@ final class Cues {
         players[name]?.play()
     }
 
+    private var voiceTask: Task<Void, Never>?
+    /// Что сказано последним (для проверки в отладочной сборке: в эмуляторе звук не слышно).
+    var onSpeak: (([String]) -> Void)?
+
+    /// Сказать голосом куски записей подряд (новая фраза обрывает прежнюю); `delay` — пауза перед началом.
+    func speak(_ files: [String], delay: Double = 0) {
+        voiceTask?.cancel()
+        guard enabled, !files.isEmpty else { return }
+        onSpeak?(files)
+        voiceTask = Task { @MainActor in
+            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1e9)) }
+            for f in files {
+                if Task.isCancelled { return }
+                guard let url = Cues.voiceURL(f), let p = try? AVAudioPlayer(contentsOf: url) else { continue }
+                if !configured { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); configured = true }
+                try? AVAudioSession.sharedInstance().setActive(true)
+                speaking = p
+                p.play()
+                while p.isPlaying { if Task.isCancelled { p.stop(); return }; try? await Task.sleep(nanoseconds: 40_000_000) }
+            }
+        }
+    }
+    private var speaking: AVAudioPlayer?
+
+    /// «name/ex.m4a» → файл в папке голоса Voice/name.
+    static func voiceURL(_ rel: String) -> URL? {
+        let ns = rel as NSString
+        let dir = ns.deletingLastPathComponent
+        return Bundle.main.url(forResource: (ns.lastPathComponent as NSString).deletingPathExtension, withExtension: ns.pathExtension,
+                               subdirectory: dir.isEmpty ? "Voice" : "Voice/\(dir)")
+    }
+
     func update(state: WorkoutState, plan: [PlanStep], workout: UUID?) {
         defer { lastStatus = state.status }
-        if state.status == .paused && lastStatus == .running { play("paused", interrupt: true); return }
+        if state.status == .paused && lastStatus == .running { voiceTask?.cancel(); play("paused", interrupt: true); return }
         if state.status == .running && lastStatus == .paused { play("resumed", interrupt: true); return }
-        guard state.status == .running, let r = state.phaseRemaining else { return }
-        let remaining = Int(r.rounded(.up))
+        guard state.status == .running else { return }
+        let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         let phaseKey = "\(workout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
         let key = "\(phaseKey)-\(remaining)"
         guard key != lastKey else { return }
         let entering = phaseKey != lastPhaseKey
         lastKey = key; lastPhaseKey = phaseKey
-        if let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering) {
+        // Сигналы (тик, отсчёт, фразы входа в разминку/заминку) нужны только там, где идёт таймер.
+        if state.phaseRemaining != nil, let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering) {
             play(name, interrupt: name.hasPrefix("num"))
         }
+        let say = Voice.cue(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
+        if !say.isEmpty { speak(say, delay: state.phase == .exercise ? 0.5 : 0) }
     }
 }
 #endif

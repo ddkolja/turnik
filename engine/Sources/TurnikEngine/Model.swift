@@ -23,6 +23,8 @@ public struct PlanStep: Sendable, Equatable {
     public var noPlannedReps = false
     public var perSide = false
     public var exerciseId = ""
+    /// Старый идентификатор упражнения — ключ записанного голосом названия (пусто, если озвучки нет).
+    public var voiceId = ""
     /// Отдых выставлен человеком именно этому упражнению — общий отдых его не перебивает.
     public var restUser = false
     public var difficulty: Int?
