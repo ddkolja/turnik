@@ -671,5 +671,8 @@
  "Вернуть тренировку в исходный вид?": "Revert the workout to its original form?",
  "Вернуть как была": "Revert",
  "Все правки этого занятия пропадут; сделанное останется сделанным.": "All edits of this session will be lost; what's done stays done.",
- "Это не ваша тренировка: сначала сделайте копию в списке тренировок.": "This isn't your workout: make a copy in the workout list first."
+ "Это не ваша тренировка: сначала сделайте копию в списке тренировок.": "This isn't your workout: make a copy in the workout list first.",
+ "Как делать упражнение": "How to do the exercise",
+ "Пропустить заминку": "Skip cool-down",
+ "Пропустить заминку и закончить тренировку?": "Skip the cool-down and finish the workout?"
 }

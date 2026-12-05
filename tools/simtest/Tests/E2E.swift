@@ -350,6 +350,55 @@ final class E2EPhone: XCTestCase {
         let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
     }
 
+    /// «Как делать упражнение» из плеера: открывает описание, тренировка ставится на паузу.
+    func testExerciseInfo() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        let info = a.buttons["ex-info"]; XCTAssertTrue(info.waitForExistence(timeout: 5), "нет кнопки «Как делать»")
+        info.tap()
+        XCTAssertTrue(a.staticTexts["ex-description"].waitForExistence(timeout: 8), "нет описания упражнения")
+        out("PHONE info description=\(a.staticTexts["ex-description"].label.prefix(60))")
+        a.buttons["ex-info-done"].tap()
+        let resume = a.buttons["resume"]; XCTAssertTrue(resume.waitForExistence(timeout: 5), "после описания нет паузы")
+        resume.tap()
+        XCTAssertTrue(a.buttons["pause"].waitForExistence(timeout: 5), "плеер не вернулся")
+        a.buttons["pause"].tap()
+        let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !d.isHittable { a.swipeUp() }
+        d.tap()
+        let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
+    }
+
+    /// «Пропустить заминку» в заминке завершает тренировку после подтверждения.
+    func testSkipCooldown() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        let skip = a.buttons["skip-cooldown"]
+        XCTAssertFalse(skip.exists, "кнопка «Пропустить заминку» видна вне заминки")
+        for _ in 0..<120 where !skip.exists { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(300_000) } }
+        XCTAssertTrue(skip.exists, "до заминки не дошли")
+        skip.tap()
+        let ok = a.buttons["skip-cooldown-ok"].firstMatch; XCTAssertTrue(ok.waitForExistence(timeout: 4), "нет подтверждения"); ok.tap()
+        XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "тренировка не завершилась")
+        a.buttons["done"].tap()
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)

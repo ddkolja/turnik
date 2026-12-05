@@ -29,6 +29,8 @@ struct PhonePlayer: View {
     var onNextReps: ((Int, Int) -> Void)?
     var onEdit: (() -> Void)?
     var onSkip: (() -> Void)?
+    var onInfo: (() -> Void)?
+    var onSkipCooldown: (() -> Void)?
 
     @AppStorage("soundOn") private var sound = true
     @State private var soundSheet = false
@@ -42,6 +44,12 @@ struct PhonePlayer: View {
             topBar
             if let c = formatCaption { Text(c).font(.system(size: 11, weight: .heavy)).tracking(0.6).foregroundStyle(P.gray).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 4).accessibilityIdentifier("format-caption") }
             vitalsLine
+            if m.inCooldown, let onSkipCooldown {
+                Button { haptic(.click); onSkipCooldown() } label: {
+                    Text(tr("Пропустить заминку")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                        .padding(.horizontal, 16).frame(minHeight: 44).background(P.accent, in: Capsule())
+                }.accessibilityIdentifier("skip-cooldown").padding(.bottom, 4)
+            }
             ScrollView {
                 VStack { if m.resting { rest } else { exercise } }
                     .frame(maxWidth: .infinity, minHeight: 360).padding(.horizontal, 18).padding(.vertical, 10)
@@ -75,6 +83,11 @@ struct PhonePlayer: View {
                 Button { haptic(.click); onEdit() } label: {
                     Image(systemName: "slider.horizontal.3").font(.system(size: 18, weight: .bold)).foregroundStyle(P.gray).frame(width: 38, height: 38)
                 }.accessibilityIdentifier("edit-plan").accessibilityLabel(tr("Изменить тренировку"))
+            }
+            if let onInfo, !m.exerciseId.isEmpty {
+                Button { haptic(.click); onInfo() } label: {
+                    Image(systemName: "questionmark.circle").font(.system(size: 19, weight: .bold)).foregroundStyle(P.gray).frame(width: 38, height: 38)
+                }.accessibilityIdentifier("ex-info").accessibilityLabel(tr("Как делать упражнение"))
             }
             Button { sound.toggle(); haptic(.click) } label: {
                 Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 20, weight: .bold))

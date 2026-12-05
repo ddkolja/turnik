@@ -32,6 +32,8 @@ struct WorkoutScreenModel {
     var format = ""              // CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS
     var windowSec = 0            // окно AMRAP
     var heartRate = 0, kcal = 0
+    var exerciseId = ""          // текущее упражнение (для «Как делать»)
+    var inCooldown = false
     var doneCount = 0, leftCount = 0
     var sideLabel = ""           // «ЛЕВАЯ» / «ПРАВАЯ»
     var setLabel = ""            // «подход 2 из 3»
@@ -56,6 +58,7 @@ extension Model {
         let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         m.paused = state.status == .paused
         m.stage = s.phase != .main
+        m.exerciseId = s.exerciseId; m.inCooldown = s.phase == .cooldown
         m.phaseLabel = s.phase == .warmup ? tr("РАЗМИНКА") : s.phase == .cooldown ? tr("ЗАМИНКА") : tr("ОСНОВНАЯ")
         m.round = s.setIndex; m.totalRounds = s.phase == .main ? s.totalSets : 1
         m.resting = phase == .rest || phase == .intro
@@ -102,6 +105,16 @@ struct WorkoutView: View {
     @ObservedObject var m: Model
     let title: String
     @State private var editing = false
+    #if os(iOS)
+    @State private var infoEx: ExerciseItem?
+    @State private var askSkipCooldown = false
+    private func showInfo() {
+        let id = m.screenModel().exerciseId
+        guard !id.isEmpty else { return }
+        if m.state.status == .running { m.act(.paused) }   // как в старом: пока читаешь — пауза
+        Task { if let e = try? await API.shared.exerciseCatalog().first(where: { $0.id == id }) { infoEx = e } }
+    }
+    #endif
 
     var body: some View {
         Group {
@@ -119,7 +132,9 @@ struct WorkoutView: View {
                                 onBack: { m.act(.stepBack) },
                                 onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
                                 onEdit: { editing = true },
-                                onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil)
+                                onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil,
+                                onInfo: { showInfo() },
+                                onSkipCooldown: { askSkipCooldown = true })
                     .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 } else { PhonePause(m: m) }
                 #else
@@ -134,6 +149,19 @@ struct WorkoutView: View {
             default: IdleScreen(m: m)
             }
         }
+        #if os(iOS)
+        .sheet(item: $infoEx) { e in
+            NavigationStack {
+                ScrollView { ExerciseBody(ex: e).padding(16) }
+                    .navigationTitle(e.nameRu).navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { infoEx = nil }.accessibilityIdentifier("ex-info-done") } }
+            }.presentationDetents([.large]).accessibilityIdentifier("ex-info-sheet")
+        }
+        .confirmationDialog(tr("Пропустить заминку и закончить тренировку?"), isPresented: $askSkipCooldown, titleVisibility: .visible) {
+            Button(tr("Пропустить заминку")) { m.act(.finished) }.accessibilityIdentifier("skip-cooldown-ok")
+            Button(tr("Отмена"), role: .cancel) {}
+        }
+        #endif
         #if DEBUG
         .overlay(alignment: .bottom) { DebugFooter(m: m) }
         #endif
