@@ -417,6 +417,28 @@ final class E2EPhone: XCTestCase {
         let st1 = a.staticTexts["status"].label
         out("PHONE rounds \(rounds0) -> \(total(st1))")
         XCTAssertEqual(total(st1), rounds0 + 1, "круг не добавился")
+        // «Сохранить в тренировку»: системную не принимает, подсказка про копию; «Вернуть как была»: круги снова исходные
+        a.buttons["edit-plan"].tap()
+        let sv = a.buttons["pe-save"]
+        _ = a.steppers["pe-rounds"].waitForExistence(timeout: 5)
+        for _ in 0..<8 where !sv.exists || !sv.isHittable { a.swipeUp() }
+        XCTAssertTrue(sv.exists, "нет «Сохранить в тренировку»")
+        sv.tap()
+        sleep(3); out("PHONE save-btn=\(sv.label)")
+        try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8)
+        let note = a.descendants(matching: .any)["pe-save-note"]; XCTAssertTrue(note.waitForExistence(timeout: 6), "нет ответа на «Сохранить»")
+        out("PHONE save-note=\(note.label)")
+        let rb = a.buttons["pe-restore"]
+        for _ in 0..<6 where !rb.isHittable { a.swipeUp() }
+        rb.tap()
+        let okr = a.buttons["Вернуть как была"].firstMatch; XCTAssertTrue(okr.waitForExistence(timeout: 4), "нет подтверждения"); okr.tap(); sleep(1)
+        let st1b = a.staticTexts["status"].label
+        out("PHONE restore rounds \(total(st1)) -> \(total(st1b))")
+        XCTAssertEqual(total(st1b), rounds0, "«Вернуть как была» не вернуло круги")
+        a.buttons["edit-plan"].tap(); sleep(1)
+        let rs2 = a.steppers["pe-rounds"]; XCTAssertTrue(rs2.waitForExistence(timeout: 5)); rs2.buttons.element(boundBy: 1).tap(); sleep(1)
+        a.buttons["pe-done"].tap(); sleep(1)
+        XCTAssertEqual(total(a.staticTexts["status"].label), rounds0 + 1)
         // замена текущего упражнения
         let was = a.staticTexts["step"].label
         a.buttons["edit-plan"].tap(); sleep(2)

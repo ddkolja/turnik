@@ -7,6 +7,9 @@ import Foundation
 struct Timeline {
     var plan: [PlanStep]
     var options: RunOptions
+    /// План и настройки до правок — для «вернуть как была».
+    let original: [PlanStep]
+    let originalOptions: RunOptions
 
     var phase: StepPhase = .none
     var step = 0
@@ -24,7 +27,7 @@ struct Timeline {
     var overrides: [Int: Int] = [:]
     var skippedCount = 0
 
-    init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options }
+    init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options; self.original = plan; self.originalOptions = options }
 
     // MARK: правила
 

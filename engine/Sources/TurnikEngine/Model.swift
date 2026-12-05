@@ -81,6 +81,8 @@ public enum PlanEdit: Sendable, Equatable, Codable {
     case add(after: String, phase: PlanStep.Phase, exercise: ExerciseSpec)
     /// Общий «отдых у всех»; nil — снять. Выставленное руками на отдельных упражнениях сбрасывается.
     case globalRest(Int?)
+    /// «Вернуть как была»: оставшаяся часть — снова по исходному плану; сделанное остаётся сделанным.
+    case restore
 }
 
 /// Событие журнала. `id` — идемпотентность, `seq` — порядок, нумерует основное устройство.

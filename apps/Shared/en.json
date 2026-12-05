@@ -663,5 +663,13 @@
  "Сигналы таймера": "Timer signals",
  "Громкость": "Volume",
  "Звук идёт и при выключенном экране; музыка других приложений приглушается на время фразы.": "Sound keeps playing with the screen off; other apps' music is ducked while a phrase plays.",
- "Пульс %@": "Heart rate %@"
+ "Пульс %@": "Heart rate %@",
+ "Вернуть тренировку как была": "Revert workout to original",
+ "Сохранить в тренировку": "Save to workout",
+ "Сохранено в тренировку": "Saved to workout",
+ "«Сохранить» меняет саму тренировку навсегда; без него правки действуют только в этом занятии.": "“Save” changes the workout itself for good; without it edits apply to this session only.",
+ "Вернуть тренировку в исходный вид?": "Revert the workout to its original form?",
+ "Вернуть как была": "Revert",
+ "Все правки этого занятия пропадут; сделанное останется сделанным.": "All edits of this session will be lost; what's done stays done.",
+ "Это не ваша тренировка: сначала сделайте копию в списке тренировок.": "This isn't your workout: make a copy in the workout list first."
 }

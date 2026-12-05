@@ -244,3 +244,30 @@ struct PlanEditTests {
         #expect(back.events.map(\.kind) == [a.kind, b.kind])
     }
 }
+
+@Suite("Вернуть как была")
+struct PlanRestoreTests {
+    @Test("после правок оставшаяся часть снова как в исходном плане")
+    func restoreAfterEdits() {
+        let p = plan3x3()
+        let r = run(p, start + [ev(2, .planEdited(.removeExercise(exerciseId: "b", phase: .main)), inA),
+                                ev(3, .planEdited(.setRounds(2)), inA + 1),
+                                ev(4, .planEdited(.globalRest(5)), inA + 2),
+                                ev(5, .planEdited(.restore), inA + 3)], now: inA + 3)
+        #expect(r.plan.map(\.exerciseId) == p.map(\.exerciseId))
+        #expect(r.plan.map(\.setIndex) == p.map(\.setIndex))
+        #expect(r.plan.allSatisfy { !$0.restUser })
+        #expect(r.phase == .exercise); #expect(r.plan[r.stepIndex].exerciseId == "a")
+    }
+
+    @Test("сделанное остаётся сделанным: после первого упражнения оно не возвращается")
+    func restoreKeepsDone() {
+        let p = plan3x3()
+        let r = run(p, start + [ev(2, .stepCompleted(reps: 10), inA + 1),
+                                ev(3, .planEdited(.removeExercise(exerciseId: "c", phase: .main)), inA + 2),
+                                ev(4, .planEdited(.restore), inA + 3)], now: inA + 3)
+        #expect(r.plan.map(\.exerciseId) == p.map(\.exerciseId))
+        #expect(r.results.count == 1)
+        #expect(r.plan.count == p.count)
+    }
+}

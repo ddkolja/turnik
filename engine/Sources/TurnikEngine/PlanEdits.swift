@@ -73,6 +73,17 @@ extension Timeline {
         case .globalRest(let v):
             options.restOverride = v
             for i in plan.indices where plan[i].restUser { plan[i].restUser = false }
+        case .restore:
+            // Из исходного плана убираем то, что уже сделано (по упражнению, части, кругу и стороне); остальное — как было задумано.
+            var rest = original
+            for s in plan[..<from] {
+                if let k = rest.firstIndex(where: { $0.exerciseId == s.exerciseId && $0.phase == s.phase && $0.setIndex == s.setIndex && $0.side == s.side }) { rest.remove(at: k) }
+            }
+            let hitCurrent = standing && plan.indices.contains(step)
+            plan = Array(plan[..<from]) + rest
+            options.restOverride = originalOptions.restOverride
+            dropOverridesAhead()
+            if hitCurrent { step = min(step, max(0, plan.count - 1)); reenter(at: t, exercise: phase == .exercise) }
         }
     }
 

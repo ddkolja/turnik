@@ -17,6 +17,8 @@ struct PlanEditorSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var picking: Pick?
     @State private var globalRest = 30
+    @State private var askRestore = false
+    @State private var saveState = ""   // "", "saving", "saved", текст ошибки
 
     private enum Pick: Identifiable {
         case replace(String), add(String)
@@ -81,7 +83,22 @@ struct PlanEditorSheet: View {
                         ForEach(Array(remaining.enumerated()), id: \.element.exerciseId) { i, s in row(s, i) }
                     }
                 }
+                Section {
+                    Button(tr("Вернуть тренировку как была")) { askRestore = true }.accessibilityIdentifier("pe-restore")
+                    if m.planInput?.workoutId.flatMap({ UUID(uuidString: $0) }) != nil {
+                        Button { Task { await saveToWorkout() } } label: {
+                            Text(saveState == "saving" ? tr("Сохраняю…") : saveState == "saved" ? tr("Сохранено в тренировку") : tr("Сохранить в тренировку"))
+                        }.disabled(saveState == "saving").accessibilityIdentifier("pe-save")
+                        if !saveState.isEmpty, saveState != "saving", saveState != "saved" {
+                            Text(saveState).font(.caption).foregroundStyle(T.textSecondary).accessibilityIdentifier("pe-save-note")
+                        }
+                    }
+                } footer: { Text(tr("«Сохранить» меняет саму тренировку навсегда; без него правки действуют только в этом занятии.")) }
             }
+            .confirmationDialog(tr("Вернуть тренировку в исходный вид?"), isPresented: $askRestore, titleVisibility: .visible) {
+                Button(tr("Вернуть как была"), role: .destructive) { go(.restore); dismiss() }
+                Button(tr("Отмена"), role: .cancel) {}
+            } message: { Text(tr("Все правки этого занятия пропадут; сделанное останется сделанным.")) }
             .scrollContentBackground(.hidden).background(T.bg)
             .navigationTitle(tr("Изменить тренировку")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("pe-done") } }
@@ -97,6 +114,31 @@ struct PlanEditorSheet: View {
             .onAppear { globalRest = plan.first(where: { $0.phase == .main && $0.restSec > 0 })?.restSec ?? 30 }
         }
         .accessibilityIdentifier("plan-editor")
+    }
+
+    /// Записать текущий план в саму тренировку (только своя; чужую сервер не примет — тогда подсказываем сделать копию).
+    private func saveToWorkout() async {
+        guard let wid = m.planInput?.workoutId, UUID(uuidString: wid) != nil else { return }
+        saveState = "saving"
+        do {
+            let d = try await API.shared.workout(id: wid)
+            guard d.own else { saveState = tr("Это не ваша тренировка: сначала сделайте копию в списке тренировок."); return }
+            var seen = Set<String>(); var rows: [[String: Any]] = []
+            for st in plan where st.phase == .main && !st.exerciseId.isEmpty && seen.insert(st.exerciseId).inserted {
+                var r: [String: Any] = ["exerciseId": st.exerciseId, "phase": "MAIN", "sets": st.setsTotal ?? 1, "restSec": st.restSec]
+                if st.type == .time { r["durationSec"] = st.duration } else { r["reps"] = st.reps }
+                rows.append(r)
+            }
+            for it in d.items where it.phase != "MAIN" {
+                var r: [String: Any] = ["exerciseId": it.exerciseId, "phase": it.phase, "sets": it.sets ?? 1]
+                if let v = it.reps { r["reps"] = v }; if let v = it.durationSec { r["durationSec"] = v }; if let v = it.restSec { r["restSec"] = v }
+                rows.append(r)
+            }
+            let body = try JSONSerialization.data(withJSONObject: ["name": d.name, "cycles": mainRounds, "cycleRestSec": d.cycleRestSec,
+                                                                    "restBetweenExerciseSec": d.restBetweenExerciseSec, "items": rows])
+            try await API.shared.updateWorkout(id: wid, body: body)
+            saveState = "saved"
+        } catch { saveState = error.localizedDescription }
     }
 
     @ViewBuilder private func row(_ s: PlanStep, _ i: Int) -> some View {
