@@ -713,5 +713,6 @@
  "План: возвращён исходный": "Plan: original restored",
  "Журнал тренировки": "Workout log",
  "Пока ничего не происходило": "Nothing has happened yet",
- "Состояние": "State"
+ "Состояние": "State",
+ "Показать %@": "Show %@"
 }

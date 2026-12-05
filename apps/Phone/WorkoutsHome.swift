@@ -158,7 +158,7 @@ struct WorkoutsView: View {
                 case .routines: RoutinesHubView(m: m)
                 }
             }
-            .sheet(isPresented: $showFilters) { WorkoutFiltersSheet(state: $filter) { debounced(0) } }
+            .sheet(isPresented: $showFilters) { WorkoutFiltersSheet(state: $filter, found: rows.count) { debounced(0) } }
             .fullScreenCover(isPresented: $showVolume) { VolumeView { showVolume = false } }
             .fullScreenCover(isPresented: $showLog) { LogView { showLog = false } }
             .sheet(item: $editing) { t in WorkoutEditor(workoutId: t.id) { Task { await reload() } } }

@@ -115,6 +115,8 @@ final class E2EPhone: XCTestCase {
         let tags = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fex-' AND NOT identifier BEGINSWITH 'fex-pick' AND NOT identifier == 'fex-field'"))
         out("PHONE filters before restart tags=\(tags.count)")
         XCTAssertEqual(tags.count, 1, "упражнение не добавилось тегом")
+        out("PHONE filters done-button=\(a.buttons["filters-done"].label)")
+        XCTAssertTrue(a.buttons["filters-done"].label.hasPrefix("Показать") || a.buttons["filters-done"].label == "Ничего не найдено", "на кнопке нет счётчика найденного")
         a.buttons["filters-done"].tap()
         let before = a.buttons["filters-open"].label; out("PHONE filters button before: \(before)")
         XCTAssertTrue(before.contains("3"), "кнопка фильтров не показывает 3 условия: \(before)")
@@ -424,7 +426,7 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.staticTexts["Старт тренировки"].waitForExistence(timeout: 5), "в журнале нет «Старт»")
         XCTAssertTrue(a.staticTexts["Пауза"].exists, "в журнале нет «Пауза»")
         out("PHONE log has start+pause")
-        a.buttons["log-close"].tap()
+        a.buttons["wlog-close"].tap()
         let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5))
         for _ in 0..<4 where !d.isHittable { a.swipeUp() }
         d.tap()

@@ -76,7 +76,7 @@ struct WorkoutLog: View {
                 }
             }
             .navigationTitle(tr("Журнал тренировки")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Закрыть")) { dismiss() }.accessibilityIdentifier("log-close") } }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Закрыть")) { dismiss() }.accessibilityIdentifier("wlog-close") } }
         }
         .preferredColorScheme(.dark).accessibilityIdentifier("workout-log")
     }

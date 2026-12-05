@@ -70,6 +70,8 @@ private let formatTitles: [(String, String, Color)] = [
 /// Окно фильтров: каждая группа — отдельный блок, а не одна длинная строка.
 struct WorkoutFiltersSheet: View {
     @Binding var state: WorkoutFilterState
+    /// Сколько тренировок найдено при текущих условиях: показываем на главной кнопке окна.
+    let found: Int
     let onChange: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var options: FilterOptions?
@@ -136,7 +138,7 @@ struct WorkoutFiltersSheet: View {
             .navigationTitle(tr("Фильтры")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(tr("Сбросить")) { state.clear(); onChange() }.disabled(state.count == 0).accessibilityIdentifier("filters-clear") }
-                ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("filters-done") }
+                ToolbarItem(placement: .confirmationAction) { Button(state.count == 0 ? tr("Готово") : found == 0 ? tr("Ничего не найдено") : tf("Показать %@", found)) { dismiss() }.fontWeight(.bold).accessibilityIdentifier("filters-done") }
             }
             .task { options = try? await API.shared.filterOptions(); catalog = (try? await API.shared.exerciseCatalog()) ?? [] }
         }
