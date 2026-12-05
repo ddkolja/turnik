@@ -13,6 +13,7 @@
 		0DE1E488A5B405933E9A1079 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC29946518ABE1BE27051ED6 /* ProfileView.swift */; };
 		1015924FA4FDC817A5D45574 /* I18n.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */; };
 		10AD572483ECC9A5BED0C279 /* MainTabs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 039F5699051C758C0D78F580 /* MainTabs.swift */; };
+		133E7CF5EF367892AF0B6DB9 /* WorkoutLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89C83A4F0C4A2AEC473DF07 /* WorkoutLog.swift */; };
 		142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
 		1666B52A0C07651C6DD4E937 /* Model.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9713EEA98AA5BD00ACB501F5 /* Model.swift */; };
 		1696435A35CDCFE3B4C89E34 /* HistoryStats.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73CDD06771F15D73621BFB11 /* HistoryStats.swift */; };
@@ -65,6 +66,7 @@
 		B0F7D6E6AC76B62F3D8FB705 /* I18n.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */; };
 		B7758AA2770C9F3A5B1E075E /* num4.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */; };
 		B99C2441ED6AD43CD18A986D /* Health.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918A6B510F153D39A3FACBB5 /* Health.swift */; };
+		BB5EF41BDCC47CF89AEB80B6 /* WorkoutLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89C83A4F0C4A2AEC473DF07 /* WorkoutLog.swift */; };
 		BD23741A8575CE56A28F1EBA /* CatalogCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A361F0EC3F972DBBC0F10355 /* CatalogCard.swift */; };
 		BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
 		BFC9AD707A8ED3DD3F5BD087 /* TurnikWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -166,6 +168,7 @@
 		CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = I18n.swift; sourceTree = "<group>"; };
 		CD864137A7DC4E30DDE44D4E /* ProgressExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressExtras.swift; sourceTree = "<group>"; };
 		D28918655964D002A079BB05 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
+		D89C83A4F0C4A2AEC473DF07 /* WorkoutLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutLog.swift; sourceTree = "<group>"; };
 		DC144406434FF80B3D6293F9 /* SocialLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SocialLogin.swift; sourceTree = "<group>"; };
 		DC29946518ABE1BE27051ED6 /* ProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProfileView.swift; sourceTree = "<group>"; };
 		E4059077CA4603BDB360755E /* num3.m4a */ = {isa = PBXFileReference; path = num3.m4a; sourceTree = "<group>"; };
@@ -309,6 +312,7 @@
 				A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */,
 				A759FC7A212E16322707D2C6 /* SubmitBody.swift */,
 				8A095391EF2D7E60A12E3D35 /* Theme.swift */,
+				D89C83A4F0C4A2AEC473DF07 /* WorkoutLog.swift */,
 				10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */,
 			);
 			path = Shared;
@@ -471,6 +475,7 @@
 				E15DCD1753E237A496049C02 /* WorkoutCard.swift in Sources */,
 				DEF97B6A50C59D95845F6E95 /* WorkoutEditor.swift in Sources */,
 				491EBD2D2ED2990982A3BE8F /* WorkoutFilters.swift in Sources */,
+				BB5EF41BDCC47CF89AEB80B6 /* WorkoutLog.swift in Sources */,
 				D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */,
 				91B3D24044CDFA187F358B29 /* WorkoutsHome.swift in Sources */,
 			);
@@ -495,6 +500,7 @@
 				01ED2ABA0EE6276CDF934C60 /* SoundSettings.swift in Sources */,
 				CA9DC1CB053442DD9243AA97 /* SubmitBody.swift in Sources */,
 				D69292DE4A64B1B6B07253E5 /* Theme.swift in Sources */,
+				133E7CF5EF367892AF0B6DB9 /* WorkoutLog.swift in Sources */,
 				142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

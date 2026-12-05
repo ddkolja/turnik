@@ -11,6 +11,7 @@ struct PhonePause: View {
     @ObservedObject var m: Model
     @State private var askFinish = false
     @State private var soundSheet = false
+    @State private var logSheet = false
     @State private var askExit = false
     /// Какой записанный подход правится / удаляется (номер в списке результатов движка).
     @State private var editIndex: Int?
@@ -40,6 +41,7 @@ struct PhonePause: View {
                 resume
                 minimizeButton
                 soundButton
+                logButton
                 editButton
                 exits
             }
@@ -188,6 +190,15 @@ struct PhonePause: View {
     private struct EditId: Identifiable { let id: String }
 
     /// Свернуть: вернуться к каталогу, не теряя тренировку; вернуться можно карточкой «Продолжить» наверху списка.
+    private var logButton: some View {
+        Button { logSheet = true } label: {
+            HStack(spacing: 8) { Image(systemName: "list.bullet.rectangle").font(.system(size: 13, weight: .bold)); Text(tr("Журнал тренировки")).font(.system(size: 14.4, weight: .bold)) }
+                .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+        }.accessibilityIdentifier("workout-log-open")
+        .sheet(isPresented: $logSheet) { WorkoutLog(m: m).presentationDetents([.medium, .large]) }
+    }
+
     private var soundButton: some View {
         Button { soundSheet = true } label: {
             HStack(spacing: 8) { Image(systemName: "speaker.wave.2").font(.system(size: 13, weight: .bold)); Text(tr("Звук")).font(.system(size: 14.4, weight: .bold)) }

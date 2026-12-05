@@ -404,6 +404,33 @@ final class E2EPhone: XCTestCase {
         a.buttons["done"].tap()
     }
 
+    /// «Журнал тренировки» на паузе: видны старт, пауза и шаги.
+    func testWorkoutLog() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
+        a.buttons["pause"].tap()
+        let lb = a.buttons["workout-log-open"]; XCTAssertTrue(lb.waitForExistence(timeout: 5), "на паузе нет «Журнала»")
+        for _ in 0..<4 where !lb.isHittable { a.swipeUp() }
+        lb.tap()
+        XCTAssertTrue(a.staticTexts["Старт тренировки"].waitForExistence(timeout: 5), "в журнале нет «Старт»")
+        XCTAssertTrue(a.staticTexts["Пауза"].exists, "в журнале нет «Пауза»")
+        out("PHONE log has start+pause")
+        a.buttons["log-close"].tap()
+        let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !d.isHittable { a.swipeUp() }
+        d.tap()
+        let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)
