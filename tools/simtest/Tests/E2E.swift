@@ -129,6 +129,63 @@ final class E2EPhone: XCTestCase {
         XCTAssertFalse(a.buttons["filters-open"].label.contains("·"), "сброс не очистил фильтры")
     }
 
+    /// Подготовка: начать тренировку и оставить её идти (приложение потом закрывают, журнал старят).
+    func testStartAndLeave() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
+    }
+
+    /// Запуск с брошенной тренировкой (старше 5 ч): каталог, карточка с «Записать» и «Удалить», удаление.
+    func testStaleCard() {
+        let a = app()
+        XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 12), "при запуске должен быть каталог, а не плеер")
+        XCTAssertTrue(a.buttons["continue-workout"].waitForExistence(timeout: 5), "нет карточки «Продолжить»")
+        XCTAssertTrue(a.buttons["stale-save"].exists && a.buttons["stale-discard"].exists, "нет «Записать» / «Удалить»")
+        a.buttons["stale-discard"].tap()
+        let ok = a.buttons["Удалить"].firstMatch
+        for q in [a.sheets.buttons["Удалить"], a.alerts.buttons["Удалить"], ok] where q.waitForExistence(timeout: 3) { q.tap(); break }
+        sleep(1)
+        XCTAssertFalse(a.buttons["continue-workout"].exists, "карточка осталась после удаления")
+        out("PHONE stale discarded")
+    }
+
+    /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
+    func testMinimizeContinue() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки"); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10), "нет «Начать»"); go.tap()
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
+        let stepBefore = a.staticTexts["step"].label
+        a.buttons["pause"].tap(); sleep(1)
+        let mini = a.buttons["minimize"]; XCTAssertTrue(mini.waitForExistence(timeout: 5), "на паузе нет «Свернуть»"); mini.tap()
+        let card = a.buttons["continue-workout"]
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "после «Свернуть» нет карточки «Продолжить»")
+        XCTAssertTrue(a.collectionViews["workouts-list"].exists, "каталог не показан")
+        XCTAssertGreaterThanOrEqual(card.frame.height, 44, "карточка ниже 44 pt")
+        out("PHONE continue card=\(card.label)")
+        card.tap()
+        XCTAssertTrue(a.buttons["resume"].waitForExistence(timeout: 8), "по «Продолжить» экран тренировки не вернулся (должна быть пауза)")
+        XCTAssertTrue(a.staticTexts.matching(NSPredicate(format: "label ==[c] %@", stepBefore)).firstMatch.exists, "позиция тренировки изменилась")
+        out("PHONE restored step=\(stepBefore)")
+        let d = a.buttons["discard"]; if d.waitForExistence(timeout: 5) { d.tap(); sleep(1); for q in [a.sheets.buttons["Выйти без сохранения"], a.alerts.buttons["Выйти без сохранения"]] where q.exists { q.tap(); break } }
+        XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 8))
+        XCTAssertFalse(a.buttons["continue-workout"].exists, "карточка осталась после выхода")
+    }
+
     /// «Изменить тренировку» посреди занятия: круги, замена упражнения, пропуск. Результат смотрим по экрану плеера.
     func testPlanEditor() {
         let a = app(); login(a)

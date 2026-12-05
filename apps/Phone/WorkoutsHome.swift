@@ -8,6 +8,7 @@ struct WorkoutsView: View {
 
     private enum Destination: Hashable { case programs, complexes, community, routines }
 
+    @State private var askDiscardStale = false
     @State private var rows: [WorkoutRow] = []
     @State private var query = ""
     @State private var error = ""
@@ -73,6 +74,7 @@ struct WorkoutsView: View {
     var body: some View {
         NavigationStack {
             List {
+                if m.minimized { VStack(spacing: 8) { continueCard; if m.staleOnLaunch { staleActions } }.listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)).listRowBackground(Color.clear).listRowSeparator(.hidden) }
                 sectionsStrip.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
                 filterBar.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
                 Section {
@@ -109,6 +111,10 @@ struct WorkoutsView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .confirmationDialog(tr("Удалить эту тренировку?"), isPresented: $askDiscardStale, titleVisibility: .visible) {
+                Button(tr("Удалить"), role: .destructive) { m.act(.discarded) }
+                Button(tr("Отмена"), role: .cancel) {}
+            } message: { Text(tr("Записать её в историю будет уже нельзя.")) }
             .accessibilityIdentifier("workouts-list")
             .scrollContentBackground(.hidden).background(T.bg)
             .overlay { overlayState }
@@ -168,6 +174,36 @@ struct WorkoutsView: View {
     }
 
     private var filtersActiveBeyondMine: Bool { filter.count > 0 || onlyFav || !query.isEmpty }
+
+    // MARK: Продолжить свёрнутую тренировку
+
+    private var continueCard: some View {
+        let total = m.session.plan.count
+        let pos = min(m.state.stepIndex + 1, max(total, 1))
+        return Button { m.minimized = false } label: {
+            HStack(spacing: 12) {
+                Image(systemName: m.state.status == .paused ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 30))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.planTitle.isEmpty ? tr("Тренировка идёт") : m.planTitle).font(.headline).lineLimit(1)
+                    Text(tf("Шаг %@ из %@ · %@", pos, total, m.state.status == .paused ? tr("пауза") : tr("идёт"))).font(.subheadline).opacity(0.9)
+                }
+                Spacer()
+                Text(tr("Продолжить")).font(.subheadline.weight(.bold))
+            }
+            .foregroundStyle(.white).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 64)
+            .background(T.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }.buttonStyle(.plain).accessibilityIdentifier("continue-workout")
+    }
+
+    /// Брошенная тренировка: записать сделанное или выбросить, не заходя в плеер.
+    private var staleActions: some View {
+        HStack(spacing: 8) {
+            Button { m.minimized = false; m.act(.finished) } label: { Label(tr("Записать в историю"), systemImage: "checkmark").frame(maxWidth: .infinity, minHeight: 44) }
+                .buttonStyle(.bordered).accessibilityIdentifier("stale-save")
+            Button(role: .destructive) { askDiscardStale = true } label: { Label(tr("Удалить"), systemImage: "trash").frame(maxWidth: .infinity, minHeight: 44) }
+                .buttonStyle(.bordered).accessibilityIdentifier("stale-discard")
+        }
+    }
 
     // MARK: Разделы одной строкой
 

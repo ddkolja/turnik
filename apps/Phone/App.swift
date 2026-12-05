@@ -25,7 +25,7 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         if !loggedIn { LoginView { loggedIn = true } }
-        else if m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
+        else if m.minimized || m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
             MainTabs(m: m) { TokenStore.token = nil; loggedIn = false }
         }
         else { WorkoutView(m: m, title: "iPhone").preferredColorScheme(.dark) }   // идущая тренировка всегда тёмная
@@ -80,5 +80,6 @@ struct LoginView: View {
 
 /// Открывает карточку тренировки: там выбираются разминка и заминка, и по кнопке «Начать» идёт старт.
 @MainActor func startWorkout(_ m: Model, id: String, title: String) async throws {
+    m.minimized = false
     m.cardTarget = CardTarget(id: id, title: title)
 }

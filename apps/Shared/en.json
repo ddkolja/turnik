@@ -625,5 +625,14 @@
  "Комплексы": "Complexes",
  "сложность": "difficulty",
  "%@ %@": "%@ %@",
- "Разминки": "Warm-ups"
+ "Разминки": "Warm-ups",
+ "Свернуть": "Minimize",
+ "Тренировка идёт": "Workout in progress",
+ "Шаг %@ из %@ · %@": "Step %@ of %@ · %@",
+ "пауза": "paused",
+ "идёт": "in progress",
+ "Продолжить": "Continue",
+ "Записать в историю": "Save to history",
+ "Удалить эту тренировку?": "Delete this workout?",
+ "Записать её в историю будет уже нельзя.": "It can't be saved to history afterwards."
 }

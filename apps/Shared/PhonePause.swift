@@ -37,6 +37,7 @@ struct PhonePause: View {
                 wholeWorkout
                 doneList
                 resume
+                minimizeButton
                 editButton
                 exits
             }
@@ -183,6 +184,15 @@ struct PhonePause: View {
         }
     }
     private struct EditId: Identifiable { let id: String }
+
+    /// Свернуть: вернуться к каталогу, не теряя тренировку; вернуться можно карточкой «Продолжить» наверху списка.
+    private var minimizeButton: some View {
+        Button { m.minimized = true } label: {
+            HStack(spacing: 8) { Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 13, weight: .bold)); Text(tr("Свернуть")).font(.system(size: 14.4, weight: .bold)) }
+                .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
+        }.accessibilityIdentifier("minimize")
+    }
 
     private var exits: some View {
         VStack(spacing: 8) {

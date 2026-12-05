@@ -28,6 +28,8 @@ final class Model: ObservableObject {
     @Published var state = WorkoutState()
     @Published var healthText = tr("нет")
     @Published var planTitle = ""
+    /// Идущая тренировка свёрнута: человек в каталоге, плеер ждёт (карточка «Продолжить»). Журнал и таймеры не трогаются.
+    @Published var minimized = false
     /// Тренировка, для которой открыта карточка перед стартом (только телефон; на часах не используется).
     @Published var cardTarget: CardTarget?
     @Published var submitNote = ""
@@ -60,6 +62,11 @@ final class Model: ObservableObject {
     let link = Link()
     let health: HealthFlag = PlatformHealth()
     private let journal: Journal
+    /// Через сколько без событий тренировка считается брошенной (в старом приложении — 5 часов).
+    static let staleAfter: TimeInterval = 5 * 3600
+    /// При запуске найдена давно брошенная тренировка: карточка «Продолжить» предлагает ещё «Записать» и «Удалить».
+    @Published var staleOnLaunch = false
+    private var state0Active: Bool { let s = session.state().status; return s != .idle && s != .closed && s != .discarded && s != .finished }
     private let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
     private var timer: Timer?
 
@@ -74,6 +81,8 @@ final class Model: ObservableObject {
             session = Session(plan: Model.samplePlan(), journal: journal)
         }
         wire()
+        // Тренировку бросили на часы: не втаскивать человека в плеер, а показать «Продолжить / Записать / Удалить» в каталоге.
+        if state0Active, let last = session.events.last?.at, Date().timeIntervalSince(last) > Model.staleAfter { minimized = true; staleOnLaunch = true }
         link.onMessage = { [weak self] m in Task { @MainActor in self?.receive(m) } }
         link.onActivated = { [weak self] in Task { @MainActor in
             guard let s = self else { return }
@@ -176,6 +185,7 @@ final class Model: ObservableObject {
 
     func refresh() {
         state = session.state()
+        if minimized, state.status == .idle || state.status == .closed || state.status == .discarded { minimized = false; staleOnLaunch = false }
         kcal = session.vitals?.kcal ?? 0
         heartRate = session.vitals?.heartRate ?? 0
         // Вход в новую фазу: повторы — по плану, длина отдыха — первый наблюдаемый остаток.
