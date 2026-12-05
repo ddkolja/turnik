@@ -60,6 +60,9 @@ func TestWorkoutStats_RecordsAndComparison(t *testing.T) {
 	if c.ProgressPct == nil || *c.ProgressPct != 25 {
 		t.Fatalf("прогресс: %v, ждали +25%%", c.ProgressPct)
 	}
+	if len(st.History) != 2 || st.History[0].Items[0].Reps[0] != 10 || st.History[1].Items[0].Reps[0] != 8 || !st.History[0].Date.After(st.History[1].Date) {
+		t.Fatalf("история занятий: %+v", st.History)
+	}
 	// чужой пользователь не видит чужих занятий
 	other, err := svc.WorkoutStats(ctx, uuid.New(), wid)
 	if err != nil || other.TimesCompleted != 0 || other.Comparison != nil {

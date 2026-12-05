@@ -1,6 +1,7 @@
 import SwiftUI
 import PhotosUI
 import UserNotifications
+import WatchConnectivity
 
 // Профиль и настройки (перенос раздела «Профиль» старого приложения): данные с сервера (GET/PATCH/DELETE /v1/me, /v1/weight).
 
@@ -157,6 +158,8 @@ struct ProfileView: View {
     @State private var onboarding = false
     @State private var gyms = false
     @State private var devicesOpen = false
+    @State private var weightMsg = ""
+    @State private var weightBusy = false
     @State private var askLogout = false
     @State private var askDelete = false
     @State private var deleting = false
@@ -189,6 +192,25 @@ struct ProfileView: View {
 
     private func load() async {
         do { p = try await API.shared.me(); if let l = p?.locale { AppLang.code = l }; if let t = p?.theme { AppTheme.code = t }; error = "" } catch { self.error = error.localizedDescription }
+        await registerWatch()
+    }
+
+    /// Apple Watch, найденные телефоном (в паре и приложение на часах стоит), попадают в «Устройства» сами — один раз.
+    private func registerWatch() async {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isPaired, WCSession.default.isWatchAppInstalled,
+              let have = try? await API.shared.devices(), !have.contains(where: { $0.kind == "APPLE_WATCH" }) else { return }
+        try? await API.shared.addDevice(kind: "APPLE_WATCH", name: "Apple Watch", source: "WATCH_APP")
+    }
+
+    /// Вес с умных весов: их приложение пишет в «Здоровье», мы забираем последнее измерение в дневник веса.
+    private func importWeight() async {
+        weightBusy = true; weightMsg = tr("обновляю…"); defer { weightBusy = false }
+        guard let kg = await ActivitySync.shared.latestWeightKg() else { weightMsg = tr("нет данных"); return }
+        do {
+            _ = try await API.shared.send("POST", "v1/weight", body: try JSONSerialization.data(withJSONObject: ["weightKg": kg]))
+            weightMsg = tf("%@ кг", String(format: "%.1f", kg))
+            await load()
+        } catch { weightMsg = tr("ошибка") }
     }
 
     private func deleteAccount() async {
@@ -315,6 +337,12 @@ struct ProfileView: View {
             Button { Task { await ActivitySync.shared.connect(); await load() } } label: {
                 Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Подключить"), on: p.healthLinked) }
             }.buttonStyle(.plain).accessibilityIdentifier("integration-health")
+            Divider().overlay(T.border)
+            Button { Task { await importWeight() } } label: {
+                Row(icon: "scalemass.fill", title: tr("Умные весы (Xiaomi и другие)"), tint: Color(red: 0.35, green: 0.78, blue: 0.98)) {
+                    Text(weightMsg.isEmpty ? tr("Подключить") : weightMsg).font(.system(size: 13, weight: .semibold)).foregroundStyle(weightMsg.isEmpty ? T.textSecondary : T.good)
+                }
+            }.buttonStyle(.plain).disabled(weightBusy).accessibilityIdentifier("integration-scales")
             Divider().overlay(T.border)
             Button { devicesOpen = true } label: {
                 Row(icon: "applewatch", title: tr("Устройства")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())

@@ -44,8 +44,8 @@ extension API {
         struct R: Decodable { let devices: [DeviceItem] }
         return try Self.dec.decode(R.self, from: try await get("v1/devices")).devices
     }
-    func addDevice(kind: String, name: String) async throws {
-        _ = try await send("POST", "v1/devices", body: try JSONSerialization.data(withJSONObject: ["kind": kind, "name": name, "source": "MANUAL"]))
+    func addDevice(kind: String, name: String, source: String = "MANUAL") async throws {
+        _ = try await send("POST", "v1/devices", body: try JSONSerialization.data(withJSONObject: ["kind": kind, "name": name, "source": source]))
     }
     func renameDevice(id: String, name: String) async throws {
         _ = try await send("PATCH", "v1/devices/\(id)", body: try JSONSerialization.data(withJSONObject: ["name": name]))

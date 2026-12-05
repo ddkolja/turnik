@@ -42,6 +42,9 @@ struct CardStats: Decodable {
     let bestDurationSec: Int?
     let lastCompletedAt: Date?
     let comparison: Compare?
+    struct Entry: Decodable { let name: String; let reps: [Int] }
+    struct Run: Decodable, Identifiable { let date: Date; let items: [Entry]; var id: Date { date } }
+    let history: [Run]
 
     static func load(id: String) async throws -> CardStats {
         let d = JSONDecoder(); d.dateDecodingStrategy = .custom { dec in
@@ -314,6 +317,22 @@ struct WorkoutCardView: View {
                         LabeledContent(tr("Прогресс"), value: "\(pct >= 0 ? "+" : "")\(pct)%").foregroundStyle(pct >= 0 ? T.good : T.heart).accessibilityIdentifier("stats-progress")
                     }
                 }.listRowBackground(T.surface)
+            }
+            if !st.history.isEmpty {
+                Section(tr("История результатов")) {
+                    ForEach(st.history) { run in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(run.date.formatted(.dateTime.day().month().year().locale(AppLang.locale))).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary)
+                            ForEach(Array(run.items.enumerated()), id: \.offset) { _, it in
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(it.name).font(.subheadline.weight(.semibold))
+                                    Spacer()
+                                    Text(it.reps.map(String.init).joined(separator: " · ")).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(T.accent)
+                                }
+                            }
+                        }.padding(.vertical, 2)
+                    }
+                }.listRowBackground(T.surface).accessibilityIdentifier("stats-history")
             }
         } else {
             Section { ProgressView().frame(maxWidth: .infinity) }

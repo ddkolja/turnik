@@ -59,6 +59,19 @@ final class ActivitySync: ObservableObject {
         _ = try? await API.shared.send("POST", "v1/activity", body: body)
     }
 
+    /// Умные весы (Xiaomi и другие) пишут вес в «Здоровье»; берём последнее измерение. nil — данных нет или доступ не выдан.
+    func latestWeightKg() async -> Double? {
+        guard Self.available, let type = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { return nil }
+        do { try await store.requestAuthorization(toShare: [], read: [type]) } catch { return nil }
+        return await withCheckedContinuation { cont in
+            let q = HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]) { _, res, _ in
+                let kg = (res?.first as? HKQuantitySample)?.quantity.doubleValue(for: .gramUnit(with: .kilo))
+                cont.resume(returning: kg.map { (($0 * 10).rounded()) / 10 })
+            }
+            store.execute(q)
+        }
+    }
+
     private func daily(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from: Date, to: Date) async -> [String: Double] {
         guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return [:] }
         return await withCheckedContinuation { cont in

@@ -104,7 +104,7 @@ FROM workout_sessions WHERE user_id = $1 AND workout_id = $2 AND status = 'finis
 SELECT id, started_at, duration_sec FROM workout_sessions
 WHERE user_id = $1 AND workout_id = $2 AND status = 'finished'
   AND EXISTS (SELECT 1 FROM session_exercises x WHERE x.session_id = workout_sessions.id)
-ORDER BY started_at DESC, id DESC LIMIT 2;
+ORDER BY started_at DESC, id DESC LIMIT $3;
 
 -- name: WorkoutMuscles :one
 SELECT target_muscles, difficulty FROM workouts WHERE id = $1;

@@ -470,6 +470,9 @@ final class E2EPhone: XCTestCase {
         tab.buttons["Аналитика"].tap()
         let inten = a.staticTexts["stats-intensity"]; XCTAssertTrue(inten.waitForExistence(timeout: 8), "нет интенсивности")
         out("PHONE stats intensity=\(inten.label) muscles=\(a.descendants(matching: .any)["stats-muscles"].exists) empty=\(a.staticTexts["stats-empty"].exists) times=\(a.staticTexts["stats-times"].exists)")
+        for _ in 0..<4 where !a.descendants(matching: .any)["stats-history"].exists { a.swipeUp() }
+        out("PHONE stats history=\(a.descendants(matching: .any)["stats-history"].exists)")
+        for _ in 0..<4 { a.swipeDown() }
         XCTAssertTrue(a.staticTexts["stats-empty"].exists || a.staticTexts["stats-times"].exists || a.descendants(matching: .any)["stats-times"].exists, "нет блока «Рекорды»")
         tab.buttons["Упражнения"].tap()
         XCTAssertTrue(a.buttons["card-start"].waitForExistence(timeout: 5), "после возврата на вкладку нет «Начать»")

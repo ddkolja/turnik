@@ -30,6 +30,18 @@ type Compare struct {
 	Items           []CompareItem `json:"items"`
 }
 
+// HistoryRun — одно прошлое занятие: подходы по упражнениям (для «истории результатов»).
+type HistoryRun struct {
+	Date  time.Time      `json:"date"`
+	Items []HistoryEntry `json:"items"`
+}
+
+// HistoryEntry — упражнение и его подходы в одном занятии.
+type HistoryEntry struct {
+	Name string  `json:"name"`
+	Reps []int32 `json:"reps"`
+}
+
 // WorkoutStats — вкладка «Аналитика» карточки тренировки: мышцы, рекорды и сравнение с прошлым разом.
 type WorkoutStats struct {
 	TargetMuscles   []string   `json:"targetMuscles"`
@@ -38,6 +50,8 @@ type WorkoutStats struct {
 	BestDurationSec *int32     `json:"bestDurationSec"`
 	LastCompletedAt *time.Time `json:"lastCompletedAt"`
 	Comparison      *Compare   `json:"comparison"`
+	// History — последние занятия с подходами (до 6), новые сверху.
+	History []HistoryRun `json:"history"`
 }
 
 type totals struct {
@@ -76,7 +90,7 @@ func sessionTotals(rows []sqlcgen.SessionExercise) (order []string, m map[string
 
 // WorkoutStats собирает аналитику одной тренировки для одного пользователя. Чужие подходы не видны.
 func (s *Service) WorkoutStats(ctx context.Context, userID, workoutID uuid.UUID) (WorkoutStats, error) {
-	out := WorkoutStats{TargetMuscles: []string{}}
+	out := WorkoutStats{TargetMuscles: []string{}, History: []HistoryRun{}}
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
 		if w, err := q.WorkoutMuscles(ctx, workoutID); err == nil {
 			out.TargetMuscles, out.Difficulty = w.TargetMuscles, w.Difficulty
@@ -96,7 +110,7 @@ func (s *Service) WorkoutStats(ctx context.Context, userID, workoutID uuid.UUID)
 			t := d.LastAt.Time
 			out.LastCompletedAt = &t
 		}
-		last, err := q.LastSessionsOfWorkout(ctx, sqlcgen.LastSessionsOfWorkoutParams{UserID: userID, WorkoutID: &workoutID})
+		last, err := q.LastSessionsOfWorkout(ctx, sqlcgen.LastSessionsOfWorkoutParams{UserID: userID, WorkoutID: &workoutID, Limit: 6})
 		if err != nil || len(last) == 0 {
 			return err
 		}
@@ -151,6 +165,17 @@ func (s *Service) WorkoutStats(ctx context.Context, userID, workoutID uuid.UUID)
 			cmp.ProgressPct = &pct
 		}
 		out.Comparison = cmp
+		for _, l := range last {
+			run := HistoryRun{Date: l.StartedAt.Time}
+			for _, x := range bySession[l.ID] {
+				if !x.Skipped && len(x.Reps) > 0 {
+					run.Items = append(run.Items, HistoryEntry{Name: x.Name, Reps: x.Reps})
+				}
+			}
+			if len(run.Items) > 0 {
+				out.History = append(out.History, run)
+			}
+		}
 		return nil
 	})
 	return out, err

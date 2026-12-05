@@ -353,12 +353,13 @@ const lastSessionsOfWorkout = `-- name: LastSessionsOfWorkout :many
 SELECT id, started_at, duration_sec FROM workout_sessions
 WHERE user_id = $1 AND workout_id = $2 AND status = 'finished'
   AND EXISTS (SELECT 1 FROM session_exercises x WHERE x.session_id = workout_sessions.id)
-ORDER BY started_at DESC, id DESC LIMIT 2
+ORDER BY started_at DESC, id DESC LIMIT $3
 `
 
 type LastSessionsOfWorkoutParams struct {
 	UserID    uuid.UUID  `json:"userId"`
 	WorkoutID *uuid.UUID `json:"workoutId"`
+	Limit     int32      `json:"limit"`
 }
 
 type LastSessionsOfWorkoutRow struct {
@@ -368,7 +369,7 @@ type LastSessionsOfWorkoutRow struct {
 }
 
 func (q *Queries) LastSessionsOfWorkout(ctx context.Context, arg LastSessionsOfWorkoutParams) ([]LastSessionsOfWorkoutRow, error) {
-	rows, err := q.db.Query(ctx, lastSessionsOfWorkout, arg.UserID, arg.WorkoutID)
+	rows, err := q.db.Query(ctx, lastSessionsOfWorkout, arg.UserID, arg.WorkoutID, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
