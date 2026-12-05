@@ -56,7 +56,9 @@ type PlanItem struct {
 type PlanInput struct {
 	WorkoutID string `json:"workoutId"`
 	// Format — формат тренировки (CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA): от него зависят отдых и таймеры плеера.
-	Format                 string     `json:"format"`
+	Format string `json:"format"`
+	// DurationMinutes — длина тренировки; у AMRAP это окно, в которое надо уложиться.
+	DurationMinutes        int32      `json:"durationMinutes"`
 	Main                   []PlanItem `json:"main"`
 	Cycles                 int32      `json:"cycles"`
 	CycleRestSec           int32      `json:"cycleRestSec"`
@@ -82,6 +84,7 @@ func (s *Service) Plan(ctx context.Context, userID, workoutID uuid.UUID) (PlanIn
 		}
 		out.WorkoutID = w.ID.String()
 		out.Format = w.WorkoutType
+		out.DurationMinutes = w.DurationMinutes
 		out.Cycles, out.CycleRestSec = w.Cycles, w.CycleRestSec
 		rest := w.RestBetweenExerciseSec
 		out.RestBetweenExerciseSec = &rest

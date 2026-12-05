@@ -29,6 +29,8 @@ struct WorkoutScreenModel {
     var timeLeft = -1            // у упражнения на повторы — заложенное время, оранжевым над числом
     var stepNo = 0, totalSteps = 0
     var elapsed = 0
+    var format = ""              // CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS
+    var windowSec = 0            // окно AMRAP
     var heartRate = 0, kcal = 0
     var doneCount = 0, leftCount = 0
     var sideLabel = ""           // «ЛЕВАЯ» / «ПРАВАЯ»
@@ -71,6 +73,8 @@ extension Model {
         m.stepNo = min(i + 1, plan.count); m.totalSteps = plan.count
         m.progress = Double(i) / Double(max(1, plan.count))
         m.elapsed = Int(state.activeElapsed)
+        m.format = planInput?.formatCode ?? ""
+        m.windowSec = planInput?.windowSec ?? 0
         m.heartRate = heartRate; m.kcal = kcal
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
         let shown = m.resting ? (next ?? s) : s
@@ -497,7 +501,7 @@ struct SummaryScreen: View {
                 Text(tr("ГОТОВО")).font(.system(size: 11 * ui, weight: .heavy)).tracking(1.4).foregroundStyle(T.accent).accessibilityIdentifier("status")
                 if !m.planTitle.isEmpty { Text(m.planTitle).font(.system(size: 15 * ui, weight: .bold)).multilineTextAlignment(.center).lineLimit(2) }
                 HStack(spacing: 4 * ui) {
-                    Metric(value: mmss(Int(sm.duration)), label: tr("время"), size: 18, id: "summary-duration")
+                    Metric(value: mmss(Int(sm.duration)), label: m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время"), size: 18, id: "summary-duration")
                     Metric(value: "\(sm.main.count)", label: tr("упражнений"), color: T.good, size: 18)
                     Metric(value: m.kcal > 0 ? "\(m.kcal)" : "—", label: tr("ккал"), color: T.time, size: 18)
                 }.card()

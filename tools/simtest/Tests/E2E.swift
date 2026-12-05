@@ -172,6 +172,38 @@ final class E2EPhone: XCTestCase {
         a.buttons["workouts-reset-top"].tap(); sleep(1)
     }
 
+    /// Режимы плеера: подпись формата, верхний таймер (секундомер у «На время», окно у AMRAP), «впиши, сколько сделал» у «На максимум».
+    func testFormatModes() {
+        let a = app(); login(a)
+        let cases: [(q: String, slug: String, caption: String)] = [
+            ("Ганнибал", "sw-hannibal-atw", "AMRAP"),
+            ("Обратный ход", "wsu-p4-konem", "На время"),
+            ("тяни-толкай", "cali-full", "На максимум"),
+        ]
+        for c in cases {
+            let search = a.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+            if a.buttons["workouts-reset-top"].exists { a.buttons["workouts-reset-top"].tap(); sleep(1) }
+            search.tap(); search.typeText(c.q)
+            let row = a.buttons["workout-\(c.slug)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки \(c.slug)"); row.tap()
+            let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+            if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
+            let cap = a.staticTexts["format-caption"]
+            XCTAssertTrue(cap.waitForExistence(timeout: 10), "нет подписи формата у \(c.slug)")
+            XCTAssertTrue(cap.label.contains(c.caption), "подпись «\(cap.label)» не про \(c.caption)")
+            let tt = a.descendants(matching: .any)["topTimer"]; XCTAssertTrue(tt.exists, "нет верхнего таймера")
+            out("PHONE \(c.slug) caption=\(cap.label) timer=\(tt.label)")
+            if c.slug == "sw-hannibal-atw" { XCTAssertTrue(tt.label.hasPrefix("4"), "у AMRAP должен идти остаток окна ≈45:00, а не \(tt.label)") }
+            a.buttons["pause"].tap()
+            let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5))
+            for _ in 0..<4 where !d.isHittable { a.swipeUp() }
+            d.tap()
+            let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
+            XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 8), "после выхода нет каталога")
+        }
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)

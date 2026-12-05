@@ -170,6 +170,9 @@ func TestStartPlan_UsesCardChoicesAndDedupesCooldown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if p.Format == "" || p.DurationMinutes == 0 {
+		t.Fatalf("в плане нет формата и длины тренировки: %q %d", p.Format, p.DurationMinutes)
+	}
 	if len(p.WarmupItems) != 1 || p.WarmupItems[0].Exercise.NameRu != "Планка сбоку" || *p.WarmupItems[0].DurationSec != 30 || *p.WarmupItems[0].Exercise.ExerciseType != "TIME" {
 		t.Fatalf("разминка по умолчанию: %+v", p.WarmupItems)
 	}

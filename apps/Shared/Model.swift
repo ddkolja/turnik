@@ -192,7 +192,12 @@ final class Model: ObservableObject {
         let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
         if key != phaseKey {
             phaseKey = key
-            if state.stepIndex < session.plan.count { reps = state.repsOverrides[state.stepIndex] ?? session.plan[state.stepIndex].reps }
+            if state.stepIndex < session.plan.count {
+                let st = session.plan[state.stepIndex]
+                // «На максимум»: числа повторов нет, счётчик с нуля, человек вписывает сам.
+                let fromZero = planInput?.formatCode == "MAX_REPS" && st.phase == .main && st.type == .reps
+                reps = state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps)
+            }
             restTotal = Int((state.phaseRemaining ?? 0).rounded(.up))
         }
         // Каждому новому результату — вес, который стоял в момент записи.

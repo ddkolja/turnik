@@ -50,6 +50,12 @@ public struct PlanInput: Codable, Sendable, Equatable {
     public var cooldownItems: [PlanItem] = []
     /// Формат тренировки с сервера: CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS.
     public var format: String?
+    /// Длина тренировки в минутах; у AMRAP — окно.
+    public var durationMinutes: Int?
+    /// Формат в верхнем регистре; пусто — обычная тренировка.
+    public var formatCode: String { (format ?? "").uppercased() }
+    /// Окно AMRAP, секунд (не меньше минуты; без длины — 20 минут, как в старом плеере).
+    public var windowSec: Int { max(60, (durationMinutes ?? 20) * 60) }
 
     /// Правила таймеров плеера для формата: EMOM — подход с началом каждой минуты, табата — отдых 10 с.
     public var runOptions: RunOptions {

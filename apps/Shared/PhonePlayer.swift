@@ -39,6 +39,7 @@ struct PhonePlayer: View {
         VStack(spacing: 0) {
             segments
             topBar
+            if let c = formatCaption { Text(c).font(.system(size: 11, weight: .heavy)).tracking(0.6).foregroundStyle(P.gray).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 4).accessibilityIdentifier("format-caption") }
             ScrollView {
                 VStack { if m.resting { rest } else { exercise } }
                     .frame(maxWidth: .infinity, minHeight: 360).padding(.horizontal, 18).padding(.vertical, 10)
@@ -66,10 +67,7 @@ struct PhonePlayer: View {
                 Image(systemName: "xmark").font(.system(size: 20, weight: .heavy)).foregroundStyle(P.gray).frame(width: 38, height: 38)
             }.accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
             Spacer()
-            HStack(spacing: 6) {
-                Image(systemName: "clock").font(.system(size: 16, weight: .bold))
-                Text(mmss(m.elapsed)).font(.system(size: 22.4, weight: .black)).monospacedDigit().tracking(1)
-            }
+            topTimer
             Spacer()
             if let onEdit {
                 Button { haptic(.click); onEdit() } label: {
@@ -81,6 +79,33 @@ struct PhonePlayer: View {
                     .foregroundStyle(sound ? P.gray : P.accent).frame(width: 38, height: 38)
             }.accessibilityIdentifier("sound").accessibilityLabel(sound ? tr("Выключить звук") : tr("Включить звук"))
         }.padding(.horizontal, 16).padding(.vertical, 12)
+    }
+
+    /// Верхний таймер зависит от формата: «На время» — секундомер вверх (он же результат), AMRAP — остаток окна, красный после его конца.
+    @ViewBuilder private var topTimer: some View {
+        if m.format == "AMRAP" {
+            let left = max(0, m.windowSec - m.elapsed)
+            Text(mmss(left)).font(.system(size: 22.4, weight: .black)).monospacedDigit().tracking(1)
+                .foregroundStyle(m.elapsed >= m.windowSec ? Color(red: 1, green: 0.23, blue: 0.19) : P.accent).accessibilityIdentifier("topTimer")
+        } else {
+            HStack(spacing: 6) {
+                if m.format != "FOR_TIME" { Image(systemName: "clock").font(.system(size: 16, weight: .bold)) }
+                Text(mmss(m.elapsed)).font(.system(size: 22.4, weight: .black)).monospacedDigit().tracking(1)
+                    .foregroundStyle(m.format == "FOR_TIME" ? P.accent : P.text)
+            }.accessibilityElement(children: .combine).accessibilityIdentifier("topTimer")
+        }
+    }
+
+    /// Строка под шапкой: что значит выбранный формат.
+    private var formatCaption: String? {
+        switch m.format {
+        case "FOR_TIME": return tr("На время: весь объём как можно быстрее")
+        case "EMOM": return tr("EMOM: новый подход с началом каждой минуты")
+        case "TABATA": return tr("Табата: 20 секунд работы, 10 отдыха")
+        case "MAX_REPS": return tr("На максимум: впиши, сколько сделал")
+        case "AMRAP": return tf("AMRAP · окно %@ мин: максимум кругов", m.windowSec / 60)
+        default: return nil
+        }
     }
 
     // MARK: Упражнение
@@ -155,7 +180,7 @@ struct PhonePlayer: View {
                     repsValue
                     if let step = onRepsStep { stepper("plus", id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
                 }
-                Text(tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
+                Text(m.format == "MAX_REPS" && !m.stage ? tr("ВПИШИ, СКОЛЬКО СДЕЛАЛ") : tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
             }
         }
     }

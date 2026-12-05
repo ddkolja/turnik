@@ -635,5 +635,12 @@
  "Записать в историю": "Save to history",
  "Удалить эту тренировку?": "Delete this workout?",
  "Записать её в историю будет уже нельзя.": "It can't be saved to history afterwards.",
- "Тренировки с упражнением: %@": "Workouts with exercise: %@"
+ "Тренировки с упражнением: %@": "Workouts with exercise: %@",
+ "результат": "result",
+ "На время: весь объём как можно быстрее": "For time: the whole volume as fast as possible",
+ "EMOM: новый подход с началом каждой минуты": "EMOM: a new set at the start of every minute",
+ "Табата: 20 секунд работы, 10 отдыха": "Tabata: 20 s work, 10 s rest",
+ "На максимум: впиши, сколько сделал": "Max reps: enter how many you did",
+ "AMRAP · окно %@ мин: максимум кругов": "AMRAP · %@ min window: as many rounds as possible",
+ "ВПИШИ, СКОЛЬКО СДЕЛАЛ": "ENTER HOW MANY YOU DID"
 }

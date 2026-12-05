@@ -36,6 +36,8 @@ type Card struct {
 	Cycles                 int32       `json:"cycles"`
 	CycleRestSec           int32       `json:"cycleRestSec"`
 	RestBetweenExerciseSec int32       `json:"restBetweenExerciseSec"`
+	Format                 string      `json:"format"`
+	DurationMinutes        int32       `json:"durationMinutes"`
 	Main                   []PlanItem  `json:"main"`
 	Warmup                 PhaseChoice `json:"warmup"`
 	Cooldown               PhaseChoice `json:"cooldown"`
@@ -97,7 +99,7 @@ func (s *Service) Card(ctx context.Context, userID, workoutID uuid.UUID) (Card, 
 			return err
 		}
 		out = Card{WorkoutID: w.ID, Name: w.NameRu, Cycles: w.Cycles, CycleRestSec: w.CycleRestSec,
-			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Main: []PlanItem{},
+			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Format: w.WorkoutType, DurationMinutes: w.DurationMinutes, Main: []PlanItem{},
 			Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Visibility: w.Visibility,
 			Warmup: PhaseChoice{Include: true, Options: []RoutineOption{}}, Cooldown: PhaseChoice{Include: true, Options: []RoutineOption{}}}
 
@@ -286,7 +288,7 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 		return PlanInput{}, err
 	}
 	rest := c.RestBetweenExerciseSec
-	p := PlanInput{WorkoutID: c.WorkoutID.String(), Main: c.Main, Cycles: c.Cycles, CycleRestSec: c.CycleRestSec,
+	p := PlanInput{WorkoutID: c.WorkoutID.String(), Format: c.Format, DurationMinutes: c.DurationMinutes, Main: c.Main, Cycles: c.Cycles, CycleRestSec: c.CycleRestSec,
 		RestBetweenExerciseSec: &rest, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
 
 	phase := func(choice PhaseChoice, pick *PhasePick) ([]PlanItem, string, error) {
