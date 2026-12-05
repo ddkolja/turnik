@@ -211,6 +211,9 @@ func (f *fakeSessions) Stats(_ context.Context, _ uuid.UUID, loc *time.Location,
 	return sessions.Stats{Workouts: 7, TotalSec: 7200, Kcal: 640, StreakDays: 2, Week: []sessions.StatsDay{{Day: loc.String(), Workouts: 1, Seconds: 600}},
 		Days: map[string]int{time.Now().In(loc).Format("2006-01-02"): 2}}, nil
 }
+func (f *fakeSessions) WorkoutStats(context.Context, uuid.UUID, uuid.UUID) (sessions.WorkoutStats, error) {
+	return sessions.WorkoutStats{TargetMuscles: []string{}}, nil
+}
 func (f *fakeSessions) Records(context.Context, uuid.UUID, int32) ([]sessions.Record, error) {
 	return []sessions.Record{{Name: "Подтягивания", Reps: 12}}, nil
 }
@@ -224,6 +227,9 @@ func (brokenSessions) Stats(context.Context, uuid.UUID, *time.Location, time.Tim
 	return sessions.Stats{}, errors.New("сбой")
 }
 
+func (brokenSessions) WorkoutStats(context.Context, uuid.UUID, uuid.UUID) (sessions.WorkoutStats, error) {
+	return sessions.WorkoutStats{}, errors.New("сбой")
+}
 func (brokenSessions) Records(context.Context, uuid.UUID, int32) ([]sessions.Record, error) {
 	return nil, errors.New("сбой")
 }

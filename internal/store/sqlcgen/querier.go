@@ -79,6 +79,7 @@ type Querier interface {
 	InsertWeightEntry(ctx context.Context, arg InsertWeightEntryParams) (uuid.UUID, error)
 	InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemParams) error
 	IsAdmin(ctx context.Context, id uuid.UUID) (bool, error)
+	LastSessionsOfWorkout(ctx context.Context, arg LastSessionsOfWorkoutParams) ([]LastSessionsOfWorkoutRow, error)
 	LatestWeightEntry(ctx context.Context, userID uuid.UUID) (LatestWeightEntryRow, error)
 	LeaveUserProgram(ctx context.Context, arg LeaveUserProgramParams) error
 	LikePost(ctx context.Context, arg LikePostParams) error
@@ -163,6 +164,8 @@ type Querier interface {
 	UpsertReport(ctx context.Context, arg UpsertReportParams) error
 	VisibleExerciseName(ctx context.Context, arg VisibleExerciseNameParams) (string, error)
 	WeightEntryOnOrAfter(ctx context.Context, arg WeightEntryOnOrAfterParams) (uuid.UUID, error)
+	WorkoutDoneStats(ctx context.Context, arg WorkoutDoneStatsParams) (WorkoutDoneStatsRow, error)
+	WorkoutMuscles(ctx context.Context, id uuid.UUID) (WorkoutMusclesRow, error)
 	WorkoutVisible(ctx context.Context, arg WorkoutVisibleParams) (bool, error)
 }
 

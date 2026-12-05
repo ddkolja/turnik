@@ -349,6 +349,44 @@ func (q *Queries) InsertSessionExerciseReturning(ctx context.Context, arg Insert
 	return id, err
 }
 
+const lastSessionsOfWorkout = `-- name: LastSessionsOfWorkout :many
+SELECT id, started_at, duration_sec FROM workout_sessions
+WHERE user_id = $1 AND workout_id = $2 AND status = 'finished'
+  AND EXISTS (SELECT 1 FROM session_exercises x WHERE x.session_id = workout_sessions.id)
+ORDER BY started_at DESC, id DESC LIMIT 2
+`
+
+type LastSessionsOfWorkoutParams struct {
+	UserID    uuid.UUID  `json:"userId"`
+	WorkoutID *uuid.UUID `json:"workoutId"`
+}
+
+type LastSessionsOfWorkoutRow struct {
+	ID          uuid.UUID          `json:"id"`
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
+	DurationSec int32              `json:"durationSec"`
+}
+
+func (q *Queries) LastSessionsOfWorkout(ctx context.Context, arg LastSessionsOfWorkoutParams) ([]LastSessionsOfWorkoutRow, error) {
+	rows, err := q.db.Query(ctx, lastSessionsOfWorkout, arg.UserID, arg.WorkoutID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LastSessionsOfWorkoutRow
+	for rows.Next() {
+		var i LastSessionsOfWorkoutRow
+		if err := rows.Scan(&i.ID, &i.StartedAt, &i.DurationSec); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listExercisesOfSessions = `-- name: ListExercisesOfSessions :many
 SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id FROM session_exercises WHERE session_id = ANY($1::uuid[]) ORDER BY session_id, position
 `
@@ -697,4 +735,45 @@ func (q *Queries) VisibleExerciseName(ctx context.Context, arg VisibleExerciseNa
 	var name_ru string
 	err := row.Scan(&name_ru)
 	return name_ru, err
+}
+
+const workoutDoneStats = `-- name: WorkoutDoneStats :one
+SELECT count(*)::int AS times,
+       coalesce(min(duration_sec) FILTER (WHERE duration_sec > 0), 0)::int AS best_sec,
+       max(started_at)::timestamptz AS last_at
+FROM workout_sessions WHERE user_id = $1 AND workout_id = $2 AND status = 'finished'
+`
+
+type WorkoutDoneStatsParams struct {
+	UserID    uuid.UUID  `json:"userId"`
+	WorkoutID *uuid.UUID `json:"workoutId"`
+}
+
+type WorkoutDoneStatsRow struct {
+	Times   int32              `json:"times"`
+	BestSec int32              `json:"bestSec"`
+	LastAt  pgtype.Timestamptz `json:"lastAt"`
+}
+
+func (q *Queries) WorkoutDoneStats(ctx context.Context, arg WorkoutDoneStatsParams) (WorkoutDoneStatsRow, error) {
+	row := q.db.QueryRow(ctx, workoutDoneStats, arg.UserID, arg.WorkoutID)
+	var i WorkoutDoneStatsRow
+	err := row.Scan(&i.Times, &i.BestSec, &i.LastAt)
+	return i, err
+}
+
+const workoutMuscles = `-- name: WorkoutMuscles :one
+SELECT target_muscles, difficulty FROM workouts WHERE id = $1
+`
+
+type WorkoutMusclesRow struct {
+	TargetMuscles []string `json:"targetMuscles"`
+	Difficulty    int32    `json:"difficulty"`
+}
+
+func (q *Queries) WorkoutMuscles(ctx context.Context, id uuid.UUID) (WorkoutMusclesRow, error) {
+	row := q.db.QueryRow(ctx, workoutMuscles, id)
+	var i WorkoutMusclesRow
+	err := row.Scan(&i.TargetMuscles, &i.Difficulty)
+	return i, err
 }

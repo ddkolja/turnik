@@ -717,5 +717,15 @@
  "Показать %@": "Show %@",
  "Ещё": "More",
  "Сделать свою версию": "Make my own version",
- "Копия создана: она в «Мои» и в списке тренировок.": "Copy created: find it under “Mine” and in the workout list."
+ "Копия создана: она в «Мои» и в списке тренировок.": "Copy created: find it under “Mine” and in the workout list.",
+ "Аналитика": "Analytics",
+ "Целевые мышцы": "Target muscles",
+ "Интенсивность": "Intensity",
+ "Рекорды": "Records",
+ "Лучшее время": "Best time",
+ "Выполнено": "Completed",
+ "%@ раз": "%@ times",
+ "Последний раз": "Last time",
+ "Пока нет записей — сделайте тренировку, и здесь появятся рекорды.": "No records yet: do the workout and they will show up here.",
+ "Сравнение с прошлым разом": "Compared with last time"
 }

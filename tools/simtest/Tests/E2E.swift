@@ -454,6 +454,24 @@ final class E2EPhone: XCTestCase {
         out("PHONE card fav=\(was) copy=yes")
     }
 
+    /// Вкладка «Аналитика» на карточке: мышцы, интенсивность, рекорды (или «нет записей»).
+    func testCardStats() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let tab = a.segmentedControls["card-tab"]; XCTAssertTrue(tab.waitForExistence(timeout: 10), "нет переключателя вкладок")
+        tab.buttons["Аналитика"].tap()
+        let inten = a.staticTexts["stats-intensity"]; XCTAssertTrue(inten.waitForExistence(timeout: 8), "нет интенсивности")
+        out("PHONE stats intensity=\(inten.label) muscles=\(a.descendants(matching: .any)["stats-muscles"].exists) empty=\(a.staticTexts["stats-empty"].exists) times=\(a.staticTexts["stats-times"].exists)")
+        XCTAssertTrue(a.staticTexts["stats-empty"].exists || a.staticTexts["stats-times"].exists || a.descendants(matching: .any)["stats-times"].exists, "нет блока «Рекорды»")
+        tab.buttons["Упражнения"].tap()
+        XCTAssertTrue(a.buttons["card-start"].waitForExistence(timeout: 5), "после возврата на вкладку нет «Начать»")
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)

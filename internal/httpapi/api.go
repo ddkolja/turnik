@@ -57,6 +57,7 @@ type Sessions interface {
 	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
 	Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (sessions.Stats, error)
 	Records(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.Record, error)
+	WorkoutStats(ctx context.Context, userID, workoutID uuid.UUID) (sessions.WorkoutStats, error)
 	UpdateSession(ctx context.Context, userID, id uuid.UUID, p sessions.SessionPatch) error
 	DeleteSession(ctx context.Context, userID, id uuid.UUID) error
 	UpdateExercise(ctx context.Context, userID, sessionID, exID uuid.UUID, p sessions.ExercisePatch) error
@@ -207,6 +208,7 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/workouts", a.listWorkouts)
 		r.With(a.authenticated).Get("/workouts/{id}/plan", a.workoutPlan)
 		r.With(a.authenticated).Get("/workouts/{id}/card", a.workoutCard)
+		r.With(a.authenticated).Get("/workouts/{id}/stats", a.workoutStats)
 		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
 		r.With(a.authenticated).Get("/workouts/community", a.communityWorkouts)
 		r.With(a.authenticated).Patch("/workouts/{id}/visibility", a.setWorkoutVisibility)
@@ -572,6 +574,20 @@ func (a *api) workoutCard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, card)
+}
+
+func (a *api) workoutStats(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	id, ok := workoutID(w, r)
+	if !ok {
+		return
+	}
+	st, err := a.Sessions.WorkoutStats(r.Context(), p.User.ID, id)
+	if err != nil {
+		a.fail(w, "аналитика тренировки", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, st)
 }
 
 func (a *api) saveVersion(w http.ResponseWriter, r *http.Request) {

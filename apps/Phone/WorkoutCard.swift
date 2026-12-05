@@ -32,6 +32,30 @@ struct CardItem: Decodable, Identifiable, Equatable {
     }
 }
 
+/// Вкладка «Аналитика»: мышцы, сложность, рекорды и сравнение с прошлым разом (GET /v1/workouts/{id}/stats).
+struct CardStats: Decodable {
+    struct Item: Decodable, Identifiable { let name: String; let isTime: Bool; let value: Int; let delta: Int?; var id: String { name } }
+    struct Compare: Decodable { let date: Date; let durationSec: Int; let prevDurationSec: Int?; let hasPrev: Bool; let progressPct: Int?; let items: [Item] }
+    let targetMuscles: [String]
+    let difficulty: Int
+    let timesCompleted: Int
+    let bestDurationSec: Int?
+    let lastCompletedAt: Date?
+    let comparison: Compare?
+
+    static func load(id: String) async throws -> CardStats {
+        let d = JSONDecoder(); d.dateDecodingStrategy = .custom { dec in
+            let s = try dec.singleValueContainer().decode(String.self)
+            let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let v = f.date(from: s) { return v }
+            f.formatOptions = [.withInternetDateTime]
+            if let v = f.date(from: s) { return v }
+            throw DecodingError.dataCorrupted(.init(codingPath: dec.codingPath, debugDescription: s))
+        }
+        return try d.decode(CardStats.self, from: try await API.shared.get("v1/workouts/\(id)/stats"))
+    }
+}
+
 struct CardData: Decodable {
     let name: String
     var cycles: Int
@@ -61,6 +85,8 @@ struct WorkoutCardView: View {
     @State private var isFav = false
     @State private var askDelete = false
     @State private var note = ""
+    @State private var tab = 0
+    @State private var stats: CardStats?
 
     var body: some View {
         NavigationStack {
@@ -102,6 +128,7 @@ struct WorkoutCardView: View {
                 }
             }
         }
+        .task(id: tab) { if tab == 1, stats == nil { stats = try? await CardStats.load(id: target.id) } }
         .task { await load(); isFav = ((try? await API.shared.favoriteIDs("workouts")) ?? []).contains(target.id) }
         .confirmationDialog(tr("Удалить тренировку?"), isPresented: $askDelete, titleVisibility: .visible) {
             Button(tr("Удалить тренировку"), role: .destructive) { Task { await deleteIt() } }.accessibilityIdentifier("card-delete-ok")
@@ -134,6 +161,11 @@ struct WorkoutCardView: View {
 
     private func content(_ c: CardData) -> some View {
         List {
+            Section {
+                Picker("", selection: $tab) { Text(tr("Упражнения")).tag(0); Text(tr("Аналитика")).tag(1) }
+                    .pickerStyle(.segmented).accessibilityIdentifier("card-tab")
+            }.listRowBackground(Color.clear)
+            if tab == 1 { statsSections } else {
             Section {
                 Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { card?.cycles = $0; dirty = true }), in: 1...20) {
                     LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
@@ -172,6 +204,7 @@ struct WorkoutCardView: View {
             }.listRowBackground(T.surface)
             phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { card?.cooldown = $0 }))
             if c.own == true { visibilitySection(c) }
+            }
         }
         .environment(\.editMode, .constant(reorder ? .active : .inactive))
         .scrollContentBackground(.hidden)
@@ -186,6 +219,66 @@ struct WorkoutCardView: View {
                 .accessibilityIdentifier("card-start")
             }
             .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
+        }
+    }
+
+    private func dur(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }
+
+    @ViewBuilder private var statsSections: some View {
+        if let st = stats {
+            if !st.targetMuscles.isEmpty {
+                Section(tr("Целевые мышцы")) {
+                    FlowLayout(spacing: 6) {
+                        ForEach(st.targetMuscles, id: \.self) { m in
+                            Text(ExLabels.muscle(m)).font(.system(size: 13, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5)
+                                .background(ExLabels.colors[m] ?? T.accent, in: Capsule())
+                        }
+                    }.accessibilityIdentifier("stats-muscles")
+                }.listRowBackground(T.surface)
+            }
+            Section(tr("Интенсивность")) {
+                HStack {
+                    ProgressView(value: Double(st.difficulty) / 5).tint(T.accent)
+                    Text("\(st.difficulty * 20)%").font(.headline.monospacedDigit()).accessibilityIdentifier("stats-intensity")
+                }
+            }.listRowBackground(T.surface)
+            Section(tr("Рекорды")) {
+                if st.timesCompleted > 0 {
+                    LabeledContent(tr("Лучшее время"), value: st.bestDurationSec.map(dur) ?? "—").accessibilityIdentifier("stats-best")
+                    LabeledContent(tr("Выполнено"), value: tf("%@ раз", st.timesCompleted)).accessibilityIdentifier("stats-times")
+                    if let d = st.lastCompletedAt { LabeledContent(tr("Последний раз"), value: d.formatted(.dateTime.day().month(.wide).locale(AppLang.locale))) }
+                } else {
+                    Text(tr("Пока нет записей — сделайте тренировку, и здесь появятся рекорды.")).font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("stats-empty")
+                }
+            }.listRowBackground(T.surface)
+            if let c = st.comparison, !c.items.isEmpty {
+                Section(tr("Сравнение с прошлым разом")) {
+                    HStack {
+                        Text(c.date.formatted(.dateTime.day().month().locale(AppLang.locale))).foregroundStyle(T.textSecondary)
+                        Spacer()
+                        Text(dur(c.durationSec)).monospacedDigit()
+                        if let p = c.prevDurationSec {
+                            let d = c.durationSec - p
+                            Text("\(d < 0 ? "↓" : "↑")\(dur(abs(d)))").font(.footnote.weight(.bold)).foregroundStyle(d < 0 ? T.good : T.heart)
+                        }
+                    }
+                    ForEach(c.items) { it in
+                        HStack {
+                            Text(it.name)
+                            Spacer()
+                            Text(it.isTime ? "\(it.value) \(tr("с"))" : "\(it.value)").monospacedDigit()
+                            if let d = it.delta, d != 0 {
+                                Text(d > 0 ? "+\(d)" : "\(d)").font(.footnote.weight(.bold)).foregroundStyle(d > 0 ? T.good : T.heart)
+                            }
+                        }
+                    }
+                    if c.hasPrev, let pct = c.progressPct {
+                        LabeledContent(tr("Прогресс"), value: "\(pct >= 0 ? "+" : "")\(pct)%").foregroundStyle(pct >= 0 ? T.good : T.heart).accessibilityIdentifier("stats-progress")
+                    }
+                }.listRowBackground(T.surface)
+            }
+        } else {
+            Section { ProgressView().frame(maxWidth: .infinity) }
         }
     }
 

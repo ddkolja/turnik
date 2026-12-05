@@ -93,3 +93,18 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, false) RETURNING id;
 
 -- name: VisibleExerciseName :one
 SELECT name_ru FROM exercises WHERE id = $1 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2);
+
+-- name: WorkoutDoneStats :one
+SELECT count(*)::int AS times,
+       coalesce(min(duration_sec) FILTER (WHERE duration_sec > 0), 0)::int AS best_sec,
+       max(started_at)::timestamptz AS last_at
+FROM workout_sessions WHERE user_id = $1 AND workout_id = $2 AND status = 'finished';
+
+-- name: LastSessionsOfWorkout :many
+SELECT id, started_at, duration_sec FROM workout_sessions
+WHERE user_id = $1 AND workout_id = $2 AND status = 'finished'
+  AND EXISTS (SELECT 1 FROM session_exercises x WHERE x.session_id = workout_sessions.id)
+ORDER BY started_at DESC, id DESC LIMIT 2;
+
+-- name: WorkoutMuscles :one
+SELECT target_muscles, difficulty FROM workouts WHERE id = $1;
