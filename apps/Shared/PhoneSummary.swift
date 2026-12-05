@@ -1,0 +1,163 @@
+#if os(iOS)
+import SwiftUI
+import TurnikEngine
+
+/// Итог тренировки на телефоне: цифры крупно, что сделано по упражнениям, статус записи, «Готово» в зоне большого пальца.
+/// Идущая и итоговая тренировка всегда тёмные: палитра фиксирована, не зависит от темы системы.
+private enum S {
+    static let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
+    static let surface = Color(red: 0.078, green: 0.078, blue: 0.098)
+    static let border = Color(red: 0.165, green: 0.165, blue: 0.212)
+    static let text = Color(red: 0.941, green: 0.941, blue: 0.961)
+    static let dim = Color(red: 0.62, green: 0.62, blue: 0.67)
+    static let accent = Color(red: 1.0, green: 0.42, blue: 0.208)
+    static let good = Color(red: 0.18, green: 0.835, blue: 0.451)
+    static let warn = Color(red: 1.0, green: 0.624, blue: 0.263)
+    static let heart = Color(red: 1, green: 0.30, blue: 0.43)
+}
+
+struct PhoneSummary: View {
+    @ObservedObject var m: Model
+    @State private var fav = false
+    @State private var favLoaded = false
+
+    /// Дата и время на языке приложения (а не системы).
+    private var dateText: String {
+        let f = DateFormatter(); f.locale = AppLang.locale; f.setLocalizedDateFormatFromTemplate("d MMMM HH:mm")
+        return f.string(from: .now)
+    }
+
+    private var format: String { m.planInput?.formatCode ?? "" }
+
+    /// Одинаковые упражнения схлопнуты в строку «3 подхода · 36 повторов · 20 кг» (иначе после четырёх кругов получается простыня).
+    private struct Done: Identifiable { let id = UUID(); let name: String; var sets = 0; var reps = 0; var sec = 0; var weight = 0.0 }
+    private var done: [Done] {
+        var out: [Done] = []
+        for (i, r) in m.state.results.enumerated() where r.phase == .main && !r.skipped {
+            let w = m.resultWeights.indices.contains(i) ? m.resultWeights[i] : 0
+            if let k = out.firstIndex(where: { $0.name == r.name }) {
+                out[k].sets += 1; out[k].reps += r.reps; out[k].sec += r.seconds; if w > 0 { out[k].weight = w }
+            } else { out.append(Done(name: r.name, sets: 1, reps: r.reps, sec: r.seconds, weight: w)) }
+        }
+        return out
+    }
+
+    private func line(_ d: Done) -> String {
+        var p: [String] = []
+        if d.sets > 1 { p.append(tf("%@ подх.", d.sets)) }
+        p.append(d.reps > 0 ? tf("%@ повт.", d.reps) : tf("%@ с", d.sec))
+        if d.weight > 0 { p.append(tf("%@ кг", d.weight.formatted(.number.precision(.fractionLength(0...1))))) }
+        return p.joined(separator: " · ")
+    }
+
+    private var shareText: String {
+        let t = m.planTitle.isEmpty ? tr("Тренировка") : m.planTitle
+        let dur = mmss(Int(m.state.summary.duration))
+        return tf("«%@»: %@, упражнений: %@. Turnik", t, dur, done.count)
+    }
+
+    var body: some View {
+        let sm = m.state.summary
+        let none = done.isEmpty
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(spacing: 4) {
+                        Text(tr("ГОТОВО")).font(.system(size: 12, weight: .heavy)).tracking(2).foregroundStyle(S.accent).accessibilityIdentifier("status")
+                        if !m.planTitle.isEmpty { Text(m.planTitle).font(.title3.weight(.bold)).multilineTextAlignment(.center) }
+                        Text(dateText).font(.footnote).foregroundStyle(S.dim)
+                    }.padding(.top, 8)
+
+                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                        stat(mmss(Int(sm.duration)), format == "FOR_TIME" ? tr("результат") : tr("время"), "clock", S.accent, id: "summary-duration")
+                        stat("\(done.count)", tr("упражнений"), "dumbbell", S.good, id: "summary-count")
+                        stat(m.kcal > 0 ? "\(m.kcal)" : "—", tr("ккал"), "flame", S.warn, id: "summary-kcal")
+                        if let v = m.session.vitals, v.hrAvg > 0 {
+                            stat("\(v.hrAvg) / \(v.hrMax)", tr("пульс средний / макс."), "heart.fill", S.heart, id: "summary-hr")
+                        } else {
+                            stat("—", tr("пульс"), "heart", S.dim, id: "summary-hr")
+                        }
+                    }
+                    if m.kcal == 0 {
+                        Text(tr("Калории не посчитаны: нужны часы или доступ к «Здоровью»")).font(.footnote).foregroundStyle(S.dim).multilineTextAlignment(.center)
+                    }
+
+                    if !none {
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text(tr("Что сделано")).font(.subheadline.weight(.bold)).foregroundStyle(S.dim).padding(.bottom, 8)
+                            ForEach(done) { d in
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text(d.name).font(.body.weight(.semibold)).lineLimit(2)
+                                    Spacer(minLength: 12)
+                                    Text(line(d)).font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(S.dim)
+                                }.padding(.vertical, 8)
+                                if d.id != done.last?.id { Divider().overlay(S.border) }
+                            }
+                        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).accessibilityIdentifier("summary-list")
+                    }
+                    saveStatus(none)
+                }.padding(.horizontal, 18).padding(.bottom, 12)
+            }
+            VStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    if m.planInput?.workoutId != nil {
+                        Button { toggleFav() } label: {
+                            Label(fav ? tr("В избранном") : tr("В избранное"), systemImage: fav ? "heart.fill" : "heart").frame(maxWidth: .infinity, minHeight: 44)
+                        }.buttonStyle(.bordered).tint(fav ? Color(red: 1, green: 0.30, blue: 0.43) : S.dim).accessibilityIdentifier("summary-fav")
+                    }
+                    ShareLink(item: shareText) { Label(tr("Поделиться"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(.bordered).tint(S.dim).accessibilityIdentifier("summary-share")
+                }
+                Button { haptic(.success); m.act(.summaryDismissed) } label: {
+                    Text(tr("Готово")).font(.headline.weight(.bold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 54).background(S.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }.buttonStyle(.plain).accessibilityIdentifier("done")
+            }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 10)
+        }
+        .background(S.bg.ignoresSafeArea()).foregroundStyle(S.text)
+        .task {
+            guard let id = m.planInput?.workoutId, !favLoaded else { return }
+            favLoaded = true
+            fav = ((try? await API.shared.favoriteIDs("workouts")) ?? []).contains(id)
+        }
+    }
+
+    private func stat(_ value: String, _ label: String, _ icon: String, _ color: Color, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(label.uppercased(), systemImage: icon).font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(S.dim).labelStyle(.titleAndIcon)
+            Text(value).font(.system(size: 30, weight: .heavy, design: .rounded)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
+                .foregroundStyle(color).accessibilityIdentifier(id)
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    /// Запись в историю: идёт / записана / не сделано ни одного упражнения / нет связи (уедет сама).
+    @ViewBuilder private func saveStatus(_ none: Bool) -> some View {
+        if none {
+            Text(tr("Ни одного упражнения не сделано: в историю не записано")).font(.footnote.weight(.semibold)).foregroundStyle(S.dim)
+                .multilineTextAlignment(.center).accessibilityIdentifier("submit-note")
+        } else if m.submitNote.isEmpty {
+            Label(tr("Сохраняем…"), systemImage: "arrow.triangle.2.circlepath").font(.footnote.weight(.semibold)).foregroundStyle(S.dim)
+                .accessibilityIdentifier("submit-note")
+        } else if m.submitNote == tr("Сохранено на сервере") {
+            Label(tr("Сохранено в профиле"), systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(S.good)
+                .accessibilityLabel(m.submitNote).accessibilityIdentifier("submit-note")
+        } else {
+            VStack(spacing: 8) {
+                Text(tr("Тренировка не записана")).font(.subheadline.weight(.bold)).foregroundStyle(S.warn)
+                Text(tr("Результат сохранён в телефоне и уедет в историю сам, как только появится связь.")).font(.footnote).foregroundStyle(S.dim).multilineTextAlignment(.center)
+                Button { m.retrySubmit() } label: { Label(tr("Повторить сейчас"), systemImage: "arrow.clockwise").frame(minHeight: 44) }
+                    .buttonStyle(.bordered).accessibilityIdentifier("submit-retry")
+            }.padding(14).frame(maxWidth: .infinity).background(S.warn.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityElement(children: .contain).accessibilityIdentifier("submit-note")
+        }
+    }
+
+    private func toggleFav() {
+        guard let id = m.planInput?.workoutId else { return }
+        let was = fav; fav.toggle()
+        Task { do { fav = try await API.shared.toggleFavorite("workouts", id: id) } catch { fav = was } }
+    }
+}
+#endif

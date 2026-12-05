@@ -240,11 +240,15 @@ final class Model: ObservableObject {
 
     /// Результат на сервер — один раз на тренировку (повтор безопасен: сервер идемпотентен по client_key).
     private var submitting = Set<UUID>()
+    private var lastSubmitTry = Date.distantPast
+    /// Повторить отправку результата сейчас (кнопка «Повторить сейчас»); сама отправка повторяется не чаще раза в 15 с.
+    func retrySubmit() { lastSubmitTry = .distantPast; submitIfFinished() }
     private func submitIfFinished() {
         guard state.status == .finished || state.status == .closed, let w = session.currentWorkout,
               !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !submitting.contains(w),
+              Date().timeIntervalSince(lastSubmitTry) > 15,
               let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames) else { return }
-        submitting.insert(w)
+        submitting.insert(w); lastSubmitTry = Date()
         Task { @MainActor in
             defer { submitting.remove(w) }
             do {

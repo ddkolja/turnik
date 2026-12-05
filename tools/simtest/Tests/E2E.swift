@@ -204,6 +204,39 @@ final class E2EPhone: XCTestCase {
         }
     }
 
+    /// Итог: крупные цифры, «Что сделано» со сгруппированными подходами, статус записи, «В избранное», «Поделиться», «Готово».
+    func testSummaryScreen() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(400_000) } }
+        for _ in 0..<5 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 3) { n.tap(); usleep(600_000) } }
+        a.buttons["pause"].tap(); sleep(1)
+        let f = a.buttons["finish"]; XCTAssertTrue(f.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !f.isHittable { a.swipeUp() }
+        f.tap(); sleep(1)
+        for q in [a.sheets.buttons["Завершить тренировку"], a.alerts.buttons["Завершить тренировку"]] where q.exists { q.tap(); break }
+        XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
+        XCTAssertTrue(a.staticTexts["summary-count"].exists && a.staticTexts["summary-kcal"].exists && a.staticTexts["summary-hr"].exists, "нет карточек цифр")
+        XCTAssertTrue(a.otherElements["summary-list"].waitForExistence(timeout: 3) || a.staticTexts["Что сделано"].exists, "нет списка «Что сделано»")
+        XCTAssertTrue(a.buttons["summary-share"].exists, "нет «Поделиться»")
+        XCTAssertTrue(a.buttons["summary-fav"].exists, "нет «В избранное»")
+        let done = a.buttons["done"]; XCTAssertGreaterThanOrEqual(done.frame.height, 44, "«Готово» ниже 44 pt")
+        sleep(2)
+        out("PHONE summary dur=\(a.staticTexts["summary-duration"].label) count=\(a.staticTexts["summary-count"].label) note=\(a.descendants(matching: .any)["submit-note"].label)")
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/summary.png"))
+        XCTAssertTrue(a.descendants(matching: .any)["submit-note"].label.contains("Сохранено"), "запись в профиль не подтверждена")
+        done.tap()
+        XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 8), "после «Готово» нет каталога")
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)

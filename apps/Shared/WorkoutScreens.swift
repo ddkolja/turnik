@@ -125,7 +125,12 @@ struct WorkoutView: View {
                 #else
                 pausedScreen
                 #endif
-            case .finished: SummaryScreen(m: m)
+            case .finished:
+                #if os(iOS)
+                PhoneSummary(m: m)
+                #else
+                SummaryScreen(m: m)
+                #endif
             default: IdleScreen(m: m)
             }
         }
