@@ -9,6 +9,13 @@ struct WorkoutsView: View {
     private enum Destination: Hashable { case programs, complexes, community, routines }
 
     @State private var askDiscardStale = false
+    @State private var exCatalog: [ExerciseItem] = []
+    /// Упражнения, чьё название содержит введённое: тап превращает их в фильтр «в тренировке есть это упражнение».
+    private var exerciseHints: [ExerciseItem] {
+        let q = query.lowercased().replacingOccurrences(of: "ё", with: "е").trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { return [] }
+        return exCatalog.filter { !filter.exercises.contains($0.id) && $0.nameRu.lowercased().replacingOccurrences(of: "ё", with: "е").contains(q) }.prefix(4).map { $0 }
+    }
     @State private var rows: [WorkoutRow] = []
     @State private var query = ""
     @State private var error = ""
@@ -119,6 +126,16 @@ struct WorkoutsView: View {
             .scrollContentBackground(.hidden).background(T.bg)
             .overlay { overlayState }
             .searchable(text: $query, prompt: tr("Название, упражнение или мышцы"))
+            .searchSuggestions {
+                ForEach(exerciseHints) { e in
+                    Button {
+                        if !filter.exercises.contains(e.id) { filter.exercises.append(e.id) }
+                        filter.exerciseNames[e.id] = e.nameRu
+                        query = ""; debounced(0)
+                    } label: { Label(tf("Тренировки с упражнением: %@", e.nameRu), systemImage: "figure.strengthtraining.traditional") }
+                        .accessibilityIdentifier("sug-\(e.id)")
+                }
+            }
             .onChange(of: query) { _, _ in debounced() }
             .onChange(of: onlyMine) { _, _ in debounced(0) }
             .onChange(of: onlyFav) { _, v in filter.fav = v; filter.save(); debounced(0) }
@@ -152,7 +169,7 @@ struct WorkoutsView: View {
                 }
                 Button(tr("Отмена"), role: .cancel) { removing = nil }
             } message: { Text(removing?.nameRu ?? "") }
-            .task { await reload() }
+            .task { await reload(); if exCatalog.isEmpty { exCatalog = (try? await API.shared.exerciseCatalog()) ?? [] } }
             .refreshable { await reload() }
         }
     }

@@ -634,5 +634,6 @@
  "Продолжить": "Continue",
  "Записать в историю": "Save to history",
  "Удалить эту тренировку?": "Delete this workout?",
- "Записать её в историю будет уже нельзя.": "It can't be saved to history afterwards."
+ "Записать её в историю будет уже нельзя.": "It can't be saved to history afterwards.",
+ "Тренировки с упражнением: %@": "Workouts with exercise: %@"
 }

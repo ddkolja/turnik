@@ -76,7 +76,7 @@ final class Model: ObservableObject {
             planInput = input
             planData = d
             phaseNames = Model.phaseNames(d)
-            session = Session(plan: buildPlan(input), journal: journal)
+            session = Session(plan: buildPlan(input), options: input.runOptions, journal: journal)
         } else {
             session = Session(plan: Model.samplePlan(), journal: journal)
         }
@@ -142,7 +142,7 @@ final class Model: ObservableObject {
         try? planData.write(to: docs.appendingPathComponent("plan.json"), options: .atomic)
         planInput = input
         phaseNames = Model.phaseNames(planData)
-        session = Session(plan: buildPlan(input), journal: journal)
+        session = Session(plan: buildPlan(input), options: input.runOptions, journal: journal)
         wire()
         if broadcast { link.send(.plan(planData)) }
         refresh()

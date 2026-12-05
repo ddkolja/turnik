@@ -157,6 +157,21 @@ final class E2EPhone: XCTestCase {
         out("PHONE stale discarded")
     }
 
+    /// Поиск: ввод названия упражнения даёт подсказку «Тренировки с упражнением», тап включает фильтр.
+    func testSearchHints() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("подтягив")
+        let hint = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sug-'")).firstMatch
+        XCTAssertTrue(hint.waitForExistence(timeout: 10), "нет подсказки «Тренировки с упражнением»")
+        out("PHONE hint=\(hint.label)")
+        hint.tap(); sleep(2)
+        XCTAssertTrue(a.buttons["filters-open"].label.contains("1"), "фильтр по упражнению не включился: \(a.buttons["filters-open"].label)")
+        a.buttons["workouts-reset-top"].tap(); sleep(1)
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)
@@ -184,6 +199,7 @@ final class E2EPhone: XCTestCase {
         let d = a.buttons["discard"]; if d.waitForExistence(timeout: 5) { d.tap(); sleep(1); for q in [a.sheets.buttons["Выйти без сохранения"], a.alerts.buttons["Выйти без сохранения"]] where q.exists { q.tap(); break } }
         XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 8))
         XCTAssertFalse(a.buttons["continue-workout"].exists, "карточка осталась после выхода")
+        XCTAssertTrue(a.buttons["workout-mbw-devil-s-mix"].exists, "после тренировки каталог потерял поиск/позицию (строки «Дьявольский микс» нет)")
     }
 
     /// «Изменить тренировку» посреди занятия: круги, замена упражнения, пропуск. Результат смотрим по экрану плеера.
@@ -781,10 +797,13 @@ final class E2EPhone: XCTestCase {
         let go = a.buttons["routine-start"]
         for _ in 0..<8 where !go.exists || !go.isHittable { a.swipeUp() }
         go.tap()
+        if a.buttons["Запретить"].waitForExistence(timeout: 4) { a.buttons["Запретить"].tap() }   // системный запрос «Здоровья» на чистой установке
         XCTAssertTrue(a.buttons["pause"].waitForExistence(timeout: 10), "плеер не запустился")
         // выходим без записи, чтобы не оставлять идущую тренировку другим тестам
         a.buttons["pause"].tap()
-        let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5), "нет «Выйти без сохранения»"); d.tap()
+        let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5), "нет «Выйти без сохранения»")
+        for _ in 0..<4 where !d.isHittable { a.swipeUp() }
+        d.tap()
         let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
         XCTAssertTrue(a.buttons["tab-workouts"].waitForExistence(timeout: 8), "после выхода нет главного экрана")
     }

@@ -149,3 +149,18 @@ struct TargetRepsTests {
         #expect(s.stepIndex == 0)
     }
 }
+
+/// Формат приходит с сервера в плане и выбирает правила таймеров.
+@Suite struct PlanFormatOptionsTests {
+    private func input(_ fmt: String?) throws -> PlanInput {
+        let f = fmt.map { "\"format\":\"\($0)\"," } ?? ""
+        let json = "{\(f)\"main\":[],\"cycles\":1,\"cycleRestSec\":0,\"warmupItems\":[],\"cooldownItems\":[]}"
+        return try JSONDecoder().decode(PlanInput.self, from: Data(json.utf8))
+    }
+    @Test func formatChoosesRunOptions() throws {
+        #expect(try input("EMOM").runOptions.format == .emom)
+        #expect(try input("tabata").runOptions.format == .tabata)
+        #expect(try input("CIRCUIT").runOptions.format == .standard)
+        #expect(try input(nil).runOptions.format == .standard)
+    }
+}

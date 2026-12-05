@@ -25,10 +25,15 @@ struct RootView: View {
 
     @ViewBuilder private var content: some View {
         if !loggedIn { LoginView { loggedIn = true } }
-        else if m.minimized || m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
-            MainTabs(m: m) { TokenStore.token = nil; loggedIn = false }
+        else {
+            // Вкладки живут всегда: после тренировки каталог на том же месте, с теми же фильтрами и поиском.
+            let playing = !(m.minimized || m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded)
+            ZStack {
+                MainTabs(m: m) { TokenStore.token = nil; loggedIn = false }
+                    .accessibilityHidden(playing).allowsHitTesting(!playing)
+                if playing { WorkoutView(m: m, title: "iPhone").preferredColorScheme(.dark).transition(.opacity).zIndex(1) }   // идущая тренировка всегда тёмная
+            }
         }
-        else { WorkoutView(m: m, title: "iPhone").preferredColorScheme(.dark) }   // идущая тренировка всегда тёмная
     }
 }
 

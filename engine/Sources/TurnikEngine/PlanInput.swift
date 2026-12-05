@@ -48,9 +48,21 @@ public struct PlanInput: Codable, Sendable, Equatable {
     public var restBetweenExerciseSec: Int?
     public var warmupItems: [PlanItem] = []
     public var cooldownItems: [PlanItem] = []
+    /// Формат тренировки с сервера: CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS.
+    public var format: String?
+
+    /// Правила таймеров плеера для формата: EMOM — подход с началом каждой минуты, табата — отдых 10 с.
+    public var runOptions: RunOptions {
+        switch (format ?? "").uppercased() {
+        case "EMOM": return RunOptions(format: .emom)
+        case "TABATA": return RunOptions(format: .tabata)
+        default: return RunOptions()
+        }
+    }
 
     public init(main: [PlanItem], cycles: Int, cycleRestSec: Int, restBetweenExerciseSec: Int? = nil,
-                warmupItems: [PlanItem] = [], cooldownItems: [PlanItem] = []) {
+                warmupItems: [PlanItem] = [], cooldownItems: [PlanItem] = [], format: String? = nil) {
+        self.format = format
         self.main = main; self.cycles = cycles; self.cycleRestSec = cycleRestSec
         self.restBetweenExerciseSec = restBetweenExerciseSec
         self.warmupItems = warmupItems; self.cooldownItems = cooldownItems
