@@ -28,6 +28,7 @@ struct PhonePlayer: View {
     var onBack: (() -> Void)?
     var onNextReps: ((Int, Int) -> Void)?
     var onEdit: (() -> Void)?
+    var onSkip: (() -> Void)?
 
     @AppStorage("soundOn") private var sound = true
     @State private var editing = false
@@ -305,8 +306,17 @@ struct PhonePlayer: View {
             }
             .accessibilityIdentifier("next")
             .accessibilityLabel(check ? tr("Сделал") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше"))
+            if !m.resting {
+                Button { haptic(.click); onSkip?() } label: {
+                    Image(systemName: "forward.end.fill").font(.system(size: 20, weight: .bold)).foregroundStyle(P.gray)
+                        .frame(width: 56, height: 56).overlay(Circle().stroke(P.border, lineWidth: 1))
+                }.padding(.leading, 12).accessibilityIdentifier("skip").accessibilityLabel(tr("Пропустить упражнение"))
+            }
             Spacer()
-            Color.clear.frame(width: 56, height: 56)
+            Button { haptic(.click); onPause() } label: {
+                Image(systemName: "pause.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(P.gray)
+                    .frame(width: 56, height: 56).overlay(Circle().stroke(P.border, lineWidth: 1))
+            }.accessibilityIdentifier("pause-bottom").accessibilityLabel(tr("Пауза"))
         }.frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.vertical, 24).padding(.bottom, 4)
     }
 }

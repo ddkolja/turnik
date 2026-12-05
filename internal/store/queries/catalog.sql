@@ -290,6 +290,8 @@ WHERE (e.legacy_id = ANY(sqlc.arg(refs)::text[]) OR e.id::text = ANY(sqlc.arg(re
 -- name: ListWorkoutSearchIndex :many
 -- Всё, что нужно для поиска и фильтров списка тренировок за один запрос.
 SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.workout_type, w.category_id, w.owner_user_id, w.visibility,
+       w.image_url, COALESCE(w.description_ru, '')::text AS description_ru, w.cycles,
+       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id AND we.phase = 'MAIN')::int AS main_count,
        (w.owner_user_id IS NOT DISTINCT FROM sqlc.arg(me)::uuid)::boolean AS own,
        EXISTS (SELECT 1 FROM user_favorite_workouts f WHERE f.workout_id = w.id AND f.user_id = sqlc.arg(me)::uuid)::boolean AS favorite,
        COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}')::text[] AS equipment_slugs,

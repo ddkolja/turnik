@@ -28,6 +28,8 @@ enum MainTab: String, CaseIterable, Identifiable {
     }
 }
 
+extension Notification.Name { static let turnikOpenProfile = Notification.Name("turnik.openProfile") }
+
 struct MainTabs: View {
     @ObservedObject var m: Model
     var onLogout: () -> Void
@@ -47,6 +49,7 @@ struct MainTabs: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             bar
         }.background(T.bg.ignoresSafeArea())
+        .onReceive(NotificationCenter.default.publisher(for: .turnikOpenProfile)) { _ in tab = .profile }
     }
 
     private var bar: some View {

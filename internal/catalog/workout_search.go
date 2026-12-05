@@ -38,6 +38,10 @@ type WorkoutHit struct {
 	Visibility      string     `json:"visibility"`
 	Own             bool       `json:"own"`
 	Favorite        bool       `json:"favorite"`
+	ImageURL        string     `json:"imageUrl"`
+	DescriptionRu   string     `json:"descriptionRu"`
+	Cycles          int32      `json:"cycles"`
+	MainCount       int32      `json:"mainCount"`
 }
 
 var muscleLabelsRU = map[string]string{
@@ -120,7 +124,8 @@ func (s *Service) SearchWorkouts(ctx context.Context, userID uuid.UUID, f Workou
 			}
 		}
 		out = append(out, ranked{WorkoutHit{ID: r.ID, Slug: r.Slug, NameRu: r.NameRu, NameEn: r.NameEn, Difficulty: r.Difficulty, DurationMinutes: r.DurationMinutes,
-			WorkoutType: r.WorkoutType, CategoryID: r.CategoryID, OwnerUserID: r.OwnerUserID, Visibility: r.Visibility, Own: r.Own, Favorite: r.Favorite}, rank})
+			WorkoutType: r.WorkoutType, CategoryID: r.CategoryID, OwnerUserID: r.OwnerUserID, Visibility: r.Visibility, Own: r.Own, Favorite: r.Favorite,
+			ImageURL: deref(r.ImageUrl), DescriptionRu: r.DescriptionRu, Cycles: r.Cycles, MainCount: r.MainCount}, rank})
 	}
 	if q != "" {
 		sort.SliceStable(out, func(i, j int) bool { return out[i].rank > out[j].rank })
@@ -210,4 +215,11 @@ func (s *Service) WorkoutFilterOptions(ctx context.Context) (FilterOptions, erro
 		return FilterOptions{}, fmt.Errorf("справочник фильтров: %w", err)
 	}
 	return out, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }

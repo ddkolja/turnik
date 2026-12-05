@@ -10,6 +10,20 @@ struct WorkoutRow: Decodable, Identifiable, Hashable {
     let durationMinutes: Int
     let workoutType: String
     let own: Bool   // тренировка моя: её можно править и удалять
+    let imageUrl: String
+    let descriptionRu: String
+    let cycles: Int
+    let mainCount: Int
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: K.self)
+        id = try c.decode(String.self, forKey: .id); slug = try c.decode(String.self, forKey: .slug); nameRu = try c.decode(String.self, forKey: .nameRu)
+        difficulty = try c.decode(Int.self, forKey: .difficulty); durationMinutes = try c.decode(Int.self, forKey: .durationMinutes)
+        workoutType = try c.decode(String.self, forKey: .workoutType); own = try c.decode(Bool.self, forKey: .own)
+        imageUrl = (try? c.decode(String.self, forKey: .imageUrl)) ?? ""; descriptionRu = (try? c.decode(String.self, forKey: .descriptionRu)) ?? ""
+        cycles = (try? c.decode(Int.self, forKey: .cycles)) ?? 1; mainCount = (try? c.decode(Int.self, forKey: .mainCount)) ?? 0
+    }
+    private enum K: String, CodingKey { case id, slug, nameRu, difficulty, durationMinutes, workoutType, own, imageUrl, descriptionRu, cycles, mainCount }
 }
 
 extension Notification.Name {

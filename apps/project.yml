@@ -8,7 +8,7 @@ targets:
   Turnik:
     type: application
     platform: iOS
-    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/WorkoutCard.swift, Phone/WorkoutFilters.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/ActivitySync.swift, Phone/Sounds, Phone/Assets.xcassets, Shared]
+    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/WorkoutCard.swift, Phone/WorkoutFilters.swift, Phone/CatalogCard.swift, Phone/WorkoutsHome.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/ActivitySync.swift, Phone/Sounds, Phone/Assets.xcassets, Shared]
     entitlements:
       path: Phone/Turnik.entitlements
       properties: {com.apple.developer.healthkit: true}

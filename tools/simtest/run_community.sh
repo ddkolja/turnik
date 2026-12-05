@@ -2,7 +2,7 @@
 # Тренировки пользователей и видимость своей тренировки. Нужны: сервер на 127.0.0.1:18080 (репетиционная БД), сборка Turnik в симуляторе.
 set -uo pipefail
 P=C82A2B44-289E-4A32-A1B4-A45B1FB6A3FB
-APP=${1:?путь к Turnik.app (get_sim_app_path)}
+APP=${1:-/Users/nikolai/Library/Developer/MobileBuildMCP/workspaces/nikolai-799027eec447/DerivedData/Turnik-6d3cb7c098d2/Build/Products/Debug-iphonesimulator/Turnik.app}
 cd "$(dirname "$0")"
 PSQL() { /opt/homebrew/opt/postgresql@19/bin/psql postgres://turnik_owner@127.0.0.1:55432/rehearsal -At "$@"; }
 NAME="QA Видимость"

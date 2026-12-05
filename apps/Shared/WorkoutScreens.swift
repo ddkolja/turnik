@@ -114,7 +114,8 @@ struct WorkoutView: View {
                                 onWeight: { m.bumpWeight($0) },
                                 onBack: { m.act(.stepBack) },
                                 onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
-                                onEdit: { editing = true })
+                                onEdit: { editing = true },
+                                onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil)
                     .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 } else { PhonePause(m: m) }
                 #else
