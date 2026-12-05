@@ -107,3 +107,39 @@ struct SequentialTests {
         #expect(p.wh.alive == false)
     }
 }
+
+@Suite("Чужой снимок не губит новую тренировку")
+struct StaleSnapshotTests {
+    private func session() throws -> Session {
+        Session(plan: plan, journal: try Journal(url: tmp()))
+    }
+
+    @Test("снимок «закрыта» от прежней тренировки часов не завершает идущую на телефоне")
+    func oldWorkoutSnapshotIgnored() throws {
+        let phone = try session()
+        try phone.perform(.started)
+        #expect(phone.state().status == .running)
+        try phone.receive(.snapshot(Snapshot(status: .closed, lastSeq: 40, workout: UUID())))
+        #expect(phone.state().status == .running)
+        try phone.receive(.snapshot(Snapshot(status: .discarded, lastSeq: 40, workout: UUID())))
+        #expect(phone.state().status == .running)
+    }
+
+    @Test("часы старой сборки (снимок без id тренировки), отставшие от нашего старта, тоже не завершают её")
+    func legacySnapshotBehindOurStartIgnored() throws {
+        let phone = try session()
+        try phone.perform(.started)   // seq 1
+        try phone.perform(.paused); try phone.perform(.resumed)
+        try phone.receive(.snapshot(Snapshot(status: .closed, lastSeq: 0)))
+        #expect(phone.state().status == .running)
+    }
+
+    @Test("снимок той же тренировки по-прежнему завершает её")
+    func sameWorkoutSnapshotStillApplies() throws {
+        let phone = try session()
+        try phone.perform(.started)
+        let w = phone.currentWorkout
+        try phone.receive(.snapshot(Snapshot(status: .finished, lastSeq: 9, workout: w)))
+        #expect(phone.state().status != .running)
+    }
+}

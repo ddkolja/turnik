@@ -734,6 +734,24 @@ final class E2EPhone: XCTestCase {
         let first = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 8), "каталог упражнений пуст"); first.tap()
         XCTAssertTrue(a.buttons["editor-save"].waitForExistence(timeout: 3)); XCTAssertTrue(a.buttons["editor-save"].isEnabled, "после упражнения сохранить нельзя")
+        // второе упражнение и перестановка стрелками
+        a.buttons["editor-add-MAIN"].tap()
+        let picks = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'"))
+        XCTAssertTrue(picks.firstMatch.waitForExistence(timeout: 8))
+        let secondName = String(picks.element(boundBy: 1).label.split(separator: ",").first ?? ""); picks.element(boundBy: 1).tap()
+        if !a.buttons["ex-down"].firstMatch.waitForExistence(timeout: 4) { try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8) }
+        XCTAssertTrue(a.buttons["ex-down"].firstMatch.exists, "нет стрелок перестановки")
+        func ys() -> (Double, Double)? {
+            let t = a.staticTexts.matching(NSPredicate(format: "label == %@", secondName)).firstMatch
+            let d = a.buttons.matching(identifier: "ex-down").element(boundBy: 0)
+            return t.exists ? (Double(t.frame.minY), Double(d.frame.minY)) : nil
+        }
+        let before = a.staticTexts.matching(NSPredicate(format: "label == %@", secondName)).firstMatch.frame.minY
+        a.buttons.matching(identifier: "ex-down").element(boundBy: 0).tap(); sleep(1)
+        let after = a.staticTexts.matching(NSPredicate(format: "label == %@", secondName)).firstMatch.frame.minY
+        out("PHONE reorder second.y \(before) -> \(after)")
+        XCTAssertLessThan(after, before, "перестановка стрелкой не сработала")
+        _ = ys
         a.buttons["editor-save"].tap()
         sleep(3)
         out("PHONE after-save save-exists=\(a.buttons["editor-save"].exists) label=\(a.buttons["editor-save"].exists ? a.buttons["editor-save"].label : "-") err=\(a.staticTexts["editor-error"].exists ? a.staticTexts["editor-error"].label : "-")")

@@ -21,7 +21,11 @@ public final class Journal: @unchecked Sendable {
                 if ids.insert(e.id).inserted { all.append(e) }
                 good.append(line); good.append(UInt8(ascii: "\n"))
             }
-            if good != data { try good.write(to: url, options: .atomic) }
+            if good != data {
+                // Не затираем молча: исходный файл остаётся рядом (journal.jsonl.bak), чтобы тренировку можно было достать.
+                try? data.write(to: url.appendingPathExtension("bak"), options: .atomic)
+                try good.write(to: url, options: .atomic)
+            }
         } else {
             try Data().write(to: url, options: .atomic)
         }

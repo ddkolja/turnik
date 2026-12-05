@@ -89,7 +89,7 @@ enum Wire {
         }
         switch m {
         case .event(let e): return ["t": "event", "e": ev(e)]
-        case .snapshot(let s): return ["t": "snap", "status": "\(s.status)", "seq": s.lastSeq]
+        case .snapshot(let s): var d: [String: Any] = ["t": "snap", "status": "\(s.status)", "seq": s.lastSeq]; if let w = s.workout { d["w"] = w.uuidString }; return d
         case .journalRequest(let a): return ["t": "req", "after": a]
         case .journal(let es): return ["t": "journal", "es": es.map(ev)]
         case .plan(let d): return ["t": "plan", "d": d]
@@ -130,7 +130,7 @@ enum Wire {
         case "event": return (d["e"] as? [String: Any]).flatMap(ev).map(Message.event)
         case "snap":
             let st: Status = ["idle": .idle, "running": .running, "paused": .paused, "finished": .finished, "discarded": .discarded, "closed": .closed][d["status"] as? String ?? ""] ?? .idle
-            return .snapshot(Snapshot(status: st, lastSeq: d["seq"] as? Int ?? 0))
+            return .snapshot(Snapshot(status: st, lastSeq: d["seq"] as? Int ?? 0, workout: (d["w"] as? String).flatMap(UUID.init(uuidString:))))
         case "req": return .journalRequest(afterSeq: d["after"] as? Int ?? 0)
         case "journal": return .journal(((d["es"] as? [[String: Any]]) ?? []).compactMap(ev))
         case "plan": return (d["d"] as? Data).map(Message.plan)

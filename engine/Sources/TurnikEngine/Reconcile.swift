@@ -4,7 +4,9 @@ import Foundation
 public struct Snapshot: Sendable, Equatable {
     public let status: Status
     public let lastSeq: Int
-    public init(status: Status, lastSeq: Int) { self.status = status; self.lastSeq = lastSeq }
+    /// Какой тренировки снимок. nil — прислало устройство старой сборки.
+    public let workout: UUID?
+    public init(status: Status, lastSeq: Int, workout: UUID? = nil) { self.status = status; self.lastSeq = lastSeq; self.workout = workout }
 }
 
 /// Что устройство обязано сделать у себя.

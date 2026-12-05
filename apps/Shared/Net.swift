@@ -51,11 +51,12 @@ enum Net {
     struct Workout: Decodable, Identifiable, Hashable {
         let id: String; let nameRu: String; let difficulty: Int; let durationMinutes: Int; let own: Bool
     }
-    static func workouts(query: String, favorites: Bool = false) async throws -> [Workout] {
+    static func workouts(query: String, favorites: Bool = false, mine: Bool = false) async throws -> [Workout] {
         var parts: [String] = []
         let q = query.trimmingCharacters(in: .whitespaces)
         if !q.isEmpty, let e = q.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) { parts.append("q=\(e)") }
         if favorites { parts.append("fav=1") }
+        if mine { parts.append("mine=1") }
         let path = "v1/workouts/search" + (parts.isEmpty ? "" : "?" + parts.joined(separator: "&"))
         return try JSONDecoder().decode([Workout].self, from: try await call("GET", path))
     }

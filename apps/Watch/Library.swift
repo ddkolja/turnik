@@ -5,7 +5,7 @@ struct WatchLibrary: View {
     @ObservedObject var m: Model
     @State private var rows: [Net.Workout] = []
     @State private var query = ""
-    @State private var favOnly = false
+    @State private var section = "all"
     @State private var error = ""
     @State private var loaded = false
     @State private var signedIn = Net.signedIn
@@ -22,7 +22,9 @@ struct WatchLibrary: View {
                 List {
                     Text(m.state.status == .idle ? tr("Тренировка не начата") : tr("Тренировка закрыта")).font(.caption2).foregroundStyle(T.dim)
                         .accessibilityIdentifier("status").listRowBackground(Color.clear)
-                    Toggle(tr("Избранное"), isOn: $favOnly).tint(T.accent).accessibilityIdentifier("watch-fav")
+                    Picker(tr("Раздел"), selection: $section) {
+                        Text(tr("Все")).tag("all"); Text(tr("Избранное")).tag("fav"); Text(tr("Мои")).tag("mine")
+                    }.accessibilityIdentifier("watch-section")
                     ForEach(rows) { w in
                         NavigationLink { WatchCard(m: m, workout: w) } label: {
                             VStack(alignment: .leading, spacing: 2) {
@@ -35,7 +37,7 @@ struct WatchLibrary: View {
                     if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
                 }
                 .searchable(text: $query)
-                .task(id: "\(query)|\(favOnly)") { await load() }
+                .task(id: "\(query)|\(section)") { await load() }
                 .refreshable { await load() }
             }
         }
@@ -46,7 +48,7 @@ struct WatchLibrary: View {
     private func load() async {
         try? await Task.sleep(nanoseconds: 250_000_000)   // не дёргать сервер на каждую букву
         if Task.isCancelled { return }
-        do { rows = try await Net.workouts(query: query, favorites: favOnly); error = "" }
+        do { rows = try await Net.workouts(query: query, favorites: section == "fav", mine: section == "mine"); error = "" }
         catch { if !Task.isCancelled { self.error = error.localizedDescription } }
         loaded = true
     }

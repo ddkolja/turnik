@@ -77,7 +77,7 @@ public final class Session: @unchecked Sendable {
     }
 
     public func state() -> WorkoutState { reduce(plan: basePlan, events: currentEvents(), now: now(), options: options) }
-    public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq) }
+    public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq, workout: currentWorkout) }
 
     /// Действие человека на этом устройстве: пишем в журнал и сообщаем соседу.
     public func perform(_ kind: EventKind) throws {
@@ -90,7 +90,8 @@ public final class Session: @unchecked Sendable {
     }
 
     /// Контакт, старт, возврат из фона: сверить себя с соседом и привести всё к одному виду.
-    public func settle(remote: Snapshot? = nil) throws {
+    public func settle(remote rawRemote: Snapshot? = nil) throws {
+        let remote = relevant(rawRemote)
         for a in reconcile(local: state(), healthSessionAlive: health?.isAlive ?? false, remote: remote) {
             switch a {
             case .apply(let k):
@@ -120,6 +121,17 @@ public final class Session: @unchecked Sendable {
         if let old = latestVitals, old.workout == v.workout, old.kcal > v.kcal {
             latestVitals = Vitals(workout: v.workout, heartRate: v.heartRate, hrAvg: v.hrAvg, hrMax: v.hrMax, hrMin: v.hrMin, kcal: old.kcal)
         } else { latestVitals = v }
+    }
+
+    /// Снимок соседа учитывается, только если он про нашу тренировку. Раньше сравнивался один статус, и «закрыта» от
+    /// прежней тренировки часов завершала новую, только что начатую на телефоне (тренировка пропадала).
+    private func relevant(_ r: Snapshot?) -> Snapshot? {
+        guard let r else { return nil }
+        guard let mine = currentWorkout else { return r }
+        if let rw = r.workout { return rw == mine ? r : nil }
+        // Старая сборка: id нет. Сосед, не видевший даже начала нашей тренировки, говорит не о ней.
+        let startSeq = journal.events.first { $0.kind == .started && $0.workout == mine }?.seq ?? 0
+        return r.lastSeq >= startSeq ? r : nil
     }
 
     /// Терминальные события одной тренировки получают один и тот же id на обоих устройствах.

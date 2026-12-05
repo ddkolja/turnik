@@ -252,10 +252,15 @@ struct WorkoutsView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button { showFilters = true } label: {
-                        Label(filter.count > 0 ? "\(tr("Фильтры")) · \(filter.count)" : tr("Фильтры"), systemImage: "line.3.horizontal.decrease")
-                            .font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
-                            .background(filter.count > 0 ? T.accent : T.surface, in: Capsule()).foregroundStyle(filter.count > 0 ? .white : T.text)
-                    }.buttonStyle(.plain).accessibilityIdentifier("filters-open")
+                        Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
+                            .background(filter.count > 0 ? T.accent : T.surface, in: Circle()).foregroundStyle(filter.count > 0 ? .white : T.text)
+                            .overlay(alignment: .topTrailing) {
+                                if filter.count > 0 {
+                                    Text("\(filter.count)").font(.system(size: 11, weight: .bold)).foregroundStyle(T.accent)
+                                        .frame(minWidth: 18, minHeight: 18).background(.white, in: Circle()).overlay(Circle().stroke(T.accent, lineWidth: 1.5)).offset(x: 4, y: -4)
+                                }
+                            }
+                    }.buttonStyle(.plain).accessibilityLabel(filter.count > 0 ? "\(tr("Фильтры")) · \(filter.count)" : tr("Фильтры")).accessibilityIdentifier("filters-open")
                     Button { onlyFav.toggle() } label: {
                         Image(systemName: onlyFav ? "heart.fill" : "heart").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
                             .background(onlyFav ? Color(red: 1, green: 0.30, blue: 0.43) : T.surface, in: Circle()).foregroundStyle(onlyFav ? .white : T.text)

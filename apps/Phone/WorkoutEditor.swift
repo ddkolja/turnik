@@ -162,11 +162,33 @@ struct WorkoutEditor: View {
         }
     }
 
+    /// Соседи по той же части тренировки (разминка/основная/заминка): переставлять можно только внутри неё.
+    private func peers(of id: UUID) -> [Int] {
+        guard let me = e.items.first(where: { $0.id == id }) else { return [] }
+        return e.items.indices.filter { e.items[$0].phase == me.phase }
+    }
+    private func canShift(_ id: UUID, by d: Int) -> Bool {
+        let p = peers(of: id); guard let k = p.firstIndex(where: { e.items[$0].id == id }) else { return false }
+        return p.indices.contains(k + d)
+    }
+    private func shift(_ id: UUID, by d: Int) {
+        let p = peers(of: id)
+        guard let k = p.firstIndex(where: { e.items[$0].id == id }), p.indices.contains(k + d) else { return }
+        withAnimation { e.items.swapAt(p[k], p[k + d]) }
+    }
+
     private struct Pick: Identifiable { let phase: String; var id: String { phase } }
 
     @ViewBuilder private func row(_ it: Binding<DraftItem>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(it.wrappedValue.name).font(.system(size: 15, weight: .semibold))
+            HStack(spacing: 4) {
+                Text(it.wrappedValue.name).font(.system(size: 15, weight: .semibold))
+                Spacer(minLength: 8)
+                Button { shift(it.wrappedValue.id, by: -1) } label: { Image(systemName: "arrow.up").frame(width: 36, height: 36) }
+                    .buttonStyle(.borderless).disabled(!canShift(it.wrappedValue.id, by: -1)).accessibilityLabel(tr("Выше")).accessibilityIdentifier("ex-up")
+                Button { shift(it.wrappedValue.id, by: 1) } label: { Image(systemName: "arrow.down").frame(width: 36, height: 36) }
+                    .buttonStyle(.borderless).disabled(!canShift(it.wrappedValue.id, by: 1)).accessibilityLabel(tr("Ниже")).accessibilityIdentifier("ex-down")
+            }
             if it.wrappedValue.type == "TIME" {
                 Stepper(tf("Время: %@ с", it.wrappedValue.duration), value: it.duration, in: 1...3600, step: 5).font(.subheadline)
             } else {

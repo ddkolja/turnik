@@ -26,8 +26,16 @@ final class Cues {
     /// Бипы (`tick`, `go`) — сигналы; всё остальное (цифры отсчёта, «пауза», «продолжить») — голос.
     private func isSignal(_ name: String) -> Bool { name == "tick" || name == "go" }
 
+    /// Голос один: пока говорит одна фраза, другая её обрывает (иначе имя упражнения и отсчёт «пять…» звучали разом). Бипы не в счёт.
+    private func stopVoice() {
+        voiceTask?.cancel()
+        speaking?.stop()
+        for (n, p) in players where !isSignal(n) { p.stop() }
+    }
+
     func play(_ name: String, interrupt: Bool = false) {
         guard isSignal(name) ? signalsEnabled : voiceEnabled else { return }
+        if !isSignal(name) { stopVoice() }
         if !configured {
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers])
             configured = true
@@ -52,7 +60,7 @@ final class Cues {
         let d = UserDefaults.standard
         let restOn = d.object(forKey: "restVoiceOn") as? Bool ?? true, namesOn = d.object(forKey: "namesOn") as? Bool ?? true
         let files = allFiles.filter { $0 == "otdyh.mp3" ? restOn : namesOn }
-        voiceTask?.cancel()
+        stopVoice()
         guard voiceEnabled, !files.isEmpty else { return }
         onSpeak?(files)
         voiceTask = Task { @MainActor in
