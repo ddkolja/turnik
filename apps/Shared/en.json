@@ -758,5 +758,9 @@
  "История результатов": "Results history",
  "Выше": "Up",
  "Ниже": "Down",
- "Раздел": "Section"
+ "Раздел": "Section",
+ "Пока пусто": "Nothing yet",
+ "Пока нет законченных тренировок": "No finished workouts yet",
+ "Повторов": "Reps",
+ "Настройки и данные профиля меняются на телефоне": "Settings and profile data are changed on the phone"
 }

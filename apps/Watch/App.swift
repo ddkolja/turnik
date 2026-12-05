@@ -30,7 +30,7 @@ struct WatchRoot: View {
     var body: some View {
         switch m.state.status {
         // Отдельные стеки: карточка тренировки не должна остаться поверх плеера после старта.
-        case .idle, .closed, .discarded: NavigationStack { WatchLibrary(m: m) }
+        case .idle, .closed, .discarded: WatchHome(m: m)
         default: NavigationStack { WorkoutView(m: m, title: tr("Часы")) }
         }
     }
