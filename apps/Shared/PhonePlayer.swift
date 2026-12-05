@@ -94,7 +94,7 @@ struct PhonePlayer: View {
                     .foregroundStyle(sound ? P.gray : P.accent).frame(width: 38, height: 38)
             }.accessibilityIdentifier("sound").accessibilityLabel(sound ? tr("Выключить звук") : tr("Включить звук"))
             .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in haptic(.click); soundSheet = true })
-            .sheet(isPresented: $soundSheet) { SoundSettings().presentationDetents([.medium, .large]) }
+            .sheet(isPresented: $soundSheet) { SoundSettings().presentationDetents([.large]) }
         }.padding(.horizontal, 16).padding(.vertical, 12)
     }
 

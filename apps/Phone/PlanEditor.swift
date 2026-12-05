@@ -168,6 +168,13 @@ struct PlanEditorSheet: View {
             Stepper(value: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }), in: 0...300, step: 5) {
                 Text(tf("отдых после: %@ с", s.restSec)).monospacedDigit()
             }.accessibilityIdentifier("pe-rest-\(ex)")
+            HStack(spacing: 8) {
+                ForEach([0, 15, 30, 60], id: \.self) { v in
+                    Button(v == 0 ? tr("Без отдыха") : "\(v) " + tr("с")) { go(.setRest(exerciseId: ex, phase: .main, seconds: v)) }
+                        .buttonStyle(.bordered).tint(s.restSec == v ? T.accent : T.textSecondary).font(.footnote.weight(.semibold))
+                        .accessibilityIdentifier("pe-rest-\(v)-\(ex)")
+                }
+            }
             HStack(spacing: 16) {
                 Button(tr("Заменить")) { picking = .replace(ex) }.accessibilityIdentifier("pe-replace-\(ex)")
                 Button(tr("Убрать"), role: .destructive) { go(.removeExercise(exerciseId: ex, phase: .main)) }.accessibilityIdentifier("pe-remove-\(ex)")

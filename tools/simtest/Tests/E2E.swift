@@ -313,6 +313,11 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.switches["snd-signals"].exists, "нет выключателя сигналов")
         XCTAssertTrue(a.sliders["snd-voice-vol"].exists, "нет громкости голоса")
         XCTAssertTrue(a.sliders["snd-signal-vol"].exists, "нет громкости сигналов")
+        XCTAssertTrue(a.switches["snd-names"].exists && a.switches["snd-rest"].exists, "нет «Названия и повторы»/«Голос отдых»")
+        let ar = a.switches["snd-autorest"]
+        for _ in 0..<5 where !ar.exists { a.swipeUp() }
+        XCTAssertTrue(ar.exists && a.switches["snd-adaptive"].exists, "нет «Авто-отдых»/«Адаптивное время»")
+        for _ in 0..<5 where !a.switches["snd-voice"].isHittable { a.swipeDown() }
         a.sliders["snd-voice-vol"].adjust(toNormalizedSliderPosition: 0.3)
         a.switches["snd-voice"].coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
         usleep(600_000)
@@ -479,6 +484,10 @@ final class E2EPhone: XCTestCase {
         out("PHONE save-note=\(note.label)")
         let rb = a.buttons["pe-restore"]
         for _ in 0..<6 where !rb.isHittable { a.swipeUp() }
+        for _ in 0..<8 where !a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pe-rest-0-'")).firstMatch.exists { a.swipeDown() }
+        let chip = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pe-rest-0-'")).firstMatch
+        XCTAssertTrue(chip.exists, "нет кнопки «Без отдыха»")
+        for _ in 0..<8 where !rb.isHittable { a.swipeUp() }
         rb.tap()
         let okr = a.buttons["Вернуть как была"].firstMatch; XCTAssertTrue(okr.waitForExistence(timeout: 4), "нет подтверждения"); okr.tap(); sleep(1)
         let st1b = a.staticTexts["status"].label

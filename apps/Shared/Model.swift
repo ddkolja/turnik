@@ -78,7 +78,7 @@ final class Model: ObservableObject {
             planInput = input
             planData = d
             phaseNames = Model.phaseNames(d)
-            session = Session(plan: buildPlan(input), options: input.runOptions, journal: journal)
+            session = Session(plan: buildPlan(input), options: Model.options(for: input), journal: journal)
         } else {
             session = Session(plan: Model.samplePlan(), journal: journal)
         }
@@ -99,6 +99,14 @@ final class Model: ObservableObject {
         link.start()
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
+    }
+
+    /// Правила таймеров: формат тренировки плюс личные настройки («Авто-отдых по таймеру», «Адаптивное время»).
+    static func options(for input: PlanInput) -> RunOptions {
+        var o = input.runOptions
+        o.autoRest = UserDefaults.standard.bool(forKey: "autoRest")
+        o.adaptiveTime = UserDefaults.standard.bool(forKey: "adaptiveTime")
+        return o
     }
 
     private func wire() {
@@ -147,7 +155,7 @@ final class Model: ObservableObject {
         try? planData.write(to: docs.appendingPathComponent("plan.json"), options: .atomic)
         planInput = input
         phaseNames = Model.phaseNames(planData)
-        session = Session(plan: buildPlan(input), options: input.runOptions, journal: journal)
+        session = Session(plan: buildPlan(input), options: Model.options(for: input), journal: journal)
         wire()
         if broadcast { link.send(.plan(planData)) }
         refresh()

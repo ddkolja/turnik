@@ -194,7 +194,7 @@ struct PhonePause: View {
                 .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
         }.accessibilityIdentifier("sound-settings")
-        .sheet(isPresented: $soundSheet) { SoundSettings().presentationDetents([.medium, .large]) }
+        .sheet(isPresented: $soundSheet) { SoundSettings().presentationDetents([.large]) }
     }
 
     private var minimizeButton: some View {

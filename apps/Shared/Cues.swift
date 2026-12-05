@@ -48,7 +48,10 @@ final class Cues {
     var onSpeak: (([String]) -> Void)?
 
     /// Сказать голосом куски записей подряд (новая фраза обрывает прежнюю); `delay` — пауза перед началом.
-    func speak(_ files: [String], delay: Double = 0) {
+    func speak(_ allFiles: [String], delay: Double = 0) {
+        let d = UserDefaults.standard
+        let restOn = d.object(forKey: "restVoiceOn") as? Bool ?? true, namesOn = d.object(forKey: "namesOn") as? Bool ?? true
+        let files = allFiles.filter { $0 == "otdyh.mp3" ? restOn : namesOn }
         voiceTask?.cancel()
         guard voiceEnabled, !files.isEmpty else { return }
         onSpeak?(files)
