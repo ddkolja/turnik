@@ -31,6 +31,7 @@ struct PhonePlayer: View {
     var onSkip: (() -> Void)?
 
     @AppStorage("soundOn") private var sound = true
+    @State private var soundSheet = false
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
@@ -78,6 +79,8 @@ struct PhonePlayer: View {
                 Image(systemName: sound ? "speaker.wave.2.fill" : "speaker.slash.fill").font(.system(size: 20, weight: .bold))
                     .foregroundStyle(sound ? P.gray : P.accent).frame(width: 38, height: 38)
             }.accessibilityIdentifier("sound").accessibilityLabel(sound ? tr("Выключить звук") : tr("Включить звук"))
+            .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in haptic(.click); soundSheet = true })
+            .sheet(isPresented: $soundSheet) { SoundSettings().presentationDetents([.medium, .large]) }
         }.padding(.horizontal, 16).padding(.vertical, 12)
     }
 

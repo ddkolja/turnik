@@ -18,9 +18,16 @@ final class Cues {
     private var configured = false
 
     var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
+    /// Настройки звука (экран «Звук»): голос и сигналы включаются и регулируются отдельно.
+    var voiceEnabled: Bool { enabled && (UserDefaults.standard.object(forKey: "voiceOn") as? Bool ?? true) }
+    var signalsEnabled: Bool { enabled && (UserDefaults.standard.object(forKey: "signalsOn") as? Bool ?? true) }
+    var voiceVolume: Float { Float(UserDefaults.standard.object(forKey: "voiceVol") as? Double ?? 1) }
+    var signalVolume: Float { Float(UserDefaults.standard.object(forKey: "signalVol") as? Double ?? 1) }
+    /// Бипы (`tick`, `go`) — сигналы; всё остальное (цифры отсчёта, «пауза», «продолжить») — голос.
+    private func isSignal(_ name: String) -> Bool { name == "tick" || name == "go" }
 
     func play(_ name: String, interrupt: Bool = false) {
-        guard enabled else { return }
+        guard isSignal(name) ? signalsEnabled : voiceEnabled else { return }
         if !configured {
             try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers])
             configured = true
@@ -31,6 +38,7 @@ final class Cues {
             guard let url = Bundle.main.url(forResource: name, withExtension: name == "tick" || name == "go" ? "wav" : "m4a") else { return }
             players[name] = try? AVAudioPlayer(contentsOf: url)
         }
+        players[name]?.volume = isSignal(name) ? signalVolume : voiceVolume
         players[name]?.currentTime = 0
         players[name]?.play()
     }
@@ -42,7 +50,7 @@ final class Cues {
     /// Сказать голосом куски записей подряд (новая фраза обрывает прежнюю); `delay` — пауза перед началом.
     func speak(_ files: [String], delay: Double = 0) {
         voiceTask?.cancel()
-        guard enabled, !files.isEmpty else { return }
+        guard voiceEnabled, !files.isEmpty else { return }
         onSpeak?(files)
         voiceTask = Task { @MainActor in
             if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1e9)) }
@@ -52,6 +60,7 @@ final class Cues {
                 if !configured { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); configured = true }
                 try? AVAudioSession.sharedInstance().setActive(true)
                 speaking = p
+                p.volume = voiceVolume
                 p.play()
                 while p.isPlaying { if Task.isCancelled { p.stop(); return }; try? await Task.sleep(nanoseconds: 40_000_000) }
             }

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01ED2ABA0EE6276CDF934C60 /* SoundSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */; };
 		04B6DDB5914C9D513F0021CF /* ProgressMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 830D6008158ACE4C368CD79A /* ProgressMonth.swift */; };
 		06C27A6F59C614C7FFC25723 /* en.json in Resources */ = {isa = PBXBuildFile; fileRef = 58EF783D1A1CDA7E26765A27 /* en.json */; };
 		0DE1E488A5B405933E9A1079 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC29946518ABE1BE27051ED6 /* ProfileView.swift */; };
@@ -37,6 +38,7 @@
 		4972102C64D883856231B460 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8B1F45307B551AB51BD823 /* App.swift */; };
 		4EF806ADE2A46348FD5E0FAB /* PhoneSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */; };
 		5440CF4141D46F9FA0937EA6 /* num1.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 71666EC9F6A2E7995046859E /* num1.m4a */; };
+		58F9C1397FAD32699CA77CF4 /* SoundSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */; };
 		62B935195B54AC53D8D640D0 /* ActivitySync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C7BD8D94B697765946F20A /* ActivitySync.swift */; };
 		631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC144406434FF80B3D6293F9 /* SocialLogin.swift */; };
 		63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
@@ -143,6 +145,7 @@
 		99E51280258BC2940D5FA740 /* SessionEditView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionEditView.swift; sourceTree = "<group>"; };
 		99EA020BEE62F487DB431C4C /* GymView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GymView.swift; sourceTree = "<group>"; };
 		9FD4A45F698BDE7DDB3BC4CF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundSettings.swift; sourceTree = "<group>"; };
 		A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlayer.swift; sourceTree = "<group>"; };
 		A361F0EC3F972DBBC0F10355 /* CatalogCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCard.swift; sourceTree = "<group>"; };
 		A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
@@ -299,6 +302,7 @@
 				06698FB56E71D46CB41C5F90 /* PhonePause.swift */,
 				A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */,
 				5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */,
+				A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */,
 				A759FC7A212E16322707D2C6 /* SubmitBody.swift */,
 				8A095391EF2D7E60A12E3D35 /* Theme.swift */,
 				10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */,
@@ -455,6 +459,7 @@
 				2A73880A58229E97A5DD824D /* RoutinesView.swift in Sources */,
 				ABF4A6C3DBC65ADF3A22F6B6 /* SessionEditView.swift in Sources */,
 				631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */,
+				58F9C1397FAD32699CA77CF4 /* SoundSettings.swift in Sources */,
 				31ED24CEB89220CE78D74B58 /* SubmitBody.swift in Sources */,
 				A098F964D4538909E0DE41A7 /* Theme.swift in Sources */,
 				FFA666D42B60F7EE90C0E0DA /* VolumeView.swift in Sources */,
@@ -481,6 +486,7 @@
 				8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */,
 				3A821458E9B4EA90D7904659 /* PhonePlayer.swift in Sources */,
 				8F20EEFC1907CA24BFC21ECB /* PhoneSummary.swift in Sources */,
+				01ED2ABA0EE6276CDF934C60 /* SoundSettings.swift in Sources */,
 				CA9DC1CB053442DD9243AA97 /* SubmitBody.swift in Sources */,
 				D69292DE4A64B1B6B07253E5 /* Theme.swift in Sources */,
 				142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */,

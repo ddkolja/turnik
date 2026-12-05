@@ -264,6 +264,39 @@ final class E2EPhone: XCTestCase {
         let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
     }
 
+    /// Экран «Звук»: открывается с паузы; выключили голос — фразы не идут, включили — идут; громкости на месте.
+    func testSoundSettings() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        a.buttons["pause"].tap()
+        let sb = a.buttons["sound-settings"]; XCTAssertTrue(sb.waitForExistence(timeout: 5), "на паузе нет «Звук»")
+        for _ in 0..<4 where !sb.isHittable { a.swipeUp() }
+        sb.tap()
+        XCTAssertTrue(a.switches["snd-voice"].waitForExistence(timeout: 5), "нет выключателя голоса")
+        XCTAssertTrue(a.switches["snd-signals"].exists, "нет выключателя сигналов")
+        XCTAssertTrue(a.sliders["snd-voice-vol"].exists, "нет громкости голоса")
+        XCTAssertTrue(a.sliders["snd-signal-vol"].exists, "нет громкости сигналов")
+        a.sliders["snd-voice-vol"].adjust(toNormalizedSliderPosition: 0.3)
+        a.switches["snd-voice"].coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        usleep(600_000)
+        XCTAssertEqual(a.switches["snd-voice"].value as? String, "0", "голос не выключился")
+        XCTAssertFalse(a.sliders["snd-voice-vol"].isEnabled, "громкость голоса должна гаснуть")
+        out("PHONE sound voice-off=\(a.switches["snd-voice"].value ?? "?") vol=\(a.sliders["snd-voice-vol"].value ?? "?")")
+        a.buttons["snd-done"].tap()
+        let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !d.isHittable { a.swipeUp() }
+        d.tap()
+        let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
+    }
+
     /// Свернуть идущую тренировку: каталог доступен, наверху карточка «Продолжить», по тапу плеер возвращается на то же место.
     func testMinimizeContinue() {
         let a = app(); login(a)

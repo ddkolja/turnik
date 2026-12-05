@@ -655,5 +655,12 @@
  "Результат сохранён в телефоне и уедет в историю сам, как только появится связь.": "The result is stored on your phone and will upload by itself once you're online.",
  "Повторить сейчас": "Retry now",
  "В избранном": "In favorites",
- "Поделиться": "Share"
+ "Поделиться": "Share",
+ "Звук": "Sound",
+ "Звук в тренировке": "Sound during workout",
+ "Голос называет упражнения": "Voice announces exercises",
+ "Сигналы": "Signals",
+ "Сигналы таймера": "Timer signals",
+ "Громкость": "Volume",
+ "Звук идёт и при выключенном экране; музыка других приложений приглушается на время фразы.": "Sound keeps playing with the screen off; other apps' music is ducked while a phrase plays."
 }
