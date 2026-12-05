@@ -277,3 +277,21 @@ func TestStartPlan_ExercisesCarryLegacyID(t *testing.T) {
 		}
 	}
 }
+
+// Карточка отдаёт сложность и описание; «Переделано из» — только если исходная тренировка видна пользователю.
+func TestCard_BasedOnAndDifficulty(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if c, err := f.svc.Card(ctx, f.owner, f.system); err != nil || c.Difficulty < 1 || c.BasedOn != nil {
+		t.Fatalf("сложность и пустое «переделано»: %+v (err %v)", c, err)
+	}
+	var mine uuid.UUID
+	if err := f.pool.QueryRow(ctx, `INSERT INTO workouts (slug, owner_user_id, category_id, name_ru, name_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, created_by, visibility, based_on_workout_id)
+		SELECT 'copy-of-sys', $1, category_id, 'Копия', 'Copy', 2, 10, 1, 30, 20, 'CIRCUIT', 'USER', 'PRIVATE', id FROM workouts WHERE id = $2 RETURNING id`, f.owner, f.system).Scan(&mine); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.svc.Card(ctx, f.owner, mine)
+	if err != nil || c.BasedOn == nil || c.BasedOn.ID != f.system || c.BasedOn.Name == "" {
+		t.Fatalf("«переделано из»: %+v (err %v)", c.BasedOn, err)
+	}
+}

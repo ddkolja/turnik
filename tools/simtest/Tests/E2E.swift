@@ -442,6 +442,9 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let badges = a.descendants(matching: .any)["card-badges"]
+        XCTAssertTrue(badges.waitForExistence(timeout: 10), "на карточке нет шапки с форматом и уровнем")
+        out("PHONE card badges=\(badges.label)")
         let fav = a.buttons["card-fav"]; XCTAssertTrue(fav.waitForExistence(timeout: 10), "на карточке нет сердечка")
         let was = fav.label
         fav.tap(); sleep(2)

@@ -66,6 +66,13 @@ struct CardData: Decodable {
     var hasVersion: Bool
     var own: Bool?          // это моя тренировка: можно решить, кто её видит
     var visibility: String? // PRIVATE | PUBLIC | CATALOG
+    var description: String?
+    var difficulty: Int?
+    var imageUrl: String?
+    var format: String?
+    var durationMinutes: Int?
+    struct BasedOn: Decodable { let id: String; let name: String }
+    var basedOn: BasedOn?
 }
 
 /// Карточка тренировки перед стартом: видно, что делать; упражнения, круги и отдых правятся здесь,
@@ -166,6 +173,7 @@ struct WorkoutCardView: View {
                     .pickerStyle(.segmented).accessibilityIdentifier("card-tab")
             }.listRowBackground(Color.clear)
             if tab == 1 { statsSections } else {
+            heroSection(c)
             Section {
                 Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { card?.cycles = $0; dirty = true }), in: 1...20) {
                     LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
@@ -220,6 +228,36 @@ struct WorkoutCardView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
         }
+    }
+
+    /// Шапка: обложка, формат, длина, сложность, описание и ссылка на исходную тренировку («Переделано из …»).
+    @ViewBuilder private func heroSection(_ c: CardData) -> some View {
+        let hasHead = c.imageUrl != nil || c.description != nil || c.basedOn != nil || c.format != nil
+        if hasHead {
+            Section {
+                if let u = c.imageUrl, !u.isEmpty {
+                    AsyncImage(url: API.shared.mediaURL(u)) { $0.resizable().scaledToFill() } placeholder: { T.surface }
+                        .frame(height: 150).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("card-cover")
+                }
+                HStack(spacing: 8) {
+                    if let f = c.format, let t = ExLabels.formats[f] { badge(t.uppercased(), color: T.accent) }
+                    if let m = c.durationMinutes, m > 0 { badge("\(m) " + tr("МИН"), color: T.textSecondary) }
+                    if let d = c.difficulty { badge(tf("Уровень %@/5", d), color: T.textSecondary) }
+                    badge("\(c.main.count) " + tr("УПР"), color: T.textSecondary)
+                }.accessibilityElement(children: .combine).accessibilityIdentifier("card-badges")
+                if let d = c.description, !d.isEmpty { Text(d).font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("card-description") }
+                if let b = c.basedOn {
+                    Button { m.cardTarget = CardTarget(id: b.id, title: b.name) } label: {
+                        Label(tf("Переделано из «%@»", b.name), systemImage: "arrow.2.squarepath").font(.footnote.weight(.semibold))
+                    }.accessibilityIdentifier("card-based-on")
+                }
+            }.listRowBackground(T.surface)
+        }
+    }
+
+    private func badge(_ t: String, color: Color) -> some View {
+        Text(t).font(.system(size: 11, weight: .heavy)).tracking(0.6).foregroundStyle(color)
+            .padding(.horizontal, 8).padding(.vertical, 4).overlay(Capsule().stroke(color.opacity(0.6), lineWidth: 1))
     }
 
     private func dur(_ s: Int) -> String { String(format: "%d:%02d", s / 60, s % 60) }

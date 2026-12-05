@@ -727,5 +727,9 @@
  "%@ раз": "%@ times",
  "Последний раз": "Last time",
  "Пока нет записей — сделайте тренировку, и здесь появятся рекорды.": "No records yet: do the workout and they will show up here.",
- "Сравнение с прошлым разом": "Compared with last time"
+ "Сравнение с прошлым разом": "Compared with last time",
+ "МИН": "MIN",
+ "УПР": "EX",
+ "Уровень %@/5": "Level %@/5",
+ "Переделано из «%@»": "Remade from “%@”"
 }

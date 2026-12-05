@@ -44,6 +44,17 @@ type Card struct {
 	HasVersion             bool        `json:"hasVersion"`
 	Own                    bool        `json:"own"`
 	Visibility             string      `json:"visibility"`
+	Description            *string     `json:"description"`
+	Difficulty             int32       `json:"difficulty"`
+	ImageURL               *string     `json:"imageUrl"`
+	// BasedOn — тренировка, из которой сделана эта (если автор её переделал и она ему видна).
+	BasedOn *BasedOn `json:"basedOn"`
+}
+
+// BasedOn — ссылка на исходную тренировку.
+type BasedOn struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
 }
 
 // versionData — сохранённая версия тренировки. Формат перенесён из старого приложения без изменений:
@@ -101,7 +112,16 @@ func (s *Service) Card(ctx context.Context, userID, workoutID uuid.UUID) (Card, 
 		out = Card{WorkoutID: w.ID, Name: w.NameRu, Cycles: w.Cycles, CycleRestSec: w.CycleRestSec,
 			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Format: w.WorkoutType, DurationMinutes: w.DurationMinutes, Main: []PlanItem{},
 			Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Visibility: w.Visibility,
+			Description: w.DescriptionRu, Difficulty: w.Difficulty, ImageURL: w.ImageUrl,
 			Warmup: PhaseChoice{Include: true, Options: []RoutineOption{}}, Cooldown: PhaseChoice{Include: true, Options: []RoutineOption{}}}
+
+		if w.BasedOnWorkoutID != nil {
+			if b, err := q.GetWorkoutForUser(ctx, sqlcgen.GetWorkoutForUserParams{ID: *w.BasedOnWorkoutID, OwnerUserID: &userID}); err == nil {
+				out.BasedOn = &BasedOn{ID: b.ID, Name: b.NameRu}
+			} else if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+		}
 
 		var ver *versionData
 		raw, err := q.GetUserWorkoutVersion(ctx, sqlcgen.GetUserWorkoutVersionParams{UserID: userID, WorkoutID: workoutID})
