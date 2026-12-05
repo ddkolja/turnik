@@ -762,5 +762,15 @@
  "Пока пусто": "Nothing yet",
  "Пока нет законченных тренировок": "No finished workouts yet",
  "Повторов": "Reps",
- "Настройки и данные профиля меняются на телефоне": "Settings and profile data are changed on the phone"
+ "Настройки и данные профиля меняются на телефоне": "Settings and profile data are changed on the phone",
+ "нед.": "wk",
+ "Начать программу": "Start program",
+ "Покинуть программу": "Leave program",
+ "Неделя": "Week",
+ "День": "Day",
+ "Ролики открываются на телефоне": "Videos open on the phone",
+ "Загрузка…": "Loading…",
+ "Новая запись": "New post",
+ "В неделю": "Per week",
+ "Остальные настройки профиля — на телефоне": "Other profile settings are on the phone"
 }

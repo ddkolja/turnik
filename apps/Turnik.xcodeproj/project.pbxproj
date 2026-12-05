@@ -55,6 +55,7 @@
 		8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
 		8F20EEFC1907CA24BFC21ECB /* PhoneSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */; };
 		91B3D24044CDFA187F358B29 /* WorkoutsHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5728C072113422741F7E909 /* WorkoutsHome.swift */; };
+		961D3E1540E40D8294F6FD99 /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D5389EBF15CA02FC134876 /* Catalog.swift */; };
 		9ACE147AB19C19900D8E5BA4 /* GymView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99EA020BEE62F487DB431C4C /* GymView.swift */; };
 		9CA0B9B607F95F0907D69B52 /* ExercisesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */; };
 		9D5911E0D272FDDCD830584A /* go.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7E69EE90F2DB5C5BE589590F /* go.wav */; };
@@ -136,6 +137,7 @@
 		455B2D5F96480ACD85682238 /* RoutinesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesView.swift; sourceTree = "<group>"; };
 		470FB1E9212D5D1A36F17F15 /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
 		5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneSummary.swift; sourceTree = "<group>"; };
+		57D5389EBF15CA02FC134876 /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
 		57FB1C06504471BEF3DFA1B5 /* PlanEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanEditor.swift; sourceTree = "<group>"; };
 		58EF783D1A1CDA7E26765A27 /* en.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = en.json; sourceTree = "<group>"; };
 		6243CAFBE71F54B09F440CEC /* Cues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cues.swift; sourceTree = "<group>"; };
@@ -257,6 +259,7 @@
 			children = (
 				EF8B1F45307B551AB51BD823 /* App.swift */,
 				9FD4A45F698BDE7DDB3BC4CF /* Assets.xcassets */,
+				57D5389EBF15CA02FC134876 /* Catalog.swift */,
 				918A6B510F153D39A3FACBB5 /* Health.swift */,
 				04A9ED6641E9CE720DC17826 /* Library.swift */,
 				35303B3622FE4AB7E8E36F5C /* Sections.swift */,
@@ -493,6 +496,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				4972102C64D883856231B460 /* App.swift in Sources */,
+				961D3E1540E40D8294F6FD99 /* Catalog.swift in Sources */,
 				63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */,
 				B99C2441ED6AD43CD18A986D /* Health.swift in Sources */,
 				1015924FA4FDC817A5D45574 /* I18n.swift in Sources */,

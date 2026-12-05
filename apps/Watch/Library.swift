@@ -25,6 +25,7 @@ struct WatchLibrary: View {
                     Picker(tr("Раздел"), selection: $section) {
                         Text(tr("Все")).tag("all"); Text(tr("Избранное")).tag("fav"); Text(tr("Мои")).tag("mine")
                     }.accessibilityIdentifier("watch-section")
+                    if query.isEmpty && section == "all" { WatchCatalogLinks(m: m) }
                     ForEach(rows) { w in
                         NavigationLink { WatchCard(m: m, workout: w) } label: {
                             VStack(alignment: .leading, spacing: 2) {

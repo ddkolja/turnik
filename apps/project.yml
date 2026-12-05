@@ -55,7 +55,7 @@ targets:
   TurnikWatch:
     type: application
     platform: watchOS
-    sources: [Watch/App.swift, Watch/Library.swift, Watch/Sections.swift, Watch/Health.swift, Watch/Assets.xcassets, Shared]
+    sources: [Watch/App.swift, Watch/Library.swift, Watch/Sections.swift, Watch/Catalog.swift, Watch/Health.swift, Watch/Assets.xcassets, Shared]
     entitlements:
       path: Watch/TurnikWatch.entitlements
       properties: {com.apple.developer.healthkit: true}

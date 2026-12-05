@@ -1,4 +1,5 @@
 import SwiftUI
+import Charts
 
 /// Разделы часов — те же, что на телефоне: Тренировки, Упражнения, Дневник, Лента, Прогресс, Профиль.
 /// Листаются вертикально (колесом); тренировка идёт в своём стеке (`WatchRoot`).
@@ -133,41 +134,64 @@ private struct WPost: Decodable, Identifiable, Hashable {
     struct Author: Decodable, Hashable { let name: String }
     let id: String, createdAt: Date
     let content: String?
-    let likesCount: Int, commentsCount: Int
+    var likesCount: Int
+    let commentsCount: Int
+    var likedByMe: Bool
     let author: Author
 }
 private struct WPosts: Decodable { let posts: [WPost] }
 
 struct WatchFeed: View {
     @State private var tab = "all"
+    @State private var draft = ""
     @State private var rows: [WPost] = []
     @State private var loaded = false
     @State private var error = ""
     var body: some View {
         List {
             Picker(tr("Лента"), selection: $tab) { Text(tr("Все")).tag("all"); Text(tr("Друзья")).tag("friends") }
+            TextField(tr("Новая запись"), text: $draft).submitLabel(.send).onSubmit { Task { await publish() } }
             Loading(loaded: loaded, empty: rows.isEmpty, error: error, emptyText: tr("Пока пусто"))
-            ForEach(rows) { p in
+            ForEach($rows) { $p in
                 VStack(alignment: .leading, spacing: 3) {
                     Text(p.author.name).font(.caption.weight(.bold)).foregroundStyle(T.accent)
                     if let c = p.content, !c.isEmpty { Text(c).font(.footnote).lineLimit(6) }
-                    Text("♥ \(p.likesCount) · 💬 \(p.commentsCount)").font(.caption2).foregroundStyle(T.dim)
+                    HStack {
+                        Button { Task { await like(&p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart") }
+                            .buttonStyle(.borderless).foregroundStyle(p.likedByMe ? T.heart : T.dim)
+                        Label("\(p.commentsCount)", systemImage: "bubble.left").foregroundStyle(T.dim)
+                    }.font(.caption2)
                 }
             }
         }
         .navigationTitle(tr("Лента"))
-        .task(id: tab) {
-            loaded = false
-            do { rows = try await WatchAPI.get("v1/posts?tab=\(tab)", as: WPosts.self).posts; error = "" } catch { self.error = error.localizedDescription }
-            loaded = true
-        }
+        .task(id: tab) { await reload() }
+    }
+
+    private func reload() async {
+        loaded = false
+        do { rows = try await WatchAPI.get("v1/posts?tab=\(tab)", as: WPosts.self).posts; error = "" } catch { self.error = error.localizedDescription }
+        loaded = true
+    }
+    private func like(_ p: inout WPost) async {
+        struct R: Decodable { let liked: Bool, likesCount: Int }
+        guard let d = try? await Net.call("POST", "v1/posts/\(p.id)/like"), let r = try? JSONDecoder().decode(R.self, from: d) else { return }
+        p.likedByMe = r.liked; p.likesCount = r.likesCount
+    }
+    private func publish() async {
+        let t = draft.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return }
+        let b: [String: Any] = ["content": t, "videoUrl": "", "visibility": tab == "friends" ? "FRIENDS" : "PUBLIC", "media": []]
+        do { _ = try await Net.call("POST", "v1/posts", body: try JSONSerialization.data(withJSONObject: b)); draft = ""; await reload() }
+        catch { self.error = error.localizedDescription }
     }
 }
 
 // MARK: Прогресс
 
+private struct WDayStat: Decodable, Identifiable { let day: String; let workouts: Int; let seconds: Int; var id: String { day } }
 private struct WStats: Decodable {
     let workouts: Int, totalSec: Int, kcal: Int, reps: Int, streakDays: Int
+    let week: [WDayStat]
 }
 
 struct WatchProgress: View {
@@ -181,6 +205,10 @@ struct WatchProgress: View {
                 row(tr("Время"), WatchAPI.minutes(s.totalSec))
                 row(tr("Ккал"), "\(s.kcal)")
                 row(tr("Повторов"), "\(s.reps)")
+                if !s.week.isEmpty {
+                    Chart(s.week) { d in BarMark(x: .value("d", String(d.day.suffix(2))), y: .value("min", d.seconds / 60)).foregroundStyle(T.accent) }
+                        .frame(height: 70).listRowBackground(Color.clear)
+                }
             } else if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
             else { ProgressView().frame(maxWidth: .infinity) }
         }
@@ -202,6 +230,8 @@ private struct WProfile: Decodable {
     let email: String?
     let workouts: Int?
     let currentStreak: Int?
+    var locale: String
+    var weeklyGoal: Int?
 }
 
 struct WatchProfile: View {
@@ -216,11 +246,20 @@ struct WatchProfile: View {
                 }
                 if let w = p.workouts { HStack { Text(tr("Тренировок")).foregroundStyle(T.dim); Spacer(); Text("\(w)").fontWeight(.bold) }.font(.footnote) }
                 if let s = p.currentStreak { HStack { Text(tr("Дней подряд")).foregroundStyle(T.dim); Spacer(); Text("\(s)").fontWeight(.bold) }.font(.footnote) }
-                Text(tr("Настройки и данные профиля меняются на телефоне")).font(.caption2).foregroundStyle(T.dim)
+                Picker(tr("Язык"), selection: Binding(get: { p.locale }, set: { v in self.p?.locale = v; Task { await patch(["locale": v]); AppLang.code = v } })) {
+                    Text("Русский").tag("ru"); Text("English").tag("en")
+                }
+                Stepper(value: Binding(get: { p.weeklyGoal ?? 3 }, set: { v in self.p?.weeklyGoal = v; Task { await patch(["weeklyGoal": v]) } }), in: 1...7) {
+                    Text("\(tr("В неделю")): \(p.weeklyGoal ?? 3)").font(.footnote)
+                }
+                Text(tr("Остальные настройки профиля — на телефоне")).font(.caption2).foregroundStyle(T.dim)
             } else if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
             else { ProgressView().frame(maxWidth: .infinity) }
         }
         .navigationTitle(tr("Профиль"))
         .task { do { p = try await WatchAPI.get("v1/me", as: WProfile.self) } catch { self.error = error.localizedDescription } }
+    }
+    private func patch(_ f: [String: Any]) async {
+        do { _ = try await Net.call("PATCH", "v1/me", body: try JSONSerialization.data(withJSONObject: f)) } catch { self.error = error.localizedDescription }
     }
 }
