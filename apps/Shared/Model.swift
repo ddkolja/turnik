@@ -243,24 +243,34 @@ final class Model: ObservableObject {
         refresh()
     }
 
-    /// Результат на сервер — один раз на тренировку (повтор безопасен: сервер идемпотентен по client_key).
+    /// Результат на сервер: сначала в очередь на диске (`Outbox`), потом отправка; всё, что не ушло, повторяется само
+    /// (при запуске, раз в ~20 с и по кнопке «Повторить сейчас»), в том числе после закрытия приложения.
     private var submitting = Set<UUID>()
     private var lastSubmitTry = Date.distantPast
-    /// Повторить отправку результата сейчас (кнопка «Повторить сейчас»); сама отправка повторяется не чаще раза в 15 с.
     func retrySubmit() { lastSubmitTry = .distantPast; submitIfFinished() }
     private func submitIfFinished() {
-        guard state.status == .finished || state.status == .closed, let w = session.currentWorkout,
-              !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !submitting.contains(w),
-              Date().timeIntervalSince(lastSubmitTry) > 15,
-              let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames) else { return }
-        submitting.insert(w); lastSubmitTry = Date()
-        Task { @MainActor in
-            defer { submitting.remove(w) }
-            do {
-                try await Net.submit(body)
-                UserDefaults.standard.set(true, forKey: "submitted.\(w)")
-                submitNote = tr("Сохранено на сервере")
-            } catch { submitNote = tf("На сервер не ушло: %@", error.localizedDescription) }
+        if let w = session.currentWorkout, state.status == .finished || state.status == .closed,
+           !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !Outbox.isPending(w),
+           let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames) {
+            Outbox.put(w, body)
+        }
+        guard Date().timeIntervalSince(lastSubmitTry) > 20 else { return }
+        let todo = Outbox.pending.filter { !submitting.contains($0) }
+        guard !todo.isEmpty else { return }
+        lastSubmitTry = Date()
+        let current = session.currentWorkout
+        for w in todo {
+            submitting.insert(w)
+            Task { @MainActor in
+                defer { submitting.remove(w) }
+                switch await Outbox.send(w) {
+                case .sent:
+                    UserDefaults.standard.set(true, forKey: "submitted.\(w)")
+                    if w == current { submitNote = tr("Сохранено на сервере") }
+                case .retryLater(let why): if w == current { submitNote = tf("На сервер не ушло: %@", why) }
+                case .rejected(let code): if w == current { submitNote = tf("На сервер не ушло: %@", "\(code)") }
+                }
+            }
         }
     }
 }

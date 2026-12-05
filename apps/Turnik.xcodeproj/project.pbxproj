@@ -33,6 +33,7 @@
 		3A821458E9B4EA90D7904659 /* PhonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */; };
 		3FCE469038DBD9C56A40D949 /* ProgramsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4ACAF60381D199E7F537CA6 /* ProgramsView.swift */; };
 		4449A99513D7AF3CACAC6A73 /* num3.m4a in Resources */ = {isa = PBXBuildFile; fileRef = E4059077CA4603BDB360755E /* num3.m4a */; };
+		471993B371009A5B94956E43 /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392A61FCE85E47FEFAA0A013 /* Outbox.swift */; };
 		4865A7F3D64F35F9836B8E80 /* en.json in Resources */ = {isa = PBXBuildFile; fileRef = 58EF783D1A1CDA7E26765A27 /* en.json */; };
 		491EBD2D2ED2990982A3BE8F /* WorkoutFilters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34F8510BA1B82045FF88B471 /* WorkoutFilters.swift */; };
 		4972102C64D883856231B460 /* App.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF8B1F45307B551AB51BD823 /* App.swift */; };
@@ -46,6 +47,7 @@
 		679DACE530C7A97EABEFED4D /* Net.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5185CF88749621446632C0 /* Net.swift */; };
 		7141EA43A027AEBBA92105EC /* Net.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5185CF88749621446632C0 /* Net.swift */; };
 		7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
+		87707BED20B4B3F437285E09 /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392A61FCE85E47FEFAA0A013 /* Outbox.swift */; };
 		89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */; };
 		8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
 		8F20EEFC1907CA24BFC21ECB /* PhoneSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */; };
@@ -122,6 +124,7 @@
 		3425BC43EB690257B91FF9CE /* cooldown_start.m4a */ = {isa = PBXFileReference; path = cooldown_start.m4a; sourceTree = "<group>"; };
 		34F8510BA1B82045FF88B471 /* WorkoutFilters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFilters.swift; sourceTree = "<group>"; };
 		3891252BC791973B12A57C0D /* FavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoritesView.swift; sourceTree = "<group>"; };
+		392A61FCE85E47FEFAA0A013 /* Outbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outbox.swift; sourceTree = "<group>"; };
 		4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurnikWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		431208C232A44D7B45318CC0 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
 		432C7D5CA313D662DCC1496D /* CommunityWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityWorkouts.swift; sourceTree = "<group>"; };
@@ -299,6 +302,7 @@
 				A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */,
 				9713EEA98AA5BD00ACB501F5 /* Model.swift */,
 				2F5185CF88749621446632C0 /* Net.swift */,
+				392A61FCE85E47FEFAA0A013 /* Outbox.swift */,
 				06698FB56E71D46CB41C5F90 /* PhonePause.swift */,
 				A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */,
 				5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */,
@@ -447,6 +451,7 @@
 				1666B52A0C07651C6DD4E937 /* Model.swift in Sources */,
 				679DACE530C7A97EABEFED4D /* Net.swift in Sources */,
 				1A4467ED4FFE11FDC745D570 /* OnboardingView.swift in Sources */,
+				87707BED20B4B3F437285E09 /* Outbox.swift in Sources */,
 				D13442106A3958098239BFDD /* PhonePause.swift in Sources */,
 				F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */,
 				4EF806ADE2A46348FD5E0FAB /* PhoneSummary.swift in Sources */,
@@ -483,6 +488,7 @@
 				347AAC7CB9E65B33A39CE82E /* Link.swift in Sources */,
 				E87B527E7D4215056CE61B40 /* Model.swift in Sources */,
 				7141EA43A027AEBBA92105EC /* Net.swift in Sources */,
+				471993B371009A5B94956E43 /* Outbox.swift in Sources */,
 				8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */,
 				3A821458E9B4EA90D7904659 /* PhonePlayer.swift in Sources */,
 				8F20EEFC1907CA24BFC21ECB /* PhoneSummary.swift in Sources */,

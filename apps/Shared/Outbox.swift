@@ -1,0 +1,41 @@
+import Foundation
+
+/// Очередь отправки результатов на диске: результат ложится в файл сразу, как только тренировка закончена,
+/// и уходит на сервер, когда есть связь. Закрытие приложения, другая тренировка и обрыв сети его не теряют.
+/// Повтор безопасен: сервер идемпотентен по `clientKey`.
+enum Outbox {
+    private static var dir: URL {
+        let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("outbox", isDirectory: true)
+        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
+        return d
+    }
+    private static func file(_ id: UUID) -> URL { dir.appendingPathComponent("\(id.uuidString).json") }
+
+    static func put(_ id: UUID, _ body: Data) {
+        let f = file(id)
+        if !FileManager.default.fileExists(atPath: f.path) { try? body.write(to: f, options: .atomic) }
+    }
+    static var pending: [UUID] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).compactMap { $0.hasSuffix(".json") ? UUID(uuidString: String($0.dropLast(5))) : nil }
+    }
+    static func isPending(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: file(id).path) }
+
+    enum Outcome { case sent, retryLater(String), rejected(Int) }
+
+    /// Отправить одну запись. Ответ 4xx (кроме 401, 408, 429) — запись «битая», сервер её не примет никогда: уходит в `failed`.
+    static func send(_ id: UUID) async -> Outcome {
+        guard let body = try? Data(contentsOf: file(id)) else { return .sent }
+        do {
+            try await Net.submit(body)
+            try? FileManager.default.removeItem(at: file(id))
+            return .sent
+        } catch let e as Net.Failure where (400..<500).contains(e.status) && ![401, 408, 429].contains(e.status) {
+            let bad = dir.appendingPathComponent("failed", isDirectory: true)
+            try? FileManager.default.createDirectory(at: bad, withIntermediateDirectories: true)
+            try? FileManager.default.moveItem(at: file(id), to: bad.appendingPathComponent("\(id.uuidString).json"))
+            return .rejected(e.status)
+        } catch {
+            return .retryLater(error.localizedDescription)
+        }
+    }
+}

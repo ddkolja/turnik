@@ -237,6 +237,35 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 8), "после «Готово» нет каталога")
     }
 
+    /// Тренировка закончена при выключенном сервере: итог показывается, запись ждёт в очереди (см. run_offline.sh).
+    func testFinishOffline() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
+        for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(400_000) } }
+        for _ in 0..<5 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 3) { n.tap(); usleep(600_000) } }
+        // Сценарий выключает сервер и даёт знать файлом.
+        FileManager.default.createFile(atPath: "/tmp/offline_ready", contents: nil)
+        for _ in 0..<60 where !FileManager.default.fileExists(atPath: "/tmp/offline_down") { sleep(1) }
+        a.buttons["pause"].tap(); sleep(1)
+        let f = a.buttons["finish"]; XCTAssertTrue(f.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !f.isHittable { a.swipeUp() }
+        f.tap(); sleep(1)
+        for q in [a.sheets.buttons["Завершить тренировку"], a.alerts.buttons["Завершить тренировку"]] where q.exists { q.tap(); break }
+        XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
+        sleep(3)
+        out("PHONE offline note=\(a.descendants(matching: .any)["submit-note"].label)")
+        a.buttons["done"].tap()
+        XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 8), "после «Готово» нет каталога")
+    }
+
     /// Озвучка: при старте шагов в журнале озвучки появляются записанные названия (в эмуляторе звук не слышен, проверяем, что сказано).
     func testVoiceCues() {
         let a = app(); login(a)
