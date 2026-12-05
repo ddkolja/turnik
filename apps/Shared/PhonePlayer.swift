@@ -41,6 +41,7 @@ struct PhonePlayer: View {
             segments
             topBar
             if let c = formatCaption { Text(c).font(.system(size: 11, weight: .heavy)).tracking(0.6).foregroundStyle(P.gray).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 4).accessibilityIdentifier("format-caption") }
+            vitalsLine
             ScrollView {
                 VStack { if m.resting { rest } else { exercise } }
                     .frame(maxWidth: .infinity, minHeight: 360).padding(.horizontal, 18).padding(.vertical, 10)
@@ -96,6 +97,22 @@ struct PhonePlayer: View {
                 Text(mmss(m.elapsed)).font(.system(size: 22.4, weight: .black)).monospacedDigit().tracking(1)
                     .foregroundStyle(m.format == "FOR_TIME" ? P.accent : P.text)
             }.accessibilityElement(children: .combine).accessibilityIdentifier("topTimer")
+        }
+    }
+
+    /// Пульс и калории с часов или из «Здоровья»: показываются, как только пришли данные.
+    @ViewBuilder private var vitalsLine: some View {
+        if m.heartRate > 0 || m.kcal > 0 {
+            HStack(spacing: 14) {
+                if m.heartRate > 0 {
+                    HStack(spacing: 4) { Image(systemName: "heart.fill").font(.system(size: 12, weight: .bold)); Text("\(m.heartRate)").font(.system(size: 15, weight: .heavy)).monospacedDigit() }
+                        .foregroundStyle(Color(red: 1, green: 0.23, blue: 0.35)).accessibilityElement(children: .combine).accessibilityLabel(tf("Пульс %@", m.heartRate)).accessibilityIdentifier("vitals-hr")
+                }
+                if m.kcal > 0 {
+                    HStack(spacing: 4) { Image(systemName: "flame.fill").font(.system(size: 12, weight: .bold)); Text("\(m.kcal) " + tr("ккал")).font(.system(size: 15, weight: .heavy)).monospacedDigit() }
+                        .foregroundStyle(P.accent).accessibilityElement(children: .combine).accessibilityIdentifier("vitals-kcal")
+                }
+            }.padding(.bottom, 4)
         }
     }
 

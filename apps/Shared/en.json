@@ -662,5 +662,6 @@
  "Сигналы": "Signals",
  "Сигналы таймера": "Timer signals",
  "Громкость": "Volume",
- "Звук идёт и при выключенном экране; музыка других приложений приглушается на время фразы.": "Sound keeps playing with the screen off; other apps' music is ducked while a phrase plays."
+ "Звук идёт и при выключенном экране; музыка других приложений приглушается на время фразы.": "Sound keeps playing with the screen off; other apps' music is ducked while a phrase plays.",
+ "Пульс %@": "Heart rate %@"
 }
