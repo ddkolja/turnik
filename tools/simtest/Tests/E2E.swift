@@ -10,6 +10,14 @@ final class E2EPhone: XCTestCase {
     }
     func app() -> XCUIApplication { let a = XCUIApplication(bundleIdentifier: "net.dieza.turnik2"); a.activate(); sleep(1); return a }
     func scrollTo(_ el: XCUIElement) { let a = app(); for _ in 0..<4 where !el.isHittable { a.swipeUp() } }
+    /// Отдельный экран начала тренировки (как «Настройка тренировки» в старом): карточка → экран → старт.
+    func startGo(_ a: XCUIApplication) {
+        startGo(a)
+        XCTAssertTrue(a.descendants(matching: .any)["start-screen"].waitForExistence(timeout: 8), "не открылся экран начала тренировки")
+        let begin = a.buttons["start-go"]
+        XCTAssertTrue(begin.waitForExistence(timeout: 5), "нет кнопки старта на экране начала")
+        begin.tap()
+    }
 
     func testLoginPickFinish() {
         let a = app()
@@ -140,7 +148,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
     }
@@ -189,7 +197,7 @@ final class E2EPhone: XCTestCase {
             search.tap(); search.typeText(c.q)
             let row = a.buttons["workout-\(c.slug)"]
             XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки \(c.slug)"); row.tap()
-            let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+            startGo(a)
             if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
             let cap = a.staticTexts["format-caption"]
             XCTAssertTrue(cap.waitForExistence(timeout: 10), "нет подписи формата у \(c.slug)")
@@ -215,7 +223,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(400_000) } }
@@ -248,7 +256,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(400_000) } }
@@ -277,7 +285,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         let vn = a.staticTexts["voice-note"]
@@ -304,7 +312,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         a.buttons["pause"].tap()
@@ -342,7 +350,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         XCTAssertFalse(a.otherElements["vitals-hr"].exists || a.staticTexts["vitals-hr"].exists, "пульс без данных")
@@ -366,7 +374,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         let info = a.buttons["ex-info"]; XCTAssertTrue(info.waitForExistence(timeout: 5), "нет кнопки «Как делать»")
@@ -393,7 +401,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         let skip = a.buttons["skip-cooldown"]
@@ -415,7 +423,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10)); go.tap()
+        startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
@@ -520,7 +528,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки"); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10), "нет «Начать»"); go.tap()
+        startGo(a)
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
         let stepBefore = a.staticTexts["step"].label
@@ -550,7 +558,7 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки"); row.tap()
-        let go = a.buttons["card-start"]; XCTAssertTrue(go.waitForExistence(timeout: 10), "нет кнопки «Начать»"); go.tap()
+        startGo(a)
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         // дойти до основной части
         for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") || a.staticTexts["status"].label.contains("ЗАМИНКА") {

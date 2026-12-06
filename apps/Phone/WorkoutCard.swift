@@ -87,6 +87,7 @@ struct WorkoutCardView: View {
     @State private var card: CardData?
     @State private var error = ""
     @State private var starting = false
+    @State private var askStart = false
     @State private var dirty = false
     @State private var editing: CardItem?
     @State private var adding = false
@@ -223,13 +224,22 @@ struct WorkoutCardView: View {
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 6) {
                 if !error.isEmpty { Text(error).font(.footnote).foregroundStyle(T.heart).multilineTextAlignment(.center) }
-                Button { Task { await start() } } label: {
-                    Text(starting ? tr("Загрузка…") : tr("Начать тренировку")).font(.title3.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 10)
+                Button { askStart = true } label: {
+                    Text(tr("Начать тренировку")).font(.title3.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent).tint(T.accent).disabled(starting || c.main.isEmpty)
                 .accessibilityIdentifier("card-start")
             }
             .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
+        }
+        // Отдельный экран начала, как «Настройка тренировки» в старом приложении.
+        .fullScreenCover(isPresented: $askStart) {
+            if let c = card {
+                WorkoutStartView(card: c, onStart: {
+                    askStart = false
+                    Task { await start() }
+                }, onCancel: { askStart = false })
+            }
         }
     }
 

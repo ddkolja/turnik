@@ -35,36 +35,36 @@ struct TimelineTests {
         #expect(s.plan[1].reps == 30)
     }
 
-    @Test("старт основной части: вступление 15 с, остаток убывает")
+    @Test("старт основной части: вступление 10 с, остаток убывает")
     func mainIntro() {
         let p = [timeStep("a", sec: 30)]
         let s0 = run(p, start, now: 0), s5 = run(p, start, now: 5)
-        #expect(s0.phase == .intro); #expect(s0.phaseRemaining == 15)
-        #expect(s5.phaseRemaining == 10)
+        #expect(s0.phase == .intro); #expect(s0.phaseRemaining == 10)
+        #expect(s5.phaseRemaining == 5)
     }
 
     @Test("вступление разминки 5 с, заминки 10 с")
     func prepIntros() {
         #expect(run([timeStep("w", sec: 20, phase: .warmup)], start, now: 0).phaseRemaining == 5)
         let p = [timeStep("m", sec: 20), timeStep("c", sec: 20, phase: .cooldown)]
-        // основная: 15 + 20 = 35 с, дальше вступление заминки
+        // основная: 10 + 20 = 30 с, дальше вступление заминки
         let s = run(p, start, now: 36)
-        #expect(s.phase == .intro); #expect(s.stepIndex == 1); #expect(s.phaseRemaining == 9)
+        #expect(s.phase == .intro); #expect(s.stepIndex == 1); #expect(s.phaseRemaining == 4)
     }
 
     @Test("после вступления идёт упражнение «на время», уходит само")
     func timeExerciseAutoAdvances() {
         let p = [timeStep("a", sec: 10), timeStep("b", sec: 10)]
-        let mid = run(p, start, now: 20)
+        let mid = run(p, start, now: 15)
         #expect(mid.phase == .exercise); #expect(mid.stepIndex == 0); #expect(mid.phaseRemaining == 5)
-        let next = run(p, start, now: 27)
+        let next = run(p, start, now: 22)
         #expect(next.phase == .exercise); #expect(next.stepIndex == 1); #expect(next.phaseRemaining == 8)
     }
 
     @Test("между упражнениями отдых restSec")
     func restBetween() {
         let p = [timeStep("a", sec: 10, rest: 5), timeStep("b", sec: 10)]
-        let s = run(p, start, now: 27)   // 15 вступление + 10 упражнение = 25; отдых 25..30
+        let s = run(p, start, now: 22)   // 10 вступление + 10 упражнение = 20; отдых 20..25
         #expect(s.phase == .rest); #expect(s.stepIndex == 0); #expect(s.phaseRemaining == 3)
         #expect(run(p, start, now: 31).stepIndex == 1)
     }
@@ -72,8 +72,8 @@ struct TimelineTests {
     @Test("заморозка: проснулись через долгое время — состояние как будто тикало")
     func frozenAppCatchesUp() {
         let p = [timeStep("a", sec: 10, rest: 5), timeStep("b", sec: 10)]
-        let s = run(p, start, now: 33)   // вступление 0–15, a 15–25, отдых 25–30, b 30–40
-        #expect(s.stepIndex == 1); #expect(s.phase == .exercise); #expect(s.phaseRemaining == 7)
+        let s = run(p, start, now: 33)   // вступление 0–10, a 10–20, отдых 20–25, b 25–35
+        #expect(s.stepIndex == 1); #expect(s.phase == .exercise); #expect(s.phaseRemaining == 2)
         #expect(run(p, start, now: 1000).phase == .done)
     }
 
@@ -127,9 +127,9 @@ struct TimelineTests {
         var b = timeStep("b", sec: 10, rest: 5); b.restUser = true
         let p = [a, b, timeStep("c", sec: 10)]
         let o = RunOptions(restOverride: 30)
-        let s1 = run(p, start, now: 26, o)   // после a: отдых 30
-        #expect(s1.phase == .rest); #expect(s1.phaseRemaining == 29)
-        let s2 = run(p, start, now: 15 + 10 + 30 + 10 + 1, o)  // после b — 5, а не 30
+        let s1 = run(p, start, now: 26, o)   // после a: отдых 30, начался на 20-й
+        #expect(s1.phase == .rest); #expect(s1.phaseRemaining == 24)
+        let s2 = run(p, start, now: 10 + 10 + 30 + 10 + 1, o)  // после b — 5, а не 30
         #expect(s2.phase == .rest); #expect(s2.phaseRemaining == 4)
     }
 
@@ -137,16 +137,16 @@ struct TimelineTests {
     func cycleRest() {
         let a = timeStep("a", sec: 10, rest: 90, index: 1)
         let b = timeStep("a", sec: 10, rest: 0, index: 2)
-        let s = run([a, b], start, now: 26, RunOptions(cycleRestOverride: 45))
+        let s = run([a, b], start, now: 21, RunOptions(cycleRestOverride: 45))
         #expect(s.phase == .rest); #expect(s.phaseRemaining == 44)
     }
 
     @Test("пауза замораживает таймер фазы")
     func pauseFreezes() {
         let p = [timeStep("a", sec: 30)]
-        let s = run(p, start + [ev(2, .paused, 5)], now: 500)
-        #expect(s.phase == .intro); #expect(s.phaseRemaining == 10)
-        let r = run(p, start + [ev(2, .paused, 5), ev(3, .resumed, 105)], now: 110)
+        let s = run(p, start + [ev(2, .paused, 3)], now: 500)
+        #expect(s.phase == .intro); #expect(s.phaseRemaining == 7)
+        let r = run(p, start + [ev(2, .paused, 3), ev(3, .resumed, 103)], now: 105)
         #expect(r.phaseRemaining == 5)
     }
 
@@ -262,7 +262,7 @@ struct AdjustTimeTests {
     @Test("на заставке, на паузе и в упражнении без таймера подгонка не действует")
     func ignored() {
         let p = [timeStep("a", sec: 30)]
-        #expect(run(p, start + [ev(2, .timeAdjusted(seconds: 10), 3)], now: 3).phaseRemaining == 12)   // заставка 15 − 3
+        #expect(run(p, start + [ev(2, .timeAdjusted(seconds: 10), 3)], now: 3).phaseRemaining == 7)   // заставка 10 − 3
         let paused = start + [ev(2, .phaseSkipped, 0), ev(3, .paused, 5), ev(4, .timeAdjusted(seconds: 10), 6)]
         #expect(run(p, paused, now: 6).phaseRemaining == 25)
         let manual = [repsStep("m")]   // основная часть, повторы, автоперехода нет

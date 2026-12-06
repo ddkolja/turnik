@@ -33,7 +33,7 @@ struct Timeline {
 
     // MARK: правила
 
-    static func introSeconds(_ p: PlanStep.Phase) -> Int { p == .main ? 15 : p == .cooldown ? 10 : 5 }
+    static func introSeconds(_ p: PlanStep.Phase) -> Int { p == .main ? 10 : p == .cooldown ? 10 : 5 }
 
     func isPhaseStart(_ i: Int) -> Bool { i == 0 || plan[i].phase != plan[i - 1].phase }
 

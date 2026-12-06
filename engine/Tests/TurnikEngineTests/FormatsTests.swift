@@ -25,17 +25,17 @@ struct TabataTests {
     func rest10() {
         let plan = [tstep("a", sec: 20, rest: 30), tstep("b", sec: 20, rest: 30), tstep("c", sec: 20, rest: 30)]
         let o = RunOptions(format: .tabata)
-        let s = run(plan, [go], now: 15 + 20 + 1, o)        // вступление 15 + работа 20
+        let s = run(plan, [go], now: 10 + 20 + 1, o)        // вступление 10 + работа 20
         #expect(s.phase == .rest && s.stepIndex == 0)
         #expect(s.phaseRemaining == 9)
-        let l = run(plan, [go], now: 15 + 20 + 10 + 20 + 10 + 20 + 1, o)
+        let l = run(plan, [go], now: 10 + 20 + 10 + 20 + 10 + 20 + 1, o)
         #expect(l.phase == .done)
     }
     @Test("обычный формат: отдых из плана")
     func standardKeeps() {
         let plan = [tstep("a", sec: 20, rest: 30), tstep("b", sec: 20)]
         let s = run(plan, [go], now: 36, RunOptions())
-        #expect(s.phaseRemaining == 29)
+        #expect(s.phaseRemaining == 24)
     }
 }
 
@@ -44,20 +44,20 @@ struct EmomTests {
     @Test("отдыхаем остаток минуты")
     func restToMinute() {
         let plan = [tstep("a", sec: 40, rest: 5), tstep("b", sec: 40)]
-        let s = run(plan, [go], now: 15 + 40 + 1, RunOptions(format: .emom))
+        let s = run(plan, [go], now: 10 + 40 + 1, RunOptions(format: .emom))
         #expect(s.phase == .rest)
         #expect(s.phaseRemaining == 19)                      // 60 − 40 = 20, прошла 1 с
     }
     @Test("работа дольше минуты: остаток от следующей минуты")
     func overMinute() {
         let plan = [tstep("a", sec: 70, rest: 5), tstep("b", sec: 40)]
-        let s = run(plan, [go], now: 15 + 70 + 1, RunOptions(format: .emom))
+        let s = run(plan, [go], now: 10 + 70 + 1, RunOptions(format: .emom))
         #expect(s.phaseRemaining == 49)                      // 60 − (70 % 60) = 50
     }
     @Test("ручная отметка: считается фактическое время")
     func manualSpent() {
         let plan = [rstep("a", reps: 10), rstep("b", reps: 10)]
-        let s = run(plan, [go, ev(2, .stepCompleted(reps: 10), 15 + 25)], now: 15 + 25, RunOptions(format: .emom))
+        let s = run(plan, [go, ev(2, .stepCompleted(reps: 10), 10 + 25)], now: 10 + 25, RunOptions(format: .emom))
         #expect(s.phase == .rest)
         #expect(s.phaseRemaining == 35)
     }
@@ -77,15 +77,15 @@ struct AdaptiveTests {
     @Test("следующий круг: фактическое время + 2 с")
     func learns() {
         // расчёт: 10×3 = 30 с; сделал за 20 → took 22; на втором круге 22 (не ниже границы 10)
-        let evs = [go, ev(2, .stepCompleted(reps: 10), 15 + 20)]
-        let s = run(plan, evs, now: 15 + 20 + 1 + 0, o2)
+        let evs = [go, ev(2, .stepCompleted(reps: 10), 10 + 20)]
+        let s = run(plan, evs, now: 10 + 20 + 1 + 0, o2)
         #expect(s.stepIndex == 1 && s.phase == .exercise)
         #expect(s.phaseRemaining == 21)
     }
     @Test("без включённого режима — расчётное время")
     func off() {
-        let evs = [go, ev(2, .stepCompleted(reps: 10), 15 + 20)]
-        let s = run(plan, evs, now: 15 + 20 + 1, RunOptions(autoRest: true))
+        let evs = [go, ev(2, .stepCompleted(reps: 10), 10 + 20)]
+        let s = run(plan, evs, now: 10 + 20 + 1, RunOptions(autoRest: true))
         #expect(s.phaseRemaining == 29)
     }
     @Test("нереальный замер игнорируется")
