@@ -5,8 +5,18 @@ import Charts
 /// Листаются вертикально (колесом); тренировка идёт в своём стеке (`WatchRoot`).
 struct WatchHome: View {
     @ObservedObject var m: Model
+    /// Стартовый раздел. В отладочной сборке его можно задать ключом `-section N` — так тесты и съёмка
+    /// экранов открывают нужный раздел без кручения колеса (в обычной сборке всегда «Тренировки»).
+    @State private var page = WatchHome.initialSection
+    static var initialSection: Int {
+        #if DEBUG
+        let a = ProcessInfo.processInfo.arguments
+        if let i = a.firstIndex(of: "-section"), i + 1 < a.count, let n = Int(a[i + 1]), (0...5).contains(n) { return n }
+        #endif
+        return 0
+    }
     var body: some View {
-        TabView {
+        TabView(selection: $page) {
             NavigationStack { WatchLibrary(m: m) }.tag(0)
             NavigationStack { WatchExercises() }.tag(1)
             NavigationStack { WatchDiary() }.tag(2)
@@ -94,6 +104,14 @@ private struct WatchExerciseCard: View {
 
 // MARK: Дневник
 
+private struct WSessionExercise: Decodable, Identifiable, Hashable {
+    let id: String
+    let name: String
+    let sets: Int
+    let reps: [Int]
+    let skipped: Bool
+}
+
 private struct WSession: Decodable, Identifiable, Hashable {
     let id: String
     let workoutName: String?
@@ -101,6 +119,7 @@ private struct WSession: Decodable, Identifiable, Hashable {
     let durationSec: Int
     let kcal: Int?
     let hrAvg: Int?
+    let exercises: [WSessionExercise]
 }
 
 struct WatchDiary: View {
@@ -111,20 +130,60 @@ struct WatchDiary: View {
         List {
             Loading(loaded: loaded, empty: rows.isEmpty, error: error, emptyText: tr("Пока нет законченных тренировок"))
             ForEach(rows) { r in
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 15, weight: .semibold)).lineLimit(2)
-                    Text(r.startedAt.formatted(.dateTime.day().month().hour().minute().locale(AppLang.locale))).font(.caption2).foregroundStyle(T.dim)
-                    HStack(spacing: 8) {
-                        Text(WatchAPI.minutes(r.durationSec))
-                        if let k = r.kcal, k > 0 { Text("\(k) \(tr("ккал"))") }
-                        if let h = r.hrAvg, h > 0 { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
-                    }.font(.caption2)
+                NavigationLink { WatchSessionCard(r: r) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 15, weight: .semibold)).lineLimit(2)
+                        Text(r.startedAt.formatted(.dateTime.day().month().hour().minute().locale(AppLang.locale))).font(.caption2).foregroundStyle(T.dim)
+                        HStack(spacing: 8) {
+                            Text(WatchAPI.minutes(r.durationSec))
+                            if let k = r.kcal, k > 0 { Text("\(k) \(tr("ккал"))") }
+                            if let h = r.hrAvg, h > 0 { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
+                        }.font(.caption2)
+                    }
                 }
             }
         }
         .navigationTitle(tr("Дневник"))
-        .task { do { rows = try await WatchAPI.get("v1/history?limit=50", as: [WSession].self); error = "" } catch { self.error = error.localizedDescription }; loaded = true }
-        .refreshable { rows = (try? await WatchAPI.get("v1/history?limit=50", as: [WSession].self)) ?? rows }
+        .task { await reload() }
+        .refreshable { await reload() }
+    }
+    private func reload() async {
+        do { rows = try await WatchAPI.get("v1/history?limit=50", as: [WSession].self); error = "" } catch { self.error = error.localizedDescription }
+        loaded = true
+    }
+}
+
+/// Что было в тренировке: упражнения с подходами и повторами, пропущенные — серым.
+private struct WatchSessionCard: View {
+    let r: WSession
+    private var done: [WSessionExercise] { r.exercises.filter { !$0.skipped } }
+    private var skipped: Int { r.exercises.count - done.count }
+    var body: some View {
+        List {
+            HStack(spacing: 4) {
+                Metric(value: "\(max(1, r.durationSec / 60))", label: tr("мин"), size: 19)
+                Metric(value: r.kcal.map { "\($0)" } ?? "—", label: tr("ккал"), color: T.time, size: 19)
+                Metric(value: r.hrAvg.map { "\($0)" } ?? "—", label: tr("пульс"), color: T.heart, size: 19)
+            }.listRowBackground(Color.clear)
+            if skipped > 0 {
+                Text(tf("%@ пропущено", skipped)).font(.caption2).foregroundStyle(T.dim).listRowBackground(Color.clear)
+            }
+            ForEach(r.exercises) { x in
+                HStack(spacing: 6) {
+                    Text(x.name).font(.system(size: 12)).lineLimit(2).foregroundStyle(x.skipped ? T.faint : .white)
+                    Spacer(minLength: 4)
+                    Text(x.skipped ? tr("пропущено") : setLine(x)).font(.system(size: 12, weight: .bold)).monospacedDigit()
+                        .foregroundStyle(x.skipped ? T.faint : T.accent)
+                }
+            }
+        }
+        .navigationTitle(r.workoutName ?? tr("Тренировка"))
+    }
+    /// «3×10» — подходы на повторы; если подходов нет, показываем повторы как есть.
+    private func setLine(_ x: WSessionExercise) -> String {
+        guard !x.reps.isEmpty else { return "—" }
+        let r = x.reps.map(String.init).joined(separator: "·")
+        return x.sets > 1 ? "\(x.sets)×\(r)" : r
     }
 }
 
@@ -188,26 +247,48 @@ struct WatchFeed: View {
 
 // MARK: Прогресс
 
-private struct WDayStat: Decodable, Identifiable { let day: String; let workouts: Int; let seconds: Int; var id: String { day } }
-private struct WStats: Decodable {
-    let workouts: Int, totalSec: Int, kcal: Int, reps: Int, streakDays: Int
-    let week: [WDayStat]
+/// Ответ /v1/progress: всё, что показывал старый экран прогресса на часах — кольцо недели, календарь,
+/// цифры, уровень и вес. Раньше здесь были только цифры и столбики недели.
+private struct WProgress: Decodable {
+    struct Streak: Decodable { let current: Int, best: Int }
+    struct Level: Decodable { let level: Int, xpInLevel: Int, xpForNext: Int }
+    struct Weight: Decodable {
+        struct Entry: Decodable { let kg: Double, date: String }
+        let entries: [Entry]
+        let targetKg: Double?
+        let delta: Double?
+    }
+    let workouts: Int, hours: String, kcal: Int, todayFill: Double
+    let heatmap: [[Int]]
+    let streak: Streak
+    let level: Level
+    let weight: Weight
 }
 
 struct WatchProgress: View {
-    @State private var s: WStats?
+    @State private var p: WProgress?
+    @State private var goal = 3
     @State private var error = ""
     var body: some View {
         List {
-            if let s {
-                row(tr("Тренировок"), "\(s.workouts)")
-                row(tr("Дней подряд"), "\(s.streakDays)")
-                row(tr("Время"), WatchAPI.minutes(s.totalSec))
-                row(tr("Ккал"), "\(s.kcal)")
-                row(tr("Повторов"), "\(s.reps)")
-                if !s.week.isEmpty {
-                    Chart(s.week) { d in BarMark(x: .value("d", String(d.day.suffix(2))), y: .value("min", d.seconds / 60)).foregroundStyle(T.accent) }
-                        .frame(height: 70).listRowBackground(Color.clear)
+            if let p {
+                ring(p).listRowBackground(Color.clear)
+                calendar(p).listRowBackground(Color.clear)
+                row(tr("Тренировок"), "\(p.workouts)")
+                row(tr("Дней подряд"), "\(p.streak.current)")
+                row(tr("Время"), "\(p.hours) \(tr("ч"))")
+                row(tr("Ккал"), "\(p.kcal)")
+                row(tr("Уровень"), "\(p.level.level) · \(p.level.xpInLevel)/\(p.level.xpForNext) XP")
+                if let w = p.weight.entries.first {
+                    HStack {
+                        Text(tr("Вес")).foregroundStyle(T.dim)
+                        Spacer()
+                        Text(String(format: "%.1f %@", w.kg, tr("кг"))).fontWeight(.bold).monospacedDigit()
+                        if let d = p.weight.delta, d != 0 {
+                            Text(String(format: "%@%.1f", d > 0 ? "+" : "", d))
+                                .fontWeight(.bold).monospacedDigit().foregroundStyle(d > 0 ? T.warn : T.good)
+                        }
+                    }.font(.footnote)
                 }
             } else if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
             else { ProgressView().frame(maxWidth: .infinity) }
@@ -215,9 +296,74 @@ struct WatchProgress: View {
         .navigationTitle(tr("Прогресс"))
         .task {
             let tz = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
-            do { s = try await WatchAPI.get("v1/stats?tz=\(tz)", as: WStats.self) } catch { self.error = error.localizedDescription }
+            do {
+                p = try await WatchAPI.get("v1/progress?tz=\(tz)", as: WProgress.self)
+                if let me = try? await WatchAPI.get("v1/me", as: WMe.self) { goal = max(1, me.weeklyGoal) }
+            } catch { self.error = error.localizedDescription }
         }
     }
+
+    /// Буквы дней недели с понедельника на языке приложения.
+    private var weekLetters: [String] {
+        var cal = Calendar.current
+        cal.locale = AppLang.locale
+        let s = cal.veryShortWeekdaySymbols
+        return (0..<7).map { s[($0 + 1) % 7] }
+    }
+
+    /// Кольцо недели: сколько дней из цели закрыто за последние семь дней — как в старом приложении.
+    private func ring(_ p: WProgress) -> some View {
+        let week = p.heatmap.last ?? []
+        let days = week.filter { $0 > 0 }.count
+        let frac = min(1, Double(days) / Double(max(goal, 1)))
+        let closed = days >= goal
+        return HStack(spacing: 10) {
+            ZStack {
+                Circle().stroke(T.track, lineWidth: 7)
+                Circle().trim(from: 0, to: frac)
+                    .stroke(closed ? T.good : T.accent, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(days)").font(.system(size: 17, weight: .heavy)).monospacedDigit()
+            }.frame(width: 54, height: 54)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(tr("НЕДЕЛЯ")).font(.system(size: 9, weight: .bold)).tracking(1).foregroundStyle(T.faint)
+                Text(closed ? tr("Цель закрыта") : tf("ещё %@ из %@", goal - days, goal))
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(closed ? T.good : .white).lineLimit(2)
+                Text(tf("%@ из %@ дней с тренировкой", days, 7)).font(.system(size: 9)).foregroundStyle(T.faint)
+            }
+            Spacer(minLength: 0)
+        }.card()
+    }
+
+    /// Календарь пяти недель: столбец — день недели с понедельника, ярче — больше минут.
+    private func calendar(_ p: WProgress) -> some View {
+        let rows = Array(p.heatmap.suffix(5))
+        let names = weekLetters
+        let todayCol = (Calendar.current.component(.weekday, from: Date()) + 6) % 7
+        let todayRow = rows.count - 1
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 3) {
+                ForEach(0..<7, id: \.self) { i in
+                    Text(names[i]).font(.system(size: 8, weight: i >= 5 ? .bold : .regular))
+                        .foregroundStyle(i >= 5 ? T.dim : T.faint).frame(maxWidth: .infinity)
+                }
+            }
+            ForEach(0..<rows.count, id: \.self) { w in
+                HStack(spacing: 3) {
+                    ForEach(0..<7, id: \.self) { d in
+                        let min = w < rows.count && d < rows[w].count ? rows[w][d] : 0
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(min == 0 ? T.track : T.accent.opacity(min >= 3 ? 1 : min >= 2 ? 0.7 : 0.45))
+                            .frame(height: 13)
+                            .overlay(w == todayRow && d == todayCol
+                                     ? RoundedRectangle(cornerRadius: 3).stroke(.white, lineWidth: 1.2) : nil)
+                    }
+                }
+            }
+            Text(tr("Закрашен день — была тренировка")).font(.system(size: 8)).foregroundStyle(T.faint)
+        }.card()
+    }
+
     private func row(_ t: String, _ v: String) -> some View {
         HStack { Text(t).foregroundStyle(T.dim); Spacer(); Text(v).fontWeight(.bold).monospacedDigit() }.font(.footnote)
     }
@@ -225,14 +371,20 @@ struct WatchProgress: View {
 
 // MARK: Профиль
 
+/// Короткий профиль для часов: имя, цифры, язык, цель недели.
 private struct WProfile: Decodable {
     let displayName: String
     let email: String?
     let workouts: Int?
     let currentStreak: Int?
+    let xp: Int
+    let level: Int
     var locale: String
     var weeklyGoal: Int?
 }
+
+/// Минимум из /v1/me, который нужен разделу «Прогресс»: цель недели.
+private struct WMe: Decodable { let weeklyGoal: Int }
 
 struct WatchProfile: View {
     @State private var p: WProfile?
@@ -246,6 +398,7 @@ struct WatchProfile: View {
                 }
                 if let w = p.workouts { HStack { Text(tr("Тренировок")).foregroundStyle(T.dim); Spacer(); Text("\(w)").fontWeight(.bold) }.font(.footnote) }
                 if let s = p.currentStreak { HStack { Text(tr("Дней подряд")).foregroundStyle(T.dim); Spacer(); Text("\(s)").fontWeight(.bold) }.font(.footnote) }
+                HStack { Text(tr("Уровень")).foregroundStyle(T.dim); Spacer(); Text("\(p.level) · \(p.xp) XP").fontWeight(.bold).monospacedDigit() }.font(.footnote)
                 Picker(tr("Язык"), selection: Binding(get: { p.locale }, set: { v in self.p?.locale = v; Task { await patch(["locale": v]); AppLang.code = v } })) {
                     Text("Русский").tag("ru"); Text("English").tag("en")
                 }

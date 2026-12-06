@@ -49,7 +49,17 @@ enum Net {
     static func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body) }
 
     struct Workout: Decodable, Identifiable, Hashable {
-        let id: String; let nameRu: String; let difficulty: Int; let durationMinutes: Int; let own: Bool
+        let id: String
+        var nameRu: String
+        var nameEn: String = ""
+        var difficulty: Int = 0
+        var durationMinutes: Int = 0
+        var own: Bool = false
+        var favorite: Bool = false
+        var workoutType: String = ""
+        var mainCount: Int = 0
+        var descriptionRu: String = ""
+        var imageUrl: String = ""
     }
     static func workouts(query: String, favorites: Bool = false, mine: Bool = false) async throws -> [Workout] {
         var parts: [String] = []
@@ -59,6 +69,12 @@ enum Net {
         if mine { parts.append("mine=1") }
         let path = "v1/workouts/search" + (parts.isEmpty ? "" : "?" + parts.joined(separator: "&"))
         return try JSONDecoder().decode([Workout].self, from: try await call("GET", path))
+    }
+    /// Сердечко на карточке: тот же список избранного, что на телефоне и на сайте.
+    static func toggleFavorite(workoutId: String) async throws -> Bool {
+        struct Reply: Decodable { let favorited: Bool }
+        let body = try JSONSerialization.data(withJSONObject: ["id": workoutId])
+        return try JSONDecoder().decode(Reply.self, from: try await call("POST", "v1/favorites/workouts", body: body)).favorited
     }
     static func card(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/card") }
     static func startPlan(id: String, warmup: String, cooldown: String) async throws -> Data {

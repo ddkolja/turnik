@@ -14,6 +14,20 @@ struct WatchCatalogLinks: View {
 
 private func get<T: Decodable>(_ path: String, _ t: T.Type) async throws -> T { try JSONDecoder().decode(T.self, from: try await Net.call("GET", path)) }
 
+/// Название формата тренировки — те же слова, что на телефоне.
+func watchFormatName(_ f: String) -> String {
+    switch f {
+    case "CIRCUIT": return tr("Круговая")
+    case "SETS_REPS": return tr("Подходы")
+    case "FOR_TIME": return tr("На время")
+    case "MAX_REPS": return tr("На максимум")
+    case "TABATA": return tr("Табата")
+    case "VOLUME": return tr("Объём")
+    case "AMRAP", "EMOM": return f
+    default: return f.isEmpty ? tr("Круговая") : f
+    }
+}
+
 private struct Status: View {
     let loaded: Bool, empty: Bool, error: String
     var body: some View {
