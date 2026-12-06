@@ -139,6 +139,8 @@ final class Model: ObservableObject {
 
     /// Когда в последний раз пришли показатели от часов: пока они идут, чтение «Здоровья» на телефоне их не перебивает.
     private var lastRemoteVitals = Date.distantPast
+    /// Идёт ли тренировка на часах: свежие показатели приходят только от живого сеанса HealthKit на часах.
+    var watchRunningWorkout: Bool { Date().timeIntervalSince(lastRemoteVitals) < 60 }
 
     private func gotVitals(_ hr: Int, _ avg: Int, _ mx: Int, _ mn: Int, _ kcal: Int) {
         guard let w = session.currentWorkout else { return }

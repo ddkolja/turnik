@@ -55,7 +55,11 @@ struct PhonePause: View {
         .confirmationDialog(tr("Выйти без сохранения?"), isPresented: $askExit, titleVisibility: .visible) {
             Button(tr("Выйти без сохранения"), role: .destructive) { m.act(.discarded) }
             Button(tr("Отмена"), role: .cancel) {}
-        } message: { Text(tr("Ничего не запишется в историю и профиль.")) }
+        } message: {
+            Text(m.watchRunningWorkout
+                 ? tr("Тренировка идёт на часах: завершать её нужно на часах, иначе запись в «Здоровье» останется незакрытой. Здесь можно свернуть тренировку.")
+                 : tr("Ничего не запишется в историю и профиль."))
+        }
         .alert(tr("Повторы"), isPresented: Binding(get: { editIndex != nil }, set: { if !$0 { editIndex = nil } })) {
             TextField(tr("Сколько сделано"), text: $editText).keyboardType(.numberPad)
             Button(tr("Сохранить")) { if let i = editIndex, let v = Int(editText), v > 0 { m.act(.resultEdited(index: i, reps: v)) }; editIndex = nil }

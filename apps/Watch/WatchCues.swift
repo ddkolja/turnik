@@ -13,6 +13,15 @@ final class WatchCues {
     /// Отдельный плеер на каждый сигнал: с одним общим «go» после «tick» звучал бы тик — файл не тот.
     private var players: [String: AVAudioPlayer] = [:]
     private var fileMissing = false
+    private var audioReady = false
+    /// Звук в фоне (экран погас, телефон заблокирован): без активной сессии AVAudioSession watchOS глушит плеер.
+    private func activateAudio() {
+        guard !audioReady else { return }
+        audioReady = true
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
+        try? s.setActive(true)
+    }
     private var lastKey = ""
     private var lastPhaseKey = ""
     private var lastStatus: TurnikEngine.Status = .idle
@@ -77,6 +86,7 @@ final class WatchCues {
             configured = true
         }
         if players[name] == nil && !fileMissing {
+            activateAudio()
             if let url = Bundle.main.url(forResource: name, withExtension: "wav"), let p = try? AVAudioPlayer(contentsOf: url) {
                 p.prepareToPlay()
                 players[name] = p
