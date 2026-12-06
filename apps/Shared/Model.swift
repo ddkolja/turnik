@@ -106,7 +106,10 @@ final class Model: ObservableObject {
         #if os(watchOS)
         NotificationCenter.default.addObserver(forName: .turnikPlanFromPhone, object: nil, queue: .main) { [weak self] n in
             guard let d = n.object as? Data else { return }
-            Task { @MainActor in _ = self?.install(planData: d, broadcast: false) }
+            Task { @MainActor in
+                _ = self?.install(planData: d, broadcast: false)
+                self?.startHealthIfNeeded()   // Apple: тренировка с телефона → своя сессия на часах
+            }
         }
         #endif
         refresh()
@@ -151,6 +154,11 @@ final class Model: ObservableObject {
     private func receive(_ m: Message) {
         if case .plan(let d) = m {
             planNote = install(planData: d, broadcast: false) ? tf("план: получен %@ Б", d.count) : tf("план: получен %@ Б, не разобран", d.count)
+            #if os(watchOS)
+            // Apple (Running workout sessions → Coordinate with the companion app): если тренировку начали на телефоне,
+            // часы обязаны сами поднять сеанс HealthKit — иначе пульса и записи в «Здоровье» нет.
+            startHealthIfNeeded()
+            #endif
             return
         }
         if case .vitals = m { lastRemoteVitals = Date() }
