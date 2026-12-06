@@ -2,12 +2,11 @@ import SwiftUI
 import Charts
 
 /// Разделы часов — те же, что на телефоне: Тренировки, Упражнения, Дневник, Лента, Прогресс, Профиль.
-/// Листаются вертикально (колесом); тренировка идёт в своём стеке (`WatchRoot`).
+/// Корень — список разделов: на часах это надёжнее страниц, которые на устройстве сливались в один экран.
+/// В отладочной сборке первый раздел задаётся ключом `-section N` (0…5) — так тесты открывают нужный экран.
 struct WatchHome: View {
     @ObservedObject var m: Model
-    /// Стартовый раздел. В отладочной сборке его можно задать ключом `-section N` — так тесты и съёмка
-    /// экранов открывают нужный раздел без кручения колеса (в обычной сборке всегда «Тренировки»).
-    @State private var page = WatchHome.initialSection
+    @State private var path = WatchHome.initialPath
     static var initialSection: Int {
         #if DEBUG
         let a = ProcessInfo.processInfo.arguments
@@ -15,15 +14,61 @@ struct WatchHome: View {
         #endif
         return 0
     }
+    static var initialPath: [WatchSection] {
+        #if DEBUG
+        let a = ProcessInfo.processInfo.arguments
+        if a.contains("-section"), let s = WatchSection(rawValue: initialSection) { return [s] }
+        #endif
+        return []
+    }
     var body: some View {
-        TabView(selection: $page) {
-            NavigationStack { WatchLibrary(m: m) }.tag(0)
-            NavigationStack { WatchExercises() }.tag(1)
-            NavigationStack { WatchDiary() }.tag(2)
-            NavigationStack { WatchFeed() }.tag(3)
-            NavigationStack { WatchProgress() }.tag(4)
-            NavigationStack { WatchProfile() }.tag(5)
-        }.tabViewStyle(.verticalPage)
+        NavigationStack(path: $path) {
+            List {
+                ForEach(WatchSection.allCases) { s in
+                    NavigationLink(value: s) {
+                        Label { Text(s.title).font(.system(size: 15, weight: .semibold)) } icon: {
+                            Image(systemName: s.icon).foregroundStyle(T.accent)
+                        }
+                    }
+                }
+            }
+            .navigationTitle(tr("Разделы"))
+            .navigationDestination(for: WatchSection.self) { s in
+                switch s {
+                case .library: WatchLibrary(m: m)
+                case .exercises: WatchExercises()
+                case .diary: WatchDiary()
+                case .feed: WatchFeed()
+                case .progress: WatchProgress()
+                case .profile: WatchProfile()
+                }
+            }
+        }
+    }
+}
+
+enum WatchSection: Int, CaseIterable, Identifiable, Hashable {
+    case library = 0, exercises, diary, feed, progress, profile
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .library: tr("Тренировки")
+        case .exercises: tr("Упражнения")
+        case .diary: tr("Дневник")
+        case .feed: tr("Лента")
+        case .progress: tr("Прогресс")
+        case .profile: tr("Профиль")
+        }
+    }
+    var icon: String {
+        switch self {
+        case .library: "figure.strengthtraining.traditional"
+        case .exercises: "list.bullet"
+        case .diary: "book"
+        case .feed: "person.2"
+        case .progress: "chart.line.uptrend.xyaxis"
+        case .profile: "person.crop.circle"
+        }
     }
 }
 
@@ -434,21 +479,23 @@ var watchSoundSummary: String {
 struct WatchSound: View {
     @AppStorage("soundOn") private var sound = true
     @AppStorage("signalsOn") private var signals = true
+    @AppStorage("hapticsOn") private var haptics = true
     @AppStorage("signalVol") private var vol = 1.0
     @State private var status = ""
     var body: some View {
         List {
             Toggle(tr("Звук в тренировке"), isOn: $sound).tint(T.accent)
             Toggle(tr("Сигналы отсчёта"), isOn: $signals).tint(T.accent).disabled(!sound)
+            Toggle(tr("Вибрация"), isOn: $haptics).tint(T.accent)
             HStack(spacing: 6) {
                 Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(T.dim)
                 Slider(value: $vol, in: 0.1...1).tint(T.accent).disabled(!sound || !signals)
             }
             Button { status = WatchCues.shared.playPreview() } label: {
                 Label(tr("Проверить сигнал"), systemImage: "play.circle")
-            }.disabled(!sound || !signals).accessibilityIdentifier("snd-test")
+            }.disabled(!sound && !haptics).accessibilityIdentifier("snd-test")
             if !status.isEmpty { Text(status).font(.system(size: 9)).foregroundStyle(T.dim).accessibilityIdentifier("snd-status") }
-            Text(tr("Бип в последние секунды отдыха и упражнений с временем. Голос и названия упражнений звучат только с телефона."))
+            Text(tr("Бип и толчок в руку в последние секунды отдыха и упражнений с временем. Голос и названия упражнений звучат только с телефона."))
                 .font(.system(size: 9)).foregroundStyle(T.faint)
         }
         .navigationTitle(tr("Звук"))

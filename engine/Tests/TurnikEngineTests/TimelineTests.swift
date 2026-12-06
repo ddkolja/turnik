@@ -22,6 +22,19 @@ private let start = [Event(id: UUID(), seq: 1, at: at(0), kind: .started)]
 
 @Suite("Фазы шага и таймеры")
 struct TimelineTests {
+    @Test("второй круг: упражнение стоит с тем числом повторов, которое сделал в первом")
+    func repsRememberedAcrossCycles() {
+        var a = PlanStep(id: "a1", name: "Отжимания", type: .reps, reps: 10, restSec: 0, phase: .main, setIndex: 1)
+        a.exerciseId = "push"
+        var b = PlanStep(id: "a2", name: "Отжимания", type: .reps, reps: 10, restSec: 0, phase: .main, setIndex: 2)
+        b.exerciseId = "push"
+        b.totalSets = 2
+        // вступление 15 с, на 20-й отметили 30 повторов → сразу второй шаг (заставки между упражнениями нет)
+        let s = run([a, b], start + [ev(2, .stepCompleted(reps: 30), 20)], now: 21)
+        #expect(s.stepIndex == 1)
+        #expect(s.plan[1].reps == 30)
+    }
+
     @Test("старт основной части: вступление 15 с, остаток убывает")
     func mainIntro() {
         let p = [timeStep("a", sec: 30)]

@@ -11,6 +11,8 @@ import TurnikEngine
 @MainActor
 final class Cues {
     static let shared = Cues()
+    /// Ключ последней отыгранной подсказки — общий для всех моделей: не даёт фразе прозвучать дважды.
+    private static var globalKey = ""
     private var players: [String: AVAudioPlayer] = [:]
     private var lastKey = ""
     private var lastPhaseKey = ""
@@ -95,15 +97,21 @@ final class Cues {
         let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         let phaseKey = "\(workout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
         let key = "\(phaseKey)-\(remaining)"
-        guard key != lastKey else { return }
+        // Одна и та же фраза не должна звучать дважды: модели телефона и часов обновляются параллельно,
+        // и без общего замка получалось эхо — голос налезал сам на себя.
+        guard key != lastKey, key != Cues.globalKey else { return }
+        Cues.globalKey = key
         let entering = phaseKey != lastPhaseKey
         lastKey = key; lastPhaseKey = phaseKey
-        // Сигналы (тик, отсчёт, фразы входа в разминку/заминку) нужны только там, где идёт таймер.
-        if state.phaseRemaining != nil, let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering) {
+        // Один голосовой канал: если есть что сказать словами (имя упражнения, «разминка», «отдых»),
+        // говорим только это, а бипы отсчёта остаются сигналами. Иначе «пять…один» и название звучали разом.
+        let say = Voice.cue(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
+        if !say.isEmpty {
+            speak(say, delay: state.phase == .exercise ? 0.5 : 0)
+        } else if state.phaseRemaining != nil,
+                  let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering) {
             play(name, interrupt: name.hasPrefix("num"))
         }
-        let say = Voice.cue(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
-        if !say.isEmpty { speak(say, delay: state.phase == .exercise ? 0.5 : 0) }
     }
 }
 #endif

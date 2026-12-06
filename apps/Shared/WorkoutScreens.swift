@@ -62,7 +62,7 @@ extension Model {
         m.phaseLabel = s.phase == .warmup ? tr("РАЗМИНКА") : s.phase == .cooldown ? tr("ЗАМИНКА") : tr("ОСНОВНАЯ")
         m.round = s.setIndex; m.totalRounds = s.phase == .main ? s.totalSets : 1
         m.resting = phase == .rest || phase == .intro
-        m.restTitle = phase == .intro ? m.phaseLabel : tr("ОТДЫХ")
+        m.restTitle = phase == .intro ? (state.stepIndex == 0 ? tr("НАЧАЛО") : m.phaseLabel) : tr("ОТДЫХ")
         m.name = s.name
         m.isTime = m.resting || s.type == .time
         // что дальше: на отдыхе — повтор того же шага (накопительная цель) или следующий по плану; на заставке — этот шаг

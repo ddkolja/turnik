@@ -19,6 +19,8 @@ struct Timeline {
     var adaptive: [String: Int] = [:]
     /// Накопленные повторы по шагам с целью.
     var accum: [String: Int] = [:]
+    /// Сколько повторов реально сделано в последний раз по упражнению: в следующем круге столько же и стоит.
+    var done: [String: Int] = [:]
     /// Следующий вход в упражнение — повтор того же шага: без вступления.
     var repeating = false
     var results: [StepResult] = []
@@ -78,10 +80,11 @@ struct Timeline {
         return rest
     }
 
-    /// Шаг с учётом повторов, выставленных руками.
+    /// Шаг с учётом повторов, выставленных руками, и того, сколько человек сделал в прошлом круге.
     func effective(_ i: Int) -> PlanStep {
         var s = plan[i]
         if let r = overrides[i] { s.reps = r }
+        else if s.type == .reps, !s.exerciseId.isEmpty, let d = done[s.exerciseId], d > 0 { s.reps = d }
         return s
     }
 
@@ -107,8 +110,9 @@ struct Timeline {
         let cur = effective(step)
         let spent = t - phaseStart
         learn(cur, spent: spent)
-        let done = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : cur.reps) : 0
-        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: done, seconds: Int(spent.rounded())))
+        let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : cur.reps) : 0
+        if cur.type == .reps, repsDone > 0, !cur.exerciseId.isEmpty { done[cur.exerciseId] = repsDone }
+        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: Int(spent.rounded())))
         var added = 0
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
             added = reps ?? 0

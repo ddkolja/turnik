@@ -1,5 +1,6 @@
 #if os(watchOS)
 import AVFoundation
+import WatchKit
 import TurnikEngine
 
 /// Сигналы тренировки на часах. Голоса на часах нет — только бипы отсчёта (те же `tick.wav`, что играет
@@ -22,6 +23,8 @@ final class WatchCues {
     private var enabled: Bool { d.object(forKey: "soundOn") as? Bool ?? true }
     private var signalsEnabled: Bool { enabled && (d.object(forKey: "signalsOn") as? Bool ?? true) }
     private var volume: Float { Float(d.object(forKey: "signalVol") as? Double ?? 1) }
+    /// Вибрация работает и при выключенном звуке: на телефоне звук можно убрать, а идти по часам «на ощупь».
+    private var hapticsEnabled: Bool { d.object(forKey: "hapticsOn") as? Bool ?? true }
 
     /// Отдых/заставка/упражнение с временем — последние секунды перед сменой шага.
     func update(state: WorkoutState, plan: [PlanStep], workout: UUID?) {
@@ -57,7 +60,9 @@ final class WatchCues {
             onPlay?(note)
             return note
         }
-        guard signalsEnabled else { return done(tr("выключено")) }
+        guard signalsEnabled || hapticsEnabled else { return done(tr("выключено")) }
+        if hapticsEnabled { WKInterfaceDevice.current().play(name == "go" ? .start : .click) }
+        guard signalsEnabled else { return done("вибрация") }
         if !configured {
             let s = AVAudioSession.sharedInstance()
             try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
