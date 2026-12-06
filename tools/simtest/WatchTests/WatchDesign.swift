@@ -52,4 +52,17 @@ final class WatchDesign: XCTestCase {
     func testFrames() {
         frames(app(false), "NOW")
     }
+
+    /// Переключение разделов свайпом: должен смениться экран, а не открыться меню.
+    func testSwipe() {
+        let a = app(false)
+        let texts = { a.staticTexts.allElementsBoundByIndex.prefix(4).map(\.label) }
+        print("=== SWIPE before", texts())
+        a.swipeLeft(); sleep(2)
+        print("=== SWIPE after-left", texts())
+        a.swipeLeft(); sleep(2)
+        print("=== SWIPE after-left2", texts())
+        a.swipeRight(); sleep(2)
+        print("=== SWIPE after-right", texts())
+    }
 }

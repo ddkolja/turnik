@@ -6,7 +6,7 @@ import Charts
 /// В отладочной сборке первый раздел задаётся ключом `-section N` (0…5) — так тесты открывают нужный экран.
 struct WatchHome: View {
     @ObservedObject var m: Model
-    @State private var path = WatchHome.initialPath
+    @State private var section = WatchHome.initialSectionValue
     static var initialSection: Int {
         #if DEBUG
         let a = ProcessInfo.processInfo.arguments
@@ -14,36 +14,18 @@ struct WatchHome: View {
         #endif
         return 0
     }
-    static var initialPath: [WatchSection] {
-        #if DEBUG
-        let a = ProcessInfo.processInfo.arguments
-        if a.contains("-section"), let s = WatchSection(rawValue: initialSection) { return [s] }
-        #endif
-        return []
-    }
+    static var initialSectionValue: WatchSection { WatchSection(rawValue: initialSection) ?? .library }
     var body: some View {
-        NavigationStack(path: $path) {
-            List {
-                ForEach(WatchSection.allCases) { s in
-                    NavigationLink(value: s) {
-                        Label { Text(s.title).font(.system(size: 15, weight: .semibold)) } icon: {
-                            Image(systemName: s.icon).foregroundStyle(T.accent)
-                        }
-                    }
-                }
-            }
-            .navigationTitle(tr("Разделы"))
-            .navigationDestination(for: WatchSection.self) { s in
-                switch s {
-                case .library: WatchLibrary(m: m)
-                case .exercises: WatchExercises()
-                case .diary: WatchDiary()
-                case .feed: WatchFeed()
-                case .progress: WatchProgress()
-                case .profile: WatchProfile()
-                }
-            }
+        // Разделы как на телефоне: один раздел — один экран, переключение свайпом (страницы, а не меню).
+        TabView(selection: $section) {
+            NavigationStack { WatchLibrary(m: m) }.tag(WatchSection.library)
+            NavigationStack { WatchExercises() }.tag(WatchSection.exercises)
+            NavigationStack { WatchDiary() }.tag(WatchSection.diary)
+            NavigationStack { WatchFeed() }.tag(WatchSection.feed)
+            NavigationStack { WatchProgress() }.tag(WatchSection.progress)
+            NavigationStack { WatchProfile() }.tag(WatchSection.profile)
         }
+        .tabViewStyle(.page(indexDisplayMode: .automatic))
     }
 }
 

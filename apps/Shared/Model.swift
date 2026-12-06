@@ -100,6 +100,15 @@ final class Model: ObservableObject {
             #endif
             s.link.send(.snapshot(s.session.snapshot)); try? s.session.settle(); s.refresh() } }
         link.start()
+        #if os(iOS)
+        Link.planProvider = { [weak self] in self?.planData }
+        #endif
+        #if os(watchOS)
+        NotificationCenter.default.addObserver(forName: .turnikPlanFromPhone, object: nil, queue: .main) { [weak self] n in
+            guard let d = n.object as? Data else { return }
+            Task { @MainActor in _ = self?.install(planData: d, broadcast: false) }
+        }
+        #endif
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
     }
@@ -160,7 +169,12 @@ final class Model: ObservableObject {
         phaseNames = Model.phaseNames(planData)
         session = Session(plan: buildPlan(input), options: Model.options(for: input), journal: journal)
         wire()
-        if broadcast { link.send(.plan(planData)) }
+        if broadcast {
+            link.send(.plan(planData))
+            #if os(iOS)
+            Link.pushLang()   // и контекстом: доедет, даже если часы в этот момент закрыты
+            #endif
+        }
         refresh()
         return true
     }

@@ -56,6 +56,8 @@ final class Cues {
     private var voiceTask: Task<Void, Never>?
     /// Что сказано последним (для проверки в отладочной сборке: в эмуляторе звук не слышно).
     var onSpeak: (([String]) -> Void)?
+    /// Упражнение, которое уже назвали на подходе к старту (в конце отдыха): второй раз не повторяем.
+    private static var announcedStepId = ""
 
     /// Сказать голосом куски записей подряд (новая фраза обрывает прежнюю); `delay` — пауза перед началом.
     func speak(_ allFiles: [String], delay: Double = 0) {
@@ -105,10 +107,17 @@ final class Cues {
         lastKey = key; lastPhaseKey = phaseKey
         // Один голосовой канал: если есть что сказать словами (имя упражнения, «разминка», «отдых»),
         // говорим только это, а бипы отсчёта остаются сигналами. Иначе «пять…один» и название звучали разом.
-        let say = Voice.cue(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
+        var say = Voice.cue(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
+        // Название звучит один раз. Если оно уже прозвучало в конце отдыха («следующее — отжимания»),
+        // в момент старта упражнения молчим: раньше человек слышал его дважды подряд.
+        var alreadyNamed = false
+        if state.phase == .exercise, entering, "\(state.stepIndex)" == Cues.announcedStepId { say = []; alreadyNamed = true }
+        if state.phase == .rest, remaining == min(8, plan[state.stepIndex].restSec) {
+            Cues.announcedStepId = "\(state.stepIndex + 1)"
+        }
         if !say.isEmpty {
             speak(say, delay: state.phase == .exercise ? 0.5 : 0)
-        } else if state.phaseRemaining != nil,
+        } else if !alreadyNamed, state.phaseRemaining != nil,
                   let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering) {
             play(name, interrupt: name.hasPrefix("num"))
         }

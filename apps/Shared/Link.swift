@@ -2,7 +2,11 @@ import Foundation
 import WatchConnectivity
 import TurnikEngine
 
-extension Notification.Name { static let turnikAuthChanged = Notification.Name("turnik.authChanged") }
+extension Notification.Name {
+    static let turnikAuthChanged = Notification.Name("turnik.authChanged")
+    /// Часы получили план тренировки с телефона контекстом приложения.
+    static let turnikPlanFromPhone = Notification.Name("turnik.planFromPhone")
+}
 
 /// Доставка сообщений между iPhone и часами через WatchConnectivity.
 final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
@@ -28,9 +32,16 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         var ctx: [String: Any] = ["lang": AppLang.code, "base": Net.base.absoluteString]
         ctx["token"] = TokenStore.token ?? ""
+        // План тренировки кладём в контекст приложения: это единственный канал, который доезжает,
+        // даже если часы были закрыты в момент старта (сообщения в такой момент теряются).
+        if let p = planProvider?() { ctx["plan"] = p }
         try? WCSession.default.updateApplicationContext(ctx)
         #endif
     }
+    #if os(iOS)
+    /// Откуда взять текущий план для контекста (ставит приложение).
+    nonisolated(unsafe) static var planProvider: (() -> Data?)?
+    #endif
     #if os(watchOS)
     /// Язык, адрес сервера и токен входа с телефона: часы работают без телефона, но под той же учёткой.
     private static func apply(_ c: [String: Any]) {
@@ -39,6 +50,9 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
         if let t = c["token"] as? String, t != (TokenStore.token ?? "") {
             TokenStore.token = t.isEmpty ? nil : t
             NotificationCenter.default.post(name: .turnikAuthChanged, object: nil)
+        }
+        if let p = c["plan"] as? Data {
+            NotificationCenter.default.post(name: .turnikPlanFromPhone, object: p)
         }
     }
     #endif
