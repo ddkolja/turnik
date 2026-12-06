@@ -86,6 +86,9 @@ final class Model: ObservableObject {
         #if os(iOS)
         Cues.shared.onSpeak = { [weak self] (f: [String]) in Task { @MainActor in self?.voiceNote = f.joined(separator: " ") } }
         #endif
+        #if os(watchOS)
+        WatchCues.shared.onPlay = { [weak self] (t: String) in Task { @MainActor in self?.voiceNote = t } }
+        #endif
         // Тренировку бросили на часы: не втаскивать человека в плеер, а показать «Продолжить / Записать / Удалить» в каталоге.
         if state0Active, let last = session.events.last?.at, Date().timeIntervalSince(last) > Model.staleAfter { minimized = true; staleOnLaunch = true }
         link.onMessage = { [weak self] m in Task { @MainActor in self?.receive(m) } }
@@ -222,6 +225,9 @@ final class Model: ObservableObject {
         }
         #if os(iOS)
         Cues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
+        #endif
+        #if os(watchOS)
+        WatchCues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
         #endif
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)

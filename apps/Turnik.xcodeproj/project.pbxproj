@@ -27,6 +27,7 @@
 		2847B329D9D6D58111C4CEF8 /* num5.m4a in Resources */ = {isa = PBXBuildFile; fileRef = F4CE6571507A6920845C71E1 /* num5.m4a */; };
 		2A73880A58229E97A5DD824D /* RoutinesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 455B2D5F96480ACD85682238 /* RoutinesView.swift */; };
 		2D47218DBCB6C243118CB788 /* warmup_start.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 716B656C5C2346ED0F4D35EE /* warmup_start.m4a */; };
+		2F2E82006DFE65B333269B1E /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
 		31ED24CEB89220CE78D74B58 /* SubmitBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = A759FC7A212E16322707D2C6 /* SubmitBody.swift */; };
 		33EB5C36EEFC2AED8D3500A8 /* paused.m4a in Resources */ = {isa = PBXBuildFile; fileRef = AAEFEEFC4A35CF370D112204 /* paused.m4a */; };
 		347AAC7CB9E65B33A39CE82E /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
@@ -74,6 +75,7 @@
 		BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
 		BFC9AD707A8ED3DD3F5BD087 /* TurnikWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		CA9DC1CB053442DD9243AA97 /* SubmitBody.swift in Sources */ = {isa = PBXBuildFile; fileRef = A759FC7A212E16322707D2C6 /* SubmitBody.swift */; };
+		CBB76A8BFC42DA1514B9274F /* WatchCues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70ECD52B81840D81C1C404C1 /* WatchCues.swift */; };
 		D13442106A3958098239BFDD /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
 		D3D8290422E0CEA88C2598CE /* FeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8F01AD5184FAEAD9729C1BD /* FeedView.swift */; };
 		D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
@@ -142,6 +144,7 @@
 		58EF783D1A1CDA7E26765A27 /* en.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = en.json; sourceTree = "<group>"; };
 		6243CAFBE71F54B09F440CEC /* Cues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cues.swift; sourceTree = "<group>"; };
 		6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExercisesView.swift; sourceTree = "<group>"; };
+		70ECD52B81840D81C1C404C1 /* WatchCues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchCues.swift; sourceTree = "<group>"; };
 		71666EC9F6A2E7995046859E /* num1.m4a */ = {isa = PBXFileReference; path = num1.m4a; sourceTree = "<group>"; };
 		716B656C5C2346ED0F4D35EE /* warmup_start.m4a */ = {isa = PBXFileReference; path = warmup_start.m4a; sourceTree = "<group>"; };
 		73CDD06771F15D73621BFB11 /* HistoryStats.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryStats.swift; sourceTree = "<group>"; };
@@ -263,6 +266,7 @@
 				918A6B510F153D39A3FACBB5 /* Health.swift */,
 				04A9ED6641E9CE720DC17826 /* Library.swift */,
 				35303B3622FE4AB7E8E36F5C /* Sections.swift */,
+				70ECD52B81840D81C1C404C1 /* WatchCues.swift */,
 			);
 			path = Watch;
 			sourceTree = "<group>";
@@ -434,6 +438,7 @@
 			files = (
 				AE99BC0F1A19603BEBF77496 /* Assets.xcassets in Resources */,
 				4865A7F3D64F35F9836B8E80 /* en.json in Resources */,
+				2F2E82006DFE65B333269B1E /* tick.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -512,6 +517,7 @@
 				01ED2ABA0EE6276CDF934C60 /* SoundSettings.swift in Sources */,
 				CA9DC1CB053442DD9243AA97 /* SubmitBody.swift in Sources */,
 				D69292DE4A64B1B6B07253E5 /* Theme.swift in Sources */,
+				CBB76A8BFC42DA1514B9274F /* WatchCues.swift in Sources */,
 				133E7CF5EF367892AF0B6DB9 /* WorkoutLog.swift in Sources */,
 				142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */,
 			);
@@ -597,7 +603,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -622,7 +628,7 @@
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -645,7 +651,7 @@
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
@@ -670,7 +676,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
 				MARKETING_VERSION = 2.0.0;

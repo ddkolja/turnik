@@ -81,4 +81,57 @@ final class WatchSections: XCTestCase {
         let a = launch(5)
         dump(a, "PROFILE")
     }
+
+    /// Сигнал в настоящей тренировке: старт с часов, шаг засчитан, на отдыхе в последние секунды — бип.
+    /// В эмуляторе не слышно, поэтому смотрим отладочную строку плеера (`voice-note`).
+    func testSignals() {
+        let a = launch(0)
+        let rows = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'"))
+        for _ in 0..<4 where rows.count == 0 { a.swipeUp(); sleep(1) }
+        XCTAssertGreaterThan(rows.count, 0, "нет строк тренировок")
+        rows.element(boundBy: 0).tap(); sleep(3)
+        // Разминку выключаем: сигналы идут на заставке основной части (последние 3 секунды из 15).
+        let warm = a.descendants(matching: .any)["watch-warm"]
+        if warm.exists {
+            print("WARM value='\(warm.value as? String ?? "?")' type=\(warm.elementType.rawValue)")
+            if (warm.value as? String) == "1" { warm.tap(); sleep(1) }
+        }
+        let start = a.buttons["watch-start"]
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "нет «Старт»")
+        start.tap()
+        XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 12), "тренировка не началась")
+        var note = ""
+        // Заставка первой ступени говорит голосом («пять…один») — его на часах нет. Бип идёт на отдыхе,
+        // поэтому засчитываем упражнение и ждём последние секунды отдыха.
+        sleep(3)
+        let next = a.buttons["next"]
+        if next.exists { next.tap(); sleep(1) }
+        for _ in 0..<30 {
+            sleep(2)
+            let n = a.staticTexts["voice-note"]
+            note = n.exists ? n.label : ""
+            if note.contains("сигнал") { break }
+        }
+        dump(a, "SIGNAL-STATE")
+        out("WATCH signal note='\(note)'")
+        XCTAssertTrue(note.contains("сигнал"), "сигнал не сработал: '\(note)'")
+    }
+
+    /// Экран «Звук»: переключатели на месте, «Проверить сигнал» включает бип.
+    func testSound() {
+        let a = launch(5)
+        let row = a.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Звук'")).firstMatch
+        if !row.exists { for _ in 0..<3 { a.swipeUp(); sleep(1); if row.exists { break } } }
+        dump(a, "PROFILE-BEFORE-SOUND")
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "в профиле нет строки «Звук»")
+        row.tap(); sleep(3)
+        dump(a, "SOUND")
+        let test = a.descendants(matching: .any).matching(NSPredicate(format: "label == 'Проверить сигнал'")).firstMatch
+        XCTAssertTrue(test.waitForExistence(timeout: 8), "нет кнопки «Проверить сигнал»")
+        test.tap(); sleep(2)
+        dump(a, "AFTER-TEST")
+        let st = a.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'сигнал' OR label BEGINSWITH 'нет файла' OR label == 'выключено'")).firstMatch
+        XCTAssertTrue(st.waitForExistence(timeout: 5), "нет ответа на проверку сигнала")
+        out("WATCH sound status='\(st.label)'")
+    }
 }

@@ -405,6 +405,9 @@ struct WatchProfile: View {
                 Stepper(value: Binding(get: { p.weeklyGoal ?? 3 }, set: { v in self.p?.weeklyGoal = v; Task { await patch(["weeklyGoal": v]) } }), in: 1...7) {
                     Text("\(tr("В неделю")): \(p.weeklyGoal ?? 3)").font(.footnote)
                 }
+                NavigationLink { WatchSound() } label: {
+                    HStack { Text(tr("Звук")); Spacer(); Text(watchSoundSummary).font(.caption2).foregroundStyle(T.dim) }
+                }
                 Text(tr("Остальные настройки профиля — на телефоне")).font(.caption2).foregroundStyle(T.dim)
             } else if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
             else { ProgressView().frame(maxWidth: .infinity) }
@@ -414,5 +417,47 @@ struct WatchProfile: View {
     }
     private func patch(_ f: [String: Any]) async {
         do { _ = try await Net.call("PATCH", "v1/me", body: try JSONSerialization.data(withJSONObject: f)) } catch { self.error = error.localizedDescription }
+    }
+}
+
+// MARK: Звук на часах
+
+/// Подпись в профиле: включены ли сигналы.
+var watchSoundSummary: String {
+    let d = UserDefaults.standard
+    let on = (d.object(forKey: "soundOn") as? Bool ?? true) && (d.object(forKey: "signalsOn") as? Bool ?? true)
+    return on ? tr("сигналы") : tr("выкл")
+}
+
+/// Звуки тренировки на часах: голоса здесь нет — только бипы отсчёта, их можно выключить.
+/// Ключи те же, что у экрана «Звук» на телефоне.
+struct WatchSound: View {
+    @AppStorage("soundOn") private var sound = true
+    @AppStorage("signalsOn") private var signals = true
+    @AppStorage("signalVol") private var vol = 1.0
+    @State private var status = ""
+    var body: some View {
+        List {
+            Toggle(tr("Звук в тренировке"), isOn: $sound).tint(T.accent)
+            Toggle(tr("Сигналы отсчёта"), isOn: $signals).tint(T.accent).disabled(!sound)
+            HStack(spacing: 6) {
+                Image(systemName: "speaker.fill").font(.system(size: 10)).foregroundStyle(T.dim)
+                Slider(value: $vol, in: 0.1...1).tint(T.accent).disabled(!sound || !signals)
+            }
+            Button { status = WatchCues.shared.playPreview() } label: {
+                Label(tr("Проверить сигнал"), systemImage: "play.circle")
+            }.disabled(!sound || !signals).accessibilityIdentifier("snd-test")
+            if !status.isEmpty { Text(status).font(.system(size: 9)).foregroundStyle(T.dim).accessibilityIdentifier("snd-status") }
+            Text(tr("Бип в последние секунды отдыха и упражнений с временем. Голос и названия упражнений звучат только с телефона."))
+                .font(.system(size: 9)).foregroundStyle(T.faint)
+        }
+        .navigationTitle(tr("Звук"))
+        .task {
+            #if DEBUG
+            // В эмуляторе звук не слышно: экран сам играет бип при открытии и пишет результат в настройки,
+            // чтобы проверка шла без нажатий (нажатия по кнопкам в плеере XCUITest на часах не всегда доходят).
+            status = WatchCues.shared.playPreview()
+            #endif
+        }
     }
 }
