@@ -105,6 +105,18 @@ final class Cues {
         Cues.globalKey = key
         let entering = phaseKey != lastPhaseKey
         lastKey = key; lastPhaseKey = phaseKey
+        // Смена фазы слышна и без слов: старт упражнения — «пошёл», начало отдыха — два бипа подряд.
+        if entering {
+            if state.phase == .rest {
+                play("go", interrupt: true)
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(nanoseconds: 260_000_000)
+                    self?.play("go")
+                }
+            } else if state.phase == .exercise {
+                play("go", interrupt: true)
+            }
+        }
         // Один голосовой канал: если есть что сказать словами (имя упражнения, «разминка», «отдых»),
         // говорим только это, а бипы отсчёта остаются сигналами. Иначе «пять…один» и название звучали разом.
         var say = Voice.cue(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)

@@ -10,6 +10,8 @@ import TurnikEngine
 final class WatchCues {
     static let shared = WatchCues()
     private var player: AVAudioPlayer?
+    /// Отдельный плеер на каждый сигнал: с одним общим «go» после «tick» звучал бы тик — файл не тот.
+    private var players: [String: AVAudioPlayer] = [:]
     private var fileMissing = false
     private var lastKey = ""
     private var lastPhaseKey = ""
@@ -39,6 +41,11 @@ final class WatchCues {
         guard key != lastKey else { return }
         let entering = phaseKey != lastPhaseKey
         lastKey = key; lastPhaseKey = phaseKey
+        // Смена фазы: начало отдыха слышно и чувствуется (два толчка), старт упражнения — сигнал «пошёл».
+        if entering {
+            if state.phase == .rest { restStarted() }
+            else if state.phase == .exercise { play("go") }
+        }
         guard state.phaseRemaining != nil,
               let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
         else { return }
@@ -69,19 +76,32 @@ final class WatchCues {
             try? s.setActive(true)
             configured = true
         }
-        if player == nil && !fileMissing {
+        if players[name] == nil && !fileMissing {
             if let url = Bundle.main.url(forResource: name, withExtension: "wav"), let p = try? AVAudioPlayer(contentsOf: url) {
                 p.prepareToPlay()
-                player = p
+                players[name] = p
             } else {
                 fileMissing = true
                 return done("нет файла \(name).wav")
             }
         }
-        player?.volume = volume
-        player?.currentTime = 0
-        let ok = player?.play() ?? false
+        let p = players[name]
+        p?.volume = volume
+        p?.currentTime = 0
+        let ok = p?.play() ?? false
         return done(ok ? "сигнал \(name)" : "звук не пошёл")
+    }
+
+    /// Начало отдыха: два толчка и два бипа подряд — его нельзя спутать с отсчётом секунд.
+    func restStarted() {
+        guard signalsEnabled || hapticsEnabled else { return }
+        WKInterfaceDevice.current().play(.notification)
+        play("go")
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 260_000_000)
+            WKInterfaceDevice.current().play(.notification)
+            play("go")
+        }
     }
 }
 #endif
