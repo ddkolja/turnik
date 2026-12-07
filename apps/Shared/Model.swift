@@ -240,7 +240,11 @@ final class Model: ObservableObject {
     func refresh() {
         state = session.state()
         if minimized, state.status == .idle || state.status == .closed || state.status == .discarded { minimized = false; staleOnLaunch = false }
-        kcal = session.vitals?.kcal ?? 0
+        // Калории не могут быть больше, чем человек физически мог сжечь за прошедшее время
+        // (12 ккал/мин + запас 5): иначе проскакивает накопленное до старта — «35 ккал за разминку».
+        let rawKcal = session.vitals?.kcal ?? 0
+        let kcalCap = Int(state.activeElapsed / 60 * 12) + 5
+        kcal = min(rawKcal, kcalCap)
         heartRate = session.vitals?.heartRate ?? 0
         #if os(iOS)
         // Запасной канал пульса на телефоне: последний сэмпл из «Здоровья» раз в 5 секунд.
