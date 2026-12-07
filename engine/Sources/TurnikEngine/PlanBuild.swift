@@ -59,6 +59,7 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
     s.exerciseId = d.id
     s.voiceId = d.legacyId ?? ""
     s.noPlannedReps = planned == 0
+    s.weighted = d.isWeighted ?? false
     return s
 }
 

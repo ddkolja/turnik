@@ -46,6 +46,7 @@ struct WorkoutScreenModel {
     // Правка ДО старта упражнения (экран «НАЧАЛО»): вес, подходы, повторы или время.
     var canAdjust = false
     var plannedReps = 0, plannedTime = 0, plannedSets = 1
+    var stepWeighted = false          // вес показываем только у упражнений со снарядом
     var onWeight: ((Double) -> Void)?
     var onSets: ((Int) -> Void)?
     var onReps: ((Int) -> Void)?
@@ -90,9 +91,10 @@ extension Model {
         let shown = m.resting ? (next ?? s) : s
         if let side = shown.side { m.sideLabel = side == .left ? tr("ЛЕВАЯ") : tr("ПРАВАЯ") }
         if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = tf("подход %@ из %@", n, t) }
-        m.weight = weightKg; m.canWeigh = s.phase == .main && !m.resting
+        m.weight = weightKg; m.canWeigh = s.phase == .main && !m.resting && s.weighted
         m.canAdjust = phase == .intro
         m.plannedReps = s.reps; m.plannedTime = s.duration; m.plannedSets = s.totalSets
+        m.stepWeighted = s.weighted
         if phase == .intro {
             let idx = state.stepIndex
             m.onWeight = { [weak self] d in self?.bumpWeight(d) }
@@ -689,8 +691,10 @@ struct IntroAdjust: View {
 
     var body: some View {
         HStack(spacing: 10 * k) {
-            counter("\(Int(m.weight))", tr("кг"), id: "adj-weight",
-                    minus: { m.onWeight?(-2.5) }, plus: { m.onWeight?(2.5) })
+            if m.stepWeighted {
+                counter("\(Int(m.weight))", tr("кг"), id: "adj-weight",
+                        minus: { m.onWeight?(-2.5) }, plus: { m.onWeight?(2.5) })
+            }
             counter("\(m.plannedSets)", tr("подх."), id: "adj-sets",
                     minus: { m.onSets?(-1) }, plus: { m.onSets?(1) })
             if m.isTime {

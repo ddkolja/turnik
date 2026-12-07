@@ -21,6 +21,8 @@ public struct PlanStep: Sendable, Equatable {
     public var countUp = false
     public var amrap = false
     public var noPlannedReps = false
+    /// Упражнение со снарядом: вес показываем и правим только у таких.
+    public var weighted = false
     public var perSide = false
     public var exerciseId = ""
     /// Старый идентификатор упражнения — ключ записанного голосом названия (пусто, если озвучки нет).
