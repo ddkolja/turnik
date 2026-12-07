@@ -27,12 +27,18 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Фото к тренировке для ленты</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Пульс и калории тренировки</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Запись тренировки в Здоровье</string>
 	<key>TurnikServerURL</key>
 	<string>$(TURNIK_SERVER_URL)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict/>
 	<key>UISupportedInterfaceOrientations</key>

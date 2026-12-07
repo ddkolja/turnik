@@ -91,7 +91,20 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
 
     for it in input.warmupItems { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .warmup, rest: 0) }
 
-    for c in 1...cycles {
+    // По подходам: все подходы упражнения подряд, потом следующее; круги, если они заданы, превращаются в подходы.
+    let bySets = input.formatCode == "SETS_REPS"
+    if bySets {
+        for (idx, ex) in main.enumerated() {
+            let total = max(1, orZero(ex.sets)) * cycles
+            let rest = idx == main.count - 1 ? 0 : (ex.restFixed == true ? orZero(ex.restSec) : or(ex.restSec, orZero(input.restBetweenExerciseSec)))
+            for sIdx in 1...total {
+                let before = out.count
+                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: sIdx == total ? rest : max(orZero(ex.restSec), 30))
+                for k in before..<out.count { out[k].id += total > 1 && cycles > 1 ? "-s\(sIdx)" : ""; out[k].setNo = sIdx; out[k].setsTotal = total }
+            }
+        }
+    }
+    for c in 1...cycles where !bySets {
         for (idx, ex) in main.enumerated() {
             let last = idx == main.count - 1
             let fixed = ex.restFixed == true
@@ -113,6 +126,23 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
     }
     for it in cooldown { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .cooldown, rest: 0) }
     return out
+}
+
+/// Другой формат перед стартом («переделать под себя»): меняется запись плана, поэтому часы получают то же самое.
+public func reformatPlan(_ data: Data, to format: String) -> Data {
+    guard var d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+          !format.isEmpty, (d["format"] as? String ?? "").uppercased() != format else { return data }
+    d["format"] = format
+    // Из подходов в круги: столько кругов, сколько было подходов, по одному подходу в круге.
+    if format != "SETS_REPS", var main = d["main"] as? [[String: Any]] {
+        let most = main.compactMap { $0["sets"] as? Int }.max() ?? 1
+        if most > 1 {
+            d["cycles"] = max(d["cycles"] as? Int ?? 1, most)
+            for i in main.indices { main[i]["sets"] = 1 }
+            d["main"] = main
+        }
+    }
+    return (try? JSONSerialization.data(withJSONObject: d)) ?? data
 }
 
 /// Общий отдых, выставленный перед стартом. Межкруговые паузы и финиш не трогаем.

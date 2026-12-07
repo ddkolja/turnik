@@ -19,6 +19,40 @@ struct FeedPost: Decodable, Identifiable, Hashable {
     var likedByMe: Bool
     let isMine: Bool
     let author: FeedAuthor
+    let workout: FeedWorkout?
+}
+struct FeedWorkout: Decodable, Hashable {
+    struct Exercise: Decodable, Hashable { let name: String, sets: Int, reps: Int }
+    let title: String
+    let durationSec: Int
+    let kcal: Int?, hrAvg: Int?, hrMax: Int?
+    let totalReps: Int
+    let exercises: [Exercise]
+}
+
+/// Результаты тренировки в посте.
+struct FeedWorkoutCard: View {
+    let w: FeedWorkout
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(w.title.isEmpty ? tr("Тренировка") : w.title).font(.headline)
+            HStack(spacing: 16) {
+                stat(String(format: "%d:%02d", w.durationSec / 60, w.durationSec % 60), tr("время"))
+                stat("\(w.totalReps)", tr("повторов всего"))
+                if let k = w.kcal { stat("\(k)", tr("ккал")) }
+                if let a = w.hrAvg { stat("\(a)", tr("пульс")) }
+            }
+            ForEach(w.exercises, id: \.self) { e in
+                HStack { Text(e.name); Spacer(); Text(e.reps > 0 ? "\(e.reps)" : tf("%@ подх.", e.sets)).monospacedDigit().foregroundStyle(T.textSecondary) }.font(.subheadline)
+            }
+        }.foregroundStyle(T.text).accessibilityElement(children: .combine).accessibilityIdentifier("post-workout")
+    }
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).font(.system(size: 20, weight: .heavy, design: .rounded)).monospacedDigit()
+            Text(label).font(.caption2).foregroundStyle(T.textSecondary)
+        }
+    }
 }
 struct FeedComment: Decodable, Identifiable, Hashable {
     let id: String, content: String
@@ -176,6 +210,7 @@ struct FeedView: View {
                 } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36).contentShape(Rectangle()) }.accessibilityIdentifier("post-menu-\(postTag(p))")
             }
             if let c = p.content, !c.isEmpty { Text(c).font(.system(size: 15)).foregroundStyle(T.text).accessibilityIdentifier("post-text-\(postTag(p))") }
+            if let w = p.workout { FeedWorkoutCard(w: w) }
             ForEach(p.media) { m in
                 if m.kind == "PHOTO", let u = URL(string: m.url, relativeTo: API.shared.base) {
                     AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Rectangle().fill(T.border) }
@@ -189,6 +224,7 @@ struct FeedView: View {
             if let e = p.videoEmbed, let u = URL(string: e.src) {
                 EmbedWeb(url: u, instagram: e.kind == "instagram").frame(height: e.vertical ? 420 : 200).clipShape(RoundedRectangle(cornerRadius: 10))
             }
+            if p.visibility == "PRIVATE" { Text(tr("Только я")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             if p.visibility == "FRIENDS" { Text(tr("Только друзьям")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             HStack(spacing: 18) {
                 Button { Task { await like(p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart").foregroundStyle(p.likedByMe ? T.accent : T.textSecondary) }

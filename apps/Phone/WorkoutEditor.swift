@@ -34,6 +34,7 @@ struct WorkoutDetail: Decodable {
     let cycleRestSec: Int
     let restBetweenExerciseSec: Int
     let own: Bool
+    let format: String?
     let items: [Item]
 }
 
@@ -56,6 +57,7 @@ final class EditorModel: ObservableObject {
     @Published var cycles = 1
     @Published var cycleRest = 90
     @Published var between = 60
+    @Published var format = "CIRCUIT"
     @Published var items: [DraftItem] = []
     @Published var error = ""
     @Published var busy = false
@@ -66,6 +68,7 @@ final class EditorModel: ObservableObject {
         guard let id = workoutId else { return }
         do {
             let d = try await API.shared.workout(id: id)
+            format = d.format ?? "CIRCUIT"
             name = d.name; cycles = d.cycles; cycleRest = d.cycleRestSec; between = d.restBetweenExerciseSec
             items = d.items.map { DraftItem(exerciseId: $0.exerciseId, name: $0.nameRu, type: $0.exerciseType, phase: $0.phase,
                                             sets: $0.sets ?? 1, reps: $0.reps ?? 10, duration: $0.durationSec ?? 30, rest: $0.restSec ?? between) }
@@ -90,7 +93,7 @@ final class EditorModel: ObservableObject {
             return d
         }
         return try JSONSerialization.data(withJSONObject: ["name": name, "cycles": cycles, "cycleRestSec": cycleRest,
-                                                            "restBetweenExerciseSec": between, "items": rows])
+                                                            "restBetweenExerciseSec": between, "format": format, "items": rows])
     }
 
     func save() async -> Bool {
@@ -123,6 +126,9 @@ struct WorkoutEditor: View {
                     TextField(tr("Например, «Утро на турнике»"), text: $e.name).accessibilityIdentifier("editor-name")
                 }
                 Section(tr("Параметры")) {
+                    Picker(tr("Формат"), selection: $e.format) {
+                        ForEach(["CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA"], id: \.self) { Text(ExLabels.formats[$0] ?? $0).tag($0) }
+                    }.accessibilityIdentifier("editor-format")
                     Stepper(tf("Кругов: %@", e.cycles), value: $e.cycles, in: 1...20).accessibilityIdentifier("editor-cycles")
                     Stepper(tf("Отдых между кругами: %@ с", e.cycleRest), value: $e.cycleRest, in: 0...600, step: 5)
                     Stepper(tf("Отдых между упражнениями: %@ с", e.between), value: $e.between, in: 0...600, step: 5)

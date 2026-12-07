@@ -4,9 +4,13 @@
 {{if .IsMine}}<form method="post" action="/community/{{.ID}}/delete"><button class="ghost">Удалить</button></form>
 {{else}}<form method="post" action="/community/{{.ID}}/report"><button class="ghost">Пожаловаться</button></form><form method="post" action="/community/block/{{.Author.ID}}"><button class="ghost">Заблокировать</button></form>{{end}}</div></details></div>
 {{if .Content}}<p style="white-space:pre-line;margin:10px 0">{{.Content}}</p>{{end}}
+{{with .Workout}}<div style="margin:10px 0"><b>{{if .Title}}{{.Title}}{{else}}Тренировка{{end}}</b>
+<div class="dim" style="font-size:13px">Время: {{minutes .DurationSec}} мин · повторов: {{.TotalReps}}{{with .Kcal}} · ккал: {{.}}{{end}}{{with .HrAvg}} · пульс: {{.}}{{end}}</div>
+{{range .Exercises}}<div class="row"><span>{{.Name}}</span><span class="dim">{{.Reps}}</span></div>{{end}}</div>{{end}}
 {{range .Media}}{{if eq .Kind "VIDEO"}}<video src="{{.URL}}" {{if .PosterURL}}poster="{{.PosterURL}}"{{end}} controls playsinline preload="metadata" style="width:100%;border-radius:10px;background:#000;margin-top:6px"></video>{{else}}<img src="{{.URL}}" alt="" loading="lazy" style="width:100%;border-radius:10px;margin-top:6px">{{end}}{{end}}
 {{if and .ImageURL (not .Media)}}<img src="{{.ImageURL}}" alt="" loading="lazy" style="width:100%;border-radius:10px;margin-top:6px">{{end}}
 {{if .VideoEmbed}}<iframe src="{{.VideoEmbed.Src}}" loading="lazy" allowfullscreen style="width:100%;border:0;border-radius:10px;margin-top:6px;aspect-ratio:{{if .VideoEmbed.Vertical}}9/14{{else}}16/9{{end}}"></iframe>{{end}}
+{{if eq .Visibility "PRIVATE"}}<div class="dim" style="font-size:13px;font-weight:700;margin-top:4px">Только мне</div>{{end}}
 {{if .Friends}}<div class="dim" style="font-size:13px;font-weight:700;margin-top:4px">Только друзьям</div>{{end}}
 <div class="row" style="margin-top:8px;justify-content:flex-start;gap:14px">
 <form method="post" action="/community/{{.ID}}/like" style="margin:0"><button class="ghost" style="{{if .LikedByMe}}color:var(--accent){{end}}">{{if .LikedByMe}}♥{{else}}♡{{end}} {{.LikesCount}}</button></form>

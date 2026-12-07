@@ -1,4 +1,5 @@
 import SwiftUI
+import TurnikEngine
 import PhotosUI
 import UserNotifications
 import WatchConnectivity
@@ -53,11 +54,18 @@ extension API {
         }
         return d
     }
-    func me() async throws -> ProfileData { try jsonDecoder().decode(ProfileData.self, from: try await get("v1/me")) }
+    func me() async throws -> ProfileData { remember(try jsonDecoder().decode(ProfileData.self, from: try await get("v1/me"))) }
+
+    /// Данные тела для расчёта калорий — плееру и часам.
+    private func remember(_ p: ProfileData) -> ProfileData {
+        let b = BodyProfile(kg: p.currentWeightKg, birthDate: p.birthDate, age: p.age, gender: p.gender)
+        UserDefaults.standard.set(try? JSONEncoder().encode(b), forKey: "body")
+        return p
+    }
 
     /// Частичная правка: в `fields` только то, что меняется (имена полей как в PATCH /v1/me).
     func patchMe(_ body: Data) async throws -> ProfileData {
-        try jsonDecoder().decode(ProfileData.self, from: try await send("PATCH", "v1/me", body: body))
+        remember(try jsonDecoder().decode(ProfileData.self, from: try await send("PATCH", "v1/me", body: body)))
     }
     func deleteAccount() async throws { _ = try await send("DELETE", "v1/me", body: nil) }
 
@@ -305,6 +313,8 @@ struct ProfileView: View {
             Button { gyms = true } label: {
                 Row(icon: "mappin.and.ellipse", title: tr("Мои площадки")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("profile-gyms")
+            Divider().overlay(T.border)
+            VStack(spacing: 8) { PublishDefaults() }.tint(T.accent).padding(.horizontal, 14).padding(.vertical, 10)
         }
         Card(label: tr("Настройки")) {
             VStack(alignment: .leading, spacing: 8) {

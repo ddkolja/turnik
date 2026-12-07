@@ -356,7 +356,7 @@ struct PhonePlayer: View {
             .disabled(!m.canGoBack).opacity(m.canGoBack ? 1 : 0.3)
             .accessibilityIdentifier("back").accessibilityLabel(tr("Назад к сделанному"))
             Spacer()
-            Button { haptic(.success); onNext() } label: {
+            Button { onNext() } label: {
                 Image(systemName: check ? "checkmark" : "forward.fill")
                     .font(.system(size: check ? 34 : 28, weight: .heavy)).foregroundStyle(P.text)
                     .frame(width: 86, height: 86).background(tint, in: Circle())

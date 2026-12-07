@@ -19,7 +19,7 @@ struct Timeline {
     var adaptive: [String: Int] = [:]
     /// Накопленные повторы по шагам с целью.
     var accum: [String: Int] = [:]
-    /// Сколько повторов реально сделано в последний раз по упражнению: в следующем круге столько же и стоит.
+    /// Сколько повторов сделано или выставлено в последний раз (часть + упражнение + сторона): в следующем круге столько же.
     var done: [String: Int] = [:]
     /// Следующий вход в упражнение — повтор того же шага: без вступления.
     var repeating = false
@@ -28,6 +28,7 @@ struct Timeline {
     var log: [(index: Int, accum: Int)] = []
     var overrides: [Int: Int] = [:]
     var skippedCount = 0
+    var byHand = false
 
     init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options; self.original = plan; self.originalOptions = options }
 
@@ -84,8 +85,19 @@ struct Timeline {
     func effective(_ i: Int) -> PlanStep {
         var s = plan[i]
         if let r = overrides[i] { s.reps = r }
-        else if s.type == .reps, !s.exerciseId.isEmpty, let d = done[s.exerciseId], d > 0 { s.reps = d }
+        else if s.type == .reps, !s.exerciseId.isEmpty, let d = done[repsKey(s)], d > 0 { s.reps = d }
         return s
+    }
+
+    func repsKey(_ s: PlanStep) -> String { "\(s.phase.rawValue)|\(s.exerciseId)|\(s.side?.rawValue ?? "")" }
+
+    /// Новое число повторов действует и дальше: прежние ручные значения того же упражнения впереди снимаются.
+    mutating func remember(_ reps: Int, at i: Int) {
+        let s = plan[i]
+        guard s.type == .reps, !s.exerciseId.isEmpty, reps > 0 else { return }
+        let k = repsKey(s)
+        done[k] = reps
+        for j in overrides.keys where j > i && plan.indices.contains(j) && repsKey(plan[j]) == k { overrides[j] = nil }
     }
 
     // MARK: переходы
@@ -111,7 +123,7 @@ struct Timeline {
         let spent = t - phaseStart
         learn(cur, spent: spent)
         let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : cur.reps) : 0
-        if cur.type == .reps, repsDone > 0, !cur.exerciseId.isEmpty { done[cur.exerciseId] = repsDone }
+        if cur.type == .reps { remember(repsDone, at: step) }
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: Int(spent.rounded())))
         var added = 0
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
@@ -145,6 +157,7 @@ struct Timeline {
     mutating func advance(to t: TimeInterval) {
         while let d = duration, phaseStart + d <= t {
             let end = phaseStart + d
+            byHand = false
             switch phase {
             case .intro: enterExercise(step, at: end)
             case .exercise: finishExercise(at: end)
@@ -157,12 +170,14 @@ struct Timeline {
     /// Отметка «сделал»: только в упражнении.
     mutating func completeManually(at t: TimeInterval, reps: Int = 0) -> Bool {
         guard phase == .exercise else { return false }
+        byHand = true
         finishExercise(at: t, reps: reps)
         return true
     }
 
     /// Пропуск ожидания: заставка → упражнение, отдых → следующий шаг (или повтор того же при накопительной цели).
     mutating func skipWait(at t: TimeInterval) {
+        if phase == .intro || phase == .rest { byHand = true }
         switch phase {
         case .intro: enterExercise(step, at: t)
         case .rest: if repeating { enterExercise(step, at: t) } else { enterStep(step + 1, at: t) }
@@ -180,6 +195,7 @@ struct Timeline {
     /// «Назад»: последний результат снимается, тренировка возвращается в то упражнение (без заставки).
     mutating func goBack(at t: TimeInterval) -> Bool {
         guard phase == .intro || phase == .exercise || phase == .rest, let last = log.popLast() else { return false }
+        byHand = true
         let r = results.removeLast()
         accum[r.id, default: 0] -= last.accum
         enterExercise(last.index, at: t)
@@ -191,6 +207,9 @@ struct Timeline {
         guard results.indices.contains(i), reps > 0, plan[log[i].index].type == .reps else { return }
         let o = results[i]
         results[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds)
+        // Поправили последний подход упражнения — следующий круг берёт исправленное число.
+        let k = repsKey(plan[log[i].index])
+        if !log.dropFirst(i + 1).contains(where: { repsKey(plan[$0.index]) == k }) { remember(reps, at: log[i].index) }
         if log[i].accum > 0 || plan[log[i].index].targetReps != nil {
             accum[o.id, default: 0] += reps - log[i].accum
             log[i].accum = reps
@@ -209,6 +228,7 @@ struct Timeline {
         let first = (phase == .rest && !repeating) ? step + 1 : step   // на отдыхе текущий шаг уже сделан
         guard plan.indices.contains(i), i >= first, plan[i].type == .reps, (1...999).contains(reps) else { return }
         overrides[i] = reps
+        remember(reps, at: i)
     }
 
     func remaining(at t: TimeInterval) -> TimeInterval? {

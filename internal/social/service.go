@@ -69,6 +69,25 @@ type Post struct {
 	LikedByMe     bool           `json:"likedByMe"`
 	IsMine        bool           `json:"isMine"`
 	Author        Author         `json:"author"`
+	Workout       *PostWorkout   `json:"workout,omitempty"`
+}
+
+// PostWorkout — результаты тренировки в посте. Берутся из записи в истории, а не из текста клиента.
+type PostWorkout struct {
+	Title       string         `json:"title"`
+	DurationSec int32          `json:"durationSec"`
+	Kcal        *int32         `json:"kcal"`
+	HrAvg       *int16         `json:"hrAvg"`
+	HrMax       *int16         `json:"hrMax"`
+	TotalReps   int            `json:"totalReps"`
+	Exercises   []PostExercise `json:"exercises"`
+}
+
+// PostExercise — упражнение основной части: подходы и сумма повторов.
+type PostExercise struct {
+	Name string `json:"name"`
+	Sets int32  `json:"sets"`
+	Reps int    `json:"reps"`
 }
 
 // Feed — последние 50 постов. viewer = uuid.Nil — гость (видит только публичное). tab: "all" | "friends".
@@ -96,7 +115,8 @@ func (s *Service) posts(ctx context.Context, viewer uuid.UUID, friendsOnly bool,
 			return err
 		}
 		ids := make([]uuid.UUID, len(rows))
-		at := map[uuid.UUID]int{}
+		at, sessionAt := map[uuid.UUID]int{}, map[uuid.UUID]int{}
+		sessionIDs := []uuid.UUID{}
 		for i, r := range rows {
 			ids[i], at[r.ID] = r.ID, i
 			p := Post{ID: r.ID, Content: r.Content, PostType: r.PostType, CreatedAt: r.CreatedAt.Time, LikesCount: r.LikesCount,
@@ -108,7 +128,25 @@ func (s *Service) posts(ctx context.Context, viewer uuid.UUID, friendsOnly bool,
 					p.VideoEmbed = &e
 				}
 			}
+			if r.SessionID != nil && r.DurationSec != nil {
+				p.Workout = &PostWorkout{Title: r.SessionTitle, DurationSec: *r.DurationSec, Kcal: r.Kcal, HrAvg: r.HrAvg, HrMax: r.HrMax, Exercises: []PostExercise{}}
+				sessionAt[*r.SessionID] = i
+				sessionIDs = append(sessionIDs, *r.SessionID)
+			}
 			out = append(out, p)
+		}
+		done, err := q.ListPostExercises(ctx, sessionIDs)
+		if err != nil {
+			return err
+		}
+		for _, e := range done {
+			w := out[sessionAt[e.SessionID]].Workout
+			sum := 0
+			for _, n := range e.Reps {
+				sum += int(n)
+			}
+			w.Exercises = append(w.Exercises, PostExercise{Name: e.Name, Sets: e.Sets, Reps: sum})
+			w.TotalReps += sum
 		}
 		media, err := q.ListPostMedia(ctx, ids)
 		for _, m := range media {
@@ -238,27 +276,8 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in PostInput
 		if err != nil {
 			return err
 		}
-		for i, m := range in.Media {
-			opt := func(n int) *int32 {
-				if n <= 0 {
-					return nil
-				}
-				v := int32(n)
-				return &v
-			}
-			var poster *string
-			if m.PosterURL != "" {
-				poster = &m.PosterURL
-			}
-			var bytes *int32
-			if m.Bytes > 0 && m.Bytes < 1<<31 {
-				b := int32(m.Bytes)
-				bytes = &b
-			}
-			if err := q.AddPostMedia(ctx, sqlcgen.AddPostMediaParams{PostID: id, Kind: m.Kind, Url: m.URL, PosterUrl: poster,
-				Width: opt(m.Width), Height: opt(m.Height), DurationSec: opt(m.DurationSec), Bytes: bytes, OrderIndex: int32(i)}); err != nil {
-				return err
-			}
+		if err := addMedia(ctx, q, id, in.Media); err != nil {
+			return err
 		}
 		return nil
 	})
@@ -266,6 +285,125 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in PostInput
 		return uuid.Nil, fmt.Errorf("пост: %w", err)
 	}
 	return id, nil
+}
+
+func addMedia(ctx context.Context, q *sqlcgen.Queries, post uuid.UUID, media []MediaInput) error {
+	opt := func(n int) *int32 {
+		if n <= 0 {
+			return nil
+		}
+		v := int32(n)
+		return &v
+	}
+	for i, m := range media {
+		var poster *string
+		if m.PosterURL != "" {
+			poster = &m.PosterURL
+		}
+		var bytes *int32
+		if m.Bytes > 0 && m.Bytes < 1<<31 {
+			b := int32(m.Bytes)
+			bytes = &b
+		}
+		if err := q.AddPostMedia(ctx, sqlcgen.AddPostMediaParams{PostID: post, Kind: m.Kind, Url: m.URL, PosterUrl: poster,
+			Width: opt(m.Width), Height: opt(m.Height), DurationSec: opt(m.DurationSec), Bytes: bytes, OrderIndex: int32(i)}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ShareInput — публикация завершённой тренировки. Media == nil — вложения не трогать, пустой список — убрать.
+type ShareInput struct {
+	ClientKey  string
+	Visibility string // PUBLIC | FRIENDS | PRIVATE
+	Content    string
+	Media      []MediaInput
+}
+
+// ShareWorkout создаёт или меняет единственный пост этой тренировки. Возвращает пост и имена снятых файлов.
+func (s *Service) ShareWorkout(ctx context.Context, userID uuid.UUID, in ShareInput) (uuid.UUID, []string, error) {
+	switch in.Visibility {
+	case "PUBLIC", "FRIENDS", "PRIVATE":
+	default:
+		return uuid.Nil, nil, invalid("видимость: PUBLIC, FRIENDS или PRIVATE")
+	}
+	if err := checkMedia(in.Media); err != nil {
+		return uuid.Nil, nil, err
+	}
+	var content *string
+	if text := strings.TrimSpace(in.Content); text != "" {
+		if len([]rune(text)) > 1000 {
+			return uuid.Nil, nil, invalid("слишком длинный пост")
+		}
+		if hasProfanity(text) {
+			return uuid.Nil, nil, invalid("в сообществе не место брани и оскорблениям")
+		}
+		content = &text
+	}
+	var id uuid.UUID
+	var gone []string
+	err := s.wrap(ctx, "публикация тренировки", func(q *sqlcgen.Queries) error {
+		key := in.ClientKey
+		session, err := q.LockOwnSession(ctx, sqlcgen.LockOwnSessionParams{UserID: userID, ClientKey: &key})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		id, err = q.FindWorkoutPost(ctx, sqlcgen.FindWorkoutPostParams{UserID: userID, WorkoutSessionID: &session})
+		if errors.Is(err, pgx.ErrNoRows) {
+			id, err = q.CreateWorkoutPost(ctx, sqlcgen.CreateWorkoutPostParams{UserID: userID, WorkoutSessionID: &session, Content: content, Visibility: in.Visibility})
+			if err != nil {
+				return err
+			}
+			return addMedia(ctx, q, id, in.Media)
+		} else if err != nil {
+			return err
+		}
+		if err := q.UpdateWorkoutPost(ctx, sqlcgen.UpdateWorkoutPostParams{ID: id, Visibility: in.Visibility, Content: content}); err != nil {
+			return err
+		}
+		if in.Media == nil {
+			return nil
+		}
+		old, err := q.ListPostMedia(ctx, []uuid.UUID{id})
+		if err != nil {
+			return err
+		}
+		keep := map[string]bool{}
+		for _, n := range MediaFiles(in.Media) {
+			keep[n] = true
+		}
+		for _, m := range old {
+			x := MediaInput{URL: m.Url}
+			if m.PosterUrl != nil {
+				x.PosterURL = *m.PosterUrl
+			}
+			for _, n := range MediaFiles([]MediaInput{x}) {
+				if !keep[n] {
+					gone = append(gone, n)
+				}
+			}
+		}
+		if err := q.DeletePostMedia(ctx, id); err != nil {
+			return err
+		}
+		return addMedia(ctx, q, id, in.Media)
+	})
+	if err != nil {
+		return uuid.Nil, nil, err
+	}
+	return id, gone, nil
+}
+
+// visible — пост есть и зрителю его можно видеть (то же правило, что в ленте).
+func visible(ctx context.Context, q *sqlcgen.Queries, viewer, post uuid.UUID) error {
+	ok, err := q.PostVisible(ctx, sqlcgen.PostVisibleParams{UserID: viewer, ID: post})
+	if err == nil && !ok {
+		return ErrNotFound
+	}
+	return err
 }
 
 // DeletePost: свой пост; чужие — только админ. Возвращает имена файлов поста (фото, ролики, обложки):
@@ -309,10 +447,8 @@ func (s *Service) DeletePost(ctx context.Context, userID, postID uuid.UUID) ([]s
 // ToggleLike переключает лайк и возвращает итоговое состояние.
 func (s *Service) ToggleLike(ctx context.Context, userID, postID uuid.UUID) (liked bool, count int32, err error) {
 	err = s.wrap(ctx, "лайк", func(q *sqlcgen.Queries) error {
-		if ok, err := q.PostExists(ctx, postID); err != nil {
+		if err := visible(ctx, q, userID, postID); err != nil {
 			return err
-		} else if !ok {
-			return ErrNotFound
 		}
 		n, err := q.UnlikePost(ctx, sqlcgen.UnlikePostParams{PostID: postID, UserID: userID})
 		if err != nil {
@@ -341,6 +477,9 @@ type Comment struct {
 func (s *Service) Comments(ctx context.Context, viewer, postID uuid.UUID) ([]Comment, error) {
 	out := []Comment{}
 	err := s.wrap(ctx, "комментарии", func(q *sqlcgen.Queries) error {
+		if err := visible(ctx, q, viewer, postID); err != nil {
+			return err
+		}
 		rows, err := q.ListComments(ctx, postID)
 		for _, r := range rows {
 			out = append(out, Comment{ID: r.ID, Content: r.Content, CreatedAt: r.CreatedAt.Time, IsMine: viewer != uuid.Nil && r.UserID == viewer,
@@ -364,10 +503,8 @@ func (s *Service) AddComment(ctx context.Context, userID, postID uuid.UUID, text
 	}
 	var c Comment
 	err := s.wrap(ctx, "комментарий", func(q *sqlcgen.Queries) error {
-		if ok, err := q.PostExists(ctx, postID); err != nil {
+		if err := visible(ctx, q, userID, postID); err != nil {
 			return err
-		} else if !ok {
-			return ErrNotFound
 		}
 		r, err := q.CreateComment(ctx, sqlcgen.CreateCommentParams{PostID: postID, UserID: userID, Content: text})
 		if err != nil {
@@ -411,10 +548,8 @@ func (s *Service) Report(ctx context.Context, userID, postID uuid.UUID, reason s
 		reason = string(r[:200])
 	}
 	err = s.wrap(ctx, "жалоба", func(q *sqlcgen.Queries) error {
-		if ok, err := q.PostExists(ctx, postID); err != nil {
+		if err := visible(ctx, q, userID, postID); err != nil {
 			return err
-		} else if !ok {
-			return ErrNotFound
 		}
 		if err := q.UpsertReport(ctx, sqlcgen.UpsertReportParams{PostID: postID, UserID: userID, Reason: reason}); err != nil {
 			return err

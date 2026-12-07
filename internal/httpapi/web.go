@@ -33,6 +33,7 @@ var pageFuncs = template.FuncMap{
 	"deref":      func(f *float64) float64 { return *f },
 	"ringOffset": func(fill float64) float64 { return 389.56 * (1 - fill) },
 	"min":        func(a, b int) int { return min(a, b) },
+	"minutes":    func(sec int32) int32 { return (sec + 30) / 60 },
 	"freezes":    func(n int) string { return plural(n, "заморозка", "заморозки", "заморозок") },
 	"daysWord":   func(n int) string { return plural(n, "день", "дня", "дней") },
 	"streakPct":  func(cur, goal int) int { return pct(min(cur, goal), goal) },

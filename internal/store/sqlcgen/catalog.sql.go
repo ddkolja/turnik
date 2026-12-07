@@ -628,7 +628,7 @@ func (q *Queries) InsertUserExercise(ctx context.Context, arg InsertUserExercise
 const insertUserWorkout = `-- name: InsertUserWorkout :one
 INSERT INTO workouts (slug, owner_user_id, category_id, name_ru, name_en, description_ru, difficulty, duration_minutes,
                       cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, created_by, visibility)
-VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, 'CIRCUIT', 'USER', 'PRIVATE')
+VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, COALESCE(NULLIF($10::text, ''), 'CIRCUIT'), 'USER', 'PRIVATE')
 RETURNING id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason
 `
 
@@ -642,6 +642,7 @@ type InsertUserWorkoutParams struct {
 	Cycles                 int32      `json:"cycles"`
 	CycleRestSec           int32      `json:"cycleRestSec"`
 	RestBetweenExerciseSec int32      `json:"restBetweenExerciseSec"`
+	Format                 string     `json:"format"`
 }
 
 func (q *Queries) InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error) {
@@ -655,6 +656,7 @@ func (q *Queries) InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutPa
 		arg.Cycles,
 		arg.CycleRestSec,
 		arg.RestBetweenExerciseSec,
+		arg.Format,
 	)
 	var i Workout
 	err := row.Scan(
@@ -2276,7 +2278,8 @@ func (q *Queries) StartUserProgram(ctx context.Context, arg StartUserProgramPara
 
 const updateOwnWorkout = `-- name: UpdateOwnWorkout :one
 UPDATE workouts SET name_ru = $3, name_en = $3, description_ru = $4, duration_minutes = $5,
-                    cycles = $6, cycle_rest_sec = $7, rest_between_exercise_sec = $8
+                    cycles = $6, cycle_rest_sec = $7, rest_between_exercise_sec = $8,
+                    workout_type = COALESCE(NULLIF($9::text, ''), workout_type)
 WHERE id = $1 AND owner_user_id = $2 AND NOT is_archived
 RETURNING id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason
 `
@@ -2290,6 +2293,7 @@ type UpdateOwnWorkoutParams struct {
 	Cycles                 int32      `json:"cycles"`
 	CycleRestSec           int32      `json:"cycleRestSec"`
 	RestBetweenExerciseSec int32      `json:"restBetweenExerciseSec"`
+	Format                 string     `json:"format"`
 }
 
 func (q *Queries) UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutParams) (Workout, error) {
@@ -2302,6 +2306,7 @@ func (q *Queries) UpdateOwnWorkout(ctx context.Context, arg UpdateOwnWorkoutPara
 		arg.Cycles,
 		arg.CycleRestSec,
 		arg.RestBetweenExerciseSec,
+		arg.Format,
 	)
 	var i Workout
 	err := row.Scan(

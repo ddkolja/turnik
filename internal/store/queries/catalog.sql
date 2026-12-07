@@ -90,12 +90,13 @@ SELECT id FROM workout_categories ORDER BY sort_order, id LIMIT 1;
 -- name: InsertUserWorkout :one
 INSERT INTO workouts (slug, owner_user_id, category_id, name_ru, name_en, description_ru, difficulty, duration_minutes,
                       cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, created_by, visibility)
-VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, 'CIRCUIT', 'USER', 'PRIVATE')
+VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, COALESCE(NULLIF(sqlc.arg(format)::text, ''), 'CIRCUIT'), 'USER', 'PRIVATE')
 RETURNING *;
 
 -- name: UpdateOwnWorkout :one
 UPDATE workouts SET name_ru = $3, name_en = $3, description_ru = $4, duration_minutes = $5,
-                    cycles = $6, cycle_rest_sec = $7, rest_between_exercise_sec = $8
+                    cycles = $6, cycle_rest_sec = $7, rest_between_exercise_sec = $8,
+                    workout_type = COALESCE(NULLIF(sqlc.arg(format)::text, ''), workout_type)
 WHERE id = $1 AND owner_user_id = $2 AND NOT is_archived
 RETURNING *;
 

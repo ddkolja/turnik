@@ -228,6 +228,7 @@ struct RoutineDetailView: View {
 }
 
 @MainActor func startRoutine(_ m: Model, id: String, title: String) async throws {
+    m.wakeWatch()
     let d = try await API.shared.routinePlanData(id: id)
     m.planTitle = title
     guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }

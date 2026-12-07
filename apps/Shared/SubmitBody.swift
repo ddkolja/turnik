@@ -3,7 +3,7 @@ import TurnikEngine
 
 /// Тело POST /v1/sync/sessions: итог из движка + журнал событий.
 enum SubmitBody {
-    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", "")) -> Data? {
+    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", ""), kcal: Int = 0) -> Data? {
         let events = session.events
         guard let w = session.currentWorkout,
               let start = events.first(where: { $0.kind == .started })?.at,
@@ -44,9 +44,9 @@ enum SubmitBody {
         let warmDone = state.results.contains { $0.phase == .warmup }, coolDone = state.results.contains { $0.phase == .cooldown }
         body["warmup"] = ["done": warmDone, "name": warmDone ? phaseNames.warmup : ""] as [String: Any]
         body["cooldown"] = ["done": coolDone, "name": coolDone ? phaseNames.cooldown : ""] as [String: Any]
-        // Пульс и калории — только если часы их измерили (ноль — измерения нет, не выдумываем).
+        // В историю идёт то же число калорий, что человек видел на экране. Пульс — только измеренный.
+        if kcal > 0 { body["kcal"] = kcal }
         if let v = session.vitals {
-            if v.kcal > 0 { body["kcal"] = v.kcal }
             if v.hrAvg >= 30, v.hrMax >= 30, v.hrMin >= 30 { body["hrAvg"] = v.hrAvg; body["hrMax"] = v.hrMax; body["hrMin"] = v.hrMin }
         }
         return try? JSONSerialization.data(withJSONObject: body)

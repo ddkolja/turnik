@@ -1,4 +1,5 @@
 import SwiftUI
+import TurnikEngine
 
 struct CardOption: Decodable, Identifiable, Equatable {
     let id: String
@@ -87,6 +88,8 @@ struct WorkoutCardView: View {
     @State private var card: CardData?
     @State private var error = ""
     @State private var starting = false
+    /// Другой формат этой тренировки, выбранный человеком; пусто — как записана.
+    @State private var format = ""
     @State private var dirty = false
     @State private var editing: CardItem?
     @State private var adding = false
@@ -197,6 +200,7 @@ struct WorkoutCardView: View {
                     }
                 }
             }.listRowBackground(T.surface)
+            formatSection(c)
             phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { card?.warmup = $0 }))
             Section(tr("Основная часть")) {
                 ForEach(c.main) { it in
@@ -257,6 +261,27 @@ struct WorkoutCardView: View {
                 }
             }.listRowBackground(T.surface)
         }
+    }
+
+    /// Формат — можно поменять под себя; выбор помнится для этой тренировки.
+    private func formatSection(_ c: CardData) -> some View {
+        Section {
+            Picker(tr("Формат"), selection: Binding(
+                get: { format.isEmpty ? (c.format ?? "CIRCUIT") : format },
+                set: { v in
+                    format = v == (c.format ?? "CIRCUIT") ? "" : v
+                    UserDefaults.standard.set(format, forKey: "format.\(target.id)")
+                })) {
+                ForEach(["CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA"], id: \.self) { Text(ExLabels.formats[$0] ?? $0).tag($0) }
+            }.accessibilityIdentifier("card-format")
+        } footer: {
+            switch format.isEmpty ? (c.format ?? "CIRCUIT") : format {
+            case "CIRCUIT": Text(tr("Все упражнения по очереди, затем следующий круг."))
+            case "SETS_REPS": Text(tr("Все подходы одного упражнения, затем следующее."))
+            default: EmptyView()
+            }
+        }.listRowBackground(T.surface)
+        .onAppear { format = UserDefaults.standard.string(forKey: "format.\(target.id)") ?? "" }
     }
 
     private func badge(_ t: String, color: Color) -> some View {
@@ -409,10 +434,12 @@ struct WorkoutCardView: View {
     private func start() async {
         guard let c = card else { return }
         starting = true; defer { starting = false }
+        m.wakeWatch()
         func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
         do {
             if dirty { try await API.shared.saveVersion(id: target.id, card: c); dirty = false }
-            let d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
+            var d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
+            d = reformatPlan(d, to: UserDefaults.standard.string(forKey: "format.\(target.id)") ?? "")
             m.planTitle = target.title
             guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
             m.cardTarget = nil

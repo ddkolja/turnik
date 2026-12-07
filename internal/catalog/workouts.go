@@ -39,6 +39,8 @@ type WorkoutInput struct {
 	CycleRestSec           int32       `json:"cycleRestSec"`
 	RestBetweenExerciseSec int32       `json:"restBetweenExerciseSec"`
 	Items                  []ItemInput `json:"items"`
+	// Format — тип тренировки; пусто: новая — круговая, у существующей не меняется.
+	Format string `json:"format"`
 }
 
 // ItemView — строка тренировки для показа и правки.
@@ -62,6 +64,7 @@ type WorkoutDetail struct {
 	Cycles                 int32      `json:"cycles"`
 	CycleRestSec           int32      `json:"cycleRestSec"`
 	RestBetweenExerciseSec int32      `json:"restBetweenExerciseSec"`
+	Format                 string     `json:"format"`
 	Own                    bool       `json:"own"`
 	Visibility             string     `json:"visibility"`
 	Items                  []ItemView `json:"items"`
@@ -73,6 +76,11 @@ func validate(in *WorkoutInput) error {
 	in.Name = strings.TrimSpace(in.Name)
 	if n := utf8.RuneCountInString(in.Name); n < 1 || n > 100 {
 		return invalid("название — от 1 до 100 символов")
+	}
+	switch in.Format {
+	case "", "CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA":
+	default:
+		return invalid("неизвестный тип тренировки")
 	}
 	if !between(in.Cycles, 1, 20) {
 		return invalid("кругов — от 1 до 20")
@@ -179,7 +187,7 @@ func (s *Service) CreateWorkout(ctx context.Context, userID uuid.UUID, in Workou
 		// Сначала строка с нулевой длительностью, затем настоящая оценка после проверки упражнений.
 		w, err := q.InsertUserWorkout(ctx, sqlcgen.InsertUserWorkoutParams{
 			Slug: "u-" + uuid.NewString(), OwnerUserID: &userID, CategoryID: cat, NameRu: in.Name, DescriptionRu: in.Description,
-			DurationMinutes: 0, Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec,
+			DurationMinutes: 0, Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec, Format: in.Format,
 		})
 		if err != nil {
 			return err
@@ -191,7 +199,7 @@ func (s *Service) CreateWorkout(ctx context.Context, userID uuid.UUID, in Workou
 		}
 		_, err = q.UpdateOwnWorkout(ctx, sqlcgen.UpdateOwnWorkoutParams{
 			ID: id, OwnerUserID: &userID, NameRu: in.Name, DescriptionRu: in.Description, DurationMinutes: minutes(in, types),
-			Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec,
+			Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec, Format: in.Format,
 		})
 		return err
 	})
@@ -219,7 +227,7 @@ func (s *Service) UpdateWorkout(ctx context.Context, userID, id uuid.UUID, in Wo
 		}
 		_, err = q.UpdateOwnWorkout(ctx, sqlcgen.UpdateOwnWorkoutParams{
 			ID: id, OwnerUserID: &userID, NameRu: in.Name, DescriptionRu: in.Description, DurationMinutes: minutes(in, types),
-			Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec,
+			Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec, Format: in.Format,
 		})
 		return err
 	})
@@ -267,7 +275,7 @@ func (s *Service) Workout(ctx context.Context, userID, id uuid.UUID) (WorkoutDet
 		if err != nil {
 			return err
 		}
-		d = WorkoutDetail{ID: w.ID, Name: w.NameRu, Description: w.DescriptionRu, Cycles: w.Cycles, CycleRestSec: w.CycleRestSec,
+		d = WorkoutDetail{Format: w.WorkoutType, ID: w.ID, Name: w.NameRu, Description: w.DescriptionRu, Cycles: w.Cycles, CycleRestSec: w.CycleRestSec,
 			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Visibility: w.Visibility, Items: []ItemView{}}
 		for _, r := range rows {
 			d.Items = append(d.Items, ItemView{ID: r.ID, ExerciseID: r.ExerciseID, NameRu: r.NameRu, ExerciseType: r.ExerciseType,

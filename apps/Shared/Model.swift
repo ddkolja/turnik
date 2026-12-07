@@ -13,7 +13,17 @@ class HealthFlag: NSObject, HealthControl {
     var current: () -> UUID? = { nil }
     /// Часы: свежие показатели из HKLiveWorkoutBuilder (пульс сейчас, средний, макс., мин., ккал).
     var onVitals: ((_ hr: Int, _ avg: Int, _ max: Int, _ min: Int, _ kcal: Int) -> Void)?
-    var isAlive: Bool { alive }
+    /// Отсрочка после запуска с телефона (только часы).
+    var grace: PhoneStartGrace?
+    var isAlive: Bool { alive && !(grace?.holds(current: current(), now: Date()) ?? false) }
+    /// Показатели напрямую по каналу зеркальной тренировки: часы шлют, телефон принимает.
+    func sendRemote(_ data: Data) {}
+    var onRemote: ((Data) -> Void)?
+    var onLinked: (() -> Void)?
+    /// Часы ведут сеанс: пауза тренировки — пауза сеанса.
+    func setPaused(_ paused: Bool) {}
+    /// Телефон: открыть приложение на часах.
+    func wake() {}
     func end(save: Bool) { alive = false; closedWorkout = current(); lastEnd = save ? tr("закрыт с записью") : tr("закрыт без записи") }
 }
 
@@ -97,18 +107,22 @@ final class Model: ObservableObject {
             // План мог потеряться, пока второе устройство было закрыто: повторяем при каждом контакте.
             #if os(iOS)
             if let d = s.planData { s.link.send(.plan(d)) }
+            s.catchUpWatch()
             #endif
             s.link.send(.snapshot(s.session.snapshot)); try? s.session.settle(); s.refresh() } }
         link.start()
         #if os(iOS)
         Link.planProvider = { [weak self] in self?.planData }
+        Link.journalProvider = { [weak self] in
+            guard let s = self, !s.session.events.isEmpty else { return nil }
+            return Wire.pack(.journal(s.session.events))
+        }
         #endif
         #if os(watchOS)
         NotificationCenter.default.addObserver(forName: .turnikPlanFromPhone, object: nil, queue: .main) { [weak self] n in
             guard let d = n.object as? Data else { return }
             Task { @MainActor in
                 _ = self?.install(planData: d, broadcast: false)
-                self?.startHealthIfNeeded()   // Apple: тренировка с телефона → своя сессия на часах
             }
         }
         #endif
@@ -126,6 +140,22 @@ final class Model: ObservableObject {
 
     private func wire() {
         health.current = { [weak self] in self?.session.currentWorkout }
+        health.onRemote = { [weak self] d in Task { @MainActor in
+            guard let m = Wire.unpack(d) else { return }
+            self?.receive(m)
+        } }
+        nonisolated(unsafe) let mirrorHealth = health
+        link.mirror = { d in mirrorHealth.sendRemote(d) }
+        // Зеркало установилось: обменяться всем, что есть.
+        health.onLinked = { [weak self] in Task { @MainActor in
+            guard let s = self else { return }
+            #if os(iOS)
+            if let d = s.planData { s.link.send(.plan(d)) }
+            s.catchUpWatch()
+            #else
+            s.link.send(.snapshot(s.session.snapshot))
+            #endif
+        } }
         health.onVitals = { [weak self] hr, avg, mx, mn, kcal in Task { @MainActor in self?.gotVitals(hr, avg, mx, mn, kcal) } }
         session.transport = link
         session.health = health
@@ -139,10 +169,26 @@ final class Model: ObservableObject {
 
     /// Когда в последний раз пришли показатели от часов: пока они идут, чтение «Здоровья» на телефоне их не перебивает.
     private var lastRemoteVitals = Date.distantPast
+    /// Когда пришёл последний замер: старше минуты — уже не пульс «сейчас».
+    private var vitalsAt = Date.distantPast
     /// Часы разбудил телефон под тренировку, а план ещё не доехал: показываем экран ожидания, а не каталог.
     @Published var awaitingPhone = false
     /// Идёт ли тренировка на часах: свежие показатели приходят только от живого сеанса HealthKit на часах.
     var watchRunningWorkout: Bool { Date().timeIntervalSince(lastRemoteVitals) < 60 }
+
+    /// Пульс по ходу тренировки — для графика на итоге; замер раз в 5 секунд, переживает перезапуск.
+    private(set) var pulse: [PulsePoint] = []
+    private var pulseWorkout: UUID?
+    private func recordPulse() {
+        if pulseWorkout != session.currentWorkout {
+            pulseWorkout = session.currentWorkout
+            pulse = pulseWorkout.flatMap { UserDefaults.standard.data(forKey: "pulse.\($0)") }.flatMap { try? JSONDecoder().decode([PulsePoint].self, from: $0) } ?? []
+        }
+        let t = Int(state.activeElapsed)
+        guard let w = pulseWorkout, state.status == .running, heartRate > 0, t >= (pulse.last?.t ?? -5) + 5 else { return }
+        pulse.append(PulsePoint(t: t, hr: heartRate))
+        UserDefaults.standard.set(try? JSONEncoder().encode(pulse), forKey: "pulse.\(w)")
+    }
 
     private var kcalAcc: Double = 0
     private var kcalTick = Date.distantPast
@@ -151,24 +197,38 @@ final class Model: ObservableObject {
     /// Одна секунда расхода: по пульсу, если он есть, иначе по MET текущего шага.
     private func accumulateKcal() {
         let now = Date()
-        if kcalWorkout != session.currentWorkout { kcalWorkout = session.currentWorkout; kcalAcc = 0; kcalTick = now }
-        guard state.status == .running else { kcalTick = now; return }
-        let dt = max(0, min(5, now.timeIntervalSince(kcalTick)))
+        if kcalWorkout != session.currentWorkout {
+            kcalWorkout = session.currentWorkout; kcalTick = now
+            kcalAcc = kcalWorkout.map { UserDefaults.standard.double(forKey: "kcal.\($0)") } ?? 0   // перезапуск приложения не обнуляет расход
+        }
+        // Заставка перед стартом в расход не идёт.
+        guard state.status == .running, state.phase != .intro else { kcalTick = now; return }
+        // До 5 минут за раз: в кармане приложение засыпает, а человек работает — после пробуждения расход догоняет.
+        let dt = max(0, min(300, now.timeIntervalSince(kcalTick)))
         kcalTick = now
         guard dt > 0 else { return }
         let s = session.plan.indices.contains(state.stepIndex) ? session.plan[state.stepIndex] : nil
-        let resting = state.phase == .rest || state.phase == .intro
-        let perSec: Double
-        if heartRate > 30 {
-            perSec = Calories.kcalPerSecondHr(hr: heartRate, bodyKg: nil, age: nil, female: false)
-        } else {
-            let met = Calories.met(phase: s?.phase ?? .main, type: s?.type ?? .reps, difficulty: nil,
-                                   weightKg: weightKg, bodyKg: nil, resting: resting, paused: false,
-                                   name: s?.name, muscle: nil, isWeighted: s?.weighted ?? false)
-            perSec = Calories.kcalPerSecond(met: met, bodyKg: nil)
-        }
-        kcalAcc += perSec * dt
+        kcalAcc += body.kcalPerSecond(heartRate: heartRate, step: s, resting: state.phase == .rest, extraKg: weightKg) * dt
+        if let w = kcalWorkout { UserDefaults.standard.set(kcalAcc, forKey: "kcal.\(w)") }
     }
+
+    /// Данные тела: телефон берёт из профиля, часы получают с телефона.
+    private var body: BodyProfile {
+        UserDefaults.standard.data(forKey: "body").flatMap { try? JSONDecoder().decode(BodyProfile.self, from: $0) } ?? BodyProfile()
+    }
+
+    #if os(iOS)
+    /// Весь ход идущей тренировки часам: одиночное событие «старт» теряется, пока приложение часов открывается.
+    func catchUpWatch() {
+        let st = session.state().status
+        guard st == .running || st == .paused else { return }
+        link.send(.journal(session.events))
+        link.send(.snapshot(session.snapshot))
+    }
+    #endif
+
+    /// Часы открываются в момент нажатия «Начать», не дожидаясь загрузки плана.
+    func wakeWatch() { health.wake() }
 
     private func gotVitals(_ hr: Int, _ avg: Int, _ mx: Int, _ mn: Int, _ kcal: Int) {
         guard let w = session.currentWorkout else { return }
@@ -177,22 +237,26 @@ final class Model: ObservableObject {
         #endif
         let v = Vitals(workout: w, heartRate: hr, hrAvg: avg, hrMax: mx, hrMin: mn, kcal: kcal)
         session.setVitals(v)
-        if Date().timeIntervalSince(lastVitalsSend) >= 3 { lastVitalsSend = Date(); link.send(.vitals(session.vitals ?? v)) }
+        vitalsAt = Date()
+        #if os(watchOS)
+        let out = Message.vitals(session.vitals ?? v)
+        if Date().timeIntervalSince(lastVitalsSend) >= 1 { lastVitalsSend = Date(); link.send(out) }
+        #endif
         refresh()
     }
 
     private func receive(_ m: Message) {
+        if case .vitals = m {} else { Diag.log("received \(String(describing: m).prefix(40))") }
         if case .plan(let d) = m {
             planNote = install(planData: d, broadcast: false) ? tf("план: получен %@ Б", d.count) : tf("план: получен %@ Б, не разобран", d.count)
-            #if os(watchOS)
-            // Apple (Running workout sessions → Coordinate with the companion app): если тренировку начали на телефоне,
-            // часы обязаны сами поднять сеанс HealthKit — иначе пульса и записи в «Здоровье» нет.
-            startHealthIfNeeded()
-            #endif
             return
         }
-        if case .vitals = m { lastRemoteVitals = Date() }
+        if case .vitals = m { lastRemoteVitals = Date(); vitalsAt = Date() }
         try? session.receive(m)
+        #if os(iOS)
+        // Часы говорят о другой тренировке — значит, начало нашей до них не дошло.
+        if case .snapshot(let s) = m, s.workout != session.currentWorkout { catchUpWatch() }
+        #endif
         refresh()
     }
 
@@ -210,6 +274,7 @@ final class Model: ObservableObject {
         if broadcast {
             link.send(.plan(planData))
             #if os(iOS)
+            Task { _ = try? await API.shared.me(); Link.pushLang() }   // свежие вес и возраст — и на часы
             Link.pushLang()   // и контекстом: доедет, даже если часы в этот момент закрыты
             #endif
         }
@@ -239,16 +304,21 @@ final class Model: ObservableObject {
         let s = session.plan[i]; return s.exerciseId.isEmpty ? s.name : s.exerciseId
     }
     /// Вес текущего упражнения.
-    var weightKg: Double { exerciseWeights[weightKey(state.stepIndex)] ?? 0 }
+    var weightKg: Double { weight(at: state.stepIndex) }
+    /// Как в старом: снаряд стартует с 10 кг, пока не выставлен свой вес; остальное — с нуля.
+    private func weight(at i: Int) -> Double {
+        if let v = exerciseWeights[weightKey(i)] { return v }
+        return session.plan.indices.contains(i) && session.plan[i].weighted ? 10 : 0
+    }
     func bumpWeight(_ d: Double) {
         let k = weightKey(state.stepIndex); guard !k.isEmpty else { return }
-        let v = max(0, ((exerciseWeights[k] ?? 0) + d) * 10).rounded() / 10
+        let v = (max(0, weightKg + d) * 10).rounded() / 10
         exerciseWeights[k] = v
         UserDefaults.standard.set(exerciseWeights, forKey: "exerciseWeights")
         objectWillChange.send()
     }
 
-    func bumpReps(_ d: Int) { reps = max(0, reps + d) }
+    func bumpReps(_ d: Int) { setReps(reps + d) }
 
     // MARK: правка плана на экране «НАЧАЛО» (и на телефоне, и на часах)
     private var step: PlanStep? { session.plan.indices.contains(state.stepIndex) ? session.plan[state.stepIndex] : nil }
@@ -261,30 +331,59 @@ final class Model: ObservableObject {
     func bumpPlannedDuration(_ d: Int) { guard let s = step else { return }; act(.planEdited(.setDuration(exerciseId: s.exerciseId, phase: s.phase, seconds: max(5, s.duration + d)))) }
     /// Сколько подходов осталось сделать.
     func bumpPlannedSets(_ d: Int) { guard let s = step else { return }; act(.planEdited(.setSets(exerciseId: s.exerciseId, phase: s.phase, total: max(1, s.totalSets + d)))) }
-    func setReps(_ v: Int) { reps = max(0, v) }
+    /// Повторы идущего упражнения: на экране сразу, в журнал (и на второе устройство) — когда человек перестал крутить.
+    func setReps(_ v: Int) {
+        guard v != reps else { return }
+        reps = max(0, v)
+        guard state.phase == .exercise else { return }
+        editReps(step: state.stepIndex, reps)
+    }
+    /// Повторы упражнения впереди (экран отдыха и заставки) и идущего.
+    func editReps(step i: Int, _ v: Int) {
+        pendingReps = (i, max(1, v))
+        repsTask?.cancel()
+        repsTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            if !Task.isCancelled { self?.flushReps() }
+        }
+        objectWillChange.send()
+    }
+    private(set) var pendingReps: (step: Int, reps: Int)?
+    private var repsTask: Task<Void, Never>?
+    private var lastPlanned = -1
+    private func flushReps() {
+        repsTask?.cancel()
+        guard let p = pendingReps else { return }
+        pendingReps = nil
+        act(.plannedRepsSet(step: p.step, reps: p.reps))
+    }
 
     func refresh() {
+        try? session.tick()   // план пройден — тренировка завершается сама
         state = session.state()
         if minimized, state.status == .idle || state.status == .closed || state.status == .discarded { minimized = false; staleOnLaunch = false }
         // Калории считаем сами по формуле старого приложения (Keytel по пульсу, иначе MET Айнсворта),
         // а не берём сумму HealthKit: та включает всё, что часы накопили до старта.
+        heartRate = Date().timeIntervalSince(vitalsAt) < 15 ? session.vitals?.heartRate ?? 0 : 0
+        recordPulse()
         accumulateKcal()
         kcal = Int(kcalAcc.rounded())
-        heartRate = session.vitals?.heartRate ?? 0
         #if os(iOS)
         // Запасной канал пульса на телефоне: последний сэмпл из «Здоровья» раз в 5 секунд.
         if state.status == .running || state.status == .paused { (health as? PlatformHealth)?.pollHR() }
         #endif
         // Вход в новую фазу: повторы — по плану, длина отдыха — первый наблюдаемый остаток.
         let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
+        if state.stepIndex < state.plan.count {
+            let st = state.plan[state.stepIndex]
+            // «На максимум»: числа повторов нет, счётчик с нуля, человек вписывает сам.
+            let fromZero = planInput?.formatCode == "MAX_REPS" && st.phase == .main && st.type == .reps
+            let planned = state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps)
+            // Новое число из журнала (в том числе с другого устройства) сразу на экране.
+            if key != phaseKey || planned != lastPlanned { reps = planned; lastPlanned = planned }
+        }
         if key != phaseKey {
             phaseKey = key
-            if state.stepIndex < session.plan.count {
-                let st = session.plan[state.stepIndex]
-                // «На максимум»: числа повторов нет, счётчик с нуля, человек вписывает сам.
-                let fromZero = planInput?.formatCode == "MAX_REPS" && st.phase == .main && st.type == .reps
-                reps = state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps)
-            }
             restTotal = Int((state.phaseRemaining ?? 0).rounded(.up))
         }
         // Каждому новому результату — вес, который стоял в момент записи.
@@ -292,7 +391,7 @@ final class Model: ObservableObject {
         while resultWeights.count < state.results.count {
             let r = state.results[resultWeights.count]
             let i = session.plan.firstIndex(where: { $0.id == r.id }) ?? state.stepIndex
-            resultWeights.append(exerciseWeights[weightKey(i)] ?? 0)
+            resultWeights.append(weight(at: i))
         }
         #if os(iOS)
         Cues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
@@ -303,7 +402,13 @@ final class Model: ObservableObject {
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)
         if awaitingPhone, state.status == .running || state.status == .paused { awaitingPhone = false }
+        if state.needsHealthSession { health.setPaused(state.status == .paused) }
         if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }
+        #endif
+        #if os(iOS)
+        // Экран не гаснет, пока открыт плеер (в старом приложении так и было).
+        let playing = !minimized && state.status != .idle && state.status != .closed && state.status != .discarded
+        if UIApplication.shared.isIdleTimerDisabled != playing { UIApplication.shared.isIdleTimerDisabled = playing }
         #endif
         healthText = (health.alive ? tr("жив") : health.lastEnd) + " · HK: " + health.real
         #if os(iOS)
@@ -314,11 +419,16 @@ final class Model: ObservableObject {
     /// Часы: iPhone попросил начать тренировку — поднять сеанс HealthKit, если он ещё не жив (не дожидаясь экрана).
     func startHealthIfNeeded() {
         guard !health.alive else { return }
+        if state.status != .running && state.status != .paused { health.grace = PhoneStartGrace(since: Date(), before: session.currentWorkout) }
         health.alive = true; health.lastEnd = "—"; health.start()
     }
 
     func act(_ k: EventKind) {
+        if case .plannedRepsSet = k {} else { flushReps() }   // несохранённая правка уходит раньше действия
         try? session.perform(k)
+        #if os(iOS)
+        Link.pushLang()   // контекстом приложения: доедет и до закрытых часов
+        #endif
         // Веса идут в ногу с результатами: назад и удаление снимают свой вес.
         switch k {
         case .stepBack: if !resultWeights.isEmpty { resultWeights.removeLast() }
@@ -337,9 +447,12 @@ final class Model: ObservableObject {
     private func submitIfFinished() {
         if let w = session.currentWorkout, state.status == .finished || state.status == .closed,
            !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !Outbox.isPending(w),
-           let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames) {
+           let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames, kcal: kcal) {
             Outbox.put(w, body)
         }
+        #if os(iOS)
+        Publisher.shared.flush()
+        #endif
         guard Date().timeIntervalSince(lastSubmitTry) > 20 else { return }
         let todo = Outbox.pending.filter { !submitting.contains($0) }
         guard !todo.isEmpty else { return }
@@ -352,6 +465,9 @@ final class Model: ObservableObject {
                 switch await Outbox.send(w) {
                 case .sent:
                     UserDefaults.standard.set(true, forKey: "submitted.\(w)")
+        #if os(iOS)
+                    Publisher.shared.submitted(w)
+        #endif
                     if w == current { submitNote = tr("Сохранено на сервере") }
                 case .retryLater(let why): if w == current { submitNote = tf("На сервер не ушло: %@", why) }
                 case .rejected(let code): if w == current { submitNote = tf("На сервер не ушло: %@", "\(code)") }

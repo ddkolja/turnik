@@ -12,11 +12,9 @@ final class E2EPhone: XCTestCase {
     func scrollTo(_ el: XCUIElement) { let a = app(); for _ in 0..<4 where !el.isHittable { a.swipeUp() } }
     /// Отдельный экран начала тренировки (как «Настройка тренировки» в старом): карточка → экран → старт.
     func startGo(_ a: XCUIApplication) {
-        startGo(a)
-        XCTAssertTrue(a.descendants(matching: .any)["start-screen"].waitForExistence(timeout: 8), "не открылся экран начала тренировки")
-        let begin = a.buttons["start-go"]
-        XCTAssertTrue(begin.waitForExistence(timeout: 5), "нет кнопки старта на экране начала")
-        begin.tap()
+        let card = a.buttons["card-start"]
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "нет карточки с кнопкой «Начать»")
+        card.tap()
     }
 
     func testLoginPickFinish() {

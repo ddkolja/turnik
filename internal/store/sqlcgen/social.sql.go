@@ -133,6 +133,30 @@ func (q *Queries) CreatePost(ctx context.Context, arg CreatePostParams) (uuid.UU
 	return id, err
 }
 
+const createWorkoutPost = `-- name: CreateWorkoutPost :one
+INSERT INTO social_posts (user_id, post_type, workout_session_id, content, visibility)
+VALUES ($1, 'WORKOUT_COMPLETED', $2, $3, $4) RETURNING id
+`
+
+type CreateWorkoutPostParams struct {
+	UserID           uuid.UUID  `json:"userId"`
+	WorkoutSessionID *uuid.UUID `json:"workoutSessionId"`
+	Content          *string    `json:"content"`
+	Visibility       string     `json:"visibility"`
+}
+
+func (q *Queries) CreateWorkoutPost(ctx context.Context, arg CreateWorkoutPostParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createWorkoutPost,
+		arg.UserID,
+		arg.WorkoutSessionID,
+		arg.Content,
+		arg.Visibility,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const deleteComment = `-- name: DeleteComment :exec
 DELETE FROM post_comments WHERE id = $1
 `
@@ -149,6 +173,31 @@ DELETE FROM social_posts WHERE id = $1
 func (q *Queries) DeletePost(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deletePost, id)
 	return err
+}
+
+const deletePostMedia = `-- name: DeletePostMedia :exec
+DELETE FROM post_media WHERE post_id = $1
+`
+
+func (q *Queries) DeletePostMedia(ctx context.Context, postID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deletePostMedia, postID)
+	return err
+}
+
+const findWorkoutPost = `-- name: FindWorkoutPost :one
+SELECT id FROM social_posts WHERE user_id = $1 AND workout_session_id = $2 AND post_type = 'WORKOUT_COMPLETED' ORDER BY created_at LIMIT 1
+`
+
+type FindWorkoutPostParams struct {
+	UserID           uuid.UUID  `json:"userId"`
+	WorkoutSessionID *uuid.UUID `json:"workoutSessionId"`
+}
+
+func (q *Queries) FindWorkoutPost(ctx context.Context, arg FindWorkoutPostParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, findWorkoutPost, arg.UserID, arg.WorkoutSessionID)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const getComment = `-- name: GetComment :one
@@ -263,10 +312,15 @@ const listFeed = `-- name: ListFeed :many
 SELECT p.id, p.content, p.post_type, p.created_at, p.likes_count, p.comments_count, p.views_count,
        p.image_url, p.image_w, p.image_h, p.video_url, p.visibility, p.user_id,
        u.display_name AS author_name, u.avatar_url AS author_avatar,
-       EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = $1) AS liked
+       EXISTS (SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = $1) AS liked,
+       s.id AS session_id, COALESCE(s.title, w.name_ru, '')::text AS session_title, s.duration_sec, s.kcal, s.hr_avg, s.hr_max
 FROM social_posts p
 JOIN users u ON u.id = p.user_id AND u.deleted_at IS NULL
+LEFT JOIN workout_sessions s ON s.id = p.workout_session_id AND s.user_id = p.user_id
+LEFT JOIN workouts w ON w.id = s.workout_id
 WHERE NOT p.is_hidden
+  -- тренировку удалили из истории: пост без неё, текста и фото — пустой, не показываем
+  AND (p.post_type <> 'WORKOUT_COMPLETED' OR s.id IS NOT NULL OR p.content IS NOT NULL OR EXISTS (SELECT 1 FROM post_media m WHERE m.post_id = p.id))
   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1 AND b.blocked_id = p.user_id)
   AND (p.visibility = 'PUBLIC' OR p.user_id = $1
        OR (p.visibility = 'FRIENDS' AND EXISTS (SELECT 1 FROM user_follows a JOIN user_follows c ON c.follower_id = a.following_id AND c.following_id = a.follower_id
@@ -302,6 +356,12 @@ type ListFeedRow struct {
 	AuthorName    string             `json:"authorName"`
 	AuthorAvatar  *string            `json:"authorAvatar"`
 	Liked         bool               `json:"liked"`
+	SessionID     *uuid.UUID         `json:"sessionId"`
+	SessionTitle  string             `json:"sessionTitle"`
+	DurationSec   *int32             `json:"durationSec"`
+	Kcal          *int32             `json:"kcal"`
+	HrAvg         *int16             `json:"hrAvg"`
+	HrMax         *int16             `json:"hrMax"`
 }
 
 func (q *Queries) ListFeed(ctx context.Context, arg ListFeedParams) ([]ListFeedRow, error) {
@@ -330,6 +390,49 @@ func (q *Queries) ListFeed(ctx context.Context, arg ListFeedParams) ([]ListFeedR
 			&i.AuthorName,
 			&i.AuthorAvatar,
 			&i.Liked,
+			&i.SessionID,
+			&i.SessionTitle,
+			&i.DurationSec,
+			&i.Kcal,
+			&i.HrAvg,
+			&i.HrMax,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPostExercises = `-- name: ListPostExercises :many
+SELECT e.session_id, e.name, e.sets, e.reps FROM session_exercises e
+WHERE e.session_id = ANY($1::uuid[]) AND NOT e.skipped ORDER BY e.session_id, e.position
+`
+
+type ListPostExercisesRow struct {
+	SessionID uuid.UUID `json:"sessionId"`
+	Name      string    `json:"name"`
+	Sets      int32     `json:"sets"`
+	Reps      []int32   `json:"reps"`
+}
+
+func (q *Queries) ListPostExercises(ctx context.Context, dollar_1 []uuid.UUID) ([]ListPostExercisesRow, error) {
+	rows, err := q.db.Query(ctx, listPostExercises, dollar_1)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPostExercisesRow
+	for rows.Next() {
+		var i ListPostExercisesRow
+		if err := rows.Scan(
+			&i.SessionID,
+			&i.Name,
+			&i.Sets,
+			&i.Reps,
 		); err != nil {
 			return nil, err
 		}
@@ -386,12 +489,49 @@ func (q *Queries) ListPostMedia(ctx context.Context, dollar_1 []uuid.UUID) ([]Li
 	return items, nil
 }
 
+const lockOwnSession = `-- name: LockOwnSession :one
+SELECT id FROM workout_sessions WHERE user_id = $1 AND client_key = $2 AND status = 'finished' FOR UPDATE
+`
+
+type LockOwnSessionParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ClientKey *string   `json:"clientKey"`
+}
+
+func (q *Queries) LockOwnSession(ctx context.Context, arg LockOwnSessionParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockOwnSession, arg.UserID, arg.ClientKey)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const postExists = `-- name: PostExists :one
 SELECT EXISTS (SELECT 1 FROM social_posts WHERE id = $1)
 `
 
 func (q *Queries) PostExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, postExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const postVisible = `-- name: PostVisible :one
+SELECT EXISTS (SELECT 1 FROM social_posts p
+WHERE p.id = $2 AND (p.user_id = $1 OR NOT p.is_hidden)
+  AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1 AND b.blocked_id = p.user_id)
+  AND (p.visibility = 'PUBLIC' OR p.user_id = $1
+       OR (p.visibility = 'FRIENDS' AND EXISTS (SELECT 1 FROM user_follows a JOIN user_follows c ON c.follower_id = a.following_id AND c.following_id = a.follower_id
+                                                 WHERE a.follower_id = $1 AND a.following_id = p.user_id))))
+`
+
+type PostVisibleParams struct {
+	UserID uuid.UUID `json:"userId"`
+	ID     uuid.UUID `json:"id"`
+}
+
+func (q *Queries) PostVisible(ctx context.Context, arg PostVisibleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, postVisible, arg.UserID, arg.ID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -455,6 +595,21 @@ func (q *Queries) UnlikePost(ctx context.Context, arg UnlikePostParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateWorkoutPost = `-- name: UpdateWorkoutPost :exec
+UPDATE social_posts SET visibility = $2, content = COALESCE($3, content) WHERE id = $1
+`
+
+type UpdateWorkoutPostParams struct {
+	ID         uuid.UUID `json:"id"`
+	Visibility string    `json:"visibility"`
+	Content    *string   `json:"content"`
+}
+
+func (q *Queries) UpdateWorkoutPost(ctx context.Context, arg UpdateWorkoutPostParams) error {
+	_, err := q.db.Exec(ctx, updateWorkoutPost, arg.ID, arg.Visibility, arg.Content)
+	return err
 }
 
 const upsertReport = `-- name: UpsertReport :exec

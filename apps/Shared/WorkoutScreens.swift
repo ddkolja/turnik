@@ -24,6 +24,10 @@ struct WorkoutScreenModel {
     var value = 0                // секунды или повторы
     var isTime = false
     var restTotal = 0
+    /// Часы, отдых и заставка: что готовить — повторы или секунды следующего упражнения; ноль — править нечего.
+    var prepValue = 0
+    var prepIsTime = false
+    var onPrep: ((Int) -> Void)? = nil
     var nextName = ""
     var progress = 0.0
     var timeLeft = -1            // у упражнения на повторы — заложенное время, оранжевым над числом
@@ -104,6 +108,20 @@ extension Model {
             _ = idx
         }
         m.canGoBack = !state.results.isEmpty && phase != .done
+        if m.resting {
+            let ni = phase == .intro || repeating ? i : i + 1
+            if plan.indices.contains(ni) {
+                let p = plan[ni]
+                m.prepIsTime = p.type == .time
+                if p.type == .time {
+                    m.prepValue = p.duration
+                    m.onPrep = { [weak self] v in self?.act(.planEdited(.setDuration(exerciseId: p.exerciseId, phase: p.phase, seconds: max(5, v)))) }
+                } else {
+                    m.prepValue = pendingReps.flatMap { $0.step == ni ? $0.reps : nil } ?? state.repsOverrides[ni] ?? p.reps
+                    m.onPrep = { [weak self] v in self?.editReps(step: ni, v) }
+                }
+            }
+        }
         if phase == .rest {
             let ni = repeating ? i : i + 1
             if plan.indices.contains(ni), plan[ni].type == .reps { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps }
@@ -387,8 +405,43 @@ struct WorkoutScreen: View {
         #endif
     }
 
-    // MARK: Отдых и заставка этапа — дуга с цифрой
+    // MARK: Отдых и заставка этапа
 
+    #if os(watchOS)
+    /// Часы: на отдыхе человек готовится к следующему — название, сколько делать, правка; остаток отдыха и пропуск второстепенны.
+    private var rest: some View {
+        let k = fit * ui
+        let step = m.prepIsTime ? 5 : 1
+        return VStack(spacing: 4 * k) {
+            Text(m.nextName.isEmpty ? m.name : m.nextName)
+                .font(.system(size: 18 * k, weight: .heavy, design: .rounded))
+                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65).accessibilityIdentifier("step")
+            sideAndSet(k)
+            if m.onPrep != nil {
+                HStack(spacing: 8) {
+                    circleButton("minus", size: max(28, 34 * k), id: "prep-minus", label: m.prepIsTime ? tr("Меньше времени") : tr("Меньше повторений")) { m.onPrep?(m.prepValue - step) }
+                    VStack(spacing: -2) {
+                        Text("\(m.prepValue)").font(.system(size: 34 * k, weight: .heavy, design: .rounded)).monospacedDigit()
+                            .minimumScaleFactor(0.6).lineLimit(1).accessibilityIdentifier("prep-value")
+                        Text(m.prepIsTime ? tr("с") : tr("повт.")).font(.system(size: 10, weight: .semibold)).foregroundStyle(T.dim)
+                    }
+                    .frame(minWidth: 56)
+                    .focusable()
+                    .digitalCrownRotation($crown, from: 0, through: 999, by: Double(step), sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                    .onChange(of: crown) { _, v in let n = Int(v.rounded()); if n > 0, n != m.prepValue { m.onPrep?(n) } }
+                    .onChange(of: m.prepValue) { _, v in if Int(crown.rounded()) != v { crown = Double(v) } }
+                    .onAppear { crown = Double(m.prepValue) }
+                    circleButton("plus", size: max(28, 34 * k), id: "prep-plus", label: m.prepIsTime ? tr("Больше времени") : tr("Больше повторений")) { m.onPrep?(m.prepValue + step) }
+                }
+            }
+            HStack(spacing: 5) {
+                Text(m.restTitle).font(.system(size: 11, weight: .heavy)).foregroundStyle(T.dim)
+                Text(mmss(m.value)).font(.system(size: 17, weight: .heavy, design: .rounded)).monospacedDigit()
+                    .foregroundStyle(T.good).accessibilityIdentifier("rest-value")
+            }
+        }
+    }
+    #else
     private var rest: some View {
         let k = fit * ui
         let total = max(m.restTotal, m.value, 1)
@@ -419,6 +472,7 @@ struct WorkoutScreen: View {
             if m.canAdjust { IntroAdjust(m: m, k: k) }
         }
     }
+    #endif
 
     // MARK: Низ — большая кнопка и пауза
 
@@ -448,8 +502,22 @@ struct WorkoutScreen: View {
             } else {
                 Color.clear.frame(width: back, height: back)   // без «назад» держим место, чтобы кнопка стояла по центру
             }
-            Button { haptic(.success); onNext() } label: {
+            Button { onNext() } label: {
                 let tint = check ? T.good : T.accent
+                #if os(watchOS)
+                if m.resting {
+                    Image(systemName: "forward.fill").font(.system(size: 13, weight: .bold)).frame(width: side, height: side)
+                        .background(.ultraThinMaterial, in: Circle()).foregroundStyle(.white)
+                } else {
+                    Image(systemName: check ? "checkmark" : "forward.fill")
+                        .font(.system(size: (check ? 26 : 21) * (main / 54), weight: .heavy))
+                        .frame(width: main, height: main)
+                        .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .top, endPoint: .bottom)))
+                        .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.5))
+                        .shadow(color: tint.opacity(0.55), radius: 7, y: 1)
+                        .foregroundStyle(.white)
+                }
+                #else
                 Image(systemName: check ? "checkmark" : "forward.fill")
                     .font(.system(size: (check ? 26 : 21) * (main / 54), weight: .heavy))
                     .frame(width: main, height: main)
@@ -457,6 +525,7 @@ struct WorkoutScreen: View {
                     .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.5))
                     .shadow(color: tint.opacity(0.55), radius: 7, y: 1)
                     .foregroundStyle(.white)
+                #endif
             }
             .buttonStyle(.borderless).accessibilityIdentifier("next").accessibilityLabel(check ? tr("Сделал") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше")).modifier(PrimaryActionGesture())
             Button { haptic(.click); onPause() } label: {
@@ -622,6 +691,8 @@ struct SummaryScreen: View {
                         Metric(value: "\(v.hrMax)", label: tr("пульс макс."), color: T.heart, size: 18, id: "summary-hr-max")
                     }.card()
                 }
+                if m.pulse.count > 1 { PulseChart(points: m.pulse, height: 70 * ui).card() }
+                Metric(value: "\(sm.main.reduce(0) { $0 + $1.reps })", label: tr("повторов всего"), color: T.good, size: 18, id: "summary-reps").card()
                 VStack(spacing: 6 * ui) {
                     ForEach(Array(sm.main.enumerated()), id: \.offset) { _, r in
                         HStack {

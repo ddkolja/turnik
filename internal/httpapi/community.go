@@ -68,6 +68,34 @@ func (a *api) createPost(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]any{"success": true, "id": id})
 }
 
+// shareWorkout — опубликовать завершённую тренировку или изменить её пост (видимость, фото).
+func (a *api) shareWorkout(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		ClientKey  string              `json:"clientKey"`
+		Visibility string              `json:"visibility"`
+		Content    string              `json:"content"`
+		Media      []social.MediaInput `json:"media"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	if len(in.Media) > 0 {
+		if a.Uploads == nil {
+			httpError(w, http.StatusUnprocessableEntity, "загрузки выключены")
+			return
+		}
+		if a.socialReply(w, "пост", a.checkUploaded(in.Media)) {
+			return
+		}
+	}
+	id, gone, err := a.Social.ShareWorkout(r.Context(), me(r), social.ShareInput{ClientKey: in.ClientKey, Visibility: in.Visibility, Content: in.Content, Media: in.Media})
+	if a.socialReply(w, "публикация тренировки", err) {
+		return
+	}
+	a.removeFiles(gone)
+	writeJSON(w, http.StatusOK, map[string]any{"success": true, "id": id})
+}
+
 func (a *api) deletePost(w http.ResponseWriter, r *http.Request) {
 	id, ok := pathUUID(w, r, "поста")
 	if !ok {

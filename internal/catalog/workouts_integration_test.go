@@ -138,3 +138,30 @@ func TestListExercises_SystemAndOwn(t *testing.T) {
 		}
 	}
 }
+
+// Тип своей тренировки сохраняется (раньше всё записывалось круговой), а правка без типа его не меняет.
+func TestWorkoutFormat_StoredAndKept(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	in := validInput(t, f)
+	d, err := f.svc.CreateWorkout(ctx, f.owner, in)
+	if err != nil || d.Format != "CIRCUIT" {
+		t.Fatalf("по умолчанию круговая: %q %v", d.Format, err)
+	}
+	in.Format = "SETS_REPS"
+	if d, err = f.svc.UpdateWorkout(ctx, f.owner, d.ID, in); err != nil || d.Format != "SETS_REPS" {
+		t.Fatalf("правка типа: %q %v", d.Format, err)
+	}
+	in.Format = ""
+	if d, err = f.svc.UpdateWorkout(ctx, f.owner, d.ID, in); err != nil || d.Format != "SETS_REPS" {
+		t.Fatalf("без типа не меняется: %q %v", d.Format, err)
+	}
+	created, err := f.svc.CreateWorkout(ctx, f.owner, func() catalog.WorkoutInput { x := validInput(t, f); x.Format = "EMOM"; return x }())
+	if err != nil || created.Format != "EMOM" {
+		t.Fatalf("тип при создании: %q %v", created.Format, err)
+	}
+	in.Format = "NONSENSE"
+	if _, err := f.svc.CreateWorkout(ctx, f.owner, in); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("неизвестный тип: %v", err)
+	}
+}

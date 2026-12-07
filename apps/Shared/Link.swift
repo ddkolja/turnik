@@ -12,6 +12,8 @@ extension Notification.Name {
 final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
     var onMessage: (@Sendable (Message) -> Void)?
     var onActivated: (@Sendable () -> Void)?
+    /// Канал зеркальной тренировки (ADR-0004): основной путь во время занятия, WatchConnectivity — запасной.
+    var mirror: (@Sendable (Data) -> Void)?
 
     func start() {
         guard WCSession.isSupported() else { return }
@@ -20,9 +22,11 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
     }
 
     func send(_ m: Message) {
+        if let d = Wire.pack(m) { mirror?(d) }
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         let d = Wire.encode(m)
         if WCSession.default.isReachable { WCSession.default.sendMessage(d, replyHandler: nil, errorHandler: nil) }
+        if case .vitals = m { return }          // пульс нужен только свежий: из очереди он приехал бы устаревшим
         WCSession.default.transferUserInfo(d)   // дойдёт и когда связи нет сейчас
     }
 
@@ -32,39 +36,46 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         var ctx: [String: Any] = ["lang": AppLang.code, "base": Net.base.absoluteString]
         ctx["token"] = TokenStore.token ?? ""
+        if let b = UserDefaults.standard.data(forKey: "body") { ctx["body"] = b }
         // План тренировки кладём в контекст приложения: это единственный канал, который доезжает,
         // даже если часы были закрыты в момент старта (сообщения в такой момент теряются).
         if let p = planProvider?() { ctx["plan"] = p }
+        if let j = journalProvider?() { ctx["journal"] = j }
         try? WCSession.default.updateApplicationContext(ctx)
         #endif
     }
     #if os(iOS)
     /// Откуда взять текущий план для контекста (ставит приложение).
     nonisolated(unsafe) static var planProvider: (() -> Data?)?
+    nonisolated(unsafe) static var journalProvider: (() -> Data?)?
     #endif
     #if os(watchOS)
     /// Язык, адрес сервера и токен входа с телефона: часы работают без телефона, но под той же учёткой.
-    private static func apply(_ c: [String: Any]) {
+    private func apply(_ c: [String: Any]) {
         if let l = c["lang"] as? String { AppLang.code = l }
         if let b = c["base"] as? String, !b.isEmpty { UserDefaults.standard.set(b, forKey: "net.base") }
         if let t = c["token"] as? String, t != (TokenStore.token ?? "") {
             TokenStore.token = t.isEmpty ? nil : t
             NotificationCenter.default.post(name: .turnikAuthChanged, object: nil)
         }
+        if let b = c["body"] as? Data { UserDefaults.standard.set(b, forKey: "body") }
         if let p = c["plan"] as? Data {
             NotificationCenter.default.post(name: .turnikPlanFromPhone, object: p)
+        }
+        if let j = c["journal"] as? Data, let m = Wire.unpack(j) {
+            onMessage?(m)
         }
     }
     #endif
     func session(_ s: WCSession, didReceiveApplicationContext c: [String: Any]) {
         #if os(watchOS)
-        Link.apply(c)
+        apply(c)
         #endif
     }
 
     func session(_ s: WCSession, activationDidCompleteWith st: WCSessionActivationState, error: Error?) {
         #if os(watchOS)
-        Link.apply(s.receivedApplicationContext)
+        apply(s.receivedApplicationContext)
         #endif
         Link.pushLang()
         onActivated?()
@@ -79,9 +90,13 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
 }
 
 enum Wire {
+    /// Для каналов, где нужны байты: список свойств, а не JSON — в правке плана и в самом плане лежит `Data`.
+    static func pack(_ m: Message) -> Data? { try? PropertyListSerialization.data(fromPropertyList: encode(m), format: .binary, options: 0) }
+    static func unpack(_ d: Data) -> Message? { ((try? PropertyListSerialization.propertyList(from: d, format: nil)) as? [String: Any]).flatMap(decode) }
     static func encode(_ m: Message) -> [String: Any] {
         func ev(_ e: Event) -> [String: Any] {
             var d: [String: Any] = ["id": e.id.uuidString, "w": e.workout.uuidString, "seq": e.seq, "at": e.at.timeIntervalSince1970]
+            if let f = e.plan { d["f"] = f }
             switch e.kind {
             case .started: d["k"] = "started"
             case .paused: d["k"] = "paused"
@@ -134,7 +149,7 @@ enum Wire {
             case "dismissed": kind = .summaryDismissed
             default: return nil
             }
-            return Event(id: id, seq: seq, at: Date(timeIntervalSince1970: at), kind: kind, workout: (d["w"] as? String).flatMap(UUID.init) ?? UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)))
+            return Event(id: id, seq: seq, at: Date(timeIntervalSince1970: at), kind: kind, workout: (d["w"] as? String).flatMap(UUID.init) ?? UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)), plan: d["f"] as? String)
         }
         switch d["t"] as? String {
         case "vitals":

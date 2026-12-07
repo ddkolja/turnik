@@ -1,4 +1,5 @@
 import HealthKit
+import WatchConnectivity
 import TurnikEngine
 
 /// Зеркальный сеанс на iPhone: его создают часы; здесь только держим ссылку и закрываем по правилу И-1.
@@ -8,15 +9,19 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
     private var queries: [HKAnchoredObjectQuery] = []
     private let lock = NSLock()
     private var hrValues: [Double] = []
-    private var kcalTotal = 0.0
+    private var seen = Set<UUID>()
+    private var latest: (at: Date, bpm: Double)?
+    private var began = Date.distantFuture
 
     override init() {
         super.init()
         // Регистрировать при каждом запуске (WWDC23 10023): зеркало может прийти в любой момент.
         store.workoutSessionMirroringStartHandler = { [weak self] s in
+            Diag.log("mirrored session received")
             s.delegate = self
             self?.mirrored = s
             self?.alive = true; self?.real = tr("зеркало получено")
+            self?.onLinked?()
         }
     }
 
@@ -30,43 +35,52 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
         guard HKHealthStore.isHealthDataAvailable() else { real = tr("HealthKit недоступен"); return }
         let hr = HKQuantityType(.heartRate), kc = HKQuantityType(.activeEnergyBurned)
         let began = Date()
+        wake()
         store.requestAuthorization(toShare: [HKObjectType.workoutType()], read: [hr, kc]) { [weak self] ok, err in
+            Diag.log("phone health auth ok=\(ok) error=\(err?.localizedDescription ?? "-")")
             guard let self else { return }
             if !ok { self.real = tf("доступ отклонён: %@", err?.localizedDescription ?? "-") }
-            self.store.startWatchApp(with: self.config) { started, e in
-                if !started { self.real += tf(" часы: %@", e?.localizedDescription ?? tr("не запущены")) }
-            }
             self.watch(since: began)
+        }
+    }
+
+    /// Для запуска разрешение «Здоровья» не нужно (так было и в старом приложении): окно разрешения не должно задерживать часы.
+    override func wake() {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        let w = WCSession.default
+        Diag.log("wake: paired=\(w.isPaired) installed=\(w.isWatchAppInstalled) reachable=\(w.isReachable)")
+        store.startWatchApp(with: config) { [weak self] started, e in
+            Diag.log("startWatchApp started=\(started) error=\(e.map { String(describing: $0) } ?? "-")")
+            if !started { self?.real += tf(" часы: %@", e?.localizedDescription ?? tr("не запущены")) }
         }
     }
 
     private func watch(since began: Date) {
         stopQueries()
-        lock.lock(); hrValues = []; kcalTotal = 0; lock.unlock()
+        lock.lock(); hrValues = []; seen = []; latest = nil; self.began = began; lock.unlock()
         let pred = HKQuery.predicateForSamples(withStart: began, end: nil)
         let bpm = HKUnit.count().unitDivided(by: .minute())
-        func make(_ type: HKQuantityType, _ unit: HKUnit, _ add: @escaping @Sendable ([Double]) -> Void) {
-            let q = HKAnchoredObjectQuery(type: type, predicate: pred, anchor: nil, limit: HKObjectQueryNoLimit) { [weak self] _, new, _, _, _ in
-                self?.took((new as? [HKQuantitySample])?.map { $0.quantity.doubleValue(for: unit) } ?? [], add)
+        func make(_ type: HKQuantityType, _ add: @escaping @Sendable ([HKQuantitySample]) -> Void) {
+            let q = HKAnchoredObjectQuery(type: type, predicate: pred, anchor: nil, limit: HKObjectQueryNoLimit) { _, new, _, _, _ in
+                add((new as? [HKQuantitySample]) ?? [])
             }
-            q.updateHandler = { [weak self] _, new, _, _, _ in
-                self?.took((new as? [HKQuantitySample])?.map { $0.quantity.doubleValue(for: unit) } ?? [], add)
-            }
+            q.updateHandler = { _, new, _, _, _ in add((new as? [HKQuantitySample]) ?? []) }
             store.execute(q); queries.append(q)
         }
-        make(HKQuantityType(.heartRate), bpm) { [weak self] v in self?.hrValues.append(contentsOf: v) }
-        make(HKQuantityType(.activeEnergyBurned), .kilocalorie()) { [weak self] v in self?.kcalTotal += v.reduce(0, +) }
+        make(HKQuantityType(.heartRate)) { [weak self] s in self?.took(s) }
     }
 
-    private func took(_ values: [Double], _ add: @Sendable ([Double]) -> Void) {
-        guard !values.isEmpty else { return }
+    /// Каждый замер учитывается один раз; наружу отдаётся самый поздний и только пока он свежий.
+    private func took(_ samples: [HKQuantitySample]) {
+        let bpm = HKUnit.count().unitDivided(by: .minute())
         lock.lock()
-        add(values)
-        let h = hrValues
-        let kcal = Int(kcalTotal.rounded())
+        let new = samples.filter { seen.insert($0.uuid).inserted }
+        hrValues.append(contentsOf: new.map { $0.quantity.doubleValue(for: bpm) })
+        for s in new where s.endDate > (latest?.at ?? .distantPast) { latest = (s.endDate, s.quantity.doubleValue(for: bpm)) }
+        let h = hrValues, last = latest
         lock.unlock()
-        guard let last = h.last else { return }
-        onVitals?(Int(last.rounded()), Int((h.reduce(0, +) / Double(h.count)).rounded()), Int((h.max() ?? 0).rounded()), Int((h.min() ?? 0).rounded()), kcal)
+        guard !new.isEmpty, let last, Date().timeIntervalSince(last.at) < 15 else { return }
+        onVitals?(Int(last.bpm.rounded()), Int((h.reduce(0, +) / Double(h.count)).rounded()), Int((h.max() ?? 0).rounded()), Int((h.min() ?? 0).rounded()), 0)
     }
 
     private func stopQueries() { queries.forEach { store.stop($0) }; queries = [] }
@@ -78,27 +92,33 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
     func pollHR() {
         guard alive, Date().timeIntervalSince(lastPoll) >= 5 else { return }
         lastPoll = Date()
-        let bpm = HKUnit.count().unitDivided(by: .minute())
-        let pred = HKQuery.predicateForSamples(withStart: Date().addingTimeInterval(-600), end: nil)
-        let q = HKSampleQuery(sampleType: HKQuantityType(.heartRate), predicate: pred, limit: 1,
+        let from = max(began, Date().addingTimeInterval(-60))
+        guard from < Date() else { return }
+        let pred = HKQuery.predicateForSamples(withStart: from, end: nil)
+        let q = HKSampleQuery(sampleType: HKQuantityType(.heartRate), predicate: pred, limit: 20,
                               sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { [weak self] _, samples, _ in
-            guard let self, let s = samples?.first as? HKQuantitySample else { return }
-            self.took([s.quantity.doubleValue(for: bpm)]) { [weak self] v in self?.hrValues.append(contentsOf: v) }
+            self?.took((samples as? [HKQuantitySample]) ?? [])
         }
         store.execute(q)
     }
 
     override var isAlive: Bool { alive && (mirrored != nil || true) }
 
+    override func sendRemote(_ data: Data) { mirrored?.sendToRemoteWorkoutSession(data: data) { _, _ in } }
+
     override func end(save: Bool) {
         alive = false; closedWorkout = current()
         lastEnd = save ? tr("закрыт с записью") : tr("закрыт без записи")
-        mirrored?.end(); mirrored = nil
+        // Основной сеанс закрывают и записывают часы, получив «финиш» или «выход»; телефон только отпускает зеркало.
+        mirrored = nil
         stopQueries()
     }
     func workoutSession(_ ws: HKWorkoutSession, didChangeTo to: HKWorkoutSessionState, from: HKWorkoutSessionState, date: Date) {
         real = tf("зеркало: %@", to.rawValue)
         if to == .ended { alive = false; mirrored = nil }
+    }
+    func workoutSession(_ ws: HKWorkoutSession, didReceiveDataFromRemoteWorkoutSession data: [Data]) {
+        data.forEach { onRemote?($0) }   // после сна приходит пачка: события нужны все, показатели перекроет последний
     }
     func workoutSession(_ ws: HKWorkoutSession, didFailWithError error: Error) {}
 }

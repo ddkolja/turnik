@@ -4,7 +4,7 @@ import Foundation
 /// Состояние тренировки восстанавливается как `reduce(plan, journal.events, now)`.
 public final class Journal: @unchecked Sendable {
     private struct Row: Codable {
-        var id: UUID, seq: Int, at: Double, k: String, reps: Int?, i: Int?, w: UUID?, p: Data?
+        var id: UUID, seq: Int, at: Double, k: String, reps: Int?, i: Int?, w: UUID?, p: Data?, f: String?
     }
 
     private let url: URL
@@ -70,7 +70,7 @@ public final class Journal: @unchecked Sendable {
         case .discarded: k = "discarded"
         case .summaryDismissed: k = "summaryDismissed"
         }
-        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps, i: idx, w: e.workout, p: payload)
+        return Row(id: e.id, seq: e.seq, at: e.at.timeIntervalSince1970, k: k, reps: reps, i: idx, w: e.workout, p: payload, f: e.plan)
     }
 
     private static func event(_ r: Row) -> Event? {
@@ -95,6 +95,6 @@ public final class Journal: @unchecked Sendable {
         case "summaryDismissed": kind = .summaryDismissed
         default: return nil
         }
-        return Event(id: r.id, seq: r.seq, at: Date(timeIntervalSince1970: r.at), kind: kind, workout: r.w ?? UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)))
+        return Event(id: r.id, seq: r.seq, at: Date(timeIntervalSince1970: r.at), kind: kind, workout: r.w ?? UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)), plan: r.f)
     }
 }

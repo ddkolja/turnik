@@ -87,6 +87,9 @@ public enum PlanEdit: Sendable, Equatable, Codable {
     case restore
 }
 
+/// Отпечаток плана: устройство с другим планом не вправе решать, что тренировка пройдена.
+public func planStamp(_ plan: [PlanStep]) -> String { "\(plan.count)|\(plan.first?.id ?? "")|\(plan.last?.id ?? "")" }
+
 /// Событие журнала. `id` — идемпотентность, `seq` — порядок, нумерует основное устройство.
 public struct Event: Sendable, Equatable {
     public let id: UUID
@@ -96,7 +99,11 @@ public struct Event: Sendable, Equatable {
     /// Тренировка, к которой относится событие. Новая тренировка — новый идентификатор.
     public let workout: UUID
 
-    public init(id: UUID, seq: Int, at: Date, kind: EventKind, workout: UUID = UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0))) {
+    /// Только у «старт»: отпечаток плана, по которому начали (см. `planStamp`).
+    public let plan: String?
+
+    public init(id: UUID, seq: Int, at: Date, kind: EventKind, workout: UUID = UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)), plan: String? = nil) {
+        self.plan = plan
         self.id = id; self.seq = seq; self.at = at; self.kind = kind; self.workout = workout
     }
 }
@@ -157,6 +164,12 @@ public struct Summary: Sendable, Equatable {
 
 public struct WorkoutState: Sendable, Equatable {
     public init() {}
+    /// Когда кончился последний шаг плана (тренировка ещё не записана как завершённая).
+    public internal(set) var planEndedAt: Date?
+    /// Текущая фаза наступила от действия человека («сделал», «пропустить»), а не по таймеру.
+    public internal(set) var byHand = false
+    /// Тренировка записана завершённой потому, что план пройден до конца.
+    public internal(set) var finishedByPlan = false
     public internal(set) var status: Status = .idle
     public internal(set) var stepIndex = 0
     public internal(set) var completedSteps = 0

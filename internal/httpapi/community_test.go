@@ -42,6 +42,10 @@ func (f fakeCommunity) Post(ctx context.Context, v, id uuid.UUID) (social.Post, 
 	ps, _ := f.Feed(ctx, v, "all")
 	return ps[0], nil
 }
+func (fakeCommunity) ShareWorkout(context.Context, uuid.UUID, social.ShareInput) (uuid.UUID, []string, error) {
+	return uuid.New(), nil, nil
+}
+
 func (f fakeCommunity) CreatePost(_ context.Context, _ uuid.UUID, in social.PostInput) (uuid.UUID, error) {
 	if strings.TrimSpace(in.Content) == "" && in.VideoURL == "" && len(in.Media) == 0 {
 		return uuid.Nil, social.ErrInvalid

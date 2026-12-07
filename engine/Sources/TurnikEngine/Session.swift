@@ -38,8 +38,6 @@ public final class Session: @unchecked Sendable {
     /// План, с которым сессия создана. Правки по ходу занятия живут в журнале — актуальный план в `plan`.
     public let basePlan: [PlanStep]
     public let options: RunOptions
-    private let planCache = NSLock()
-    private var cachedPlan: (count: Int, workout: UUID?, plan: [PlanStep])?
     let journal: Journal
     public var transport: Transport?
     public var health: HealthControl?
@@ -63,18 +61,8 @@ public final class Session: @unchecked Sendable {
     /// События текущей тренировки (для отправки на сервер).
     public var events: [Event] { currentEvents() }
 
-    /// Актуальный план: исходный плюс правки по ходу занятия (замена, порядок, подходы, круги, отдых). Не зависит от времени.
-    public var plan: [PlanStep] {
-        let evs = currentEvents()
-        guard evs.contains(where: { if case .planEdited = $0.kind { return true } else { return false } }) else { return basePlan }
-        let w = currentWorkout
-        return planCache.withLock {
-            if let c = cachedPlan, c.count == evs.count, c.workout == w { return c.plan }
-            let p = reduce(plan: basePlan, events: evs, now: now(), options: options).plan
-            cachedPlan = (evs.count, w, p)
-            return p
-        }
-    }
+    /// Актуальный план: правки по ходу занятия и повторы, изменённые человеком, — всё из журнала.
+    public var plan: [PlanStep] { state().plan }
 
     public func state() -> WorkoutState { reduce(plan: basePlan, events: currentEvents(), now: now(), options: options) }
     public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq, workout: currentWorkout) }
@@ -82,10 +70,20 @@ public final class Session: @unchecked Sendable {
     /// Действие человека на этом устройстве: пишем в журнал и сообщаем соседу.
     public func perform(_ kind: EventKind) throws {
         let w = kind == .started ? UUID() : (currentWorkout ?? UUID())
-        let e = Event(id: kindId(kind, w) ?? UUID(), seq: journal.nextSeq, at: now(), kind: kind, workout: w)
+        let e = Event(id: kindId(kind, w) ?? UUID(), seq: journal.nextSeq, at: now(), kind: kind, workout: w, plan: kind == .started ? planStamp(basePlan) : nil)
         try journal.append(e)
         transport?.send(.event(e))
         transport?.send(.snapshot(snapshot))
+        try settle()
+    }
+
+    /// Раз в секунду: если план пройден до конца, тренировка завершается сама (на любом устройстве, id общий).
+    public func tick() throws {
+        let s = state()
+        guard s.status == .running, let end = s.planEndedAt, let w = currentWorkout else { return }
+        if let stamp = currentEvents().first(where: { $0.kind == .started })?.plan, stamp != planStamp(basePlan) { return }
+        let e = Event(id: kindId(.finished, w) ?? UUID(), seq: journal.nextSeq, at: end, kind: .finished, workout: w)
+        if try journal.append(e) { transport?.send(.event(e)); transport?.send(.snapshot(snapshot)) }
         try settle()
     }
 

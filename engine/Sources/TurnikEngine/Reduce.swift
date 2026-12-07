@@ -58,6 +58,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         case (.finished, .running), (.finished, .paused):
             state.status = .finished
             endAt = e.at
+            state.finishedByPlan = tl.phase == .done
         case (.discarded, .running), (.discarded, .paused):
             state.status = .discarded
             endAt = e.at
@@ -77,17 +78,16 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
     }
 
     state.results = tl.results
-    // План отдаём с учётом повторов, выставленных руками и сделанных в прошлых кругах:
-    // во втором круге упражнение уже стоит с тем числом, которое человек реально сделал.
-    state.plan = tl.plan.indices.map { tl.effective($0) }
-    state.skippedCount = tl.skippedCount
-    state.repsOverrides = tl.overrides
-    state.targetDone = tl.plan.indices.contains(tl.step) ? (tl.accum[tl.plan[tl.step].id] ?? 0) : 0
     switch state.status {
     case .running:
         tl.advance(to: active(now))
         state.phase = tl.phase; state.stepIndex = tl.step
         state.phaseRemaining = tl.remaining(at: active(now))
+        // План кончился: время стоит на конце последнего шага, а не бежит, пока приложение спало.
+        if tl.phase == .done, let s = startedAt {
+            state.activeElapsed = tl.phaseStart
+            state.planEndedAt = s.addingTimeInterval(tl.phaseStart + state.pausedTotal)
+        }
     case .paused:
         let t = pausedAt.map(active) ?? active(now)
         state.phase = tl.phase; state.stepIndex = tl.step
@@ -96,5 +96,14 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         state.phase = .none; state.phaseRemaining = nil
         state.stepIndex = tl.step
     }
+    // Всё, что зависит от прошедших шагов, берём после перехода по таймерам.
+    state.results = tl.results
+    // План отдаём с учётом повторов, выставленных руками и сделанных в прошлых кругах:
+    // во втором круге упражнение уже стоит с тем числом, которое человек реально сделал.
+    state.plan = tl.plan.indices.map { tl.effective($0) }
+    state.skippedCount = tl.skippedCount
+    state.repsOverrides = tl.overrides
+    state.targetDone = tl.plan.indices.contains(tl.step) ? (tl.accum[tl.plan[tl.step].id] ?? 0) : 0
+    state.byHand = tl.byHand
     return state
 }

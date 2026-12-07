@@ -17,7 +17,45 @@ final class Cues {
     private var lastKey = ""
     private var lastPhaseKey = ""
     private var lastStatus: TurnikEngine.Status = .idle
-    private var configured = false
+    /// Тишина по кругу, пока идёт тренировка: без играющего звука iOS усыпляет приложение с погашенным экраном.
+    private var silence: AVAudioPlayer?
+    private var unduck: Task<Void, Never>?
+
+    private func keepAlive(_ on: Bool) {
+        guard on else {
+            if silence != nil { silence?.stop(); silence = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+            return
+        }
+        if silence?.isPlaying == true { return }
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        if silence == nil { silence = try? AVAudioPlayer(data: Cues.silentWav); silence?.numberOfLoops = -1 }
+        silence?.play()
+    }
+
+    /// Секунда тишины: WAV, 8 кГц, 16 бит, моно.
+    private static let silentWav: Data = {
+        var d = Data()
+        func le<T: FixedWidthInteger>(_ v: T) { withUnsafeBytes(of: v.littleEndian) { d.append(contentsOf: $0) } }
+        let bytes = 16000
+        d.append(contentsOf: "RIFF".utf8); le(UInt32(36 + bytes)); d.append(contentsOf: "WAVEfmt ".utf8)
+        le(UInt32(16)); le(UInt16(1)); le(UInt16(1)); le(UInt32(8000)); le(UInt32(16000)); le(UInt16(2)); le(UInt16(16))
+        d.append(contentsOf: "data".utf8); le(UInt32(bytes)); d.append(Data(count: bytes))
+        return d
+    }()
+
+    /// Чужую музыку приглушаем только на время сигнала или фразы.
+    private func duck() {
+        let s = AVAudioSession.sharedInstance()
+        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
+        try? s.setActive(true)
+        unduck?.cancel()
+        unduck = Task { @MainActor [weak self] in
+            repeat { try? await Task.sleep(nanoseconds: 700_000_000) }
+            while !Task.isCancelled && (self?.speaking?.isPlaying == true || self?.players.values.contains { $0.isPlaying } == true)
+            if !Task.isCancelled { try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers]) }
+        }
+    }
 
     var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
     /// Настройки звука (экран «Звук»): голос и сигналы включаются и регулируются отдельно.
@@ -38,11 +76,7 @@ final class Cues {
     func play(_ name: String, interrupt: Bool = false) {
         guard isSignal(name) ? signalsEnabled : voiceEnabled else { return }
         if !isSignal(name) { stopVoice() }
-        if !configured {
-            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers])
-            configured = true
-        }
-        try? AVAudioSession.sharedInstance().setActive(true)
+        duck()
         if interrupt { players.values.forEach { $0.stop() } }
         if players[name] == nil {
             guard let url = Bundle.main.url(forResource: name, withExtension: name == "tick" || name == "go" ? "wav" : "m4a") else { return }
@@ -78,8 +112,7 @@ final class Cues {
             for f in files {
                 if Task.isCancelled { return }
                 guard let url = Cues.voiceURL(f), let p = try? AVAudioPlayer(contentsOf: url) else { continue }
-                if !configured { try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: [.duckOthers]); configured = true }
-                try? AVAudioSession.sharedInstance().setActive(true)
+                duck()
                 speaking = p
                 p.volume = voiceVolume
                 p.play()
@@ -99,6 +132,9 @@ final class Cues {
 
     func update(state: WorkoutState, plan: [PlanStep], workout: UUID?) {
         defer { lastStatus = state.status }
+        keepAlive(enabled && (state.status == .running || state.status == .paused))
+        // Последнее упражнение кончилось по таймеру.
+        if state.status == .finished, lastStatus == .running, state.finishedByPlan, !state.byHand { play("go") }
         if state.status == .paused && lastStatus == .running { voiceTask?.cancel(); play("paused", interrupt: true); return }
         if state.status == .running && lastStatus == .paused { play("resumed", interrupt: true); return }
         guard state.status == .running else { return }
@@ -113,7 +149,8 @@ final class Cues {
         lastKey = key; lastPhaseKey = phaseKey
         // Смена фазы слышна и без слов: старт упражнения — «пошёл», начало отдыха — два бипа подряд.
         if entering {
-            if state.phase == .rest {
+            if state.phase == .intro, !state.byHand, state.stepIndex > 0 { play("go") }
+            if state.phase == .rest, !state.byHand {
                 play("go", interrupt: true)
                 Task { @MainActor [weak self] in
                     try? await Task.sleep(nanoseconds: 260_000_000)
@@ -126,6 +163,7 @@ final class Cues {
         // Один голосовой канал: если есть что сказать словами (имя упражнения, «разминка», «отдых»),
         // говорим только это, а бипы отсчёта остаются сигналами. Иначе «пять…один» и название звучали разом.
         var say = Voice.cue(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
+        if entering, state.phase == .rest, state.byHand { say.removeAll { $0 == "otdyh.mp3" } }
         // Название звучит один раз. Если оно уже прозвучало в конце отдыха («следующее — отжимания»),
         // в момент старта упражнения молчим: раньше человек слышал его дважды подряд.
         var alreadyNamed = false

@@ -40,6 +40,8 @@ final class WatchCues {
     /// Отдых/заставка/упражнение с временем — последние секунды перед сменой шага.
     func update(state: WorkoutState, plan: [PlanStep], workout: UUID?) {
         defer { lastStatus = state.status }
+        // Последнее упражнение кончилось по таймеру.
+        if state.status == .finished, lastStatus == .running, state.finishedByPlan, !state.byHand { play("go") }
         guard state.status == .running else { return }
         let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         #if DEBUG
@@ -49,11 +51,13 @@ final class WatchCues {
         let key = "\(phaseKey)-\(remaining)"
         guard key != lastKey else { return }
         let entering = phaseKey != lastPhaseKey
+        let stepIndexMoved = state.stepIndex > 0
         lastKey = key; lastPhaseKey = phaseKey
         // Смена фазы: начало отдыха слышно и чувствуется (два толчка), старт упражнения — сигнал «пошёл».
         if entering {
-            if state.phase == .rest { restStarted() }
-            else if state.phase == .exercise { play("go") }
+            if state.phase == .exercise { play("go") }                          // начало — всегда
+            else if state.phase == .rest, !state.byHand { restStarted() }        // сам отметил «сделал» — без сигнала
+            else if state.phase == .intro, !state.byHand, stepIndexMoved { play("go") }
         }
         guard state.phaseRemaining != nil,
               let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)

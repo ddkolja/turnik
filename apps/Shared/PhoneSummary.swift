@@ -53,7 +53,10 @@ struct PhoneSummary: View {
     private var shareText: String {
         let t = m.planTitle.isEmpty ? tr("Тренировка") : m.planTitle
         let dur = mmss(Int(m.state.summary.duration))
-        return tf("«%@»: %@, упражнений: %@. Turnik", t, dur, done.count)
+        var text = tf("«%@»: %@, упражнений: %@. Turnik", t, dur, done.count)
+        for d in done { text += "\n\(d.name): \(line(d))" }
+        if m.kcal > 0 { text += "\n\(m.kcal) " + tr("ккал") }
+        return text
     }
 
     var body: some View {
@@ -78,6 +81,16 @@ struct PhoneSummary: View {
                             stat("—", tr("пульс"), "heart", S.dim, id: "summary-hr")
                         }
                     }
+                    if !none {
+                        stat("\(done.reduce(0) { $0 + $1.reps })", tr("повторов всего"), "repeat", S.good, id: "summary-reps")
+                    }
+                    if m.pulse.count > 1 {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(tr("Пульс за тренировку")).font(.subheadline.weight(.bold)).foregroundStyle(S.dim)
+                            PulseChart(points: m.pulse, height: 140)
+                        }.padding(14).background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .environment(\.colorScheme, .dark)
+                    }
                     if m.kcal == 0 {
                         Text(tr("Калории не посчитаны: нужны часы или доступ к «Здоровью»")).font(.footnote).foregroundStyle(S.dim).multilineTextAlignment(.center)
                     }
@@ -97,6 +110,10 @@ struct PhoneSummary: View {
                             .background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).accessibilityIdentifier("summary-list")
                     }
                     saveStatus(none)
+                    if !none, let w = m.session.currentWorkout {
+                        PublishBlock(workout: w).padding(14).background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .environment(\.colorScheme, .dark).tint(S.accent)
+                    }
                 }.padding(.horizontal, 18).padding(.bottom, 12)
             }
             VStack(spacing: 10) {
