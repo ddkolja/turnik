@@ -142,6 +142,7 @@ type Deps struct {
 	Social   Social
 	Profiles Profiles
 	Devices  Devices
+	Live     Live // ход идущей тренировки; nil — не храним
 	Signer   *auth.Signer
 	Secure   bool // cookie только по HTTPS (в проде true)
 	Log      *slog.Logger
@@ -210,6 +211,11 @@ func New(d Deps) http.Handler {
 		}
 		r.With(a.authenticated).Post("/auth/logout-everywhere", a.logoutEverywhere)
 		r.With(a.authenticated).Post("/sync/sessions", a.submitSession)
+		if a.Live != nil {
+			r.With(a.authenticated).Get("/live", a.readLive)
+			r.With(a.authenticated).Put("/live", a.saveLive)
+			r.With(a.authenticated).Delete("/live", a.deleteLive)
+		}
 		r.With(a.authenticated).Patch("/sessions/{id}", a.patchSession)
 		r.With(a.authenticated).Delete("/sessions/{id}", a.deleteSession)
 		r.With(a.authenticated).Post("/sessions/{id}/exercises", a.addSessionExercise)

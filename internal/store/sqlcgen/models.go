@@ -161,6 +161,13 @@ type ExerciseProgression struct {
 	ToExerciseID   uuid.UUID `json:"toExerciseId"`
 }
 
+type LiveWorkout struct {
+	UserID    uuid.UUID          `json:"userId"`
+	Workout   uuid.UUID          `json:"workout"`
+	Data      []byte             `json:"data"`
+	UpdatedAt pgtype.Timestamptz `json:"updatedAt"`
+}
+
 type PostComment struct {
 	ID        uuid.UUID          `json:"id"`
 	LegacyID  *string            `json:"legacyId"`

@@ -19,6 +19,7 @@ private enum P {
 struct PhonePlayer: View {
     let m: WorkoutScreenModel
     let title: String
+    var art: ExerciseItem? = nil
     var onNext: () -> Void
     var onPause: () -> Void
     var onRepsStep: ((Int) -> Void)?
@@ -31,12 +32,15 @@ struct PhonePlayer: View {
     var onSkip: (() -> Void)?
     var onInfo: (() -> Void)?
     var onSkipCooldown: (() -> Void)?
+    var onSwapRoutine: (() -> Void)?
 
     @AppStorage("soundOn") private var sound = true
     @State private var soundSheet = false
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
+    @State private var weightInput = false
+    @State private var weightDraft = ""
 
     var body: some View {
         VStack(spacing: 0) {
@@ -44,11 +48,21 @@ struct PhonePlayer: View {
             topBar
             if let c = formatCaption { Text(c).font(.system(size: 11, weight: .heavy)).tracking(0.6).foregroundStyle(P.gray).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 4).accessibilityIdentifier("format-caption") }
             vitalsLine
-            if m.inCooldown, let onSkipCooldown {
-                Button { haptic(.click); onSkipCooldown() } label: {
-                    Text(tr("Пропустить заминку")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
-                        .padding(.horizontal, 16).frame(minHeight: 44).background(P.accent, in: Capsule())
-                }.accessibilityIdentifier("skip-cooldown").padding(.bottom, 4)
+            if m.stage {
+                HStack(spacing: 10) {
+                    if let onSwapRoutine {
+                        Button { haptic(.click); onSwapRoutine() } label: {
+                            Text(m.inCooldown ? tr("Сменить заминку") : tr("Сменить разминку")).font(.system(size: 13, weight: .heavy))
+                                .padding(.horizontal, 16).frame(minHeight: 44).overlay(Capsule().stroke(P.border, lineWidth: 1.5))
+                        }.foregroundStyle(P.text).accessibilityIdentifier("swap-routine")
+                    }
+                    if m.inCooldown, let onSkipCooldown {
+                        Button { haptic(.click); onSkipCooldown() } label: {
+                            Text(tr("Пропустить заминку")).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white)
+                                .padding(.horizontal, 16).frame(minHeight: 44).background(P.accent, in: Capsule())
+                        }.accessibilityIdentifier("skip-cooldown")
+                    }
+                }.padding(.bottom, 4)
             }
             ScrollView {
                 VStack { if m.resting { rest } else { exercise } }
@@ -62,9 +76,18 @@ struct PhonePlayer: View {
 
     // Полоски шагов: пройденные залиты, текущая — наполовину не показываем (прогресс считается по шагам)
     private var segments: some View {
-        HStack(spacing: 4) {
-            ForEach(0..<max(1, m.totalSteps), id: \.self) { i in
-                Capsule().fill(i < m.stepNo - 1 ? P.accent : i == m.stepNo - 1 ? P.accent.opacity(0.55) : P.border).frame(height: 3)
+        HStack(spacing: m.segments.count > 30 ? 2 : 4) {
+            ForEach(Array(m.segments.enumerated()), id: \.offset) { i, phase in
+                let done = i < m.stepNo - 1, now = i == m.stepNo - 1
+                if phase != .main {
+                    // Разминка и заминка — короткие цветные метки: прогресс виден по основной части.
+                    Capsule().fill((phase == .warmup ? P.orange : T.cooldown).opacity(done || now ? 1 : 0.35)).frame(width: m.segments.count > 30 ? 3 : 7, height: 3)
+                } else {
+                    GeometryReader { g in
+                        Capsule().fill(P.border)
+                        Capsule().fill(P.accent).frame(width: g.size.width * (done ? 1 : now ? m.segmentFill : 0))
+                    }.frame(height: 3)
+                }
             }
         }
         .padding(.horizontal, 16).padding(.top, 4).padding(.bottom, 4)
@@ -149,9 +172,16 @@ struct PhonePlayer: View {
             Text(m.name.uppercased())
                 .font(.system(size: 24, weight: .heavy)).multilineTextAlignment(.center).lineSpacing(2)
                 .minimumScaleFactor(0.7).accessibilityIdentifier("step")
-            if !m.upcoming.isEmpty { upNext }
+                .onTapGesture { onInfo?() }
+            if let art, !art.imageUrls.isEmpty {
+                HStack(alignment: .top, spacing: 12) {
+                    ExerciseFrames(urls: art.imageUrls).frame(width: 168, height: 116)
+                    if !m.upcoming.isEmpty { upNext }
+                }
+            } else if !m.upcoming.isEmpty { upNext }
             giant.padding(.top, 8)
             if m.canWeigh { weightRow }
+            technique
             Spacer(minLength: 0)
         }.frame(maxWidth: .infinity)
     }
@@ -190,11 +220,24 @@ struct PhonePlayer: View {
                 .font(.system(size: 11.5, weight: i == 0 ? .heavy : .semibold))
                 .foregroundStyle(i == 0 ? P.text : Color(red: 0.596, green: 0.596, blue: 0.651))
             }
-        }.frame(maxWidth: 300, alignment: .leading).padding(.horizontal, 16)
+        }.frame(maxWidth: 300, alignment: .leading).padding(.horizontal, art?.imageUrls.isEmpty == false ? 0 : 16)
+    }
+
+    /// Описание движения прямо на экране; нажатие открывает «Как делать» целиком.
+    @ViewBuilder private var technique: some View {
+        if let text = art?.descriptionRu, !text.isEmpty {
+            Button { onInfo?() } label: {
+                Text(text).font(.footnote).foregroundStyle(P.gray).lineLimit(3).multilineTextAlignment(.center)
+            }.buttonStyle(.plain).padding(.horizontal, 8).accessibilityIdentifier("ex-text")
+        }
     }
 
     private var giant: some View {
         VStack(spacing: 6) {
+            if let n = m.recorded {
+                Text(tf("уже засчитано: %@ — поправь и нажми ✓", n)).font(.subheadline.weight(.heavy)).foregroundStyle(.green).accessibilityIdentifier("recorded")
+            }
+            if m.targetGoal > 0 { target }
             if m.isTime {
                 Text("\(m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit().accessibilityIdentifier("reps")
                 Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД"))).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
@@ -213,15 +256,25 @@ struct PhonePlayer: View {
                     repsValue
                     if let step = onRepsStep { stepper("plus", id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
                 }
-                Text(m.format == "MAX_REPS" && !m.stage ? tr("ВПИШИ, СКОЛЬКО СДЕЛАЛ") : tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
+                Text((m.format == "MAX_REPS" || m.targetGoal > 0) && !m.stage ? tr("ВПИШИ, СКОЛЬКО СДЕЛАЛ") : tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
+                if m.eachSide { Text(tf("%@ / %@ на каждую сторону", m.value, m.value)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(P.gray) }
             }
         }
+    }
+
+    /// Накопительный формат: сколько осталось до цели.
+    private var target: some View {
+        VStack(spacing: 6) {
+            Text(tf("осталось %@ из %@", max(0, m.targetGoal - m.targetDone), m.targetGoal)).font(.headline).monospacedDigit().accessibilityIdentifier("target-left")
+            ProgressView(value: Double(min(m.targetDone, m.targetGoal)), total: Double(m.targetGoal)).tint(P.accent).frame(maxWidth: 260)
+            if m.targetSets > 0 { Text(tf("сделано %@ за %@ %@", m.targetDone, m.targetSets, plural(m.targetSets, tr("подход"), tr("подхода"), tr("подходов")))).font(.caption).foregroundStyle(P.gray) }
+        }.padding(.bottom, 8)
     }
 
     /// Вес отягощения: нет веса — неприметная «+ кг», есть — плашка с шагом 2,5 кг.
     @ViewBuilder private var weightRow: some View {
         if m.weight <= 0 {
-            Button { haptic(.click); onWeight?(2.5) } label: {
+            Button { haptic(.click); onWeight?(1) } label: {
                 HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 12)); Text(tr("+ кг")).font(.system(size: 11.5, weight: .bold)) }
                     .padding(.horizontal, 12).padding(.vertical, 5).foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651))
                     .overlay(Capsule().strokeBorder(P.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
@@ -230,11 +283,18 @@ struct PhonePlayer: View {
             HStack(spacing: 12) {
                 HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 14)); Text(tr("Вес")).font(.system(size: 13, weight: .bold)) }
                     .foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651)).padding(.leading, 6)
-                weightStep("minus", -2.5, id: "weight-minus")
-                Text(m.weight.formatted(.number.precision(.fractionLength(0...1))) + tr(" кг")).font(.system(size: 16, weight: .black)).monospacedDigit()
-                    .frame(minWidth: 62).accessibilityIdentifier("weight")
-                weightStep("plus", 2.5, id: "weight-plus")
+                weightStep("minus", -1, id: "weight-minus")
+                Button { weightDraft = ""; weightInput = true } label: {
+                    Text(m.weight.formatted(.number.precision(.fractionLength(0...1))) + tr(" кг")).font(.system(size: 16, weight: .black)).monospacedDigit()
+                        .frame(minWidth: 62, minHeight: 30)
+                }.foregroundStyle(P.text).accessibilityIdentifier("weight")
+                weightStep("plus", 1, id: "weight-plus")
             }.padding(.horizontal, 10).padding(.vertical, 7).background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.border, lineWidth: 1)).padding(.top, 14)
+            .alert(tr("Вес"), isPresented: $weightInput) {
+                TextField(tr("кг"), text: $weightDraft).keyboardType(.decimalPad)
+                Button(tr("Сохранить")) { if let v = Double(weightDraft.replacingOccurrences(of: ",", with: ".")), v >= 0, v <= 500 { onWeight?(v - m.weight) } }
+                Button(tr("Отмена"), role: .cancel) {}
+            }
         }
     }
 
@@ -256,14 +316,14 @@ struct PhonePlayer: View {
                 .onSubmit(commit)
                 .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(tr("Готово"), action: commit).accessibilityIdentifier("reps-input-done") } }
         } else {
-            Text("\(m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit()
+            Text("\(m.eachSide ? m.value * 2 : m.value)").font(.system(size: 52, weight: .black)).tracking(-3).monospacedDigit()
                 .frame(minWidth: 90).accessibilityIdentifier("reps")
                 .onTapGesture { draft = ""; editing = true; focused = true }
         }
     }
 
     private func commit() {
-        if let n = Int(draft), n >= 0 { onRepsSet?(n) }
+        if let n = Int(draft), n >= 0 { onRepsSet?(m.eachSide ? (n + 1) / 2 : n) }
         editing = false; focused = false
     }
 
@@ -298,6 +358,7 @@ struct PhonePlayer: View {
             if m.totalRounds > 1 && !m.stage { pill(tf("КРУГ %@/%@", m.round, m.totalRounds), icon: "arrow.triangle.2.circlepath", id: "status") }
             Text(m.restTitle).font(.system(size: 13.6, weight: .black)).tracking(2).foregroundStyle(color)
                 .accessibilityIdentifier(m.totalRounds > 1 && !m.stage ? "rest-title" : "status")
+            if !m.phaseSubtitle.isEmpty { Text(m.phaseSubtitle).font(.subheadline.weight(.semibold)).foregroundStyle(P.gray).accessibilityIdentifier("phase-subtitle") }
             ZStack(alignment: .bottom) {
                 Arc(frac: 1).stroke(Color(red: 0.11, green: 0.11, blue: 0.125), style: StrokeStyle(lineWidth: 10 * 2, lineCap: .round))
                 Arc(frac: frac).stroke(color, style: StrokeStyle(lineWidth: 10 * 2, lineCap: .round))
@@ -312,6 +373,8 @@ struct PhonePlayer: View {
             if !m.sideLabel.isEmpty { pill(m.sideLabel, icon: nil, id: "side") }
             if !m.setLabel.isEmpty { Text(m.setLabel.uppercased()).font(.system(size: 12, weight: .heavy)).foregroundStyle(P.gray).accessibilityIdentifier("set") }
             if let ni = m.nextRepsIndex { nextRepsRow(ni) }
+            if let art, !art.imageUrls.isEmpty { ExerciseFrames(urls: art.imageUrls).frame(width: 168, height: 112) }
+            technique
             if !m.upcoming.isEmpty {
                 VStack(spacing: 4) {
                     ForEach(Array(m.upcoming.enumerated()), id: \.offset) { i, u in
@@ -347,6 +410,7 @@ struct PhonePlayer: View {
 
     private var footer: some View {
         let check = !m.resting && !m.isTime
+        let blocked = m.targetGoal > 0 && m.value == 0   // в накопительном засчитывать нечего, пока число не вписано
         let tint = check ? P.green : P.accent
         return HStack {
             Button { haptic(.click); onBack?() } label: {
@@ -362,6 +426,7 @@ struct PhonePlayer: View {
                     .frame(width: 86, height: 86).background(tint, in: Circle())
                     .shadow(color: tint.opacity(0.28), radius: 15, y: 8)
             }
+            .disabled(blocked).opacity(blocked ? 0.35 : 1)
             .accessibilityIdentifier("next")
             .accessibilityLabel(check ? tr("Сделал") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше"))
             if !m.resting {
@@ -376,6 +441,22 @@ struct PhonePlayer: View {
                     .frame(width: 56, height: 56).overlay(Circle().stroke(P.border, lineWidth: 1))
             }.accessibilityIdentifier("pause-bottom").accessibilityLabel(tr("Пауза"))
         }.frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.vertical, 24).padding(.bottom, 4)
+    }
+}
+
+/// Кадры движения по очереди. Все загружаются один раз и лежат стопкой — при смене не мигают.
+private struct ExerciseFrames: View {
+    let urls: [String]
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1.1)) { time in
+            let shown = Int(time.date.timeIntervalSinceReferenceDate / 1.1) % max(1, urls.count)
+            ZStack {
+                ForEach(Array(urls.enumerated()), id: \.element) { i, u in
+                    AsyncImage(url: API.shared.mediaURL(u)) { $0.resizable().scaledToFit() } placeholder: { P.bg2 }
+                        .opacity(i == shown ? 1 : 0)
+                }
+            }.clipShape(RoundedRectangle(cornerRadius: 12))
+        }.accessibilityHidden(true)
     }
 }
 

@@ -165,6 +165,7 @@ struct ProfileView: View {
     @State private var body_ = false
     @State private var onboarding = false
     @State private var gyms = false
+    @State private var quiet = false
     @State private var devicesOpen = false
     @State private var weightMsg = ""
     @State private var weightBusy = false
@@ -185,6 +186,7 @@ struct ProfileView: View {
             .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Профиль")).navigationBarTitleDisplayMode(.large)
             .sheet(isPresented: $editing) { if let p { ProfileEditor(p: p) { self.p = $0 } } }
             .sheet(isPresented: $devicesOpen) { DevicesView() }
+            .sheet(isPresented: $quiet) { NavigationStack { QuietSettingsView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { quiet = false }.accessibilityIdentifier("quiet-close") } } } }
             .sheet(isPresented: $gyms) { NavigationStack { GymView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { gyms = false }.accessibilityIdentifier("gyms-close") } } } }
             .sheet(isPresented: $onboarding) { OnboardingView { Task { await load() } } }
             .sheet(isPresented: $body_) { BodyDataView(p: p) { Task { await load() } } }
@@ -315,6 +317,12 @@ struct ProfileView: View {
             }.buttonStyle(.plain).accessibilityIdentifier("profile-gyms")
             Divider().overlay(T.border)
             VStack(spacing: 8) { PublishDefaults() }.tint(T.accent).padding(.horizontal, 14).padding(.vertical, 10)
+            Divider().overlay(T.border)
+            ReminderSettings().tint(T.accent).padding(.horizontal, 14).padding(.vertical, 10)
+            Divider().overlay(T.border)
+            Button { quiet = true } label: {
+                Row(icon: "moon", title: tr("Тишина на тренировке")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())
+            }.buttonStyle(.plain).accessibilityIdentifier("profile-quiet")
         }
         Card(label: tr("Настройки")) {
             VStack(alignment: .leading, spacing: 8) {

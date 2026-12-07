@@ -108,3 +108,14 @@ ORDER BY started_at DESC, id DESC LIMIT $3;
 
 -- name: WorkoutMuscles :one
 SELECT target_muscles, difficulty FROM workouts WHERE id = $1;
+
+-- name: SaveLiveWorkout :exec
+INSERT INTO live_workouts (user_id, workout, data) VALUES ($1, $2, $3)
+ON CONFLICT (user_id) DO UPDATE SET workout = EXCLUDED.workout, data = EXCLUDED.data, updated_at = now();
+
+-- name: GetLiveWorkout :one
+-- Старше недели не отдаём: такую тренировку уже никто не продолжит.
+SELECT data FROM live_workouts WHERE user_id = $1 AND updated_at > now() - interval '7 days';
+
+-- name: DeleteLiveWorkout :exec
+DELETE FROM live_workouts WHERE user_id = $1 AND workout = $2;

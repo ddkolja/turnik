@@ -48,8 +48,7 @@ final class API: @unchecked Sendable {
         if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         r.setValue(AppLang.code, forHTTPHeaderField: "X-Locale")
-        let (d, resp) = try await URLSession.shared.data(for: r)
-        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        let (d, code) = try await OfflineStore.data(for: r, path: path)
         guard (200..<300).contains(code) else {
             if code == 401, TokenStore.token != nil, !path.hasPrefix("v1/auth/") {
                 TokenStore.token = nil
@@ -111,7 +110,9 @@ final class API: @unchecked Sendable {
     func cardData(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/card") }
     /// План для старта с выбранными разминкой и заминкой (`none` — без неё, либо id набора).
     func startPlanData(id: String, warmup: String, cooldown: String) async throws -> Data {
-        try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
+        try await OfflineStore.startPlan(workout: id, warmup: warmup, cooldown: cooldown) {
+            try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
+        }
     }
 
     /// Сохранить свою версию тренировки (круги, упражнения с подходами, повторами и отдыхом).

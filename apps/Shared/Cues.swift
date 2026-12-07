@@ -17,11 +17,24 @@ final class Cues {
     private var lastKey = ""
     private var lastPhaseKey = ""
     private var lastStatus: TurnikEngine.Status = .idle
+    private var lastSkipped = 0
     /// Тишина по кругу, пока идёт тренировка: без играющего звука iOS усыпляет приложение с погашенным экраном.
     private var silence: AVAudioPlayer?
+    /// Звонок или будильник обрывают звук и останавливают тихую дорожку, без неё приложение в фоне засыпает.
+    private var holding = false
+    private init() {
+        NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { n in
+            guard (n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt) == AVAudioSession.InterruptionType.ended.rawValue else { return }
+            Task { @MainActor in
+                let c = Cues.shared
+                if c.holding { c.silence = nil; c.keepAlive(true) }
+            }
+        }
+    }
     private var unduck: Task<Void, Never>?
 
     private func keepAlive(_ on: Bool) {
+        holding = on
         guard on else {
             if silence != nil { silence?.stop(); silence = nil; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
             return
@@ -64,7 +77,7 @@ final class Cues {
     var voiceVolume: Float { Float(UserDefaults.standard.object(forKey: "voiceVol") as? Double ?? 1) }
     var signalVolume: Float { Float(UserDefaults.standard.object(forKey: "signalVol") as? Double ?? 1) }
     /// Бипы (`tick`, `go`) — сигналы; всё остальное (цифры отсчёта, «пауза», «продолжить») — голос.
-    private func isSignal(_ name: String) -> Bool { name == "tick" || name == "go" }
+    private func isSignal(_ name: String) -> Bool { name == "tick" || name == "go" || name == "end" }
 
     /// Голос один: пока говорит одна фраза, другая её обрывает (иначе имя упражнения и отсчёт «пять…» звучали разом). Бипы не в счёт.
     private func stopVoice() {
@@ -79,7 +92,7 @@ final class Cues {
         duck()
         if interrupt { players.values.forEach { $0.stop() } }
         if players[name] == nil {
-            guard let url = Bundle.main.url(forResource: name, withExtension: name == "tick" || name == "go" ? "wav" : "m4a") else { return }
+            guard let url = Bundle.main.url(forResource: name, withExtension: isSignal(name) ? "wav" : name == "great_work" ? "mp3" : "m4a") else { return }
             players[name] = try? AVAudioPlayer(contentsOf: url)
         }
         players[name]?.volume = isSignal(name) ? signalVolume : voiceVolume
@@ -104,7 +117,7 @@ final class Cues {
         let d = UserDefaults.standard
         let restOn = d.object(forKey: "restVoiceOn") as? Bool ?? true, namesOn = d.object(forKey: "namesOn") as? Bool ?? true
         let files = allFiles.filter { $0 == "otdyh.mp3" ? restOn : namesOn }
-        stopVoice()
+        if delay < 0.9 { stopVoice() } else { voiceTask?.cancel(); speaking?.stop() }
         guard voiceEnabled, !files.isEmpty else { return }
         onSpeak?(files)
         voiceTask = Task { @MainActor in
@@ -134,7 +147,11 @@ final class Cues {
         defer { lastStatus = state.status }
         keepAlive(enabled && (state.status == .running || state.status == .paused))
         // Последнее упражнение кончилось по таймеру.
-        if state.status == .finished, lastStatus == .running, state.finishedByPlan, !state.byHand { play("go") }
+        if state.status == .finished, lastStatus == .running || lastStatus == .paused {
+            voiceTask?.cancel(); play(finishSound(finishedByPlan: state.finishedByPlan), interrupt: true)
+        }
+        let skippedNow = state.status == .running && state.skippedCount > lastSkipped
+        lastSkipped = state.skippedCount
         if state.status == .paused && lastStatus == .running { voiceTask?.cancel(); play("paused", interrupt: true); return }
         if state.status == .running && lastStatus == .paused { play("resumed", interrupt: true); return }
         guard state.status == .running else { return }
@@ -151,13 +168,16 @@ final class Cues {
         if entering {
             if state.phase == .intro, !state.byHand, state.stepIndex > 0 { play("go") }
             if state.phase == .rest, !state.byHand {
-                play("go", interrupt: true)
-                Task { @MainActor [weak self] in
-                    try? await Task.sleep(nanoseconds: 260_000_000)
-                    self?.play("go")
+                let timed = state.stepIndex < plan.count ? endSignal(finished: plan[state.stepIndex], byHand: false) : nil
+                play(timed ?? "go", interrupt: true)
+                if timed == nil {
+                    Task { @MainActor [weak self] in
+                        try? await Task.sleep(nanoseconds: 260_000_000)
+                        self?.play("go")
+                    }
                 }
             } else if state.phase == .exercise {
-                play("go", interrupt: true)
+                play(state.stepIndex < plan.count ? startSignal(plan[state.stepIndex].phase) : "go", interrupt: true)
             }
         }
         // Один голосовой канал: если есть что сказать словами (имя упражнения, «разминка», «отдых»),
@@ -186,8 +206,9 @@ final class Cues {
                 Cues.lastPhrase = phrase; Cues.lastPhraseAt = Date()
             }
         }
+        if skippedNow { play("skipped", interrupt: true) }   // название следующего — после слова «пропущено»
         if !say.isEmpty {
-            speak(say, delay: state.phase == .exercise ? 0.5 : 0)
+            speak(say, delay: skippedNow ? 1.0 : state.phase == .exercise ? 0.5 : 0)
         } else if !alreadyNamed, state.phaseRemaining != nil,
                   let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering) {
             play(name, interrupt: name.hasPrefix("num"))

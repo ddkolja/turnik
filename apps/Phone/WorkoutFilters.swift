@@ -51,7 +51,17 @@ extension API {
         if f.mine { parts.append("mine=1") }
         if f.fav { parts.append("fav=1") }
         let path = "v1/workouts/search" + (parts.isEmpty ? "" : "?" + parts.joined(separator: "&"))
-        return try JSONDecoder().decode([WorkoutRow].self, from: try await get(path))
+        do { return try JSONDecoder().decode([WorkoutRow].self, from: try await get(path)) }
+        catch let e as URLError {
+            // Без сети: поиск по названию, «Мои» и «Избранное» — по сохранённому списку. Остальные фильтры без сервера не считаем.
+            guard f.difficulty.isEmpty, f.equipment.isEmpty, f.categories.isEmpty, f.formats.isEmpty, f.exercises.isEmpty,
+                  let d = OfflineStore.read("v1/workouts/search"), var all = try? JSONDecoder().decode([WorkoutRow].self, from: d) else { throw e }
+            let q = f.q.trimmingCharacters(in: .whitespaces)
+            if !q.isEmpty { all = all.filter { $0.nameRu.localizedCaseInsensitiveContains(q) } }
+            if f.mine { all = all.filter(\.own) }
+            if f.fav { let ids = Set((try? await favoriteIDs("workouts")) ?? []); all = all.filter { ids.contains($0.id) } }
+            return all
+        }
     }
 
     func filterOptions() async throws -> FilterOptions {

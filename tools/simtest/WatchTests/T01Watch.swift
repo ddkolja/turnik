@@ -37,4 +37,13 @@ final class T01Watch: XCTestCase {
         try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8)
         XCTAssertTrue(a.staticTexts["step"].exists, "с часов тренировка не началась")
         out("WATCH standalone step=\(a.staticTexts["step"].label)") }
+    /// С часов: пропустить отдых, «сделано», «назад» — и видно, что подход уже засчитан.
+    func testPairActions() { let a = app()
+        let next = a.buttons["next"]; XCTAssertTrue(next.waitForExistence(timeout: 10), "на часах нет большой кнопки")
+        next.tap(); sleep(3)   // пропустить отдых
+        next.tap(); sleep(3)   // сделано
+        let back = a.buttons["back"]; XCTAssertTrue(back.waitForExistence(timeout: 5), "нет «назад»"); back.tap(); sleep(3)
+        let mark = a.staticTexts["recorded"]
+        XCTAssertTrue(mark.exists, "на часах после «назад» не сказано, что засчитано")
+        out("WATCH \(a.staticTexts["step"].label): \(mark.label)") }
 }

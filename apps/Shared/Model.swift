@@ -1,5 +1,8 @@
 import SwiftUI
 import TurnikEngine
+#if os(watchOS)
+import WatchConnectivity
+#endif
 
 /// Сеанс HealthKit. Пока — флаг, чтобы видеть правило И-1; настоящий HKWorkoutSession подключается следующим шагом.
 class HealthFlag: NSObject, HealthControl {
@@ -227,6 +230,28 @@ final class Model: ObservableObject {
     }
     #endif
 
+    #if os(iOS)
+    /// Здесь ничего не идёт, а на сервере лежит незаконченная тренировка (переустановили, сменили телефон) —
+    /// предложить продолжить. Время с последнего сохранения считается паузой.
+    func restoreFromServer() async {
+        guard !state0Active, let f = await LiveSync.find(), !state0Active else { return }
+        if journal.events.contains(where: { $0.workout == f.workout && ($0.kind == .finished || $0.kind == .discarded) }) {
+            LiveSync.forget(f.workout); return
+        }
+        guard install(planData: f.plan, broadcast: false) else { return }
+        minimized = true; staleOnLaunch = true
+        planTitle = f.title
+        try? session.receive(.journal(f.events))
+        if session.state().status == .running {
+            let saved = max(f.at, f.events.map(\.at).max() ?? f.at)
+            session.now = { saved }
+            try? session.perform(.paused)
+            session.now = { Date() }
+        }
+        refresh()
+    }
+    #endif
+
     /// Часы открываются в момент нажатия «Начать», не дожидаясь загрузки плана.
     func wakeWatch() { health.wake() }
 
@@ -304,7 +329,9 @@ final class Model: ObservableObject {
         let s = session.plan[i]; return s.exerciseId.isEmpty ? s.name : s.exerciseId
     }
     /// Вес текущего упражнения.
-    var weightKg: Double { weight(at: state.stepIndex) }
+    var weightKg: Double { state.revisit == nil ? weight(at: state.stepIndex) : revisitWeight }
+    /// Вес записи, к которой вернулись «назад»: правка касается только её.
+    private var revisitWeight = 0.0
     /// Как в старом: снаряд стартует с 10 кг, пока не выставлен свой вес; остальное — с нуля.
     private func weight(at i: Int) -> Double {
         if let v = exerciseWeights[weightKey(i)] { return v }
@@ -313,6 +340,7 @@ final class Model: ObservableObject {
     func bumpWeight(_ d: Double) {
         let k = weightKey(state.stepIndex); guard !k.isEmpty else { return }
         let v = (max(0, weightKg + d) * 10).rounded() / 10
+        if state.revisit != nil { revisitWeight = v; objectWillChange.send(); return }
         exerciseWeights[k] = v
         UserDefaults.standard.set(exerciseWeights, forKey: "exerciseWeights")
         objectWillChange.send()
@@ -373,12 +401,17 @@ final class Model: ObservableObject {
         if state.status == .running || state.status == .paused { (health as? PlatformHealth)?.pollHR() }
         #endif
         // Вход в новую фазу: повторы — по плану, длина отдыха — первый наблюдаемый остаток.
-        let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
+        let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)-\(state.revisitIndex ?? -1)"
         if state.stepIndex < state.plan.count {
             let st = state.plan[state.stepIndex]
             // «На максимум»: числа повторов нет, счётчик с нуля, человек вписывает сам.
-            let fromZero = planInput?.formatCode == "MAX_REPS" && st.phase == .main && st.type == .reps
-            let planned = state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps)
+            var fromZero = planInput?.formatCode == "MAX_REPS" && st.phase == .main && st.type == .reps
+            #if os(iOS)
+            if st.targetReps != nil, st.type == .reps { fromZero = true }   // в накопительном вписывают сделанное
+            #endif
+            // Вернулись «назад» — на экране засчитанное число и тот вес, что был записан.
+            let planned = state.revisit.map(\.reps) ?? state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps)
+            if key != phaseKey, let i = state.revisitIndex { revisitWeight = resultWeights.indices.contains(i) ? resultWeights[i] : weight(at: state.stepIndex) }
             // Новое число из журнала (в том числе с другого устройства) сразу на экране.
             if key != phaseKey || planned != lastPlanned { reps = planned; lastPlanned = planned }
         }
@@ -388,6 +421,7 @@ final class Model: ObservableObject {
         }
         // Каждому новому результату — вес, который стоял в момент записи.
         if weightsWorkout != session.currentWorkout { weightsWorkout = session.currentWorkout; resultWeights = [] }
+        if resultWeights.count > state.results.count { resultWeights.removeLast(resultWeights.count - state.results.count) }
         while resultWeights.count < state.results.count {
             let r = state.results[resultWeights.count]
             let i = session.plan.firstIndex(where: { $0.id == r.id }) ?? state.stepIndex
@@ -395,6 +429,10 @@ final class Model: ObservableObject {
         }
         #if os(iOS)
         Cues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
+        StepNotes.update(state: state, plan: session.plan, workout: session.currentWorkout)
+        Quiet.update(state: state, workout: session.currentWorkout)
+        Reminders.update(state: state, workout: session.currentWorkout)
+        LiveSync.update(state: state, workout: session.currentWorkout, events: session.events, plan: planData, title: planTitle, waiting: minimized && staleOnLaunch)
         #endif
         #if os(watchOS)
         WatchCues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
@@ -411,9 +449,7 @@ final class Model: ObservableObject {
         if UIApplication.shared.isIdleTimerDisabled != playing { UIApplication.shared.isIdleTimerDisabled = playing }
         #endif
         healthText = (health.alive ? tr("жив") : health.lastEnd) + " · HK: " + health.real
-        #if os(iOS)
         submitIfFinished()
-        #endif
     }
 
     /// Часы: iPhone попросил начать тренировку — поднять сеанс HealthKit, если он ещё не жив (не дожидаясь экрана).
@@ -425,13 +461,13 @@ final class Model: ObservableObject {
 
     func act(_ k: EventKind) {
         if case .plannedRepsSet = k {} else { flushReps() }   // несохранённая правка уходит раньше действия
+        if case .stepCompleted = k, let i = state.revisitIndex, resultWeights.indices.contains(i) { resultWeights[i] = revisitWeight }
         try? session.perform(k)
         #if os(iOS)
         Link.pushLang()   // контекстом приложения: доедет и до закрытых часов
         #endif
-        // Веса идут в ногу с результатами: назад и удаление снимают свой вес.
+        // Веса идут в ногу с результатами: удаление снимает свой вес («назад» запись не стирает).
         switch k {
-        case .stepBack: if !resultWeights.isEmpty { resultWeights.removeLast() }
         case .resultRemoved(let i): if resultWeights.indices.contains(i) { resultWeights.remove(at: i) }
         default: break
         }
@@ -454,6 +490,11 @@ final class Model: ObservableObject {
         Publisher.shared.flush()
         #endif
         guard Date().timeIntervalSince(lastSubmitTry) > 20 else { return }
+        #if os(watchOS)
+        // Часы отправляют сами (занимаются и без телефона), но телефону, пока он рядом, даём минуту: у него веса и фото.
+        if WCSession.default.isReachable, state.status == .finished || state.status == .closed,
+           let end = session.events.last(where: { $0.kind == .finished })?.at, Date().timeIntervalSince(end) < 60 { return }
+        #endif
         let todo = Outbox.pending.filter { !submitting.contains($0) }
         guard !todo.isEmpty else { return }
         lastSubmitTry = Date()

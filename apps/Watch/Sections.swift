@@ -435,6 +435,7 @@ struct WatchProfile: View {
                 NavigationLink { WatchSound() } label: {
                     HStack { Text(tr("Звук")); Spacer(); Text(watchSoundSummary).font(.caption2).foregroundStyle(T.dim) }
                 }
+                NavigationLink(tr("Тишина на тренировке")) { WatchQuiet() }
                 Text(tr("Остальные настройки профиля — на телефоне")).font(.caption2).foregroundStyle(T.dim)
             } else if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
             else { ProgressView().frame(maxWidth: .infinity) }
@@ -458,6 +459,17 @@ var watchSoundSummary: String {
 
 /// Звуки тренировки на часах: голоса здесь нет — только бипы отсчёта, их можно выключить.
 /// Ключи те же, что у экрана «Звук» на телефоне.
+/// На часах приложению нечем включить «Не беспокоить» — показываем, как это сделать за два касания.
+struct WatchQuiet: View {
+    var body: some View {
+        List {
+            Text(tr("Перед тренировкой: боковая кнопка → «Фокусирование» → «Не беспокоить». Замолчат и часы, и iPhone.")).font(.footnote)
+            Text(tr("Или включите это на iPhone: Turnik → Профиль → «Тишина на тренировке» — тогда включается само.")).font(.footnote)
+            Text(tr("Само приложение на часах заглушить уведомления не может.")).font(.caption2).foregroundStyle(T.dim)
+        }.navigationTitle(tr("Тишина"))
+    }
+}
+
 struct WatchSound: View {
     @AppStorage("soundOn") private var sound = true
     @AppStorage("signalsOn") private var signals = true

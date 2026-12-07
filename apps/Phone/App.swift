@@ -15,7 +15,10 @@ struct RootView: View {
 
     var body: some View {
         content.onReceive(NotificationCenter.default.publisher(for: .turnikUnauthorized)) { _ in loggedIn = false }
+            .onOpenURL { Quiet.handle($0) }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in if loggedIn { Task { await Reminders.sync() }; Task { await OfflinePrefetch.run() }; Task { await m.restoreFromServer() } } }
             .sheet(item: $m.cardTarget) { WorkoutCardView(target: $0, m: m) }
+            .task(id: loggedIn) { if loggedIn { await m.restoreFromServer() } }   // вошли заново — вернуть незаконченную тренировку
             .task(id: loggedIn) {   // язык интерфейса — из профиля, как на сайте
                 guard loggedIn, let me = try? await API.shared.me() else { return }
                 AppLang.code = me.locale

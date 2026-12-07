@@ -69,6 +69,8 @@ public enum EventKind: Sendable, Equatable {
 public enum PlanEdit: Sendable, Equatable, Codable {
     case removeExercise(exerciseId: String, phase: PlanStep.Phase)
     case removePhase(PlanStep.Phase)
+    /// Другой набор разминки или заминки. Идущая часть начинается заново.
+    case setRoutine(phase: PlanStep.Phase, items: [PlanItem])
     case setRest(exerciseId: String, phase: PlanStep.Phase, seconds: Int)
     case setReps(exerciseId: String, phase: PlanStep.Phase, reps: Int)
     case setDuration(exerciseId: String, phase: PlanStep.Phase, seconds: Int)
@@ -185,6 +187,10 @@ public struct WorkoutState: Sendable, Equatable {
     /// Повторы шагов впереди, выставленные руками: номер шага плана → повторы.
     public internal(set) var repsOverrides: [Int: Int] = [:]
     public internal(set) var results: [StepResult] = []
+    /// Вернулись «назад»: уже записанный подход на экране, его можно поправить. Отсчёт стоит.
+    public internal(set) var revisit: StepResult?
+    /// Номер этой записи в `results`.
+    public internal(set) var revisitIndex: Int?
     /// Сколько упражнений пропущено.
     public internal(set) var skippedCount = 0
     /// План с учётом правок по ходу занятия.

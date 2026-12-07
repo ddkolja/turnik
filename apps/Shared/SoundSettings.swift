@@ -13,6 +13,8 @@ struct SoundSettings: View {
     @AppStorage("adaptiveTime") private var adaptive = false
     @AppStorage("voiceVol") private var voiceVol = 1.0
     @AppStorage("signalVol") private var signalVol = 1.0
+    @AppStorage("stepNotes") private var stepNotes = false
+    @State private var notesDenied = false
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -35,6 +37,18 @@ struct SoundSettings: View {
                     Toggle(tr("Авто-отдых по таймеру"), isOn: $autoRest).accessibilityIdentifier("snd-autorest")
                     Toggle(tr("Адаптивное время"), isOn: $adaptive).accessibilityIdentifier("snd-adaptive")
                     Text(tr("«Авто-отдых»: по истечении заложенного времени упражнение само перейдёт на отдых. «Адаптивное время»: запоминает, сколько реально ушло на упражнение, и подстраивает следующие круги. Действует со следующей тренировки.")).font(.footnote).foregroundStyle(.secondary)
+                }
+                Section {
+                    Toggle(tr("Упражнение в уведомлениях"), isOn: $stepNotes).accessibilityIdentifier("snd-notes")
+                        .onChange(of: stepNotes) { _, on in
+                            guard on else { return }
+                            Task { if !(await StepNotes.askPermission()) { stepNotes = false; notesDenied = true } }
+                        }
+                    Text(notesDenied ? tr("Уведомления запрещены в настройках телефона.") : tr("Короткое уведомление на каждый шаг — видно на очках и часах. На паузе и после тренировки снимается."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                Section {
+                    NavigationLink(tr("Тишина на тренировке")) { QuietSettingsView() }.accessibilityIdentifier("snd-quiet")
                 }
                 Section { Text(tr("Звук идёт и при выключенном экране; музыка других приложений приглушается на время фразы.")).font(.footnote).foregroundStyle(.secondary) }
             }

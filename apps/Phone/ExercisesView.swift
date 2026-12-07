@@ -38,6 +38,15 @@ struct WorkoutRef: Decodable, Identifiable, Hashable {
 
 extension API {
     func exerciseCatalog() async throws -> [ExerciseItem] { try JSONDecoder().decode([ExerciseItem].self, from: try await get("v1/exercises")) }
+    /// Каталог для экрана тренировки: свежий с сервера, а без связи — последний сохранённый.
+    func exerciseCatalogCached() async -> [ExerciseItem] {
+        let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("exercises.json")
+        if let d = try? await get("v1/exercises"), let all = try? JSONDecoder().decode([ExerciseItem].self, from: d) {
+            try? d.write(to: file, options: .atomic)
+            return all
+        }
+        return (try? Data(contentsOf: file)).flatMap { try? JSONDecoder().decode([ExerciseItem].self, from: $0) } ?? []
+    }
     func exerciseInfo(_ id: String) async throws -> ExerciseInfo { try JSONDecoder().decode(ExerciseInfo.self, from: try await get("v1/exercises/\(id)")) }
     func exerciseWorkouts(_ id: String) async throws -> [WorkoutRef] {
         struct R: Decodable { let workouts: [WorkoutRef] }

@@ -47,6 +47,8 @@ extension Timeline {
             guard !next.isEmpty else { return }
             plan = next; dropOverridesAhead()
             if hitCurrent { step = min(step, plan.count - 1); reenter(at: t, exercise: false) }
+        case .setRoutine(let ph, let items): setRoutine(ph, items, at: t)
+
         case .setRest(let ex, let ph, let sec):
             let v = max(0, min(300, sec))
             for i in plan.indices where ahead(i, ex, ph) && plan[i].side != .left {   // между «левой» и «правой» отдыха нет
@@ -85,6 +87,23 @@ extension Timeline {
             dropOverridesAhead()
             if hitCurrent { step = min(step, max(0, plan.count - 1)); reenter(at: t, exercise: phase == .exercise) }
         }
+    }
+
+    private mutating func setRoutine(_ ph: PlanStep.Phase, _ items: [PlanItem], at t: TimeInterval) {
+        guard ph != .main, !items.isEmpty, plan.indices.contains(step) else { return }
+        let running = plan[step].phase == ph
+        // Разминку меняют только пока она идёт.
+        if ph == .warmup && !running { return }
+        var fresh: [PlanStep] = []
+        for it in items { pushSplit(&fresh, it, cycle: 1, totalSets: 1, phase: ph, rest: 0) }
+        let start = plan.firstIndex { $0.phase == ph } ?? plan.count
+        let end = start + plan[start...].prefix { $0.phase == ph }.count
+        plan.replaceSubrange(start..<end, with: fresh)
+        overrides = overrides.filter { $0.key < start }
+        guard running else { return }
+        // Отметки прежнего набора снимаются: его шагов в плане больше нет.
+        while let last = log.last, last.index >= start { log.removeLast(); results.removeLast() }
+        enterStep(start, at: t)
     }
 
     // MARK: порядок
@@ -285,12 +304,14 @@ extension Timeline {
         guard phase == .exercise, plan.indices.contains(step) else { return }
         let cur = effective(step)
         if cur.phase == .main, cur.type == .reps, reps > 0 { finishExercise(at: t, reps: reps); return }
+        if revisit != nil { ahead.removeLast() }   // вернулись и говорят «пропустил» — прежняя запись заменяется пропуском
         skippedCount += 1
         // Шаг уходит без результата в итоге: переход как после выполненного, запись помечена пропуском.
         let spent = t - phaseStart
         log.append((step, 0))
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: 0, seconds: Int(spent.rounded()), skipped: true))
         repeating = false
+        if let next = ahead.last { revisitStep(next.index, at: t); return }
         let rest = restAfter(step, spent: spent)
         if rest > 0 && step + 1 < plan.count { phase = .rest; phaseStart = t; duration = TimeInterval(rest) }
         else { enterStep(step + 1, at: t) }

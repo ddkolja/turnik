@@ -11,6 +11,7 @@ struct PhonePause: View {
     @ObservedObject var m: Model
     @State private var askFinish = false
     @State private var soundSheet = false
+    @State private var swapSheet = false
     @State private var logSheet = false
     @State private var askExit = false
     /// Какой записанный подход правится / удаляется (номер в списке результатов движка).
@@ -43,6 +44,7 @@ struct PhonePause: View {
                 soundButton
                 logButton
                 editButton
+                routinesButton
                 exits
             }
             .frame(maxWidth: 460).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: .infinity)
@@ -131,28 +133,33 @@ struct PhonePause: View {
         }.accessibilityIdentifier("plan-list")
     }
 
+    /// Засчитанное по упражнениям, а не построчно: одно упражнение — одна строка, подходы числами. Число нажимается и правится.
     @ViewBuilder private var doneList: some View {
-        let done = m.state.results.enumerated().filter { $0.element.phase == .main }
+        let done = Array(m.state.results.enumerated().filter { $0.element.phase == .main && !$0.element.skipped })
+        let names = done.reduce(into: [String]()) { if !$0.contains($1.element.name) { $0.append($1.element.name) } }
         if !done.isEmpty {
             panel {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     caption(tf("Сделано · %@", done.count)).accessibilityIdentifier("done-list")
-                    VStack(spacing: 6) {
-                        ForEach(Array(done.enumerated()), id: \.offset) { n, item in
-                            let (i, r) = (item.offset, item.element)
-                            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                Text("\(n + 1)").frame(minWidth: 20, alignment: .leading).foregroundStyle(tertiary)
-                                Text(r.name).lineLimit(1).fontWeight(.semibold).frame(maxWidth: .infinity, alignment: .leading)
-                                Text(r.reps > 0 ? "\(r.reps)" : tf("%@ с", r.seconds)).foregroundStyle(accent).fontWeight(.black)
-                                if r.reps > 0 {
-                                    Button { editText = "\(r.reps)"; editIndex = i } label: {
-                                        Image(systemName: "pencil").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 30, height: 26)
-                                    }.accessibilityIdentifier("done-edit-\(n)").accessibilityLabel(tr("Изменить повторы"))
+                    ForEach(Array(names.enumerated()), id: \.element) { n, name in
+                        let sets = done.filter { $0.element.name == name }
+                        HStack(alignment: .top, spacing: 8) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(name).font(.system(size: 13.1, weight: .semibold))
+                                FlowLayout(spacing: 6) {
+                                    ForEach(Array(sets.enumerated()), id: \.element.offset) { k, item in
+                                        let r = item.element
+                                        Button { if r.reps > 0 { editText = "\(r.reps)"; editIndex = item.offset } } label: {
+                                            Text(r.reps > 0 ? "\(r.reps)" : tf("%@ с", r.seconds)).font(.system(size: 14, weight: .black)).monospacedDigit()
+                                                .foregroundStyle(accent).frame(minWidth: 36, minHeight: 32).padding(.horizontal, 4)
+                                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(border, lineWidth: 1))
+                                        }.accessibilityIdentifier(k == 0 ? "done-edit-\(n)" : "done-edit-\(n)-\(k)").accessibilityLabel(tr("Изменить повторы")).accessibilityValue(r.reps > 0 ? "\(r.reps)" : "\(r.seconds)")
+                                    }
                                 }
-                                Button { removeIndex = i } label: {
-                                    Image(systemName: "trash").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 30, height: 26)
-                                }.accessibilityIdentifier("done-remove-\(n)").accessibilityLabel(tr("Удалить подход"))
-                            }.font(.system(size: 13.1)).monospacedDigit()
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            Button { removeIndex = sets.last?.offset } label: {
+                                Image(systemName: "trash").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 36, height: 32)
+                            }.accessibilityIdentifier("done-remove-\(n)").accessibilityLabel(tr("Удалить подход"))
                         }
                     }
                 }
@@ -192,6 +199,17 @@ struct PhonePause: View {
         }
     }
     private struct EditId: Identifiable { let id: String }
+
+    @ViewBuilder private var routinesButton: some View {
+        if m.planInput?.workoutId != nil {
+            Button { swapSheet = true } label: {
+                HStack(spacing: 8) { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 13, weight: .bold)); Text(tr("Разминка и заминка")).font(.system(size: 14.4, weight: .bold)) }
+                    .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
+            }.accessibilityIdentifier("pause-routines")
+            .sheet(isPresented: $swapSheet) { RoutineSwapSheet(m: m).presentationDetents([.large]) }
+        }
+    }
 
     /// Свернуть: вернуться к каталогу, не теряя тренировку; вернуться можно карточкой «Продолжить» наверху списка.
     private var logButton: some View {

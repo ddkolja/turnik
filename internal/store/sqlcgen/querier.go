@@ -35,6 +35,7 @@ type Querier interface {
 	CreateWorkoutPost(ctx context.Context, arg CreateWorkoutPostParams) (uuid.UUID, error)
 	DeactivateUserGyms(ctx context.Context, userID uuid.UUID) error
 	DeleteComment(ctx context.Context, id uuid.UUID) error
+	DeleteLiveWorkout(ctx context.Context, arg DeleteLiveWorkoutParams) error
 	DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasurementParams) (int64, error)
 	DeleteOwnSession(ctx context.Context, arg DeleteOwnSessionParams) (int64, error)
 	DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error
@@ -57,6 +58,8 @@ type Querier interface {
 	GetComment(ctx context.Context, id uuid.UUID) (GetCommentRow, error)
 	GetEmailLogin(ctx context.Context, subject string) (GetEmailLoginRow, error)
 	GetExerciseVisible(ctx context.Context, arg GetExerciseVisibleParams) (GetExerciseVisibleRow, error)
+	// Старше недели не отдаём: такую тренировку уже никто не продолжит.
+	GetLiveWorkout(ctx context.Context, userID uuid.UUID) ([]byte, error)
 	GetOwnSessionExerciseForUpdate(ctx context.Context, arg GetOwnSessionExerciseForUpdateParams) (SessionExercise, error)
 	GetOwnSessionForUpdate(ctx context.Context, arg GetOwnSessionForUpdateParams) (GetOwnSessionForUpdateRow, error)
 	GetPostOwner(ctx context.Context, id uuid.UUID) (uuid.UUID, error)
@@ -154,6 +157,7 @@ type Querier interface {
 	RenameUserDevice(ctx context.Context, arg RenameUserDeviceParams) (RenameUserDeviceRow, error)
 	RevokeUserTokens(ctx context.Context, id uuid.UUID) error
 	RoutineTypeCounts(ctx context.Context) ([]RoutineTypeCountsRow, error)
+	SaveLiveWorkout(ctx context.Context, arg SaveLiveWorkoutParams) error
 	// Поля новой версии заменяют прежние; наборы разминки/заминки и прочее из старой версии остаются.
 	SaveUserWorkoutVersion(ctx context.Context, arg SaveUserWorkoutVersionParams) error
 	SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error)

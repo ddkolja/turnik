@@ -1,5 +1,6 @@
 #if os(iOS)
 import SwiftUI
+import StoreKit
 import TurnikEngine
 
 /// Итог тренировки на телефоне: цифры крупно, что сделано по упражнениям, статус записи, «Готово» в зоне большого пальца.
@@ -58,6 +59,8 @@ struct PhoneSummary: View {
         if m.kcal > 0 { text += "\n\(m.kcal) " + tr("ккал") }
         return text
     }
+
+    @Environment(\.requestReview) private var requestReview
 
     var body: some View {
         let sm = m.state.summary
@@ -133,6 +136,19 @@ struct PhoneSummary: View {
             }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 10)
         }
         .background(S.bg.ignoresSafeArea()).foregroundStyle(S.text)
+        // Оценить приложение просим один раз, после десятой тренировки, когда итог уже виден.
+        .task {
+            let d = UserDefaults.standard
+            guard let w = m.session.currentWorkout, !done.isEmpty, !d.bool(forKey: "counted.\(w)") else { return }
+            d.set(true, forKey: "counted.\(w)")
+            let n = d.integer(forKey: "finishedCount") + 1
+            d.set(n, forKey: "finishedCount")
+            guard n >= 10, !d.bool(forKey: "reviewAsked") else { return }
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            guard !Task.isCancelled else { return }
+            d.set(true, forKey: "reviewAsked")
+            requestReview()
+        }
         .task {
             guard let id = m.planInput?.workoutId, !favLoaded else { return }
             favLoaded = true

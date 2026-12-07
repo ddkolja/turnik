@@ -12,6 +12,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const deleteLiveWorkout = `-- name: DeleteLiveWorkout :exec
+DELETE FROM live_workouts WHERE user_id = $1 AND workout = $2
+`
+
+type DeleteLiveWorkoutParams struct {
+	UserID  uuid.UUID `json:"userId"`
+	Workout uuid.UUID `json:"workout"`
+}
+
+func (q *Queries) DeleteLiveWorkout(ctx context.Context, arg DeleteLiveWorkoutParams) error {
+	_, err := q.db.Exec(ctx, deleteLiveWorkout, arg.UserID, arg.Workout)
+	return err
+}
+
 const deleteOwnSession = `-- name: DeleteOwnSession :execrows
 DELETE FROM workout_sessions WHERE id = $1 AND user_id = $2
 `
@@ -36,6 +50,18 @@ DELETE FROM session_exercises WHERE id = $1
 func (q *Queries) DeleteSessionExercise(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteSessionExercise, id)
 	return err
+}
+
+const getLiveWorkout = `-- name: GetLiveWorkout :one
+SELECT data FROM live_workouts WHERE user_id = $1 AND updated_at > now() - interval '7 days'
+`
+
+// Старше недели не отдаём: такую тренировку уже никто не продолжит.
+func (q *Queries) GetLiveWorkout(ctx context.Context, userID uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getLiveWorkout, userID)
+	var data []byte
+	err := row.Scan(&data)
+	return data, err
 }
 
 const getOwnSessionExerciseForUpdate = `-- name: GetOwnSessionExerciseForUpdate :one
@@ -603,6 +629,22 @@ func (q *Queries) PersonalRecords(ctx context.Context, arg PersonalRecordsParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const saveLiveWorkout = `-- name: SaveLiveWorkout :exec
+INSERT INTO live_workouts (user_id, workout, data) VALUES ($1, $2, $3)
+ON CONFLICT (user_id) DO UPDATE SET workout = EXCLUDED.workout, data = EXCLUDED.data, updated_at = now()
+`
+
+type SaveLiveWorkoutParams struct {
+	UserID  uuid.UUID `json:"userId"`
+	Workout uuid.UUID `json:"workout"`
+	Data    []byte    `json:"data"`
+}
+
+func (q *Queries) SaveLiveWorkout(ctx context.Context, arg SaveLiveWorkoutParams) error {
+	_, err := q.db.Exec(ctx, saveLiveWorkout, arg.UserID, arg.Workout, arg.Data)
+	return err
 }
 
 const sessionStartsSince = `-- name: SessionStartsSince :many

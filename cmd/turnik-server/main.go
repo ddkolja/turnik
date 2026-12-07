@@ -79,7 +79,7 @@ func run(log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: addr,
 		Handler: httpapi.New(httpapi.Deps{
-			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: cat, Social: social.NewService(st), Profiles: profile.NewService(st), Devices: profile.NewService(st),
+			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: cat, Social: social.NewService(st), Profiles: profile.NewService(st), Devices: profile.NewService(st), Live: sessions.NewService(st),
 			Signer: auth.NewSigner([]byte(secret)), Secure: cfg.CookieSecure, Log: log,
 			TelegramBotToken: cfg.TelegramBotToken, TelegramBotUsername: cfg.TelegramBotUsername,
 			Apple: appleVerifier(cfg), AppleBundleIDs: cfg.AppleBundleIDs, AppleServicesID: cfg.AppleServicesID,

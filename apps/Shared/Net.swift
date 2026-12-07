@@ -13,6 +13,7 @@ enum TokenStore {
         }
         set {
             SecItemDelete(q as CFDictionary)
+            if newValue == nil { OfflineStore.clear(); UserDefaults.standard.removeObject(forKey: "offline.prefetched") }
             if let v = newValue, let d = v.data(using: .utf8) {
                 var add = q; add[kSecValueData as String] = d
                 SecItemAdd(add as CFDictionary, nil)
@@ -40,8 +41,7 @@ enum Net {
         if body != nil { r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         if let t = TokenStore.token { r.setValue("Bearer \(t)", forHTTPHeaderField: "Authorization") }
         r.setValue(AppLang.code, forHTTPHeaderField: "X-Locale")
-        let (d, resp) = try await URLSession.shared.data(for: r)
-        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        let (d, code) = try await OfflineStore.data(for: r, path: path)
         guard (200..<300).contains(code) else { throw Failure(status: code) }
         return d
     }
@@ -78,6 +78,8 @@ enum Net {
     }
     static func card(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/card") }
     static func startPlan(id: String, warmup: String, cooldown: String) async throws -> Data {
-        try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
+        try await OfflineStore.startPlan(workout: id, warmup: warmup, cooldown: cooldown) {
+            try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
+        }
     }
 }

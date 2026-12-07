@@ -437,14 +437,39 @@ struct WorkoutCardView: View {
         m.wakeWatch()
         func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
         do {
-            if dirty { try await API.shared.saveVersion(id: target.id, card: c); dirty = false }
-            var d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
+            var unsaved = false
+            if dirty {
+                do { try await API.shared.saveVersion(id: target.id, card: c); dirty = false }
+                catch is URLError { unsaved = true }   // без сети: правки действуют на это занятие
+            }
+            var d: Data
+            if unsaved {
+                guard let local = OfflineStore.plan(workout: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown), card: c.editJSON) else { throw OfflineStore.NotSaved() }
+                d = local
+            } else {
+                d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
+            }
             d = reformatPlan(d, to: UserDefaults.standard.string(forKey: "format.\(target.id)") ?? "")
             m.planTitle = target.title
             guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
             m.cardTarget = nil
             m.act(.started)
         } catch { self.error = error.localizedDescription }
+    }
+}
+
+extension CardData {
+    /// Круги и основная часть с правками — тем же видом, что в плане.
+    var editJSON: Data? {
+        let items: [[String: Any]] = main.map { it in
+            var ex: [String: Any] = ["id": it.exercise.id, "nameRu": it.exercise.nameRu]
+            if let v = it.exercise.nameEn { ex["nameEn"] = v }
+            if let v = it.exercise.exerciseType { ex["exerciseType"] = v }
+            var d: [String: Any] = ["id": it.id, "exercise": ex, "sets": it.sets ?? 1, "restSec": it.restSec ?? 0, "restFixed": true]
+            if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else { d["reps"] = it.reps ?? 10 }
+            return d
+        }
+        return try? JSONSerialization.data(withJSONObject: ["cycles": cycles, "main": items])
     }
 }
 

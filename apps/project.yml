@@ -8,7 +8,7 @@ targets:
   Turnik:
     type: application
     platform: iOS
-    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/WorkoutCard.swift, Phone/WorkoutFilters.swift, Phone/CatalogCard.swift, Phone/WorkoutsHome.swift, Phone/DevicesView.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/Publisher.swift, Phone/ActivitySync.swift, Phone/Sounds, Phone/Assets.xcassets, {path: Phone/Voice, type: folder}, Shared]
+    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/WorkoutCard.swift, Phone/WorkoutFilters.swift, Phone/CatalogCard.swift, Phone/WorkoutsHome.swift, Phone/DevicesView.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/Publisher.swift, Phone/RoutineSwap.swift, Phone/StepNotes.swift, Phone/QuietMode.swift, Phone/Reminders.swift, Phone/OfflinePrefetch.swift, Phone/LiveSync.swift, Phone/ActivitySync.swift, Phone/Sounds, Phone/Assets.xcassets, {path: Phone/Voice, type: folder}, Shared]
     entitlements:
       path: Phone/Turnik.entitlements
       properties: {com.apple.developer.healthkit: true}
@@ -21,6 +21,7 @@ targets:
         UILaunchScreen: {}
         CFBundleDisplayName: Turnik
         UIBackgroundModes: [audio]
+        CFBundleURLTypes: [{CFBundleURLName: net.dieza.turnik2, CFBundleURLSchemes: [turnik2]}]
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false
@@ -39,7 +40,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "27"
+        CURRENT_PROJECT_VERSION: "28"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
@@ -50,7 +51,7 @@ targets:
           CODE_SIGN_STYLE: Automatic
           CODE_SIGN_IDENTITY: Apple Development
           MARKETING_VERSION: "2.0.0"
-          CURRENT_PROJECT_VERSION: "27"
+          CURRENT_PROJECT_VERSION: "28"
           PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik
           TURNIK_PHONE_BUNDLE_ID: net.dieza.turnik
           TURNIK_SERVER_URL: https://turnik.dieza.net
@@ -83,7 +84,7 @@ targets:
         TURNIK_SERVER_URL: http://127.0.0.1:18080
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "27"
+        CURRENT_PROJECT_VERSION: "28"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
@@ -94,7 +95,7 @@ targets:
           CODE_SIGN_STYLE: Automatic
           CODE_SIGN_IDENTITY: Apple Development
           MARKETING_VERSION: "2.0.0"
-          CURRENT_PROJECT_VERSION: "27"
+          CURRENT_PROJECT_VERSION: "28"
           PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik.watchkitapp
           TURNIK_PHONE_BUNDLE_ID: net.dieza.turnik
           TURNIK_SERVER_URL: https://turnik.dieza.net

@@ -38,20 +38,23 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             if let p = pausedAt { state.pausedTotal += e.at.timeIntervalSince(p) }
             pausedAt = nil
         case (.stepCompleted(let reps), .running):
-            if tl.completeManually(at: active(e.at), reps: reps) { state.completedSteps += 1 }
+            let again = tl.revisit != nil
+            if tl.completeManually(at: active(e.at), reps: reps), !again { state.completedSteps += 1 }
         case (.phaseSkipped, .running):
             tl.skipWait(at: active(e.at))
         case (.timeAdjusted(let d), .running):
             tl.adjustTime(by: d, at: active(e.at))
         case (.stepBack, .running), (.stepBack, .paused):
-            if tl.goBack(at: clock(e.at)) { state.completedSteps = max(0, state.completedSteps - 1) }
+            _ = tl.goBack(at: clock(e.at))
         case (.resultEdited(let i, let reps), .running), (.resultEdited(let i, let reps), .paused):
             tl.editResult(i, reps: reps)
         case (.resultRemoved(let i), .running), (.resultRemoved(let i), .paused):
+            tl.leaveRevisit(at: clock(e.at))
             if tl.removeResult(i) { state.completedSteps = max(0, state.completedSteps - 1) }
         case (.plannedRepsSet(let i, let reps), .running), (.plannedRepsSet(let i, let reps), .paused):
             tl.setPlannedReps(step: i, reps: reps)
         case (.planEdited(let edit), .running), (.planEdited(let edit), .paused):
+            tl.leaveRevisit(at: clock(e.at))
             tl.apply(edit, at: clock(e.at))
         case (.skipped(let reps), .running):
             tl.skip(at: active(e.at), reps: reps)
@@ -77,7 +80,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         if state.status == .paused, let p = pausedAt { state.activeElapsed = max(0, p.timeIntervalSince(s) - state.pausedTotal) }
     }
 
-    state.results = tl.results
+    state.results = tl.recorded
     switch state.status {
     case .running:
         tl.advance(to: active(now))
@@ -97,7 +100,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         state.stepIndex = tl.step
     }
     // Всё, что зависит от прошедших шагов, берём после перехода по таймерам.
-    state.results = tl.results
+    state.results = tl.recorded
     // План отдаём с учётом повторов, выставленных руками и сделанных в прошлых кругах:
     // во втором круге упражнение уже стоит с тем числом, которое человек реально сделал.
     state.plan = tl.plan.indices.map { tl.effective($0) }
@@ -105,5 +108,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
     state.repsOverrides = tl.overrides
     state.targetDone = tl.plan.indices.contains(tl.step) ? (tl.accum[tl.plan[tl.step].id] ?? 0) : 0
     state.byHand = tl.byHand
+    state.revisit = tl.revisit
+    state.revisitIndex = tl.revisit == nil ? nil : tl.results.count
     return state
 }

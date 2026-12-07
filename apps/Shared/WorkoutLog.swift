@@ -43,6 +43,7 @@ struct WorkoutLog: View {
         switch e {
         case .removeExercise: return tr("План: упражнение убрано")
         case .removePhase(let p): return p == .warmup ? tr("План: разминка убрана") : p == .cooldown ? tr("План: заминка убрана") : tr("План: часть убрана")
+        case .setRoutine(let p, _): return p == .warmup ? tr("План: другая разминка") : tr("План: другая заминка")
         case .setRest(_, _, let s): return tf("План: отдых %@ с", s)
         case .setReps(_, _, let r): return tf("План: повторов %@", r)
         case .setDuration(_, _, let s): return tf("План: секунд %@", s)

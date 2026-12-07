@@ -37,7 +37,15 @@ struct WorkoutScreenModel {
     var windowSec = 0            // окно AMRAP
     var heartRate = 0, kcal = 0
     var exerciseId = ""          // текущее упражнение (для «Как делать»)
+    var shownExerciseId = ""     // чьи кадры и описание на экране: на отдыхе — следующее
+    var targetGoal = 0, targetDone = 0   // накопительная цель
+    var eachSide = false         // повторы на каждую сторону одним шагом: крупно показываем сумму
+    var segments: [PlanStep.Phase] = []
+    var segmentFill = 0.0        // доля заложенного времени текущего шага
     var inCooldown = false
+    var phaseSubtitle = ""       // на заставке: «3 круга» или «5 мин»
+    var targetSets = 0           // сколько подходов уже ушло в накопительную цель
+    var recorded: Int?           // вернулись «назад»: сколько уже засчитано в этом подходе
     var doneCount = 0, leftCount = 0
     var sideLabel = ""           // «ЛЕВАЯ» / «ПРАВАЯ»
     var setLabel = ""            // «подход 2 из 3»
@@ -93,6 +101,26 @@ extension Model {
         m.heartRate = heartRate; m.kcal = kcal
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
         let shown = m.resting ? (next ?? s) : s
+        m.shownExerciseId = shown.exerciseId
+        if let goal = s.targetReps, goal > 0, !m.resting, s.type == .reps {
+            m.targetGoal = goal; m.targetDone = state.targetDone
+            m.targetSets = state.results.prefix(state.revisitIndex ?? state.results.count).filter { $0.id == s.id && !$0.skipped }.count
+        }
+        m.recorded = state.revisit.map { $0.reps > 0 ? $0.reps : $0.seconds }
+        if phase == .intro {
+            if s.phase == .main {
+                m.phaseSubtitle = s.totalSets > 1 ? "\(s.totalSets) " + plural(s.totalSets, tr("круг"), tr("круга"), tr("кругов")) : ""
+            } else {
+                let sec = plan.filter { $0.phase == s.phase }.reduce(0) { $0 + ($1.type == .time ? $1.duration : $1.reps * 3) }
+                m.phaseSubtitle = tf("%@ мин", max(1, (sec + 30) / 60))
+            }
+        }
+        m.eachSide = s.perSide && s.side == nil && s.type == .reps && !m.resting
+        m.segments = plan.map(\.phase)
+        if phase == .exercise, let r = state.phaseRemaining {
+            let total = s.type == .time ? Double(s.duration) : max(r, Double(restTotal))
+            if total > 0 { m.segmentFill = min(1, max(0, 1 - r / total)) }
+        } else if m.resting { m.segmentFill = phase == .intro ? 0 : 1 }
         if let side = shown.side { m.sideLabel = side == .left ? tr("ЛЕВАЯ") : tr("ПРАВАЯ") }
         if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = tf("подход %@ из %@", n, t) }
         m.weight = weightKg; m.canWeigh = s.phase == .main && !m.resting && s.weighted
@@ -144,12 +172,16 @@ struct WorkoutView: View {
     @State private var editing = false
     #if os(iOS)
     @State private var infoEx: ExerciseItem?
+    @State private var art: [String: ExerciseItem] = [:]
+    @State private var swapping = false
+    @State private var resumeAfterSwap = false
     @State private var askSkipCooldown = false
     private func showInfo() {
         let id = m.screenModel().exerciseId
         guard !id.isEmpty else { return }
         if m.state.status == .running { m.act(.paused) }   // как в старом: пока читаешь — пауза
-        Task { if let e = try? await API.shared.exerciseCatalog().first(where: { $0.id == id }) { infoEx = e } }
+        if let e = art[id] { infoEx = e; return }
+        Task { if let e = await API.shared.exerciseCatalogCached().first(where: { $0.id == id }) { infoEx = e } }
     }
     #endif
 
@@ -160,6 +192,7 @@ struct WorkoutView: View {
                 #if os(iOS)
                 if m.state.status == .running {
                     PhonePlayer(m: m.screenModel(), title: title,
+                                art: art[m.screenModel().shownExerciseId],
                                 onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
                                 onPause: { m.act(.paused) },
                                 onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
@@ -171,7 +204,8 @@ struct WorkoutView: View {
                                 onEdit: { editing = true },
                                 onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil,
                                 onInfo: { showInfo() },
-                                onSkipCooldown: { askSkipCooldown = true })
+                                onSkipCooldown: { askSkipCooldown = true },
+                                onSwapRoutine: m.planInput?.workoutId == nil ? nil : { m.act(.paused); resumeAfterSwap = true; swapping = true })
                     .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 } else { PhonePause(m: m) }
                 #else
@@ -187,6 +221,14 @@ struct WorkoutView: View {
             }
         }
         #if os(iOS)
+        .task(id: m.session.currentWorkout) {
+            guard m.state.status == .running || m.state.status == .paused else { return }
+            let all = await API.shared.exerciseCatalogCached()
+            art = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        }
+        .sheet(isPresented: $swapping, onDismiss: { if resumeAfterSwap, m.state.status == .paused { m.act(.resumed) }; resumeAfterSwap = false }) {
+            RoutineSwapSheet(m: m).presentationDetents([.large])
+        }
         .sheet(item: $infoEx) { e in
             NavigationStack {
                 ScrollView { ExerciseBody(ex: e).padding(16) }
@@ -338,6 +380,7 @@ struct WorkoutScreen: View {
         let bigSize: CGFloat = 58
         #endif
         return VStack(spacing: 5 * k) {
+            if let n = m.recorded { Text(tf("уже засчитано: %@", n)).font(.caption2.weight(.heavy)).foregroundStyle(.green).accessibilityIdentifier("recorded") }
             Text(m.name.uppercased())
                 .font(.system(size: nameSize * k, weight: .heavy, design: .rounded)).tracking(0.3)
                 .multilineTextAlignment(.center).minimumScaleFactor(0.55).lineLimit(roomy ? 2 : 1)

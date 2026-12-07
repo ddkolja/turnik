@@ -26,6 +26,12 @@ struct Timeline {
     var results: [StepResult] = []
     /// По записи на каждый результат: номер шага плана и сколько повторов ушло в накопительную цель.
     var log: [(index: Int, accum: Int)] = []
+    /// Записи, к которым вернулись «назад»: никуда не пропадают, ждут подтверждения или правки. Последняя — на экране.
+    var ahead: [(result: StepResult, index: Int, accum: Int)] = []
+    /// Все записанные подходы по порядку.
+    var recorded: [StepResult] { results + ahead.reversed().map(\.result) }
+    /// Подход, который сейчас перепроверяют.
+    var revisit: StepResult? { phase == .exercise && ahead.last?.index == step ? ahead.last?.result : nil }
     var overrides: [Int: Int] = [:]
     var skippedCount = 0
     var byHand = false
@@ -89,7 +95,8 @@ struct Timeline {
         return s
     }
 
-    func repsKey(_ s: PlanStep) -> String { "\(s.phase.rawValue)|\(s.exerciseId)|\(s.side?.rawValue ?? "")" }
+    /// Плановое число входит в ключ: лесенку 10/20/30 правка одной ступени не переписывает.
+    func repsKey(_ s: PlanStep) -> String { "\(s.phase.rawValue)|\(s.exerciseId)|\(s.side?.rawValue ?? "")|\(s.reps)" }
 
     /// Новое число повторов действует и дальше: прежние ручные значения того же упражнения впереди снимаются.
     mutating func remember(_ reps: Int, at i: Int) {
@@ -121,19 +128,23 @@ struct Timeline {
     mutating func finishExercise(at t: TimeInterval, reps: Int? = nil) {
         let cur = effective(step)
         let spent = t - phaseStart
-        learn(cur, spent: spent)
-        let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : cur.reps) : 0
-        if cur.type == .reps { remember(repsDone, at: step) }
-        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: Int(spent.rounded())))
+        // Подтверждают запись, к которой вернулись: время подхода прежнее, а не время правки.
+        let old = revisit
+        if old != nil { ahead.removeLast() } else { learn(cur, spent: spent) }
+        let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : old?.reps ?? cur.reps) : 0
+        if cur.type == .reps, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
+        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: old?.seconds ?? Int(spent.rounded())))
         var added = 0
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
-            added = reps ?? 0
+            added = repsDone
             accum[cur.id, default: 0] += added
             repeating = accum[cur.id]! < goal
         } else {
             repeating = false
         }
         log.append((step, added))
+        // Дальше ещё есть записанное — сразу к нему, без отдыха.
+        if let next = ahead.last { revisitStep(next.index, at: t); return }
         let rest = restAfter(step, spent: spent)
         if rest > 0 && (step + 1 < plan.count || repeating) {
             phase = .rest; phaseStart = t; duration = TimeInterval(rest)
@@ -192,18 +203,42 @@ struct Timeline {
         duration = max(elapsed + 1, d + TimeInterval(delta))
     }
 
-    /// «Назад»: последний результат снимается, тренировка возвращается в то упражнение (без заставки).
+    /// «Назад»: вернуться в записанный подход, чтобы поправить число. Запись остаётся, отсчёт стоит.
     mutating func goBack(at t: TimeInterval) -> Bool {
         guard phase == .intro || phase == .exercise || phase == .rest, let last = log.popLast() else { return false }
         byHand = true
         let r = results.removeLast()
         accum[r.id, default: 0] -= last.accum
-        enterExercise(last.index, at: t)
+        ahead.append((r, last.index, last.accum))
+        revisitStep(last.index, at: t)
         return true
+    }
+
+    mutating func revisitStep(_ i: Int, at t: TimeInterval) {
+        enterExercise(i, at: t)
+        duration = nil
+    }
+
+    /// Перед правкой плана или удалением записи: всё записанное возвращается на место, тренировка — туда, откуда ушли.
+    mutating func leaveRevisit(at t: TimeInterval) {
+        guard !ahead.isEmpty else { return }
+        var last = step
+        while let a = ahead.popLast() {
+            results.append(a.result); log.append((a.index, a.accum)); accum[a.result.id, default: 0] += a.accum
+            last = a.index
+        }
+        enterStep(last + 1, at: t)
     }
 
     /// Правка повторов записанного подхода. Только для упражнений на повторы.
     mutating func editResult(_ i: Int, reps: Int) {
+        let h = ahead.count - 1 - (i - results.count)   // запись, к которой вернулись «назад»
+        if i >= results.count, ahead.indices.contains(h), reps > 0, plan[ahead[h].index].type == .reps {
+            let o = ahead[h].result
+            ahead[h].result = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds)
+            if ahead[h].accum > 0 { ahead[h].accum = reps }
+            return
+        }
         guard results.indices.contains(i), reps > 0, plan[log[i].index].type == .reps else { return }
         let o = results[i]
         results[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds)
