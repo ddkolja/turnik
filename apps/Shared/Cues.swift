@@ -58,6 +58,12 @@ final class Cues {
     var onSpeak: (([String]) -> Void)?
     /// Упражнение, которое уже назвали на подходе к старту (в конце отдыха): второй раз не повторяем.
     private static var announcedStepId = ""
+    /// Последняя произнесённая фраза и время: одну и ту же фразу не говорим дважды.
+    private static var lastPhrase = ""
+    private static var lastPhraseAt = Date.distantPast
+    /// Что уже сказано в этой тренировке (жёсткий замок: одна фраза — один раз за занятие).
+    private static var spoken: Set<String> = []
+    private static var spokenWorkout: UUID?
 
     /// Сказать голосом куски записей подряд (новая фраза обрывает прежнюю); `delay` — пауза перед началом.
     func speak(_ allFiles: [String], delay: Double = 0) {
@@ -124,8 +130,23 @@ final class Cues {
         // в момент старта упражнения молчим: раньше человек слышал его дважды подряд.
         var alreadyNamed = false
         if state.phase == .exercise, entering, "\(state.stepIndex)" == Cues.announcedStepId { say = []; alreadyNamed = true }
+        // Название звучит один раз на упражнение: назвали на заставке («через 10 секунд — отжимания») —
+        // в момент старта упражнения молчим, звучит только сигнал «пошёл».
+        if state.phase == .intro, !say.isEmpty { Cues.announcedStepId = "\(state.stepIndex)" }
         if state.phase == .rest, remaining == min(8, plan[state.stepIndex].restSec) {
             Cues.announcedStepId = "\(state.stepIndex + 1)"
+        }
+        // Одна и та же фраза подряд — не повторяем (даже если состояние пришло повторно).
+        let phrase = say.joined(separator: "|")
+        if !phrase.isEmpty {
+            if Cues.spokenWorkout != workout { Cues.spoken.removeAll(); Cues.spokenWorkout = workout }
+            let once = "\(state.stepIndex)|\(state.phase)|\(phrase)"
+            if Cues.spoken.contains(once) || (phrase == Cues.lastPhrase && Date().timeIntervalSince(Cues.lastPhraseAt) < 30) {
+                say = []; alreadyNamed = true
+            } else {
+                Cues.spoken.insert(once)
+                Cues.lastPhrase = phrase; Cues.lastPhraseAt = Date()
+            }
         }
         if !say.isEmpty {
             speak(say, delay: state.phase == .exercise ? 0.5 : 0)
