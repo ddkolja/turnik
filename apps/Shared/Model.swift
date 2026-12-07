@@ -139,6 +139,8 @@ final class Model: ObservableObject {
 
     /// Когда в последний раз пришли показатели от часов: пока они идут, чтение «Здоровья» на телефоне их не перебивает.
     private var lastRemoteVitals = Date.distantPast
+    /// Часы разбудил телефон под тренировку, а план ещё не доехал: показываем экран ожидания, а не каталог.
+    @Published var awaitingPhone = false
     /// Идёт ли тренировка на часах: свежие показатели приходят только от живого сеанса HealthKit на часах.
     var watchRunningWorkout: Bool { Date().timeIntervalSince(lastRemoteVitals) < 60 }
 
@@ -255,6 +257,7 @@ final class Model: ObservableObject {
         #endif
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)
+        if awaitingPhone, state.status == .running || state.status == .paused { awaitingPhone = false }
         if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }
         #endif
         healthText = (health.alive ? tr("жив") : health.lastEnd) + " · HK: " + health.real

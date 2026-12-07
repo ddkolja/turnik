@@ -234,11 +234,13 @@ struct WorkoutCardView: View {
         }
         // Отдельный экран начала, как «Настройка тренировки» в старом приложении.
         .fullScreenCover(isPresented: $askStart) {
-            if let c = card {
-                WorkoutStartView(card: c, onStart: {
-                    askStart = false
-                    Task { await start() }
-                }, onCancel: { askStart = false })
+            if card != nil {
+                WorkoutStartView(card: Binding(get: { card! }, set: { card = $0 }),
+                                 onEdit: { dirty = true },
+                                 onStart: {
+                                     askStart = false
+                                     Task { await start() }
+                                 }, onCancel: { askStart = false })
             }
         }
     }

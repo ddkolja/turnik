@@ -19,7 +19,13 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     var body: some Scene {
         WindowGroup {
             WatchRoot(m: model).tint(T.accent).environment(\.locale, AppLang.locale).id(lang)
-                .onReceive(NotificationCenter.default.publisher(for: .turnikPhoneStartedWorkout)) { _ in model.startHealthIfNeeded() }
+                .onReceive(NotificationCenter.default.publisher(for: .turnikPhoneStartedWorkout)) { _ in
+                    // Тренировку начали на телефоне: поднимаем сеанс и сразу просим состояние, чтобы часы
+                    // открылись в плеере, а не остались в каталоге (план мог не доехать, пока приложение спало).
+                    model.startHealthIfNeeded()
+                    model.awaitingPhone = true
+                    model.link.send(.snapshot(model.session.snapshot))
+                }
         }
     }
 }
@@ -28,10 +34,16 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
 struct WatchRoot: View {
     @ObservedObject var m: Model
     var body: some View {
-        switch m.state.status {
+        if m.awaitingPhone, m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
+            VStack(spacing: 8) {
+                ProgressView()
+                Text(tr("Тренировка на телефоне")).font(.system(size: 14, weight: .semibold))
+                Text(tr("Получаю план…")).font(.system(size: 12)).foregroundStyle(.secondary)
+            }.padding()
+        } else { switch m.state.status {
         // Отдельные стеки: карточка тренировки не должна остаться поверх плеера после старта.
         case .idle, .closed, .discarded: WatchHome(m: m)
         default: NavigationStack { WorkoutView(m: m, title: tr("Часы")) }
-        }
+        } }
     }
 }
