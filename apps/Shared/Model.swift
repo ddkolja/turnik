@@ -223,6 +223,18 @@ final class Model: ObservableObject {
     }
 
     func bumpReps(_ d: Int) { reps = max(0, reps + d) }
+
+    // MARK: правка плана на экране «НАЧАЛО» (и на телефоне, и на часах)
+    private var step: PlanStep? { session.plan.indices.contains(state.stepIndex) ? session.plan[state.stepIndex] : nil }
+    var plannedReps: Int { step?.reps ?? 0 }
+    var plannedDuration: Int { step?.duration ?? 0 }
+    var plannedSets: Int { step?.totalSets ?? 1 }
+    /// Повторы упражнения, которое ещё не началось.
+    func bumpPlannedReps(_ d: Int) { guard let s = step else { return }; act(.plannedRepsSet(step: state.stepIndex, reps: max(0, s.reps + d))) }
+    /// Время упражнения «на время».
+    func bumpPlannedDuration(_ d: Int) { guard let s = step else { return }; act(.planEdited(.setDuration(exerciseId: s.exerciseId, phase: s.phase, seconds: max(5, s.duration + d)))) }
+    /// Сколько подходов осталось сделать.
+    func bumpPlannedSets(_ d: Int) { guard let s = step else { return }; act(.planEdited(.setSets(exerciseId: s.exerciseId, phase: s.phase, total: max(1, s.totalSets + d)))) }
     func setReps(_ v: Int) { reps = max(0, v) }
 
     func refresh() {
@@ -230,6 +242,10 @@ final class Model: ObservableObject {
         if minimized, state.status == .idle || state.status == .closed || state.status == .discarded { minimized = false; staleOnLaunch = false }
         kcal = session.vitals?.kcal ?? 0
         heartRate = session.vitals?.heartRate ?? 0
+        #if os(iOS)
+        // Запасной канал пульса на телефоне: последний сэмпл из «Здоровья» раз в 5 секунд.
+        if state.status == .running || state.status == .paused { (health as? PlatformHealth)?.pollHR() }
+        #endif
         // Вход в новую фазу: повторы — по плану, длина отдыха — первый наблюдаемый остаток.
         let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
         if key != phaseKey {

@@ -43,6 +43,13 @@ struct WorkoutScreenModel {
     var nextRepsIndex: Int?      // на отдыхе: шаг плана, чьи повторы можно править
     var nextReps = 0
     var upcoming: [(name: String, count: String)] = []   // что дальше (телефон: список справа от названия)
+    // Правка ДО старта упражнения (экран «НАЧАЛО»): вес, подходы, повторы или время.
+    var canAdjust = false
+    var plannedReps = 0, plannedTime = 0, plannedSets = 1
+    var onWeight: ((Double) -> Void)?
+    var onSets: ((Int) -> Void)?
+    var onReps: ((Int) -> Void)?
+    var onTime: ((Int) -> Void)?
     var tint: Color { resting && !stage ? T.good : phaseTint }
     var phaseTint: Color { phaseLabel.hasPrefix(tr("РАЗМ")) ? T.warn : phaseLabel.hasPrefix(tr("ЗАМ")) ? T.cooldown : T.accent }
 }
@@ -84,6 +91,16 @@ extension Model {
         if let side = shown.side { m.sideLabel = side == .left ? tr("ЛЕВАЯ") : tr("ПРАВАЯ") }
         if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = tf("подход %@ из %@", n, t) }
         m.weight = weightKg; m.canWeigh = s.phase == .main && !m.resting
+        m.canAdjust = phase == .intro
+        m.plannedReps = s.reps; m.plannedTime = s.duration; m.plannedSets = s.totalSets
+        if phase == .intro {
+            let idx = state.stepIndex
+            m.onWeight = { [weak self] d in self?.bumpWeight(d) }
+            m.onSets = { [weak self] d in self?.bumpPlannedSets(d) }
+            m.onReps = { [weak self] d in self?.bumpPlannedReps(d) }
+            m.onTime = { [weak self] d in self?.bumpPlannedDuration(d) }
+            _ = idx
+        }
         m.canGoBack = !state.results.isEmpty && phase != .done
         if phase == .rest {
             let ni = repeating ? i : i + 1
@@ -397,6 +414,7 @@ struct WorkoutScreen: View {
                 }.multilineTextAlignment(.center)
             }
             sideAndSet(k)
+            if m.canAdjust { IntroAdjust(m: m, k: k) }
         }
     }
 
@@ -661,3 +679,40 @@ struct DebugFooter: View {
     }
 }
 #endif
+
+
+/// Правка «на ходу», пока идёт отсчёт перед упражнением: вес, подходы, повторы или время.
+/// Работает одинаково на телефоне и на часах — значения уходят в движок событиями плана.
+struct IntroAdjust: View {
+    let m: WorkoutScreenModel
+    let k: CGFloat
+
+    var body: some View {
+        HStack(spacing: 10 * k) {
+            counter("\(Int(m.weight))", tr("кг"), id: "adj-weight",
+                    minus: { m.onWeight?(-2.5) }, plus: { m.onWeight?(2.5) })
+            counter("\(m.plannedSets)", tr("подх."), id: "adj-sets",
+                    minus: { m.onSets?(-1) }, plus: { m.onSets?(1) })
+            if m.isTime {
+                counter("\(m.plannedTime)", tr("с"), id: "adj-time",
+                        minus: { m.onTime?(-5) }, plus: { m.onTime?(5) })
+            } else {
+                counter("\(m.plannedReps)", tr("повт."), id: "adj-reps",
+                        minus: { m.onReps?(-1) }, plus: { m.onReps?(1) })
+            }
+        }.padding(.top, 2 * k)
+    }
+
+    private func counter(_ value: String, _ label: String, id: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
+        VStack(spacing: 1) {
+            HStack(spacing: 3 * k) {
+                Button(action: minus) { Image(systemName: "minus").font(.system(size: 10 * k, weight: .black)) }
+                    .buttonStyle(.plain).frame(width: 18 * k, height: 18 * k).background(T.track, in: Circle())
+                Text(value).font(.system(size: 13 * k, weight: .heavy, design: .rounded)).monospacedDigit().frame(minWidth: 20 * k)
+                Button(action: plus) { Image(systemName: "plus").font(.system(size: 10 * k, weight: .black)) }
+                    .buttonStyle(.plain).frame(width: 18 * k, height: 18 * k).background(T.track, in: Circle())
+            }
+            Text(label).font(.system(size: 8 * k, weight: .semibold)).foregroundStyle(T.dim)
+        }.accessibilityIdentifier(id)
+    }
+}

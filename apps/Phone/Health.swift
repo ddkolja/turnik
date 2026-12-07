@@ -71,6 +71,23 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
 
     private func stopQueries() { queries.forEach { store.stop($0) }; queries = [] }
 
+    /// Пульс «вытягиванием»: раз в 5 секунд берём последний сэмпл из «Здоровья».
+    /// Push-запрос с начала тренировки в фоне молчит, а часы пишут пульс в «Здоровье» постоянно —
+    /// без этого на телефоне пульс оставался нулём.
+    private var lastPoll = Date.distantPast
+    func pollHR() {
+        guard alive, Date().timeIntervalSince(lastPoll) >= 5 else { return }
+        lastPoll = Date()
+        let bpm = HKUnit.count().unitDivided(by: .minute())
+        let pred = HKQuery.predicateForSamples(withStart: Date().addingTimeInterval(-600), end: nil)
+        let q = HKSampleQuery(sampleType: HKQuantityType(.heartRate), predicate: pred, limit: 1,
+                              sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: false)]) { [weak self] _, samples, _ in
+            guard let self, let s = samples?.first as? HKQuantitySample else { return }
+            self.took([s.quantity.doubleValue(for: bpm)]) { [weak self] v in self?.hrValues.append(contentsOf: v) }
+        }
+        store.execute(q)
+    }
+
     override var isAlive: Bool { alive && (mirrored != nil || true) }
 
     override func end(save: Bool) {
