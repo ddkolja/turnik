@@ -144,6 +144,32 @@ final class Model: ObservableObject {
     /// Идёт ли тренировка на часах: свежие показатели приходят только от живого сеанса HealthKit на часах.
     var watchRunningWorkout: Bool { Date().timeIntervalSince(lastRemoteVitals) < 60 }
 
+    private var kcalAcc: Double = 0
+    private var kcalTick = Date.distantPast
+    private var kcalWorkout: UUID?
+
+    /// Одна секунда расхода: по пульсу, если он есть, иначе по MET текущего шага.
+    private func accumulateKcal() {
+        let now = Date()
+        if kcalWorkout != session.currentWorkout { kcalWorkout = session.currentWorkout; kcalAcc = 0; kcalTick = now }
+        guard state.status == .running else { kcalTick = now; return }
+        let dt = max(0, min(5, now.timeIntervalSince(kcalTick)))
+        kcalTick = now
+        guard dt > 0 else { return }
+        let s = session.plan.indices.contains(state.stepIndex) ? session.plan[state.stepIndex] : nil
+        let resting = state.phase == .rest || state.phase == .intro
+        let perSec: Double
+        if heartRate > 30 {
+            perSec = Calories.kcalPerSecondHr(hr: heartRate, bodyKg: nil, age: nil, female: false)
+        } else {
+            let met = Calories.met(phase: s?.phase ?? .main, type: s?.type ?? .reps, difficulty: nil,
+                                   weightKg: weightKg, bodyKg: nil, resting: resting, paused: false,
+                                   name: s?.name, muscle: nil, isWeighted: s?.weighted ?? false)
+            perSec = Calories.kcalPerSecond(met: met, bodyKg: nil)
+        }
+        kcalAcc += perSec * dt
+    }
+
     private func gotVitals(_ hr: Int, _ avg: Int, _ mx: Int, _ mn: Int, _ kcal: Int) {
         guard let w = session.currentWorkout else { return }
         #if os(iOS)
@@ -240,11 +266,10 @@ final class Model: ObservableObject {
     func refresh() {
         state = session.state()
         if minimized, state.status == .idle || state.status == .closed || state.status == .discarded { minimized = false; staleOnLaunch = false }
-        // Калории не могут быть больше, чем человек физически мог сжечь за прошедшее время
-        // (12 ккал/мин + запас 5): иначе проскакивает накопленное до старта — «35 ккал за разминку».
-        let rawKcal = session.vitals?.kcal ?? 0
-        let kcalCap = Int(state.activeElapsed / 60 * 12) + 5
-        kcal = min(rawKcal, kcalCap)
+        // Калории считаем сами по формуле старого приложения (Keytel по пульсу, иначе MET Айнсворта),
+        // а не берём сумму HealthKit: та включает всё, что часы накопили до старта.
+        accumulateKcal()
+        kcal = Int(kcalAcc.rounded())
         heartRate = session.vitals?.heartRate ?? 0
         #if os(iOS)
         // Запасной канал пульса на телефоне: последний сэмпл из «Здоровья» раз в 5 секунд.
