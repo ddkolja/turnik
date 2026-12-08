@@ -208,7 +208,7 @@ struct RoutineDetailView: View {
         .task { do { d = try await API.shared.routine(id) } catch { self.error = error.localizedDescription } }
         .confirmationDialog(tr("Удалить набор?"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(tr("Удалить"), role: .destructive) {
-                Task { do { try await API.shared.deleteRoutine(id: id); onDeleted(); dismiss() } catch { self.error = error.localizedDescription } }
+                Task { do { try await API.shared.deleteRoutine(id: id); onDeleted(); dismiss() } catch { self.error = errorText(error) } }
             }.accessibilityIdentifier("routine-delete-confirm")
             Button(tr("Отмена"), role: .cancel) {}
         }
@@ -230,7 +230,5 @@ struct RoutineDetailView: View {
 @MainActor func startRoutine(_ m: Model, id: String, title: String) async throws {
     m.wakeWatch()
     let d = try await API.shared.routinePlanData(id: id)
-    m.planTitle = title
-    guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
-    m.act(.started)
+    try m.launch(d, title: title) { try? await startRoutine(m, id: id, title: title) }
 }

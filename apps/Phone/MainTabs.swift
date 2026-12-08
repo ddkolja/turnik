@@ -34,9 +34,11 @@ struct MainTabs: View {
     @ObservedObject var m: Model
     var onLogout: () -> Void
     @State private var tab: MainTab = .workouts
+    @ObservedObject private var connection = Connection.shared
 
     var body: some View {
         VStack(spacing: 0) {
+            if connection.offline || m.unsent > 0 { offlineStrip }
             Group {
                 switch tab {
                 case .workouts: WorkoutsView(m: m, onLogout: onLogout)
@@ -50,6 +52,19 @@ struct MainTabs: View {
             bar
         }.background(T.bg.ignoresSafeArea())
         .onReceive(NotificationCenter.default.publisher(for: .turnikOpenProfile)) { _ in tab = .profile }
+    }
+
+    /// Без связи человек должен это видеть на любой вкладке; неотправленные тренировки — тоже.
+    private var offlineStrip: some View {
+        VStack(spacing: 2) {
+            if connection.offline {
+                Label(tr("Нет сети, показано сохранённое. Изменения не сохраняются"), systemImage: "wifi.slash")
+            }
+            if m.unsent > 0 { Text(tf("Не отправлено тренировок: %@", m.unsent)) }
+        }
+        .font(.footnote.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(.black)
+        .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity).background(Color.orange)
+        .accessibilityElement(children: .combine).accessibilityIdentifier("offline-strip")
     }
 
     private var bar: some View {

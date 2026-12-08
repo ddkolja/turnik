@@ -268,7 +268,7 @@ struct WatchFeed: View {
         let t = draft.trimmingCharacters(in: .whitespacesAndNewlines); guard !t.isEmpty else { return }
         let b: [String: Any] = ["content": t, "videoUrl": "", "visibility": tab == "friends" ? "FRIENDS" : "PUBLIC", "media": []]
         do { _ = try await Net.call("POST", "v1/posts", body: try JSONSerialization.data(withJSONObject: b)); draft = ""; await reload() }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = errorText(error) }
     }
 }
 
@@ -444,7 +444,7 @@ struct WatchProfile: View {
         .task { do { p = try await WatchAPI.get("v1/me", as: WProfile.self) } catch { self.error = error.localizedDescription } }
     }
     private func patch(_ f: [String: Any]) async {
-        do { _ = try await Net.call("PATCH", "v1/me", body: try JSONSerialization.data(withJSONObject: f)) } catch { self.error = error.localizedDescription }
+        do { _ = try await Net.call("PATCH", "v1/me", body: try JSONSerialization.data(withJSONObject: f)) } catch { self.error = errorText(error) }
     }
 }
 

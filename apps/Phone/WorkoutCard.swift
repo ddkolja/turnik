@@ -387,7 +387,7 @@ struct WorkoutCardView: View {
         card?.visibility = v; visError = ""
         Task {
             do { try await API.shared.setVisibility(workoutId: target.id, v) }
-            catch { card?.visibility = prev; visError = error.localizedDescription }
+            catch { card?.visibility = prev; visError = errorText(error) }
         }
     }
 
@@ -415,15 +415,15 @@ struct WorkoutCardView: View {
 
     private func toggleFav() async {
         let was = isFav; isFav.toggle()
-        do { isFav = try await API.shared.toggleFavorite("workouts", id: target.id) } catch { isFav = was; self.error = error.localizedDescription }
+        do { isFav = try await API.shared.toggleFavorite("workouts", id: target.id) } catch { isFav = was; self.error = errorText(error) }
     }
     private func makeCopy() async {
         do { try await API.shared.copyWorkout(id: target.id); note = tr("Копия создана: она в «Мои» и в списке тренировок.") }
-        catch { note = error.localizedDescription }
+        catch { note = errorText(error) }
     }
     private func deleteIt() async {
         do { try await API.shared.deleteWorkout(id: target.id); dismiss() }
-        catch { note = error.localizedDescription }
+        catch { note = errorText(error) }
     }
 
     private func resetOriginal() async {
@@ -450,10 +450,7 @@ struct WorkoutCardView: View {
                 d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
             }
             d = reformatPlan(d, to: UserDefaults.standard.string(forKey: "format.\(target.id)") ?? "")
-            m.planTitle = target.title
-            guard m.install(planData: d, broadcast: true) else { throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")]) }
-            m.cardTarget = nil
-            m.act(.started)
+            try m.launch(d, title: target.title) { await start() }
         } catch { self.error = error.localizedDescription }
     }
 }

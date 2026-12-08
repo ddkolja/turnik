@@ -27,12 +27,15 @@ final class T01Watch: XCTestCase {
     /// Часы без телефона: список → карточка → старт, дальше идёт шаг плана. Токен часы получили от телефона заранее.
     func testStandaloneStart() { let a = app()
         let row = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'")).firstMatch
-        if !row.waitForExistence(timeout: 15) { try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8) }
+        for _ in 0..<5 where !row.waitForExistence(timeout: 6) { a.swipeUp() }
         XCTAssertTrue(row.exists, "на часах нет списка тренировок")
+        for _ in 0..<4 where !row.isHittable { a.swipeUp() }
         row.tap()
         let go = a.buttons["watch-start"]
         XCTAssertTrue(go.waitForExistence(timeout: 10), "на часах нет карточки с «Старт»")
+        for _ in 0..<6 where !go.isHittable { a.swipeUp() }
         go.tap()
+        XCTAssertFalse(a.buttons["Тренироваться без сети"].waitForExistence(timeout: 3), "связь есть, а часы предупреждают")
         _ = a.staticTexts["step"].waitForExistence(timeout: 12)
         try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8)
         XCTAssertTrue(a.staticTexts["step"].exists, "с часов тренировка не началась")
@@ -46,4 +49,22 @@ final class T01Watch: XCTestCase {
         let mark = a.staticTexts["recorded"]
         XCTAssertTrue(mark.exists, "на часах после «назад» не сказано, что засчитано")
         out("WATCH \(a.staticTexts["step"].label): \(mark.label)") }
+    /// Сервер заморожен: старт с часов предупреждает, «без сети» начинает тренировку.
+    func testOfflineAsk() { let a = app()
+        let row = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'")).firstMatch
+        for _ in 0..<5 where !row.waitForExistence(timeout: 6) { a.swipeUp() }
+        XCTAssertTrue(row.exists, "без сети на часах нет списка")
+        for _ in 0..<4 where !row.isHittable { a.swipeUp() }
+        row.tap()
+        let start = a.buttons["watch-start"]; XCTAssertTrue(start.waitForExistence(timeout: 30), "без сети на часах нет карточки")
+        for _ in 0..<6 where !start.isHittable { a.swipeUp() }
+        start.tap()
+        let go = a.buttons["Тренироваться без сети"]
+        if !go.waitForExistence(timeout: 30) { try? a.debugDescription.write(toFile: "/tmp/sim_watch_tree.txt", atomically: true, encoding: .utf8) }
+        XCTAssertTrue(go.exists, "на часах не предупредили")
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/off_watch.png"))
+        for _ in 0..<4 where !go.isHittable { a.swipeUp() }
+        go.tap()
+        XCTAssertTrue(a.buttons["next"].waitForExistence(timeout: 20), "без сети тренировка на часах не началась")
+        out("WATCH offline started") }
 }

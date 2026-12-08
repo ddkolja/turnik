@@ -17,6 +17,12 @@ struct OfflineTests {
         return ["w": o["warmupName"] as? String ?? "", "c": o["cooldownName"] as? String ?? ""]
     }
 
+    @Test("есть связь — сервер ответил; нет ответа или сервер сломан — нет связи")
+    func reachable() {
+        let cases: [(Int?, Bool)] = [(200, true), (204, true), (401, true), (404, true), (422, true), (500, false), (502, false), (503, false), (nil, false)]
+        for (status, expected) in cases { #expect(serverReachable(status: status) == expected, "статус \(String(describing: status))") }
+    }
+
     @Test("без разминки и заминки: основная часть цела, прежние наборы убраны")
     func none() throws {
         let d = offlinePlan(base: base(), warmup: nil, cooldown: nil)

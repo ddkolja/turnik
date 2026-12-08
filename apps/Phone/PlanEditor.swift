@@ -138,7 +138,7 @@ struct PlanEditorSheet: View {
                                                                     "restBetweenExerciseSec": d.restBetweenExerciseSec, "items": rows])
             try await API.shared.updateWorkout(id: wid, body: body)
             saveState = "saved"
-        } catch { saveState = error.localizedDescription }
+        } catch { saveState = errorText(error) }
     }
 
     @ViewBuilder private func row(_ s: PlanStep, _ i: Int) -> some View {

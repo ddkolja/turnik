@@ -95,7 +95,7 @@ struct ProgramsView: View {
         let was = favs.contains(id)
         if was { favs.remove(id) } else { favs.insert(id) }
         do { if try await API.shared.toggleFavorite("programs", id: id) { favs.insert(id) } else { favs.remove(id) } }
-        catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = error.localizedDescription }
+        catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = errorText(error) }
     }
 }
 
@@ -135,7 +135,7 @@ struct ProgramDetailView: View {
         .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Программа")).navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .confirmationDialog(tr("Покинуть программу?"), isPresented: $askLeave, titleVisibility: .visible) {
-            Button(tr("Покинуть"), role: .destructive) { Task { do { try await API.shared.leaveProgram(id); await load(); onChange() } catch { self.error = error.localizedDescription } } }
+            Button(tr("Покинуть"), role: .destructive) { Task { do { try await API.shared.leaveProgram(id); await load(); onChange() } catch { self.error = errorText(error) } } }
             Button(tr("Отмена"), role: .cancel) {}
         } message: { Text(tr("Ваш прогресс будет сброшен.")) }
     }
@@ -170,7 +170,7 @@ struct ProgramDetailView: View {
                 Button(tr("Покинуть")) { askLeave = true }.font(.system(size: 14, weight: .bold)).foregroundStyle(.red).accessibilityIdentifier("program-leave")
             }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
         } else {
-            Button { Task { do { try await API.shared.joinProgram(id); await load(); onChange() } catch { self.error = error.localizedDescription } } } label: {
+            Button { Task { do { try await API.shared.joinProgram(id); await load(); onChange() } catch { self.error = errorText(error) } } } label: {
                 Text(tr("НАЧАТЬ ПРОГРАММУ")).font(.system(size: 16, weight: .heavy)).frame(maxWidth: .infinity).padding(.vertical, 15).background(T.accent, in: RoundedRectangle(cornerRadius: 16)).foregroundStyle(.white)
             }.buttonStyle(.plain).accessibilityIdentifier("program-join")
         }

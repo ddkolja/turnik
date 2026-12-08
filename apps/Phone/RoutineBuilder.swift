@@ -84,6 +84,6 @@ struct RoutineBuilderView: View {
         do {
             try await API.shared.createRoutine(type: type, name: name.trimmingCharacters(in: .whitespaces), items: items)
             onSaved(); dismiss()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = errorText(error) }
     }
 }

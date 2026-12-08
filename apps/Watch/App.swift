@@ -35,6 +35,16 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
 struct WatchRoot: View {
     @ObservedObject var m: Model
     var body: some View {
+        screen.alert(tr("Нет связи с сервером"), isPresented: Binding(get: { m.offlineStart != nil }, set: { _ in }), presenting: m.offlineStart) { ask in
+            Button(tr("Проверить связь")) { Task { m.offlineStart = nil; await Connection.shared.check(); await ask.retry() } }
+            Button(tr("Тренироваться без сети")) { try? m.begin(ask.plan, title: ask.title) }
+            Button(tr("Отмена"), role: .cancel) { m.offlineStart = nil }
+        } message: { _ in
+            Text(tr("Тренировка пока будет только на часах. Появится сеть — откройте Turnik, и она отправится."))
+        }
+    }
+
+    @ViewBuilder private var screen: some View {
         if m.awaitingPhone, m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
             VStack(spacing: 8) {
                 ProgressView()

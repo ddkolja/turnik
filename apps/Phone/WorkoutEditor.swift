@@ -102,7 +102,7 @@ final class EditorModel: ObservableObject {
             let b = try body()
             if let id = workoutId { try await API.shared.updateWorkout(id: id, body: b) } else { try await API.shared.createWorkout(body: b) }
             return true
-        } catch { self.error = error.localizedDescription; return false }
+        } catch { self.error = errorText(error); return false }
     }
 }
 

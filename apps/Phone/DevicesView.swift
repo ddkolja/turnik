@@ -140,7 +140,7 @@ private struct AddDeviceSheet: View {
     private func save() async {
         busy = true; defer { busy = false }
         do { try await API.shared.addDevice(kind: type, name: name); await done(); dismiss() }
-        catch { self.error = error.localizedDescription }
+        catch { self.error = errorText(error) }
     }
 }
 
@@ -179,9 +179,9 @@ private struct DeviceCard: View {
     }
 
     private func rename() async {
-        do { try await API.shared.renameDevice(id: device.id, name: name); await done(); dismiss() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.renameDevice(id: device.id, name: name); await done(); dismiss() } catch { self.error = errorText(error) }
     }
     private func remove() async {
-        do { try await API.shared.deleteDevice(id: device.id); await done(); dismiss() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.deleteDevice(id: device.id); await done(); dismiss() } catch { self.error = errorText(error) }
     }
 }

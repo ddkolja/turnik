@@ -225,7 +225,7 @@ struct ProfileView: View {
 
     private func deleteAccount() async {
         deleting = true
-        do { try await API.shared.deleteAccount(); onLogout() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.deleteAccount(); onLogout() } catch { self.error = errorText(error) }
         deleting = false
     }
 
@@ -233,7 +233,7 @@ struct ProfileView: View {
         let body = profilePatch(f)
         if let l = f["locale"] as? String { AppLang.code = l }
         if let t = f["theme"] as? String { AppTheme.code = t }
-        Task { do { p = try await API.shared.patchMe(body); error = "" } catch { self.error = error.localizedDescription; await load() } }
+        Task { do { p = try await API.shared.patchMe(body); error = "" } catch { self.error = errorText(error); await load() } }
     }
 
     private func refreshNotif() async {
@@ -501,7 +501,7 @@ struct ProfileEditor: View {
         if avatarChanged { f["avatarUrl"] = avatar ?? "" }
         saving = true; error = ""
         let body = profilePatch(f)
-        do { onSaved(try await API.shared.patchMe(body)); dismiss() } catch { self.error = error.localizedDescription }
+        do { onSaved(try await API.shared.patchMe(body)); dismiss() } catch { self.error = errorText(error) }
         saving = false
     }
 }
@@ -640,15 +640,15 @@ struct BodyDataView: View {
         if let v = num(weight) { f["currentWeightKg"] = v } else if !weight.isEmpty { error = tr("Вес: некорректное число"); return }
         if let v = num(height) { f["heightCm"] = v } else if !height.isEmpty { error = tr("Рост: некорректное число"); return }
         let body = profilePatch(f)
-        do { _ = try await API.shared.patchMe(body); msg = tr("Сохранено"); error = ""; onChange() } catch { self.error = error.localizedDescription; msg = "" }
+        do { _ = try await API.shared.patchMe(body); msg = tr("Сохранено"); error = ""; onChange() } catch { self.error = errorText(error); msg = "" }
     }
 
     private func add() async {
         guard let v = num(newWeight) else { return }
-        do { try await API.shared.addWeight(v); newWeight = ""; error = ""; await reload(); onChange() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.addWeight(v); newWeight = ""; error = ""; await reload(); onChange() } catch { self.error = errorText(error) }
     }
 
     private func remove(_ e: WeightEntry) async {
-        do { try await API.shared.deleteWeight(e.id); await reload(); onChange() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.deleteWeight(e.id); await reload(); onChange() } catch { self.error = errorText(error) }
     }
 }

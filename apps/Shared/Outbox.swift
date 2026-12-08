@@ -19,6 +19,8 @@ enum Outbox {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).compactMap { $0.hasSuffix(".json") ? UUID(uuidString: String($0.dropLast(5))) : nil }
     }
     static func isPending(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: file(id).path) }
+    /// Сервер отказался принимать: сама эта запись уже не уйдёт.
+    static func isRejected(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: dir.appendingPathComponent("failed/\(id.uuidString).json").path) }
 
     enum Outcome { case sent, retryLater(String), rejected(Int) }
 

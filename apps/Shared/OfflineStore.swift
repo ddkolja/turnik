@@ -26,14 +26,16 @@ enum OfflineStore {
         let usable = request.httpMethod == "GET" && !path.hasPrefix("v1/auth/") && path != "v1/live"   // ход тренировки — только свежий
         let saved = usable ? read(path) : nil
         var r = request
-        if saved != nil { r.timeoutInterval = 8 }   // есть чем ответить — долго не ждём
+        if saved != nil { r.timeoutInterval = 5 }   // есть чем ответить — долго не ждём
         do {
             let (d, resp) = try await URLSession.shared.data(for: r)
             let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+            await Connection.shared.note(code)
             if code >= 500, let saved { return (saved, 200) }
             if usable, (200..<300).contains(code) { write(path, d) }
             return (d, code)
         } catch let e as URLError where e.code != .cancelled {
+            await Connection.shared.note(nil)
             if let saved { return (saved, 200) }
             throw e
         }
@@ -61,7 +63,7 @@ enum OfflineStore {
         return offlinePlan(base: base, warmup: w, cooldown: c, card: card)
     }
 
-    struct NotSaved: LocalizedError { var errorDescription: String? { tr("Нет сети, а этой тренировки в запасе ещё нет.") } }
+    struct NotSaved: LocalizedError { var errorDescription: String? { tr("Нет сети, а эта тренировка ещё не сохранена на телефоне.") } }
 
     /// План для старта: с сервера, а без него — из запаса.
     static func startPlan(workout: String, warmup: String, cooldown: String, fetch: () async throws -> Data) async throws -> Data {

@@ -240,7 +240,7 @@ final class E2EPhone: XCTestCase {
         sleep(2)
         out("PHONE summary dur=\(a.staticTexts["summary-duration"].label) count=\(a.staticTexts["summary-count"].label) note=\(a.descendants(matching: .any)["submit-note"].label)")
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/summary.png"))
-        XCTAssertTrue(a.descendants(matching: .any)["submit-note"].label.contains("Сохранено"), "запись в профиль не подтверждена")
+        XCTAssertTrue(a.descendants(matching: .any)["submit-note"].label.contains("Сохранено на сервере"), "запись в профиль не подтверждена")
         done.tap()
         XCTAssertTrue(a.collectionViews["workouts-list"].waitForExistence(timeout: 8), "после «Готово» нет каталога")
     }
@@ -398,21 +398,53 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.searchFields.firstMatch.waitForExistence(timeout: 10), "нет каталога")
     }
 
-    /// Сервер выключен: каталог открывается, тренировка находится, начинается и идёт.
-    func testOfflineStart() {
+    /// Сервер заморожен снаружи: предупреждение перед стартом (все три кнопки), значок, «только на телефоне», полоса;
+    /// потом тест просит разморозить (/tmp/sim_thaw) — всё исчезает само.
+    func testOfflineFlow() {
         let a = app()
+        func shot(_ n: String) { try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/off_\(n).png")) }
         let search = a.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 30), "без сети нет каталога")
         for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "без сети поиск не нашёл"); row.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "без сети поиск не нашёл")
+        let strip = a.descendants(matching: .any)["offline-strip"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 20), "нет полосы «Нет сети»")
+        shot("strip")
+        row.tap()
         let start = a.buttons["card-start"]
-        XCTAssertTrue(start.waitForExistence(timeout: 20), "без сети нет карточки"); start.tap()
+        XCTAssertTrue(start.waitForExistence(timeout: 30), "без сети нет карточки"); start.tap()
+        let ask = a.alerts["Нет связи с сервером"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 30), "нет предупреждения перед стартом")
+        shot("alert")
+        ask.buttons["Отмена"].tap(); sleep(2)
+        XCTAssertFalse(a.buttons["pause"].exists, "после «Отмена» тренировка всё равно началась")
+        start.tap()
+        XCTAssertTrue(ask.waitForExistence(timeout: 30), "во второй раз не предупредили")
+        ask.buttons["Проверить связь"].tap(); sleep(2)
+        XCTAssertTrue(ask.waitForExistence(timeout: 40), "связи нет, а после проверки окно не вернулось")
+        ask.buttons["Тренироваться без сети"].tap()
         XCTAssertTrue(a.buttons["pause"].waitForExistence(timeout: 20), "без сети тренировка не началась")
-        a.buttons["pause"].tap()
-        let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5)); d.tap()
-        let ok = a.sheets.buttons["Выйти без сохранения"]; if ok.waitForExistence(timeout: 3) { ok.tap() } else { a.buttons["Выйти без сохранения"].firstMatch.tap() }
+        if a.buttons["Запретить"].waitForExistence(timeout: 2) { a.buttons["Запретить"].tap() }
+        XCTAssertTrue(a.descendants(matching: .any)["offline-badge"].waitForExistence(timeout: 5), "в плеере нет значка «без сети»")
+        shot("player")
+        for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(400_000) } }
+        for _ in 0..<5 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 3) { n.tap(); usleep(600_000) } }
+        a.buttons["pause"].tap(); sleep(1)
+        let f = a.buttons["finish"]; XCTAssertTrue(f.waitForExistence(timeout: 5))
+        for _ in 0..<4 where !f.isHittable { a.swipeUp() }
+        f.tap(); sleep(1)
+        for q in [a.sheets.buttons["Завершить тренировку"], a.alerts.buttons["Завершить тренировку"]] where q.exists { q.tap(); break }
+        XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
+        XCTAssertTrue(a.buttons["submit-retry"].waitForExistence(timeout: 30), "итог не говорит, что тренировка только на телефоне")
+        XCTAssertTrue(a.staticTexts["Сохранено только на телефоне"].exists, "нет заголовка «только на телефоне»")
+        shot("summary")
+        a.buttons["done"].tap()
+        XCTAssertTrue(strip.waitForExistence(timeout: 10) && strip.label.contains("Не отправлено тренировок: 1"), "полоса не считает неотправленное: \(strip.label)")
+        FileManager.default.createFile(atPath: "/tmp/sim_thaw", contents: nil)
+        XCTAssertTrue(strip.waitForNonExistence(timeout: 60), "связь вернулась, а полоса осталась: \(strip.exists ? strip.label : "")")
+        shot("online")
     }
 
     /// Начали, сделали подход, дождались отправки на сервер. Дальше приложение удаляют.

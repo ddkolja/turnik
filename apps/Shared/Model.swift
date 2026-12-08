@@ -48,6 +48,66 @@ final class Model: ObservableObject {
     /// Тренировка, для которой открыта карточка перед стартом (только телефон; на часах не используется).
     @Published var cardTarget: CardTarget?
     @Published var submitNote = ""
+    /// Сколько тренировок ещё не дошло до сервера.
+    @Published var unsent = 0
+    /// Последняя попытка отправить эти тренировки не удалась.
+    @Published private var submitFailed = Set<UUID>()
+    /// Что с результатом идущей (только что законченной) тренировки.
+    enum SubmitState { case sending, saved, onDeviceOnly, rejected }
+    var submitState: SubmitState {
+        guard let w = session.currentWorkout else { return .sending }
+        if UserDefaults.standard.bool(forKey: "submitted.\(w)") { return .saved }
+        if Outbox.isRejected(w) { return .rejected }
+        return submitFailed.contains(w) || Connection.shared.offline ? .onDeviceOnly : .sending
+    }
+    /// Старт без связи ждёт согласия человека.
+    struct OfflineStart { let plan: Data; let title: String; let retry: @MainActor () async -> Void }
+    @Published var offlineStart: OfflineStart?
+
+    /// Начать тренировку по плану. Нет связи — сначала предупредить; `retry` запускает старт заново, с сервера.
+    @MainActor
+    func launch(_ plan: Data, title: String, retry: @escaping @MainActor () async -> Void) throws {
+        guard Connection.shared.offline else { return try begin(plan, title: title) }
+        offlineStart = OfflineStart(plan: plan, title: title, retry: retry)
+        #if os(iOS)
+        askOffline()
+        #endif
+    }
+
+    @MainActor
+    func begin(_ plan: Data, title: String) throws {
+        offlineStart = nil
+        planTitle = title
+        guard install(planData: plan, broadcast: true) else {
+            throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")])
+        }
+        cardTarget = nil
+        act(.started)
+    }
+
+    #if os(iOS)
+    /// Системное окно поверх всего, что открыто: стартуют и из карточки, и из списков в листах.
+    @MainActor
+    private func askOffline() {
+        guard let ask = offlineStart,
+              var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
+        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        let alert = UIAlertController(
+            title: tr("Нет связи с сервером"),
+            message: tr("Тренироваться можно, но пока связи нет, тренировка хранится только на этом телефоне. Если с ним что-то случится или вы удалите приложение, она пропадёт.\nКогда сеть появится, откройте Turnik, и всё отправится."),
+            preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: tr("Проверить связь"), style: .default) { [weak self] _ in
+            Task { @MainActor in self?.offlineStart = nil; await Connection.shared.check(); await ask.retry() }
+        })
+        alert.addAction(UIAlertAction(title: tr("Тренироваться без сети"), style: .default) { [weak self] _ in
+            Task { @MainActor in try? self?.begin(ask.plan, title: ask.title) }
+        })
+        alert.addAction(UIAlertAction(title: tr("Отмена"), style: .cancel) { [weak self] _ in
+            Task { @MainActor in self?.offlineStart = nil }
+        })
+        top.present(alert, animated: true)
+    }
+    #endif
     /// Диагностика приёма плана (видна на экране): что пришло и разобралось ли.
     @Published var planNote = tr("план: свой")
     /// Повторы текущего упражнения (правятся «−/+» или колесом; уходят в событие «сделал»).
@@ -122,6 +182,14 @@ final class Model: ObservableObject {
         }
         #endif
         #if os(watchOS)
+        NotificationCenter.default.addObserver(forName: .turnikBackOnline, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in
+                #if os(iOS)
+                Publisher.shared.flush(now: true)
+                #endif
+                self?.retrySubmit()
+            }
+        }
         NotificationCenter.default.addObserver(forName: .turnikPlanFromPhone, object: nil, queue: .main) { [weak self] n in
             guard let d = n.object as? Data else { return }
             Task { @MainActor in
@@ -485,6 +553,7 @@ final class Model: ObservableObject {
            !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !Outbox.isPending(w),
            let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames, kcal: kcal) {
             Outbox.put(w, body)
+            unsent = Outbox.pending.count
         }
         #if os(iOS)
         Publisher.shared.flush()
@@ -495,14 +564,17 @@ final class Model: ObservableObject {
         if WCSession.default.isReachable, state.status == .finished || state.status == .closed,
            let end = session.events.last(where: { $0.kind == .finished })?.at, Date().timeIntervalSince(end) < 60 { return }
         #endif
-        let todo = Outbox.pending.filter { !submitting.contains($0) }
+        let queued = Outbox.pending
+        if unsent != queued.count { unsent = queued.count }
+        let todo = queued.filter { !submitting.contains($0) }
         guard !todo.isEmpty else { return }
         lastSubmitTry = Date()
         let current = session.currentWorkout
         for w in todo {
             submitting.insert(w)
             Task { @MainActor in
-                defer { submitting.remove(w) }
+                defer { submitting.remove(w); unsent = Outbox.pending.count }
+                submitFailed.remove(w)
                 switch await Outbox.send(w) {
                 case .sent:
                     UserDefaults.standard.set(true, forKey: "submitted.\(w)")
@@ -510,7 +582,9 @@ final class Model: ObservableObject {
                     Publisher.shared.submitted(w)
         #endif
                     if w == current { submitNote = tr("Сохранено на сервере") }
-                case .retryLater(let why): if w == current { submitNote = tf("На сервер не ушло: %@", why) }
+                case .retryLater(let why):
+                    submitFailed.insert(w)
+                    if w == current { submitNote = tf("На сервер не ушло: %@", why) }
                 case .rejected(let code): if w == current { submitNote = tf("На сервер не ушло: %@", "\(code)") }
                 }
             }

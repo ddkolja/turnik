@@ -35,6 +35,7 @@ struct PhonePlayer: View {
     var onSwapRoutine: (() -> Void)?
 
     @AppStorage("soundOn") private var sound = true
+    @ObservedObject private var connection = Connection.shared
     @State private var soundSheet = false
     @State private var editing = false
     @State private var draft = ""
@@ -46,6 +47,10 @@ struct PhonePlayer: View {
         VStack(spacing: 0) {
             segments
             topBar
+            if connection.offline {
+                Label(tr("без сети"), systemImage: "wifi.slash").font(.system(size: 12, weight: .bold)).foregroundStyle(P.gray)
+                    .padding(.bottom, 4).accessibilityIdentifier("offline-badge")
+            }
             if let c = formatCaption { Text(c).font(.system(size: 11, weight: .heavy)).tracking(0.6).foregroundStyle(P.gray).multilineTextAlignment(.center).padding(.horizontal, 16).padding(.bottom, 4).accessibilityIdentifier("format-caption") }
             vitalsLine
             if m.stage {

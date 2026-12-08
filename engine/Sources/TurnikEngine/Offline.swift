@@ -41,3 +41,6 @@ public func offlinePlan(base: Data, warmup: Data?, cooldown: Data?, card: Data? 
     plan["cooldownName"] = coolItems.isEmpty ? "" : (cool?["name"] as? String ?? "")
     return try? JSONSerialization.data(withJSONObject: plan)
 }
+
+/// Есть ли связь с сервером, судя по ответу (`nil` — ответа нет). Третьего состояния нет: сломанный сервер — тоже «нет связи».
+public func serverReachable(status: Int?) -> Bool { status.map { $0 < 500 } ?? false }

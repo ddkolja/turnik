@@ -63,7 +63,7 @@ struct WorkoutsView: View {
         if was { favs.remove(id) } else { favs.insert(id) }
         Task {
             do { if try await API.shared.toggleFavorite("workouts", id: id) { favs.insert(id) } else { favs.remove(id) } }
-            catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = error.localizedDescription }
+            catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = errorText(error) }
         }
     }
 
@@ -104,7 +104,7 @@ struct WorkoutsView: View {
                                     Button { editing = EditTarget(id: w.id) } label: { Label(tr("Изменить"), systemImage: "pencil") }
                                     Button(role: .destructive) { removing = w } label: { Label(tr("Удалить"), systemImage: "trash") }
                                 }
-                                Button { Task { do { try await API.shared.copyWorkout(id: w.id); await reload() } catch { self.error = error.localizedDescription } } } label: {
+                                Button { Task { do { try await API.shared.copyWorkout(id: w.id); await reload() } catch { self.error = errorText(error) } } } label: {
                                     Label(tr("Сделать копию"), systemImage: "plus.square.on.square")
                                 }
                             }
@@ -158,13 +158,14 @@ struct WorkoutsView: View {
                 case .routines: RoutinesHubView(m: m)
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await reload() } }
             .sheet(isPresented: $showFilters) { WorkoutFiltersSheet(state: $filter, found: rows.count) { debounced(0) } }
             .fullScreenCover(isPresented: $showVolume) { VolumeView { showVolume = false } }
             .fullScreenCover(isPresented: $showLog) { LogView { showLog = false } }
             .sheet(item: $editing) { t in WorkoutEditor(workoutId: t.id) { Task { await reload() } } }
             .confirmationDialog(tr("Удалить тренировку?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
                 Button(tr("Удалить"), role: .destructive) {
-                    if let w = removing { Task { do { try await API.shared.deleteWorkout(id: w.id); await reload() } catch { self.error = error.localizedDescription } } }
+                    if let w = removing { Task { do { try await API.shared.deleteWorkout(id: w.id); await reload() } catch { self.error = errorText(error) } } }
                     removing = nil
                 }
                 Button(tr("Отмена"), role: .cancel) { removing = nil }

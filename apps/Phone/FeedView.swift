@@ -152,6 +152,7 @@ struct FeedView: View {
     @State private var picked: [PhotosPickerItem] = []
     @State private var attachments: [Data] = []
     @State private var uploading = false
+    @ObservedObject private var connection = Connection.shared
 
     var body: some View {
         NavigationStack {
@@ -167,6 +168,7 @@ struct FeedView: View {
             .navigationTitle(tr("Сообщество")).navigationBarTitleDisplayMode(.large)
             .refreshable { await load() }
             .task(id: tab) { await load() }
+            .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
             .onChange(of: picked) { _, items in Task { await upload(items) } }
             .sheet(item: $commenting) { p in CommentsSheet(post: p) { Task { await load() } } }
         }
@@ -187,7 +189,7 @@ struct FeedView: View {
             HStack {
                 Toggle(tr("Только друзьям"), isOn: $friendsOnly).font(.footnote).accessibilityIdentifier("feed-friends")
                 Button(tr("Опубликовать")) { Task { await send() } }.buttonStyle(.borderedProminent).tint(T.accent)
-                    .disabled(sending || uploading || (text.trimmingCharacters(in: .whitespaces).isEmpty && video.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty)).accessibilityIdentifier("feed-send")
+                    .disabled(connection.offline || sending || uploading || (text.trimmingCharacters(in: .whitespaces).isEmpty && video.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty)).accessibilityIdentifier("feed-send")
             }
         }.padding(.vertical, 4).listRowBackground(T.surface)
     }
@@ -228,7 +230,7 @@ struct FeedView: View {
             if p.visibility == "FRIENDS" { Text(tr("Только друзьям")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             HStack(spacing: 18) {
                 Button { Task { await like(p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart").foregroundStyle(p.likedByMe ? T.accent : T.textSecondary) }
-                    .buttonStyle(.borderless).accessibilityIdentifier("post-like-\(postTag(p))")
+                    .buttonStyle(.borderless).disabled(connection.offline).accessibilityIdentifier("post-like-\(postTag(p))")
                 Button { commenting = p } label: { Label("\(p.commentsCount)", systemImage: "bubble.left").foregroundStyle(T.textSecondary) }
                     .buttonStyle(.borderless).accessibilityIdentifier("post-comments-\(postTag(p))")
                 Label("\(p.viewsCount)", systemImage: "eye").font(.footnote).foregroundStyle(T.textSecondary)
@@ -243,11 +245,11 @@ struct FeedView: View {
         loaded = true
     }
     private func run(_ f: () async throws -> Void) async {
-        do { try await f(); await load() } catch { self.error = error.localizedDescription }
+        do { try await f(); await load() } catch { self.error = errorText(error) }
     }
     private func send() async {
         sending = true; defer { sending = false }
-        do { try await API.shared.createPost(text: text, video: video, friends: friendsOnly, media: attachments); text = ""; video = ""; friendsOnly = false; attachments = []; picked = []; await load() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.createPost(text: text, video: video, friends: friendsOnly, media: attachments); text = ""; video = ""; friendsOnly = false; attachments = []; picked = []; await load() } catch { self.error = errorText(error) }
     }
     /// Выбранные в библиотеке файлы сразу уходят на сервер; в пост попадают готовые вложения.
     private func upload(_ items: [PhotosPickerItem]) async {
@@ -266,7 +268,7 @@ struct FeedView: View {
                     try d.write(to: u); tmp = u
                     attachments.append(try await API.shared.upload(file: u, mime: "image/jpeg"))
                 }
-            } catch { self.error = error.localizedDescription; break }
+            } catch { self.error = errorText(error); break }
         }
         if attachments.isEmpty && error.isEmpty { error = tr("Не удалось прочитать выбранный файл") }
     }
@@ -283,6 +285,7 @@ struct CommentsSheet: View {
     @State private var items: [FeedComment] = []
     @State private var text = ""
     @State private var error = ""
+    @ObservedObject private var connection = Connection.shared
 
     var body: some View {
         NavigationStack {
@@ -301,8 +304,8 @@ struct CommentsSheet: View {
                 if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear) }
                 HStack {
                     TextField(tr("Написать комментарий"), text: $text).accessibilityIdentifier("comment-text")
-                    Button(tr("Отправить")) { Task { let t = text; await run { try await API.shared.addComment(post.id, t) }; text = "" } }
-                        .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("comment-send")
+                    Button(tr("Отправить")) { Task { let t = text; await run { try await API.shared.addComment(post.id, t); text = "" } } }
+                        .disabled(connection.offline || text.trimmingCharacters(in: .whitespaces).isEmpty).accessibilityIdentifier("comment-send")
                 }.listRowBackground(T.surface)
             }
             .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Комментарии")).navigationBarTitleDisplayMode(.inline)
@@ -312,5 +315,5 @@ struct CommentsSheet: View {
     }
 
     private func load() async { do { items = try await API.shared.comments(post.id); error = "" } catch { self.error = error.localizedDescription } }
-    private func run(_ f: () async throws -> Void) async { do { try await f(); await load(); onChange() } catch { self.error = error.localizedDescription } }
+    private func run(_ f: () async throws -> Void) async { do { try await f(); await load(); onChange() } catch { self.error = errorText(error) } }
 }

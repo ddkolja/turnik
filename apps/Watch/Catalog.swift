@@ -90,7 +90,7 @@ private struct WatchProgramCard: View {
                         do {
                             if d.joined == nil { _ = try await Net.call("POST", "v1/programs/\(id)/join") } else { _ = try await Net.call("DELETE", "v1/programs/\(id)/join") }
                             self.d = try await get("v1/programs/\(id)", WProgramDetail.self)
-                        } catch { self.error = error.localizedDescription }
+                        } catch { self.error = errorText(error) }
                     }
                 } label: { Text(d.joined == nil ? tr("Начать программу") : tr("Покинуть программу")).frame(maxWidth: .infinity) }
                     .tint(d.joined == nil ? T.accent : .gray).disabled(busy)
@@ -163,9 +163,7 @@ private struct WatchRoutines: View {
         starting = r.id; defer { starting = "" }
         do {
             let d = try await Net.call("GET", "v1/routines/\(r.id)/plan")
-            m.planTitle = r.name
-            guard m.install(planData: d, broadcast: true) else { throw Net.Failure(status: 0) }
-            m.act(.started)
+            try m.launch(d, title: r.name) { await start(r) }
         } catch { self.error = error.localizedDescription }
     }
 }

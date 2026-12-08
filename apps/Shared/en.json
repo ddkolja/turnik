@@ -829,7 +829,20 @@
   "Турник ждёт. Даже 15 минут сохранят серию.": "The bar is waiting. Even 15 minutes keeps your streak.",
   "Напоминать о тренировке": "Workout reminder",
   "Только если вы не тренировались два дня подряд.": "Only after two days without a workout.",
-  "Нет сети, а этой тренировки в запасе ещё нет.": "No network, and this workout is not saved yet.",
+  "Нет сети, а эта тренировка ещё не сохранена на телефоне.": "No network, and this workout is not saved on the phone yet.",
   "уже засчитано: %@": "already counted: %@",
-  "уже засчитано: %@ — поправь и нажми ✓": "already counted: %@ — fix it and tap ✓"
+  "уже засчитано: %@ — поправь и нажми ✓": "already counted: %@ — fix it and tap ✓",
+  "Нет сети — не сохранено": "No network, not saved",
+  "Нет связи с сервером": "Can’t reach the server",
+  "Тренироваться можно, но пока связи нет, тренировка хранится только на этом телефоне. Если с ним что-то случится или вы удалите приложение, она пропадёт.\nКогда сеть появится, откройте Turnik, и всё отправится.": "You can train, but until the connection is back the workout is kept only on this phone. If something happens to the phone or you delete the app, it will be lost.\nWhen you’re back online, open Turnik and everything will be sent.",
+  "Проверить связь": "Check connection",
+  "Тренироваться без сети": "Train offline",
+  "без сети": "offline",
+  "Сохранено только на телефоне": "Saved on this phone only",
+  "Когда сеть появится, откройте Turnik, и всё отправится.": "When you’re back online, open Turnik and it will be sent.",
+  "Сервер не принял тренировку": "The server did not accept the workout",
+  "%@. Она осталась на телефоне, не удаляйте приложение.": "%@. It is still on the phone, don’t delete the app.",
+  "Нет сети, показано сохранённое. Изменения не сохраняются": "Offline: showing saved data. Changes are not saved",
+  "Не отправлено тренировок: %@": "Workouts not sent: %@",
+  "Тренировка пока будет только на часах. Появится сеть — откройте Turnik, и она отправится.": "For now the workout stays on the watch only. Open Turnik when you’re online and it will be sent."
 }

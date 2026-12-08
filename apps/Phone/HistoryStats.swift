@@ -142,6 +142,7 @@ struct HistoryView: View {
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
             .task { await load() }
             .refreshable { await load() }
+            .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
         }
     }
 
@@ -186,9 +187,9 @@ struct StatsView: View {
                         MonthProgressView(rows: rows)
                         ProgressTiles(p: p)
                         WeightDiary(w: p.weight, onAdd: { kg in
-                            do { try await API.shared.addWeight(kg); await load() } catch { self.error = error.localizedDescription }
+                            do { try await API.shared.addWeight(kg); await load() } catch { self.error = errorText(error) }
                         }, onDelete: { id in
-                            do { try await API.shared.deleteWeight(id); await load() } catch { self.error = error.localizedDescription }
+                            do { try await API.shared.deleteWeight(id); await load() } catch { self.error = errorText(error) }
                         })
                         HeatmapCard(weeks: p.heatmap)
                         StreakCard(s: p.streak)
@@ -200,6 +201,7 @@ struct StatsView: View {
             }
             .background(T.bg).navigationTitle(tr("Прогресс"))
             .task { await load() }.refreshable { await load() }
+            .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
         }
     }
 

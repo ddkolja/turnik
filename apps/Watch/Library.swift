@@ -134,9 +134,7 @@ struct WatchCard: View {
         let k = (cool && c.cooldown.include) ? (c.cooldown.selected ?? "none") : "none"
         do {
             let d = try await Net.startPlan(id: workout.id, warmup: w, cooldown: k)
-            m.planTitle = workout.nameRu
-            guard m.install(planData: d, broadcast: true) else { throw Net.Failure(status: 0) }
-            m.act(.started)
+            try m.launch(d, title: workout.nameRu) { await start(c) }
         } catch { self.error = error.localizedDescription }
     }
 }

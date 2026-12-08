@@ -165,26 +165,37 @@ struct PhoneSummary: View {
             .background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 
-    /// Запись в историю: идёт / записана / не сделано ни одного упражнения / нет связи (уедет сама).
+    /// Запись результата: идёт / на сервере / пока только на телефоне / сервер не принял / записывать нечего.
     @ViewBuilder private func saveStatus(_ none: Bool) -> some View {
         if none {
             Text(tr("Ни одного упражнения не сделано: в историю не записано")).font(.footnote.weight(.semibold)).foregroundStyle(S.dim)
                 .multilineTextAlignment(.center).accessibilityIdentifier("submit-note")
-        } else if m.submitNote.isEmpty {
-            Label(tr("Сохраняем…"), systemImage: "arrow.triangle.2.circlepath").font(.footnote.weight(.semibold)).foregroundStyle(S.dim)
-                .accessibilityIdentifier("submit-note")
-        } else if m.submitNote == tr("Сохранено на сервере") {
-            Label(tr("Сохранено в профиле"), systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(S.good)
-                .accessibilityLabel(m.submitNote).accessibilityIdentifier("submit-note")
         } else {
-            VStack(spacing: 8) {
-                Text(tr("Тренировка не записана")).font(.subheadline.weight(.bold)).foregroundStyle(S.warn)
-                Text(tr("Результат сохранён в телефоне и уедет в историю сам, как только появится связь.")).font(.footnote).foregroundStyle(S.dim).multilineTextAlignment(.center)
-                Button { m.retrySubmit() } label: { Label(tr("Повторить сейчас"), systemImage: "arrow.clockwise").frame(minHeight: 44) }
-                    .buttonStyle(.bordered).accessibilityIdentifier("submit-retry")
-            }.padding(14).frame(maxWidth: .infinity).background(S.warn.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .accessibilityElement(children: .contain).accessibilityIdentifier("submit-note")
+            switch m.submitState {
+            case .sending:
+                Label(tr("Сохраняем…"), systemImage: "arrow.triangle.2.circlepath").font(.footnote.weight(.semibold)).foregroundStyle(S.dim)
+                    .accessibilityIdentifier("submit-note")
+            case .saved:
+                Label(tr("Сохранено на сервере"), systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(S.good)
+                    .accessibilityIdentifier("submit-note")
+            case .onDeviceOnly:
+                warning(tr("Сохранено только на телефоне"), tr("Когда сеть появится, откройте Turnik, и всё отправится.")) {
+                    Button { m.retrySubmit() } label: { Label(tr("Повторить сейчас"), systemImage: "arrow.clockwise").frame(minHeight: 44) }
+                        .buttonStyle(.bordered).accessibilityIdentifier("submit-retry")
+                }
+            case .rejected:
+                warning(tr("Сервер не принял тренировку"), tf("%@. Она осталась на телефоне, не удаляйте приложение.", m.submitNote)) { EmptyView() }
+            }
         }
+    }
+
+    private func warning<Extra: View>(_ title: String, _ text: String, @ViewBuilder extra: () -> Extra) -> some View {
+        VStack(spacing: 8) {
+            Text(title).font(.title3.weight(.bold)).foregroundStyle(S.warn)
+            Text(text).font(.footnote).foregroundStyle(S.dim)
+            extra()
+        }.multilineTextAlignment(.center).padding(14).frame(maxWidth: .infinity).background(S.warn.opacity(0.12), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .accessibilityElement(children: .contain).accessibilityIdentifier("submit-note")
     }
 
     private func toggleFav() {

@@ -79,6 +79,7 @@
 		AB73A265446E7CF440E6FECC /* OfflineStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE966BEEAA3318372EF6101D /* OfflineStore.swift */; };
 		ABF4A6C3DBC65ADF3A22F6B6 /* SessionEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E51280258BC2940D5FA740 /* SessionEditView.swift */; };
 		AE99BC0F1A19603BEBF77496 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 9FD4A45F698BDE7DDB3BC4CF /* Assets.xcassets */; };
+		AEB4DB7356105D5B1B3242A1 /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FA34F892281C0C12293E63 /* Connection.swift */; };
 		AFE03B8CFD3468EAD256AF0D /* num2.m4a in Resources */ = {isa = PBXBuildFile; fileRef = BA129C7D851D9D0A06EBEC3C /* num2.m4a */; };
 		B0F7D6E6AC76B62F3D8FB705 /* I18n.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */; };
 		B7758AA2770C9F3A5B1E075E /* num4.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */; };
@@ -106,6 +107,7 @@
 		ED863F1F9CB5406285D7E91A /* RoutineBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95877A52889FFE0390D6063C /* RoutineBuilder.swift */; };
 		F09BA44D2756B8D72771ECBA /* CommunityWorkouts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 432C7D5CA313D662DCC1496D /* CommunityWorkouts.swift */; };
 		F2B9C513DDA01FF458893534 /* PhonePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */; };
+		FB182092713A0FD10ABB214E /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FA34F892281C0C12293E63 /* Connection.swift */; };
 		FD26245ACAE990BBFCA62C19 /* Publisher.swift in Sources */ = {isa = PBXBuildFile; fileRef = FA2AA027FD5BB51B10E2CCEB /* Publisher.swift */; };
 		FFA666D42B60F7EE90C0E0DA /* VolumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3389DCCA70B49EFC675B38F3 /* VolumeView.swift */; };
 /* End PBXBuildFile section */
@@ -163,6 +165,7 @@
 		57D5389EBF15CA02FC134876 /* Catalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Catalog.swift; sourceTree = "<group>"; };
 		57FB1C06504471BEF3DFA1B5 /* PlanEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanEditor.swift; sourceTree = "<group>"; };
 		58EF783D1A1CDA7E26765A27 /* en.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = en.json; sourceTree = "<group>"; };
+		60FA34F892281C0C12293E63 /* Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Connection.swift; sourceTree = "<group>"; };
 		6243CAFBE71F54B09F440CEC /* Cues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cues.swift; sourceTree = "<group>"; };
 		6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExercisesView.swift; sourceTree = "<group>"; };
 		6E05EB988D06B2DC6E006C97 /* StepNotes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepNotes.swift; sourceTree = "<group>"; };
@@ -354,6 +357,7 @@
 		DB139CDF3B1F2F29FF5805FC /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				60FA34F892281C0C12293E63 /* Connection.swift */,
 				6243CAFBE71F54B09F440CEC /* Cues.swift */,
 				EA886798D9B78BBBEBC1FA97 /* Diag.swift */,
 				58EF783D1A1CDA7E26765A27 /* en.json */,
@@ -504,6 +508,7 @@
 				BD23741A8575CE56A28F1EBA /* CatalogCard.swift in Sources */,
 				F09BA44D2756B8D72771ECBA /* CommunityWorkouts.swift in Sources */,
 				89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */,
+				FB182092713A0FD10ABB214E /* Connection.swift in Sources */,
 				21B5E65F6EC0CD6D4364C032 /* Cues.swift in Sources */,
 				579C3469D92215D107105213 /* DevicesView.swift in Sources */,
 				0B25BBE6122BF5404003324C /* Diag.swift in Sources */,
@@ -561,6 +566,7 @@
 			files = (
 				4972102C64D883856231B460 /* App.swift in Sources */,
 				961D3E1540E40D8294F6FD99 /* Catalog.swift in Sources */,
+				AEB4DB7356105D5B1B3242A1 /* Connection.swift in Sources */,
 				63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */,
 				9DFD0165B5C65D0D81CD170B /* Diag.swift in Sources */,
 				B99C2441ED6AD43CD18A986D /* Health.swift in Sources */,
@@ -665,7 +671,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -690,7 +696,7 @@
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -713,7 +719,7 @@
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
@@ -738,7 +744,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 28;
+				CURRENT_PROJECT_VERSION = 29;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
 				MARKETING_VERSION = 2.0.0;

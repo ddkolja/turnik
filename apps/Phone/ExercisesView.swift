@@ -223,7 +223,7 @@ struct ExercisesView: View {
         let was = favs.contains(id)
         if was { favs.remove(id) } else { favs.insert(id) }
         do { let on = try await API.shared.toggleFavorite("exercises", id: id); if on { favs.insert(id) } else { favs.remove(id) } }
-        catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = error.localizedDescription }
+        catch { if was { favs.insert(id) } else { favs.remove(id) }; self.error = errorText(error) }
     }
 }
 
@@ -350,7 +350,7 @@ struct NewExerciseView: View {
         if type == "REPS" { f["defaultReps"] = Int(reps) ?? 10 } else { f["defaultDurationSec"] = Int(seconds) ?? 30 }
         let body = profilePatch(f)
         saving = true; error = ""
-        do { try await API.shared.createExercise(body); onCreated(); dismiss() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.createExercise(body); onCreated(); dismiss() } catch { self.error = errorText(error) }
         saving = false
     }
 }

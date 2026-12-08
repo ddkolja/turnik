@@ -81,7 +81,7 @@ struct GymView: View {
         loaded = true
     }
     private func run(_ f: () async throws -> Void) async {
-        do { try await f(); await load() } catch { self.error = error.localizedDescription }
+        do { try await f(); await load() } catch { self.error = errorText(error) }
     }
 }
 
@@ -133,6 +133,6 @@ struct GymEditView: View {
 
     private func save() async {
         saving = true; defer { saving = false }
-        do { try await API.shared.saveGym(id: place?.id, name: name, kind: kind, ids: Array(picked)); onSaved(); dismiss() } catch { self.error = error.localizedDescription }
+        do { try await API.shared.saveGym(id: place?.id, name: name, kind: kind, ids: Array(picked)); onSaved(); dismiss() } catch { self.error = errorText(error) }
     }
 }

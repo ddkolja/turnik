@@ -128,7 +128,7 @@ struct OnboardingView: View {
         busy = true
         Task {
             defer { busy = false }
-            do { result = try await API.shared.submitOnboarding(json) } catch { self.error = error.localizedDescription }
+            do { result = try await API.shared.submitOnboarding(json) } catch { self.error = errorText(error) }
         }
     }
 
