@@ -135,6 +135,10 @@ func (s *Service) UpdateExercise(ctx context.Context, userID, sessionID, exID uu
 		if p.Weights != nil {
 			weights = *p.Weights
 		}
+		seconds := cur.Seconds
+		if len(seconds) != len(reps) {
+			seconds = nil // число подходов поменялось, прежнее время к ним не привязать
+		}
 		if p.Skipped != nil {
 			skipped = *p.Skipped
 		}
@@ -142,7 +146,7 @@ func (s *Service) UpdateExercise(ctx context.Context, userID, sessionID, exID uu
 			return err
 		}
 		return q.UpdateSessionExercise(ctx, sqlcgen.UpdateSessionExerciseParams{
-			ID: exID, ExerciseID: exerciseID, Name: name, Sets: int32(len(reps)), Reps: nonNil(reps), Weights: numerics(weights), Skipped: skipped,
+			ID: exID, ExerciseID: exerciseID, Name: name, Sets: int32(len(reps)), Reps: nonNil(reps), Weights: numerics(weights), Skipped: skipped, Seconds: secondsOrNil(seconds),
 		})
 	})
 	return mapEditErr(err, "правка упражнения")

@@ -1,4 +1,4 @@
-h1:QxUGjQ5oSw4MTuMkaxKVV9z7wiopCb+7rQLsdwtrXv0=
+h1:RCeWMfQytOaPvA4vzfsAc/jVnvRYNEVF6jsZn1yKuB8=
 20261202000001_accounts.sql h1:+RQyyAZaK024s6fMoGo4HOJP4R5p/AzNN2hhhBEEB7w=
 20261203000002_sessions.sql h1:GxX4NWMoqTT9C0IixOw2bf2oNb7hXimoG5rudip1Mzc=
 20261203000003_catalog_profile.sql h1:5WvLiNbwB2RIIPIfyFZU1VSUebQ1AVgSd/nL3w3p97w=
@@ -12,3 +12,4 @@ h1:QxUGjQ5oSw4MTuMkaxKVV9z7wiopCb+7rQLsdwtrXv0=
 20261204000002_session_phases.sql h1:OL+NXs4seYF8P5U4ujqmTN4zXPaBRFY1qLqUZ3hn0gw=
 20261204000003_event_plan_edits.sql h1:NTyYC23kH94R7+9Kwv80IJ4s+sbuy4W4/MgKf6s3hvQ=
 20261207000001_live_workout.sql h1:EaDc9Ufnpr0c6x3zk0G5/t58QMrCAu29TNNw2W2khKA=
+20261208000001_set_seconds.sql h1:ukBqBfN73GgsmSpKWFmqh6SFR+cNL+rkyr/T5cPJWA8=

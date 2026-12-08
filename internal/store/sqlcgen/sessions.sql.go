@@ -65,7 +65,7 @@ func (q *Queries) GetLiveWorkout(ctx context.Context, userID uuid.UUID) ([]byte,
 }
 
 const getOwnSessionExerciseForUpdate = `-- name: GetOwnSessionExerciseForUpdate :one
-SELECT x.id, x.session_id, x.position, x.exercise_id, x.name, x.sets, x.reps, x.weights, x.skipped, x.duration_sec, x.was_substituted, x.original_exercise_id FROM session_exercises x
+SELECT x.id, x.session_id, x.position, x.exercise_id, x.name, x.sets, x.reps, x.weights, x.skipped, x.duration_sec, x.was_substituted, x.original_exercise_id, x.seconds FROM session_exercises x
 JOIN workout_sessions s ON s.id = x.session_id
 WHERE x.id = $1 AND x.session_id = $2 AND s.user_id = $3 FOR UPDATE OF x
 `
@@ -92,6 +92,7 @@ func (q *Queries) GetOwnSessionExerciseForUpdate(ctx context.Context, arg GetOwn
 		&i.DurationSec,
 		&i.WasSubstituted,
 		&i.OriginalExerciseID,
+		&i.Seconds,
 	)
 	return i, err
 }
@@ -316,8 +317,8 @@ func (q *Queries) InsertSessionEvent(ctx context.Context, arg InsertSessionEvent
 }
 
 const insertSessionExercise = `-- name: InsertSessionExercise :exec
-INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped, seconds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertSessionExerciseParams struct {
@@ -329,6 +330,7 @@ type InsertSessionExerciseParams struct {
 	Reps       []int32          `json:"reps"`
 	Weights    []pgtype.Numeric `json:"weights"`
 	Skipped    bool             `json:"skipped"`
+	Seconds    []int32          `json:"seconds"`
 }
 
 func (q *Queries) InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error {
@@ -341,6 +343,7 @@ func (q *Queries) InsertSessionExercise(ctx context.Context, arg InsertSessionEx
 		arg.Reps,
 		arg.Weights,
 		arg.Skipped,
+		arg.Seconds,
 	)
 	return err
 }
@@ -415,7 +418,7 @@ func (q *Queries) LastSessionsOfWorkout(ctx context.Context, arg LastSessionsOfW
 }
 
 const listExercisesOfSessions = `-- name: ListExercisesOfSessions :many
-SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id FROM session_exercises WHERE session_id = ANY($1::uuid[]) ORDER BY session_id, position
+SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id, seconds FROM session_exercises WHERE session_id = ANY($1::uuid[]) ORDER BY session_id, position
 `
 
 func (q *Queries) ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error) {
@@ -440,6 +443,7 @@ func (q *Queries) ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.U
 			&i.DurationSec,
 			&i.WasSubstituted,
 			&i.OriginalExerciseID,
+			&i.Seconds,
 		); err != nil {
 			return nil, err
 		}
@@ -543,7 +547,7 @@ func (q *Queries) ListSessionDiagnostics(ctx context.Context, sessionID uuid.UUI
 }
 
 const listSessionExercises = `-- name: ListSessionExercises :many
-SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id FROM session_exercises WHERE session_id = $1 ORDER BY position
+SELECT id, session_id, position, exercise_id, name, sets, reps, weights, skipped, duration_sec, was_substituted, original_exercise_id, seconds FROM session_exercises WHERE session_id = $1 ORDER BY position
 `
 
 func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error) {
@@ -568,6 +572,7 @@ func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID)
 			&i.DurationSec,
 			&i.WasSubstituted,
 			&i.OriginalExerciseID,
+			&i.Seconds,
 		); err != nil {
 			return nil, err
 		}
@@ -738,7 +743,7 @@ func (q *Queries) UpdateOwnSession(ctx context.Context, arg UpdateOwnSessionPara
 }
 
 const updateSessionExercise = `-- name: UpdateSessionExercise :exec
-UPDATE session_exercises SET exercise_id = $2, name = $3, sets = $4, reps = $5, weights = $6, skipped = $7 WHERE id = $1
+UPDATE session_exercises SET exercise_id = $2, name = $3, sets = $4, reps = $5, weights = $6, skipped = $7, seconds = $8 WHERE id = $1
 `
 
 type UpdateSessionExerciseParams struct {
@@ -749,6 +754,7 @@ type UpdateSessionExerciseParams struct {
 	Reps       []int32          `json:"reps"`
 	Weights    []pgtype.Numeric `json:"weights"`
 	Skipped    bool             `json:"skipped"`
+	Seconds    []int32          `json:"seconds"`
 }
 
 func (q *Queries) UpdateSessionExercise(ctx context.Context, arg UpdateSessionExerciseParams) error {
@@ -760,6 +766,7 @@ func (q *Queries) UpdateSessionExercise(ctx context.Context, arg UpdateSessionEx
 		arg.Reps,
 		arg.Weights,
 		arg.Skipped,
+		arg.Seconds,
 	)
 	return err
 }

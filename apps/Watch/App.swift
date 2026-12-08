@@ -6,6 +6,16 @@ import WatchKit
 /// Модель общая, а не принадлежит экрану: при запуске с телефона экрана может ещё не быть.
 final class WatchDelegate: NSObject, WKApplicationDelegate {
     @MainActor static let model = Model()
+    /// Приложение упало посреди тренировки и запущено снова (T-37): план и журнал модель читает с диска сама,
+    /// сеанс HealthKit возвращает `PlatformHealth`.
+    func handleActiveWorkoutRecovery() {
+        Diag.log("handleActiveWorkoutRecovery")
+        Task { @MainActor in
+            let m = Self.model
+            m.startHealthIfNeeded()
+            m.link.send(.snapshot(m.session.snapshot))
+        }
+    }
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Diag.log("handle(workoutConfiguration) called")
         Task { @MainActor in
@@ -45,6 +55,14 @@ struct WatchRoot: View {
     }
 
     @ViewBuilder private var screen: some View {
+        #if DEBUG
+        if let demo = ProcessInfo.processInfo.environment["TURNIK_DEMO"] { PlayDemo(kind: demo) } else { live }
+        #else
+        live
+        #endif
+    }
+
+    @ViewBuilder private var live: some View {
         if m.awaitingPhone, m.state.status == .idle || m.state.status == .closed || m.state.status == .discarded {
             VStack(spacing: 8) {
                 ProgressView()
@@ -58,3 +76,19 @@ struct WatchRoot: View {
         } }
     }
 }
+
+#if DEBUG
+/// Вёрстка экранов тренировки без тренировки: `SIMCTL_CHILD_TURNIK_DEMO=work|rest|long|time simctl launch …`.
+private struct PlayDemo: View {
+    let kind: String
+    var body: some View {
+        var m = WorkoutScreenModel()
+        m.name = "Подтягивания широким хватом"; m.nextName = "Отжимания на брусьях"; m.value = 12
+        m.round = 1; m.totalRounds = 3; m.heartRate = 132; m.progress = 0.35; m.canGoBack = true; m.setElapsed = 23; m.timeLeft = 41
+        if kind == "rest" { m.resting = true; m.value = 84; m.prepValue = 15; m.onPrep = { _ in } }
+        if kind == "long" { m.name = "Подтягивания обратным узким хватом с паузой в верхней точке"; m.setLabel = "подход 2 из 4"; m.sideLabel = "ЛЕВАЯ"; m.timeLeft = -1 }
+        if kind == "time" { m.name = "Планка"; m.isTime = true; m.value = 45; m.timeLeft = -1 }
+        return NavigationStack { WorkoutScreen(m: m, onNext: {}, onPause: {}, onBack: {}, onRepsStep: { _ in }, onRepsSet: { _ in }) }
+    }
+}
+#endif

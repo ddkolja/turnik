@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -41,6 +42,7 @@ type Exercise struct {
 	Reps       []int32
 	Weights    []float64 // вес отягощения по подходам, кг; пусто — без веса
 	Skipped    bool
+	Seconds    []int32 // фактическое время подходов без пауз; пусто — не измерялось
 }
 
 // Submission — результат тренировки от основного устройства (итог считается один раз, ARCHITECTURE §7).
@@ -99,6 +101,12 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 		return Result{}, fmt.Errorf("%w: finished_at раньше started_at", ErrInvalid)
 	}
 	for _, ex := range in.Exercises {
+		if len(ex.Seconds) != 0 && len(ex.Seconds) != len(ex.Reps) {
+			return Result{}, fmt.Errorf("%w: «%s»: времён %d, подходов %d", ErrInvalid, ex.Name, len(ex.Seconds), len(ex.Reps))
+		}
+		if slices.ContainsFunc(ex.Seconds, func(s int32) bool { return s < 0 }) {
+			return Result{}, fmt.Errorf("%w: «%s»: отрицательное время подхода", ErrInvalid, ex.Name)
+		}
 		if len(ex.Weights) != 0 && len(ex.Weights) != len(ex.Reps) {
 			return Result{}, fmt.Errorf("%w: «%s»: весов %d, подходов %d", ErrInvalid, ex.Name, len(ex.Weights), len(ex.Reps))
 		}
@@ -133,7 +141,7 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 		for i, ex := range in.Exercises {
 			if err := q.InsertSessionExercise(ctx, sqlcgen.InsertSessionExerciseParams{
 				SessionID: row.ID, Position: int32(i), ExerciseID: ex.ExerciseID, Name: ex.Name,
-				Sets: ex.Sets, Reps: nonNil(ex.Reps), Weights: numerics(ex.Weights), Skipped: ex.Skipped,
+				Sets: ex.Sets, Reps: nonNil(ex.Reps), Weights: numerics(ex.Weights), Skipped: ex.Skipped, Seconds: secondsOrNil(ex.Seconds),
 			}); err != nil {
 				return err
 			}
@@ -178,6 +186,14 @@ func compareWithJournal(in Submission) string {
 func nonNil(v []int32) []int32 {
 	if v == nil {
 		return []int32{}
+	}
+	return v
+}
+
+// secondsOrNil: пустой ряд — NULL (время не измерялось).
+func secondsOrNil(v []int32) []int32 {
+	if len(v) == 0 {
+		return nil
 	}
 	return v
 }

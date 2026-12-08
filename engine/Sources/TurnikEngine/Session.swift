@@ -18,9 +18,13 @@ public struct Vitals: Sendable, Equatable {
     public let heartRate: Int
     public let hrAvg: Int, hrMax: Int, hrMin: Int
     public let kcal: Int
-    public init(workout: UUID, heartRate: Int, hrAvg: Int, hrMax: Int, hrMin: Int, kcal: Int) {
-        self.workout = workout; self.heartRate = heartRate; self.hrAvg = hrAvg; self.hrMax = hrMax; self.hrMin = hrMin; self.kcal = kcal
+    /// Когда пульс измерен (а не когда число пришло).
+    public let at: Date
+    public init(workout: UUID, heartRate: Int, hrAvg: Int, hrMax: Int, hrMin: Int, kcal: Int, at: Date = .distantPast) {
+        self.workout = workout; self.heartRate = heartRate; self.hrAvg = hrAvg; self.hrMax = hrMax; self.hrMin = hrMin; self.kcal = kcal; self.at = at
     }
+    /// Пульс «сейчас»: замер моложе 10 секунд, иначе 0 — на экране прочерк, а не старое число.
+    public func pulse(at now: Date) -> Int { now.timeIntervalSince(at) < 10 ? heartRate : 0 }
 }
 
 public protocol Transport: AnyObject, Sendable {
@@ -113,12 +117,13 @@ public final class Session: @unchecked Sendable {
         }
     }
 
-    /// Принять показатели: только своей тренировки; калории не убывают (запоздавший пакет не откатывает их назад).
+    /// Принять показатели: только своей тренировки; пульс — по самому позднему замеру, калории не убывают
+    /// (запоздавший пакет не заменяет новый пульс и не откатывает расход назад).
     public func setVitals(_ v: Vitals) {
         guard v.workout == currentWorkout else { return }
-        if let old = latestVitals, old.workout == v.workout, old.kcal > v.kcal {
-            latestVitals = Vitals(workout: v.workout, heartRate: v.heartRate, hrAvg: v.hrAvg, hrMax: v.hrMax, hrMin: v.hrMin, kcal: old.kcal)
-        } else { latestVitals = v }
+        guard let old = latestVitals, old.workout == v.workout else { latestVitals = v; return }
+        let p = old.at > v.at ? old : v
+        latestVitals = Vitals(workout: v.workout, heartRate: p.heartRate, hrAvg: p.hrAvg, hrMax: p.hrMax, hrMin: p.hrMin, kcal: max(old.kcal, v.kcal), at: p.at)
     }
 
     /// Снимок соседа учитывается, только если он про нашу тренировку. Раньше сравнивался один статус, и «закрыта» от

@@ -86,6 +86,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         tl.advance(to: active(now))
         state.phase = tl.phase; state.stepIndex = tl.step
         state.phaseRemaining = tl.remaining(at: active(now))
+        state.phaseElapsed = tl.phase == .done ? 0 : max(0, active(now) - tl.phaseStart)
         // План кончился: время стоит на конце последнего шага, а не бежит, пока приложение спало.
         if tl.phase == .done, let s = startedAt {
             state.activeElapsed = tl.phaseStart
@@ -95,6 +96,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         let t = pausedAt.map(active) ?? active(now)
         state.phase = tl.phase; state.stepIndex = tl.step
         state.phaseRemaining = tl.remaining(at: t)
+        state.phaseElapsed = max(0, t - tl.phaseStart)
     default:
         state.phase = .none; state.phaseRemaining = nil
         state.stepIndex = tl.step

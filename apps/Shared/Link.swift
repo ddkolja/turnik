@@ -122,7 +122,7 @@ enum Wire {
         case .journalRequest(let a): return ["t": "req", "after": a]
         case .journal(let es): return ["t": "journal", "es": es.map(ev)]
         case .plan(let d): return ["t": "plan", "d": d]
-        case .vitals(let v): return ["t": "vitals", "w": v.workout.uuidString, "hr": v.heartRate, "avg": v.hrAvg, "max": v.hrMax, "min": v.hrMin, "kcal": v.kcal]
+        case .vitals(let v): return ["t": "vitals", "w": v.workout.uuidString, "hr": v.heartRate, "avg": v.hrAvg, "max": v.hrMax, "min": v.hrMin, "kcal": v.kcal, "at": v.at.timeIntervalSince1970]
         }
     }
     static func decode(_ d: [String: Any]) -> Message? {
@@ -155,7 +155,8 @@ enum Wire {
         case "vitals":
             guard let w = (d["w"] as? String).flatMap(UUID.init) else { return nil }
             return .vitals(Vitals(workout: w, heartRate: d["hr"] as? Int ?? 0, hrAvg: d["avg"] as? Int ?? 0, hrMax: d["max"] as? Int ?? 0,
-                                  hrMin: d["min"] as? Int ?? 0, kcal: d["kcal"] as? Int ?? 0))
+                                  hrMin: d["min"] as? Int ?? 0, kcal: d["kcal"] as? Int ?? 0,
+                                  at: (d["at"] as? Double).map(Date.init(timeIntervalSince1970:)) ?? .distantPast))
         case "event": return (d["e"] as? [String: Any]).flatMap(ev).map(Message.event)
         case "snap":
             let st: Status = ["idle": .idle, "running": .running, "paused": .paused, "finished": .finished, "discarded": .discarded, "closed": .closed][d["status"] as? String ?? ""] ?? .idle

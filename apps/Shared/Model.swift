@@ -14,8 +14,8 @@ class HealthFlag: NSObject, HealthControl {
     /// Настоящее состояние HKWorkoutSession (для проверки в эмуляторе и на устройстве).
     var real = tr("нет")
     var current: () -> UUID? = { nil }
-    /// Часы: свежие показатели из HKLiveWorkoutBuilder (пульс сейчас, средний, макс., мин., ккал).
-    var onVitals: ((_ hr: Int, _ avg: Int, _ max: Int, _ min: Int, _ kcal: Int) -> Void)?
+    /// Часы: показатели из HKLiveWorkoutBuilder (последний пульс, средний, макс., мин., ккал, когда пульс измерен).
+    var onVitals: ((_ hr: Int, _ avg: Int, _ max: Int, _ min: Int, _ kcal: Int, _ at: Date) -> Void)?
     /// Отсрочка после запуска с телефона (только часы).
     var grace: PhoneStartGrace?
     var isAlive: Bool { alive && !(grace?.holds(current: current(), now: Date()) ?? false) }
@@ -181,7 +181,6 @@ final class Model: ObservableObject {
             return Wire.pack(.journal(s.session.events))
         }
         #endif
-        #if os(watchOS)
         NotificationCenter.default.addObserver(forName: .turnikBackOnline, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 #if os(iOS)
@@ -190,6 +189,7 @@ final class Model: ObservableObject {
                 self?.retrySubmit()
             }
         }
+        #if os(watchOS)
         NotificationCenter.default.addObserver(forName: .turnikPlanFromPhone, object: nil, queue: .main) { [weak self] n in
             guard let d = n.object as? Data else { return }
             Task { @MainActor in
@@ -227,7 +227,7 @@ final class Model: ObservableObject {
             s.link.send(.snapshot(s.session.snapshot))
             #endif
         } }
-        health.onVitals = { [weak self] hr, avg, mx, mn, kcal in Task { @MainActor in self?.gotVitals(hr, avg, mx, mn, kcal) } }
+        health.onVitals = { [weak self] hr, avg, mx, mn, kcal, at in Task { @MainActor in self?.gotVitals(hr, avg, mx, mn, kcal, at) } }
         session.transport = link
         session.health = health
     }
@@ -235,13 +235,18 @@ final class Model: ObservableObject {
     /// Свои показатели (часы): хранить, показывать, не чаще раза в 3 с слать телефону.
     #if DEBUG
     /// Только отладочная сборка: подставить показатели, как будто их прислали часы (эмулятор часов Health не даёт).
-    func debugInjectVitals() { gotVitals(140, 128, 171, 82, 96) }
+    func debugInjectVitals() { gotVitals(140, 128, 171, 82, 96, Date()) }
     #endif
 
     /// Когда в последний раз пришли показатели от часов: пока они идут, чтение «Здоровья» на телефоне их не перебивает.
     private var lastRemoteVitals = Date.distantPast
-    /// Когда пришёл последний замер: старше минуты — уже не пульс «сейчас».
-    private var vitalsAt = Date.distantPast
+    private var pulseLogged = Date.distantPast
+    /// Замеры в `diag.log`, раз в 5 с: по ним сверяются часы, телефон и «Здоровье» (T-35).
+    private func logPulse(_ source: String, _ v: Vitals) {
+        guard Date().timeIntervalSince(pulseLogged) >= 5 else { return }
+        pulseLogged = Date()
+        Diag.log("pulse \(source) bpm=\(v.heartRate) measured=\(ISO8601DateFormatter.string(from: v.at, timeZone: .current, formatOptions: [.withTime, .withColonSeparatorInTime])) age=\(Int(Date().timeIntervalSince(v.at)))")
+    }
     /// Часы разбудил телефон под тренировку, а план ещё не доехал: показываем экран ожидания, а не каталог.
     @Published var awaitingPhone = false
     /// Идёт ли тренировка на часах: свежие показатели приходят только от живого сеанса HealthKit на часах.
@@ -323,14 +328,14 @@ final class Model: ObservableObject {
     /// Часы открываются в момент нажатия «Начать», не дожидаясь загрузки плана.
     func wakeWatch() { health.wake() }
 
-    private func gotVitals(_ hr: Int, _ avg: Int, _ mx: Int, _ mn: Int, _ kcal: Int) {
+    private func gotVitals(_ hr: Int, _ avg: Int, _ mx: Int, _ mn: Int, _ kcal: Int, _ at: Date) {
         guard let w = session.currentWorkout else { return }
         #if os(iOS)
         if Date().timeIntervalSince(lastRemoteVitals) < 15 { return }
         #endif
-        let v = Vitals(workout: w, heartRate: hr, hrAvg: avg, hrMax: mx, hrMin: mn, kcal: kcal)
+        let v = Vitals(workout: w, heartRate: hr, hrAvg: avg, hrMax: mx, hrMin: mn, kcal: kcal, at: at)
         session.setVitals(v)
-        vitalsAt = Date()
+        logPulse("own", v)
         #if os(watchOS)
         let out = Message.vitals(session.vitals ?? v)
         if Date().timeIntervalSince(lastVitalsSend) >= 1 { lastVitalsSend = Date(); link.send(out) }
@@ -344,7 +349,7 @@ final class Model: ObservableObject {
             planNote = install(planData: d, broadcast: false) ? tf("план: получен %@ Б", d.count) : tf("план: получен %@ Б, не разобран", d.count)
             return
         }
-        if case .vitals = m { lastRemoteVitals = Date(); vitalsAt = Date() }
+        if case .vitals(let v) = m { lastRemoteVitals = Date(); logPulse("remote", v) }
         try? session.receive(m)
         #if os(iOS)
         // Часы говорят о другой тренировке — значит, начало нашей до них не дошло.
@@ -460,7 +465,7 @@ final class Model: ObservableObject {
         if minimized, state.status == .idle || state.status == .closed || state.status == .discarded { minimized = false; staleOnLaunch = false }
         // Калории считаем сами по формуле старого приложения (Keytel по пульсу, иначе MET Айнсворта),
         // а не берём сумму HealthKit: та включает всё, что часы накопили до старта.
-        heartRate = Date().timeIntervalSince(vitalsAt) < 15 ? session.vitals?.heartRate ?? 0 : 0
+        heartRate = session.vitals?.pulse(at: Date()) ?? 0
         recordPulse()
         accumulateKcal()
         kcal = Int(kcalAcc.rounded())
@@ -488,13 +493,18 @@ final class Model: ObservableObject {
             restTotal = Int((state.phaseRemaining ?? 0).rounded(.up))
         }
         // Каждому новому результату — вес, который стоял в момент записи.
-        if weightsWorkout != session.currentWorkout { weightsWorkout = session.currentWorkout; resultWeights = [] }
+        if weightsWorkout != session.currentWorkout {
+            weightsWorkout = session.currentWorkout   // веса переживают перезапуск: после вылета результат уходит с ними
+            resultWeights = weightsWorkout.flatMap { UserDefaults.standard.array(forKey: "weights.\($0)") as? [Double] } ?? []
+        }
+        let weightsBefore = resultWeights
         if resultWeights.count > state.results.count { resultWeights.removeLast(resultWeights.count - state.results.count) }
         while resultWeights.count < state.results.count {
             let r = state.results[resultWeights.count]
             let i = session.plan.firstIndex(where: { $0.id == r.id }) ?? state.stepIndex
             resultWeights.append(weight(at: i))
         }
+        if resultWeights != weightsBefore, let w = weightsWorkout { UserDefaults.standard.set(resultWeights, forKey: "weights.\(w)") }
         #if os(iOS)
         Cues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
         StepNotes.update(state: state, plan: session.plan, workout: session.currentWorkout)

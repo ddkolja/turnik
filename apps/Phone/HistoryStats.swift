@@ -11,6 +11,7 @@ struct HistoryExerciseRow: Decodable, Hashable {
     let reps: [Int]
     let weights: [Double]
     let skipped: Bool?
+    let seconds: [Int]?
 }
 
 /// Разминка или заминка в записи: была ли и как называется набор.
@@ -103,7 +104,10 @@ struct HistoryView: View {
                             HStack(alignment: .firstTextBaseline) {
                                 Text(x.name).foregroundStyle(T.text)
                                 Spacer()
-                                Text(line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
+                                VStack(alignment: .trailing, spacing: 1) {
+                                    Text(line(x))
+                                    if let s = x.seconds, !s.isEmpty { Text(s.map(mmss).joined(separator: " · ")).font(.system(size: 11)) }
+                                }.foregroundStyle(T.textSecondary).monospacedDigit()
                             }.font(.system(size: 13))
                         }
                         if r.exercises.isEmpty { Text(tr("Без упражнений основной части")).font(.caption).foregroundStyle(T.textSecondary) }

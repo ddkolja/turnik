@@ -10,8 +10,8 @@ ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
 RETURNING *;
 
 -- name: InsertSessionExercise :exec
-INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped, seconds)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
 
 -- name: InsertSessionEvent :exec
 INSERT INTO session_events (session_id, seq, event_id, type, at, payload)
@@ -79,7 +79,7 @@ JOIN workout_sessions s ON s.id = x.session_id
 WHERE x.id = $1 AND x.session_id = $2 AND s.user_id = $3 FOR UPDATE OF x;
 
 -- name: UpdateSessionExercise :exec
-UPDATE session_exercises SET exercise_id = $2, name = $3, sets = $4, reps = $5, weights = $6, skipped = $7 WHERE id = $1;
+UPDATE session_exercises SET exercise_id = $2, name = $3, sets = $4, reps = $5, weights = $6, skipped = $7, seconds = $8 WHERE id = $1;
 
 -- name: DeleteSessionExercise :exec
 DELETE FROM session_exercises WHERE id = $1;

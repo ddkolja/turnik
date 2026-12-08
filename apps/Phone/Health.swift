@@ -79,8 +79,8 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
         for s in new where s.endDate > (latest?.at ?? .distantPast) { latest = (s.endDate, s.quantity.doubleValue(for: bpm)) }
         let h = hrValues, last = latest
         lock.unlock()
-        guard !new.isEmpty, let last, Date().timeIntervalSince(last.at) < 15 else { return }
-        onVitals?(Int(last.bpm.rounded()), Int((h.reduce(0, +) / Double(h.count)).rounded()), Int((h.max() ?? 0).rounded()), Int((h.min() ?? 0).rounded()), 0)
+        guard !new.isEmpty, let last else { return }
+        onVitals?(Int(last.bpm.rounded()), Int((h.reduce(0, +) / Double(h.count)).rounded()), Int((h.max() ?? 0).rounded()), Int((h.min() ?? 0).rounded()), 0, last.at)
     }
 
     private func stopQueries() { queries.forEach { store.stop($0) }; queries = [] }

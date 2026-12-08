@@ -64,6 +64,7 @@
 		8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
 		8D84A5E8E66160D270CDFE11 /* stop.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 4B1B7A64F96E51FE5E1A4985 /* stop.m4a */; };
 		8F20EEFC1907CA24BFC21ECB /* PhoneSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */; };
+		8F43072DD1C77C13919AD1D7 /* PlayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC249D88B57D88E40A407F40 /* PlayScreen.swift */; };
 		91B3D24044CDFA187F358B29 /* WorkoutsHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5728C072113422741F7E909 /* WorkoutsHome.swift */; };
 		961D3E1540E40D8294F6FD99 /* Catalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D5389EBF15CA02FC134876 /* Catalog.swift */; };
 		97B9CBAA2C056E30236C20C4 /* RoutineSwap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30D82F8D9ED6FF01015A708C /* RoutineSwap.swift */; };
@@ -202,6 +203,7 @@
 		B6D2CB8B0837106AF903B0D1 /* Health.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Health.swift; sourceTree = "<group>"; };
 		B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutEditor.swift; sourceTree = "<group>"; };
 		BA129C7D851D9D0A06EBEC3C /* num2.m4a */ = {isa = PBXFileReference; path = num2.m4a; sourceTree = "<group>"; };
+		BC249D88B57D88E40A407F40 /* PlayScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayScreen.swift; sourceTree = "<group>"; };
 		CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = I18n.swift; sourceTree = "<group>"; };
 		CD864137A7DC4E30DDE44D4E /* ProgressExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressExtras.swift; sourceTree = "<group>"; };
 		D28918655964D002A079BB05 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
@@ -303,6 +305,7 @@
 				57D5389EBF15CA02FC134876 /* Catalog.swift */,
 				918A6B510F153D39A3FACBB5 /* Health.swift */,
 				04A9ED6641E9CE720DC17826 /* Library.swift */,
+				BC249D88B57D88E40A407F40 /* PlayScreen.swift */,
 				35303B3622FE4AB7E8E36F5C /* Sections.swift */,
 				70ECD52B81840D81C1C404C1 /* WatchCues.swift */,
 			);
@@ -580,6 +583,7 @@
 				8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */,
 				3A821458E9B4EA90D7904659 /* PhonePlayer.swift in Sources */,
 				8F20EEFC1907CA24BFC21ECB /* PhoneSummary.swift in Sources */,
+				8F43072DD1C77C13919AD1D7 /* PlayScreen.swift in Sources */,
 				E45E457D9146A979BD4DAEFA /* PulseChart.swift in Sources */,
 				15770BC36768B38FB304F79D /* Sections.swift in Sources */,
 				01ED2ABA0EE6276CDF934C60 /* SoundSettings.swift in Sources */,
@@ -671,7 +675,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -679,6 +683,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0.0;
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -disable-dynamic-actor-isolation";
 				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turnik2;
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = minimal;
@@ -696,11 +701,12 @@
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
 				MARKETING_VERSION = 2.0.0;
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -disable-dynamic-actor-isolation";
 				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turnik.watchkitapp;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -719,7 +725,7 @@
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
@@ -728,6 +734,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 2.0.0;
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -disable-dynamic-actor-isolation";
 				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turnik;
 				SDKROOT = iphoneos;
 				SWIFT_STRICT_CONCURRENCY = minimal;
@@ -744,10 +751,11 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 30;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
 				MARKETING_VERSION = 2.0.0;
+				OTHER_SWIFT_FLAGS = "$(inherited) -Xfrontend -disable-dynamic-actor-isolation";
 				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turnik2.watchkitapp;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;

@@ -19,16 +19,18 @@ enum SubmitBody {
         func serverUnknown(_ k: EventKind) -> Bool { if case .planEdited = k { return true }; if case .skipped = k { return true }; return false }
         let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         // Упражнения: только основные, подходы одного упражнения — в одну строку.
-        var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:]
+        var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:], secs: [String: [Int]] = [:]
         var skippedIds = Set<String>()
         for (n, r) in state.results.enumerated() where r.phase == .main {
             if reps[r.id] == nil { order.append(r.id); names[r.id] = r.name }
             if r.skipped { skippedIds.insert(r.id); continue }   // пропущенный подход в повторы не идёт
             reps[r.id, default: []].append(r.reps)
+            secs[r.id, default: []].append(r.seconds)   // фактическое время подхода без пауз
             kg[r.id, default: []].append(n < weights.count ? weights[n] : 0)
         }
         let exercises: [[String: Any]] = order.map { id in
             var d: [String: Any] = ["name": names[id] ?? "", "sets": reps[id]?.count ?? 0, "reps": reps[id] ?? []]
+            if let s = secs[id], !s.isEmpty { d["seconds"] = s }
             if let w = kg[id], w.contains(where: { $0 > 0 }) { d["weights"] = w }
             if let ex = session.plan.first(where: { $0.id == id })?.exerciseId, UUID(uuidString: ex) != nil { d["exerciseId"] = ex }
             if skippedIds.contains(id), (reps[id] ?? []).isEmpty { d["skipped"] = true }   // пропущено целиком

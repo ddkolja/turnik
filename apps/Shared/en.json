@@ -844,5 +844,14 @@
   "%@. Она осталась на телефоне, не удаляйте приложение.": "%@. It is still on the phone, don’t delete the app.",
   "Нет сети, показано сохранённое. Изменения не сохраняются": "Offline: showing saved data. Changes are not saved",
   "Не отправлено тренировок: %@": "Workouts not sent: %@",
-  "Тренировка пока будет только на часах. Появится сеть — откройте Turnik, и она отправится.": "For now the workout stays on the watch only. Open Turnik when you’re online and it will be sent."
+  "Тренировка пока будет только на часах. Появится сеть — откройте Turnik, и она отправится.": "For now the workout stays on the watch only. Open Turnik when you’re online and it will be sent.",
+  "СЛЕДУЮЩЕЕ УПРАЖНЕНИЕ": "NEXT EXERCISE",
+  "ВЫПОЛНЯЙТЕ": "GO",
+  "круг %@/%@": "round %@/%@",
+  "на каждую сторону": "each side",
+  "ещё %@": "%@ left",
+  "идёт %@": "%@ elapsed",
+  "ДАЛЬШЕ": "NEXT",
+  "Пропустить": "Skip",
+  "СЛЕДУЮЩЕЕ": "NEXT"
 }

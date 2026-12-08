@@ -10,6 +10,9 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
     /// `end()` уже отправлен сеансу: повторный вызов до подтверждения `.ended` даёт ошибку «Unable to perform end from state Ended».
     private var ending = false
     var onChange: (@Sendable () -> Void)?
+    /// Сеанс жив: если приложение умрёт, при следующем запуске вернуть тот же сеанс, а не начинать второй.
+    private static let liveKey = "hk.session.live"
+    private var recovering = false
     /// Новую тренировку попросили, пока прежний сеанс ещё закрывается.
     private var restart = false
 
@@ -33,26 +36,47 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
     }
 
     private func begin() {
-        guard session == nil else { return }
+        guard session == nil, !recovering else { return }
+        guard UserDefaults.standard.bool(forKey: Self.liveKey) else { return create() }
+        recovering = true
+        store.recoverActiveWorkoutSession { [weak self] s, error in
+            Diag.log("watch session recovery found=\(s != nil) error=\(error?.localizedDescription ?? "-")")
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.recovering = false
+                guard let s, s.state != .ended else { if self.alive { self.create() }; return }
+                self.attach(s)
+                if !self.alive { self.alive = true; self.end(save: self.saveOnEnd) }   // пока искали, тренировку закрыли
+            }
+        }
+    }
+
+    private func create() {
         let cfg = HKWorkoutConfiguration()
         cfg.activityType = .traditionalStrengthTraining
         cfg.locationType = .indoor
         do {
             let s = try HKWorkoutSession(healthStore: store, configuration: cfg)
-            let b = s.associatedWorkoutBuilder()
-            b.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: cfg)
-            s.delegate = self; b.delegate = self
-            session = s; builder = b
+            attach(s)
             Diag.log("watch session created")
             let t = Date()
             s.startActivity(with: t)
             real = tf("запуск auth=%@", store.authorizationStatus(for: HKObjectType.workoutType()).rawValue)
-            b.beginCollection(withStart: t) { _, _ in }
-            Task {
-                do { try await s.startMirroringToCompanionDevice(); Diag.log("mirroring ok"); self.onLinked?() }
-                catch { Diag.log("mirroring failed \(error)") }
-            }
+            builder?.beginCollection(withStart: t) { _, _ in }
         } catch { Diag.log("watch session failed \(error)"); alive = false; real = tf("не создан: %@", error.localizedDescription) }   // иначе повторный запуск невозможен
+    }
+
+    /// Подключить сеанс (новый или восстановленный): сборщик, делегаты, источник данных и зеркало на телефон.
+    private func attach(_ s: HKWorkoutSession) {
+        let b = s.associatedWorkoutBuilder()
+        b.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: s.workoutConfiguration)
+        s.delegate = self; b.delegate = self
+        session = s; builder = b
+        UserDefaults.standard.set(true, forKey: Self.liveKey)
+        Task {
+            do { try await s.startMirroringToCompanionDevice(); Diag.log("mirroring ok"); self.onLinked?() }
+            catch { Diag.log("mirroring failed \(error)") }
+        }
     }
 
     override func end(save: Bool) {
@@ -74,6 +98,7 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
             guard let self else { return }
             if self.saveOnEnd { b.finishWorkout { _, _ in } } else { b.discardWorkout() }
             self.session = nil; self.builder = nil; self.ending = false
+            UserDefaults.standard.set(false, forKey: Self.liveKey)
             if self.restart { self.restart = false; self.alive = true; self.begin() }
         }
     }
@@ -84,10 +109,10 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
         let hrStat = workoutBuilder.statistics(for: HKQuantityType(.heartRate))
         let kcalStat = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))
         func v(_ q: HKQuantity?, _ u: HKUnit) -> Int { Int((q?.doubleValue(for: u) ?? 0).rounded()) }
-        // Расход обновляется и без нового пульса: старый замер за текущий не выдаём.
-        let fresh = Date().timeIntervalSince(hrStat?.mostRecentQuantityDateInterval()?.end ?? .distantPast) < 15
-        onVitals?(fresh ? v(hrStat?.mostRecentQuantity(), bpm) : 0, v(hrStat?.averageQuantity(), bpm), v(hrStat?.maximumQuantity(), bpm),
-                  v(hrStat?.minimumQuantity(), bpm), v(kcalStat?.sumQuantity(), .kilocalorie()))
+        // Расход обновляется и без нового пульса, поэтому пульс идёт вместе со временем замера: свежесть решает экран.
+        onVitals?(v(hrStat?.mostRecentQuantity(), bpm), v(hrStat?.averageQuantity(), bpm), v(hrStat?.maximumQuantity(), bpm),
+                  v(hrStat?.minimumQuantity(), bpm), v(kcalStat?.sumQuantity(), .kilocalorie()),
+                  hrStat?.mostRecentQuantityDateInterval()?.end ?? .distantPast)
     }
 
     func workoutSession(_ ws: HKWorkoutSession, didFailWithError error: Error) { Diag.log("watch session error \(error)"); real += tf(" ошибка: %@", error.localizedDescription) }

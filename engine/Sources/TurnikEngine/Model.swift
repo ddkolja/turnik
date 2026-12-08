@@ -182,6 +182,8 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var phase: StepPhase = .none
     /// Остаток фазы, секунд. nil — таймера нет (ждём отметки или бег).
     public internal(set) var phaseRemaining: TimeInterval?
+    /// Сколько идёт текущая фаза, без пауз: фактическое время подхода.
+    public internal(set) var phaseElapsed: TimeInterval = 0
     /// Сумма повторов по накопительной цели текущего шага.
     public internal(set) var targetDone = 0
     /// Повторы шагов впереди, выставленные руками: номер шага плана → повторы.

@@ -255,6 +255,10 @@ struct PhonePlayer: View {
                             .foregroundStyle(m.timeLeft <= 0 ? Color(red: 0.54, green: 0.55, blue: 0.58) : P.orange).frame(minWidth: 66)
                         adjust(tr("+10с"), 10, id: "time-plus")
                     }.padding(.bottom, 4)
+                } else if m.recorded == nil {
+                    // Тот же отсчёт, что на часах: сколько идёт этот подход, без пауз.
+                    Text(tf("идёт %@", mmss(m.setElapsed))).font(.system(size: 16, weight: .heavy)).monospacedDigit()
+                        .foregroundStyle(P.gray).accessibilityIdentifier("set-time")
                 }
                 HStack(spacing: 18) {
                     if let step = onRepsStep { stepper("minus", id: "reps-minus", label: tr("Меньше повторений")) { step(-1) } }

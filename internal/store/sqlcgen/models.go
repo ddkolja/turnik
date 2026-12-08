@@ -312,6 +312,7 @@ type SessionExercise struct {
 	DurationSec        *int32           `json:"durationSec"`
 	WasSubstituted     bool             `json:"wasSubstituted"`
 	OriginalExerciseID *uuid.UUID       `json:"originalExerciseId"`
+	Seconds            []int32          `json:"seconds"`
 }
 
 type SocialPost struct {

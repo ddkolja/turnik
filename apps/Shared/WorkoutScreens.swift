@@ -4,14 +4,8 @@ import TurnikEngine
 import WatchKit
 #endif
 
-// Экраны тренировки перенесены из старого приложения (ios/App/TurnikWatch/WorkoutScreen.swift) — тот же порядок и цвета,
-// что и на телефоне: на запястье и на телефоне не надо заново искать, где что.
-//   упражнение на время:  НАЗВАНИЕ → огромное время → «СЕКУНД»
-//   упражнение на повторы: НАЗВАНИЕ → «− N +»
-//   отдых / заставка этапа: заголовок зелёным → дуга с цифрой → «→ следующее»
-//   снизу всегда: большая кнопка (зелёная ✓ на повторах, оранжевая ⏩ иначе) и ⏸
-//   пауза: отдельный экран — где я, ПРОДОЛЖИТЬ, сводка, выходы с подтверждением
-// Фон окрашен фазой: разминка жёлтая, работа оранжевая, отдых зелёный, заминка синяя.
+// Общая модель экрана тренировки и общие экраны. Идущую тренировку на часах рисует Watch/PlayScreen.swift,
+// на телефоне — PhonePlayer.swift.
 
 struct WorkoutScreenModel {
     var phaseLabel = ""          // РАЗМИНКА / ЗАМИНКА / ОСНОВНАЯ / ОТДЫХ
@@ -31,6 +25,7 @@ struct WorkoutScreenModel {
     var nextName = ""
     var progress = 0.0
     var timeLeft = -1            // у упражнения на повторы — заложенное время, оранжевым над числом
+    var setElapsed = 0           // сколько идёт этот подход, без пауз
     var stepNo = 0, totalSteps = 0
     var elapsed = 0
     var format = ""              // CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS
@@ -96,6 +91,7 @@ extension Model {
         m.stepNo = min(i + 1, plan.count); m.totalSteps = plan.count
         m.progress = Double(i) / Double(max(1, plan.count))
         m.elapsed = Int(state.activeElapsed)
+        m.setElapsed = Int(state.phaseElapsed)
         m.format = planInput?.formatCode ?? ""
         m.windowSec = planInput?.windowSec ?? 0
         m.heartRate = heartRate; m.kcal = kcal
@@ -246,6 +242,7 @@ struct WorkoutView: View {
         #endif
     }
 
+    #if os(watchOS)
     private var pausedScreen: some View {
                 WorkoutScreen(m: m.screenModel(),
                               onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
@@ -256,8 +253,11 @@ struct WorkoutView: View {
                               onFinish: { m.act(.finished) },
                               onExit: { m.act(.discarded) })
     }
+    #endif
 }
 
+#if os(watchOS)
+/// Часы: идущая тренировка — `WatchPlayScreen`, пауза — отдельный экран ниже.
 struct WorkoutScreen: View {
     let m: WorkoutScreenModel
     var onNext: () -> Void
@@ -270,37 +270,18 @@ struct WorkoutScreen: View {
 
     @State private var askFinish = false
     @State private var askExit = false
-    @State private var crown = 0.0
-
-    /// Насколько ужимать содержимое: считаем от высоты часов (40 мм ниже 46 мм почти на сантиметр).
-    /// Прокрутку на экран упражнения ставить нельзя: прокручиваемый контейнер съедает двойное касание пальцами.
-    private var fit: CGFloat {
-        #if os(watchOS)
-        return min(1.0, max(0.70, (WKInterfaceDevice.current().screenBounds.height - 40) / 208))
-        #else
-        return 1
-        #endif
-    }
 
     var body: some View {
-        ZStack {
-            #if !os(watchOS)
-            LinearGradient(colors: [m.tint.opacity(m.paused ? 0.16 : 0.30), T.bg], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
-            #endif
-            Group { if m.paused { pauseScreen } else { playScreen } }
-            #if !os(watchOS)
-                .padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 6)
-            #endif
+        Group {
+            if m.paused {
+                pauseScreen
+                    .containerBackground(LinearGradient(colors: [m.tint.opacity(0.20), .black], startPoint: .top, endPoint: .bottom), for: .navigation)
+                    .toolbar { ToolbarItem(placement: .topBarLeading) { topBadge } }
+                    .foregroundStyle(.white)
+            } else {
+                WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRepsStep: onRepsStep, onRepsSet: onRepsSet)
+            }
         }
-        #if os(watchOS)
-        .containerBackground(LinearGradient(colors: [m.tint.opacity(m.paused ? 0.20 : 0.34), .black], startPoint: .top, endPoint: .bottom), for: .navigation)
-        .toolbar { ToolbarItem(placement: .topBarLeading) { topBadge } }
-        #else
-        .overlay(alignment: .topLeading) { topBadge.padding(.leading, 18).padding(.top, 10) }
-        #endif
-        .foregroundStyle(.white)
-        .animation(.easeInOut(duration: 0.35), value: m.resting)
-        .animation(.easeInOut(duration: 0.35), value: m.paused)
         .confirmationDialog(tr("Завершить тренировку?"), isPresented: $askFinish, titleVisibility: .visible) {
             Button(tr("Завершить тренировку")) { onFinish?() }
             Button(tr("Отмена"), role: .cancel) {}
@@ -314,280 +295,11 @@ struct WorkoutScreen: View {
     // MARK: Левый верхний угол — в строке с часами
 
     private var topBadge: some View {
-        HStack(spacing: 6 * ui) {
-            badgeLabel
-            if !m.paused && m.elapsed > 0 {
-                Text(mmss(m.elapsed)).font(.system(size: 13 * ui, weight: .bold)).monospacedDigit().foregroundStyle(T.dim)
-            }
-            if m.heartRate > 0 {
-                HStack(spacing: 2 * ui) {
-                    Image(systemName: "heart.fill").font(.system(size: 9 * ui, weight: .bold))
-                    Text("\(m.heartRate)").font(.system(size: 13 * ui, weight: .heavy)).monospacedDigit()
-                }.foregroundStyle(T.heart)
-            }
-        }.fixedSize()
-    }
-
-    @ViewBuilder private var badgeLabel: some View {
-        if m.paused {
-            HStack(spacing: 4 * ui) {
-                Image(systemName: "pause.fill").font(.system(size: 10 * ui, weight: .heavy))
-                Text(tr("ПАУЗА")).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
-                Text(mmss(m.elapsed)).font(.system(size: 13 * ui, weight: .bold)).monospacedDigit().foregroundStyle(T.dim)
-            }.foregroundStyle(T.accent).fixedSize()
-        } else if m.totalRounds > 1 && !m.stage {
-            HStack(spacing: 3 * ui) {
-                Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 11 * ui, weight: .bold))
-                Text(tf("КРУГ %@/%@", m.round, m.totalRounds)).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
-            }.foregroundStyle(T.accent).fixedSize()
-        } else if !m.resting {
-            Text(m.phaseLabel).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
-                .foregroundStyle(m.stage ? m.phaseTint : T.dim).fixedSize()
-        } else {
-            Text(m.restTitle).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
-                .foregroundStyle(T.dim).fixedSize().opacity(0.0001)   // на отдыхе заголовок крупный в самом экране
-        }
-    }
-
-    // MARK: Тренировка идёт
-
-    private var playScreen: some View {
-        VStack(spacing: 0) {
-            if m.resting { rest } else { work }
-            Spacer(minLength: 8 * fit * ui)
-            if !m.resting && !m.nextName.isEmpty {
-                HStack(spacing: 4 * ui) {
-                    Image(systemName: "chevron.right.2").font(.system(size: 9 * ui, weight: .black))
-                    Text(m.nextName).font(.system(size: 11 * ui, weight: .semibold)).lineLimit(1)
-                }.foregroundStyle(T.dim)
-                Spacer(minLength: 8 * fit * ui)
-            }
-            controls
-            Spacer(minLength: 4 * fit * ui)
-            bar
-        }.padding(.horizontal, 4 * ui)
-    }
-
-    private var work: some View {
-        let k = fit * ui
-        let roomy = fit > 0.95
-        // Часы: цифры компактные, чтобы текст не налезал и главной оставалась зелёная кнопка.
-        #if os(watchOS)
-        let nameSize: CGFloat = 15
-        let bigSize: CGFloat = 36
-        #else
-        let nameSize: CGFloat = 17
-        let bigSize: CGFloat = 58
-        #endif
-        return VStack(spacing: 5 * k) {
-            if let n = m.recorded { Text(tf("уже засчитано: %@", n)).font(.caption2.weight(.heavy)).foregroundStyle(.green).accessibilityIdentifier("recorded") }
-            Text(m.name.uppercased())
-                .font(.system(size: nameSize * k, weight: .heavy, design: .rounded)).tracking(0.3)
-                .multilineTextAlignment(.center).minimumScaleFactor(0.55).lineLimit(roomy ? 2 : 1)
-                .padding(.top, 8 * ui).accessibilityIdentifier("step")
-            sideAndSet(k)
-            if m.isTime {
-                #if os(watchOS)
-                HStack(alignment: .firstTextBaseline, spacing: 3 * k) {
-                    Text("\(m.value)").font(.system(size: bigSize * k, weight: .heavy, design: .rounded))
-                        .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
-                    Text(tr("с")).font(.system(size: max(10, 13 * k), weight: .heavy)).foregroundStyle(T.label)
-                }
-                #else
-                Text("\(m.value)").font(.system(size: bigSize * k, weight: .heavy, design: .rounded))
-                    .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1)
-                Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД")))
-                    .font(.system(size: max(8, 10 * k), weight: .heavy)).tracking(1).foregroundStyle(T.label)
-                #endif
-            } else {
-                if m.timeLeft >= 0 {
-                    Text(mmss(m.timeLeft)).font(.system(size: 17 * k, weight: .heavy)).monospacedDigit()
-                        .foregroundStyle(m.timeLeft <= 0 ? T.label : T.time)
-                }
-                HStack(spacing: 8 * ui) {
-                    if let step = onRepsStep { circleButton("minus", size: max(22, 34 * k), id: "reps-minus", label: tr("Меньше повторений")) { step(-1) } }
-                    repsNumber(k)
-                    if let step = onRepsStep { circleButton("plus", size: max(22, 34 * k), id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func sideAndSet(_ k: CGFloat) -> some View {
-        if !m.sideLabel.isEmpty || !m.setLabel.isEmpty {
-            HStack(spacing: 6 * ui) {
-                if !m.sideLabel.isEmpty {
-                    Text(m.sideLabel).font(.system(size: max(9, 11 * k), weight: .heavy)).tracking(0.6)
-                        .padding(.horizontal, 8 * ui).padding(.vertical, 2 * ui).background(T.accent.opacity(0.28), in: Capsule())
-                        .accessibilityIdentifier("side")
-                }
-                if !m.setLabel.isEmpty {
-                    Text(m.setLabel).font(.system(size: max(9, 11 * k), weight: .semibold)).foregroundStyle(T.dim)
-                        .accessibilityIdentifier("set")
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private func repsNumber(_ k: CGFloat) -> some View {
-        #if os(watchOS)
-        let size: CGFloat = 40 * k
-        #else
-        let size: CGFloat = 54 * k
-        #endif
-        let number = Text("\(m.value)").font(.system(size: size, weight: .heavy, design: .rounded))
-            .monospacedDigit().minimumScaleFactor(0.5).lineLimit(1).accessibilityIdentifier("reps")
-        #if os(watchOS)
-        number.focusable()
-            .digitalCrownRotation($crown, from: 0, through: 999, by: 1, sensitivity: .medium, isContinuous: false, isHapticFeedbackEnabled: true)
-            .onChange(of: crown) { _, v in onRepsSet?(max(0, Int(v.rounded()))) }
-            .onChange(of: m.value) { _, v in if Int(crown.rounded()) != v { crown = Double(v) } }
-            .onAppear { crown = Double(m.value) }
-        #else
-        number
-        #endif
-    }
-
-    // MARK: Отдых и заставка этапа
-
-    #if os(watchOS)
-    /// Часы: на отдыхе человек готовится к следующему — название, сколько делать, правка; остаток отдыха и пропуск второстепенны.
-    private var rest: some View {
-        let k = fit * ui
-        let step = m.prepIsTime ? 5 : 1
-        return VStack(spacing: 4 * k) {
-            Text(m.nextName.isEmpty ? m.name : m.nextName)
-                .font(.system(size: 18 * k, weight: .heavy, design: .rounded))
-                .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.65).accessibilityIdentifier("step")
-            sideAndSet(k)
-            if m.onPrep != nil {
-                HStack(spacing: 8) {
-                    circleButton("minus", size: max(28, 34 * k), id: "prep-minus", label: m.prepIsTime ? tr("Меньше времени") : tr("Меньше повторений")) { m.onPrep?(m.prepValue - step) }
-                    VStack(spacing: -2) {
-                        Text("\(m.prepValue)").font(.system(size: 34 * k, weight: .heavy, design: .rounded)).monospacedDigit()
-                            .minimumScaleFactor(0.6).lineLimit(1).accessibilityIdentifier("prep-value")
-                        Text(m.prepIsTime ? tr("с") : tr("повт.")).font(.system(size: 10, weight: .semibold)).foregroundStyle(T.dim)
-                    }
-                    .frame(minWidth: 56)
-                    .focusable()
-                    .digitalCrownRotation($crown, from: 0, through: 999, by: Double(step), sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-                    .onChange(of: crown) { _, v in let n = Int(v.rounded()); if n > 0, n != m.prepValue { m.onPrep?(n) } }
-                    .onChange(of: m.prepValue) { _, v in if Int(crown.rounded()) != v { crown = Double(v) } }
-                    .onAppear { crown = Double(m.prepValue) }
-                    circleButton("plus", size: max(28, 34 * k), id: "prep-plus", label: m.prepIsTime ? tr("Больше времени") : tr("Больше повторений")) { m.onPrep?(m.prepValue + step) }
-                }
-            }
-            HStack(spacing: 5) {
-                Text(m.restTitle).font(.system(size: 11, weight: .heavy)).foregroundStyle(T.dim)
-                Text(mmss(m.value)).font(.system(size: 17, weight: .heavy, design: .rounded)).monospacedDigit()
-                    .foregroundStyle(T.good).accessibilityIdentifier("rest-value")
-            }
-        }
-    }
-    #else
-    private var rest: some View {
-        let k = fit * ui
-        let total = max(m.restTotal, m.value, 1)
-        let frac = min(1, max(0, Double(m.value) / Double(total)))
-        //Часы: дуга и цифра меньше — место нужно большой кнопке.
-        #if os(watchOS)
-        let arcW: CGFloat = 84 * k, arcH: CGFloat = 46 * k, numSize: CGFloat = 26 * k, line: CGFloat = 7 * k
-        #else
-        let arcW: CGFloat = 98 * k, arcH: CGFloat = 56 * k, numSize: CGFloat = 30 * k, line: CGFloat = 8 * k
-        #endif
-        return VStack(spacing: 3 * k) {
-            Text(m.restTitle).font(.system(size: 13 * k, weight: .black)).tracking(2 * k)
-                .foregroundStyle(m.stage && m.restTitle != tr("ОТДЫХ") ? m.phaseTint : T.good).padding(.top, 8 * ui)
-            ZStack(alignment: .bottom) {
-                HalfArc(frac: 1).stroke(T.track, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                HalfArc(frac: frac).stroke(m.restTitle == tr("ОТДЫХ") ? T.good : m.phaseTint, style: StrokeStyle(lineWidth: line, lineCap: .round))
-                Text("\(m.value)").font(.system(size: numSize, weight: .black, design: .rounded)).monospacedDigit()
-                    .minimumScaleFactor(0.6).lineLimit(1).accessibilityIdentifier("rest-value")
-            }.frame(width: arcW, height: arcH)
-            if !m.nextName.isEmpty {
-                HStack(spacing: 4 * ui) {
-                    Image(systemName: "chevron.right.2").font(.system(size: 9 * k, weight: .black))
-                    Text(m.nextName).font(.system(size: 11 * k, weight: .heavy)).lineLimit(2).minimumScaleFactor(0.7)
-                        .accessibilityIdentifier("step")
-                }.multilineTextAlignment(.center)
-            }
-            sideAndSet(k)
-            if m.canAdjust { IntroAdjust(m: m, k: k) }
-        }
-    }
-    #endif
-
-    // MARK: Низ — большая кнопка и пауза
-
-    private var controls: some View {
-        let check = !m.resting && !m.isTime
-        #if os(watchOS)
-        let width = WKInterfaceDevice.current().screenBounds.width
-        let main: CGFloat = width >= 180 ? 62 : 52
-        let side: CGFloat = 32
-        let back: CGFloat = 28
-        let gap = max(8, min(18, (width - side - back - main - 20) / 2))
-        #else
-        let main: CGFloat = 54 * ui
-        let gap: CGFloat = 28
-        let side: CGFloat = 36 * ui
-        let back: CGFloat = 36 * ui
-        #endif
-        return HStack(spacing: gap) {
-            if let onBack {
-                Button { haptic(.click); onBack() } label: {
-                    Image(systemName: "arrow.uturn.backward").font(.system(size: 13 * ui, weight: .bold))
-                        .frame(width: back, height: back)
-                        .background(.ultraThinMaterial, in: Circle())
-                        .overlay(Circle().stroke(Color.white.opacity(0.12), lineWidth: 1))
-                        .foregroundStyle(T.dim)
-                }.buttonStyle(.borderless).accessibilityIdentifier("back").accessibilityLabel(tr("Назад к сделанному"))
-            } else {
-                Color.clear.frame(width: back, height: back)   // без «назад» держим место, чтобы кнопка стояла по центру
-            }
-            Button { onNext() } label: {
-                let tint = check ? T.good : T.accent
-                #if os(watchOS)
-                if m.resting {
-                    Image(systemName: "forward.fill").font(.system(size: 13, weight: .bold)).frame(width: side, height: side)
-                        .background(.ultraThinMaterial, in: Circle()).foregroundStyle(.white)
-                } else {
-                    Image(systemName: check ? "checkmark" : "forward.fill")
-                        .font(.system(size: (check ? 26 : 21) * (main / 54), weight: .heavy))
-                        .frame(width: main, height: main)
-                        .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .top, endPoint: .bottom)))
-                        .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.5))
-                        .shadow(color: tint.opacity(0.55), radius: 7, y: 1)
-                        .foregroundStyle(.white)
-                }
-                #else
-                Image(systemName: check ? "checkmark" : "forward.fill")
-                    .font(.system(size: (check ? 26 : 21) * (main / 54), weight: .heavy))
-                    .frame(width: main, height: main)
-                    .background(Circle().fill(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .top, endPoint: .bottom)))
-                    .overlay(Circle().stroke(Color.white.opacity(0.28), lineWidth: 1.5))
-                    .shadow(color: tint.opacity(0.55), radius: 7, y: 1)
-                    .foregroundStyle(.white)
-                #endif
-            }
-            .buttonStyle(.borderless).accessibilityIdentifier("next").accessibilityLabel(check ? tr("Сделал") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше")).modifier(PrimaryActionGesture())
-            Button { haptic(.click); onPause() } label: {
-                Image(systemName: "pause.fill").font(.system(size: 13 * ui, weight: .bold)).frame(width: side, height: side)
-                    .background(.ultraThinMaterial, in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.16), lineWidth: 1))
-            }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
-        }
-    }
-
-    private var bar: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.12))
-                Capsule().fill(m.tint).frame(width: g.size.width * min(1, max(0, m.progress))).shadow(color: m.tint.opacity(0.6), radius: 4)
-            }
-        }
-        .frame(height: 5 * ui).padding(.horizontal, 2 * ui)
-        .animation(.easeInOut(duration: 0.25), value: m.progress)
-        .accessibilityElement().accessibilityLabel(tf("%@ из %@", m.stepNo, m.totalSteps)).accessibilityIdentifier("progress")
+        HStack(spacing: 4 * ui) {
+            Image(systemName: "pause.fill").font(.system(size: 10 * ui, weight: .heavy))
+            Text(tr("ПАУЗА")).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
+            Text(mmss(m.elapsed)).font(.system(size: 13 * ui, weight: .bold)).monospacedDigit().foregroundStyle(T.dim)
+        }.foregroundStyle(T.accent).fixedSize()
     }
 
     // MARK: Пауза — отдельный экран
@@ -678,31 +390,14 @@ struct WorkoutScreen: View {
             Text(label).font(.system(size: 9 * ui, weight: .bold)).tracking(0.5).foregroundStyle(T.label)
         }.frame(maxWidth: .infinity).padding(.vertical, 8 * ui).background(T.card, in: RoundedRectangle(cornerRadius: 11 * ui))
     }
-
-    private func circleButton(_ icon: String, size: CGFloat, id: String, label: String, _ action: @escaping () -> Void) -> some View {
-        Button { haptic(.click); action() } label: {
-            Image(systemName: icon).font(.system(size: size * 0.45, weight: .heavy)).frame(width: size, height: size)
-                .background(T.card, in: Circle()).overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1.5))
-        }.buttonStyle(.borderless).foregroundStyle(.white).accessibilityIdentifier(id).accessibilityLabel(label)
-    }
 }
-
-/// Полукруглая дуга слева направо через верх — как SVG-дуга отдыха на телефоне.
-private struct HalfArc: Shape {
-    var frac: Double
-    func path(in r: CGRect) -> Path {
-        var p = Path()
-        let radius = min(r.width / 2, r.height) - 5
-        p.addArc(center: CGPoint(x: r.midX, y: r.maxY - 3), radius: radius, startAngle: .degrees(180), endAngle: .degrees(180 + 180 * frac), clockwise: false)
-        return p
-    }
-}
+#endif
 
 /// Двойное касание пальцами (Series 9 / Ultra 2, watchOS 11+). По документации Apple сцене назначается ОДНО
 /// главное действие: `handGestureShortcut(.primaryAction)` на кнопке; жест работает, пока кнопка на экране,
 /// и система сама подсвечивает её. На часах без жеста кнопка работает как обычная.
 /// https://developer.apple.com/documentation/watchos-apps/enabling-double-tap
-private struct PrimaryActionGesture: ViewModifier {
+struct PrimaryActionGesture: ViewModifier {
     var isEnabled = true
     func body(content: Content) -> some View {
         #if os(watchOS)
@@ -795,42 +490,3 @@ struct DebugFooter: View {
     }
 }
 #endif
-
-
-/// Правка «на ходу», пока идёт отсчёт перед упражнением: вес, подходы, повторы или время.
-/// Работает одинаково на телефоне и на часах — значения уходят в движок событиями плана.
-struct IntroAdjust: View {
-    let m: WorkoutScreenModel
-    let k: CGFloat
-
-    var body: some View {
-        HStack(spacing: 10 * k) {
-            if m.stepWeighted {
-                counter("\(Int(m.weight))", tr("кг"), id: "adj-weight",
-                        minus: { m.onWeight?(-2.5) }, plus: { m.onWeight?(2.5) })
-            }
-            counter("\(m.plannedSets)", tr("подх."), id: "adj-sets",
-                    minus: { m.onSets?(-1) }, plus: { m.onSets?(1) })
-            if m.isTime {
-                counter("\(m.plannedTime)", tr("с"), id: "adj-time",
-                        minus: { m.onTime?(-5) }, plus: { m.onTime?(5) })
-            } else {
-                counter("\(m.plannedReps)", tr("повт."), id: "adj-reps",
-                        minus: { m.onReps?(-1) }, plus: { m.onReps?(1) })
-            }
-        }.padding(.top, 2 * k)
-    }
-
-    private func counter(_ value: String, _ label: String, id: String, minus: @escaping () -> Void, plus: @escaping () -> Void) -> some View {
-        VStack(spacing: 1) {
-            HStack(spacing: 3 * k) {
-                Button(action: minus) { Image(systemName: "minus").font(.system(size: 10 * k, weight: .black)) }
-                    .buttonStyle(.plain).frame(width: 18 * k, height: 18 * k).background(T.track, in: Circle())
-                Text(value).font(.system(size: 13 * k, weight: .heavy, design: .rounded)).monospacedDigit().frame(minWidth: 20 * k)
-                Button(action: plus) { Image(systemName: "plus").font(.system(size: 10 * k, weight: .black)) }
-                    .buttonStyle(.plain).frame(width: 18 * k, height: 18 * k).background(T.track, in: Circle())
-            }
-            Text(label).font(.system(size: 8 * k, weight: .semibold)).foregroundStyle(T.dim)
-        }.accessibilityIdentifier(id)
-    }
-}

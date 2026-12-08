@@ -46,4 +46,47 @@ struct VitalsTests {
         #expect(s.vitals?.kcal == 80)
         #expect(s.vitals?.heartRate == 120)   // текущий пульс — последний пришедший
     }
+
+    @Test("пульс «сейчас» — только свежий замер: возраст считается от измерения, а не от получения")
+    func freshByMeasurement() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        func v(_ age: TimeInterval) -> Vitals { Vitals(workout: UUID(), heartRate: 140, hrAvg: 130, hrMax: 160, hrMin: 90, kcal: 1, at: now.addingTimeInterval(-age)) }
+        #expect(v(0).pulse(at: now) == 140)
+        #expect(v(9).pulse(at: now) == 140)
+        #expect(v(10).pulse(at: now) == 0)
+        #expect(v(300).pulse(at: now) == 0)   // пачка после сна экрана
+        #expect(Vitals(workout: UUID(), heartRate: 140, hrAvg: 0, hrMax: 0, hrMin: 0, kcal: 0).pulse(at: now) == 0)   // без времени замера не показываем
+    }
+
+    @Test("запоздавший старый замер не заменяет новый")
+    func olderSampleIgnored() throws {
+        let s = Session(plan: plan, journal: try Journal(url: tmp()))
+        try s.perform(.started)
+        let w = try #require(s.currentWorkout)
+        let now = Date()
+        try s.receive(.vitals(Vitals(workout: w, heartRate: 150, hrAvg: 130, hrMax: 150, hrMin: 90, kcal: 10, at: now)))
+        try s.receive(.vitals(Vitals(workout: w, heartRate: 95, hrAvg: 120, hrMax: 150, hrMin: 90, kcal: 20, at: now.addingTimeInterval(-40))))
+        #expect(s.vitals?.heartRate == 150 && s.vitals?.at == now)
+        #expect(s.vitals?.kcal == 20)
+    }
+}
+
+@Suite("Фактическое время подхода")
+struct SetTimeTests {
+    @Test("идёт с начала подхода, пауза не считается; в результат пишется то же")
+    func pauseExcluded() throws {
+        let s = Session(plan: [PlanStep(id: "a", name: "a", type: .reps, reps: 10, phase: .main), PlanStep(id: "b", name: "b", type: .reps, reps: 5, phase: .main)], journal: try Journal(url: tmp()))
+        nonisolated(unsafe) var t = Date(timeIntervalSince1970: 1_000_000)
+        s.now = { t }
+        try s.perform(.started)
+        for _ in 0..<3 where s.state().phase == .intro { try s.perform(.phaseSkipped) }
+        t += 20
+        #expect(Int(s.state().phaseElapsed) == 20)
+        try s.perform(.paused); t += 100
+        #expect(Int(s.state().phaseElapsed) == 20)
+        try s.perform(.resumed); t += 15
+        #expect(Int(s.state().phaseElapsed) == 35)
+        try s.perform(.stepCompleted(reps: 10))
+        #expect(s.state().results.first?.seconds == 35)
+    }
 }
