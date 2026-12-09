@@ -57,7 +57,8 @@ final class E2EPhone: XCTestCase {
         a.buttons["card-rest-plus"].tap()
         XCTAssertNotEqual(restVal.label, before, "«Отдых у всех» не изменился после +")
         out("PHONE rest \(before) -> \(restVal.label)")
-        XCTAssertTrue(a.buttons["card-add"].exists || a.buttons["card-add"].waitForExistence(timeout: 2), "нет добавления упражнения")
+        scrollTo(a.buttons["card-add"])   // список ленивый: кнопка ниже края экрана ещё не создана
+        XCTAssertTrue(a.buttons["card-add"].waitForExistence(timeout: 2), "нет добавления упражнения")
         go.tap()
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         out("PHONE started step=\(a.staticTexts["step"].label) progress=\(a.descendants(matching: .any)["progress"].label)")
@@ -808,10 +809,14 @@ final class E2EPhone: XCTestCase {
         let snd = a.buttons["sound"]; XCTAssertTrue(snd.exists, "нет кнопки звука")
         snd.tap(); XCTAssertEqual(a.buttons["sound"].label, "Включить звук"); a.buttons["sound"].tap()
         XCTAssertEqual(a.buttons["sound"].label, "Выключить звук", "звук не вернулся")
-        let add = a.buttons["weight-add"]; XCTAssertTrue(add.waitForExistence(timeout: 3), "нет «+ кг»"); add.tap(); sleep(1)
-        a.buttons["weight-plus"].tap(); sleep(1)
-        XCTAssertEqual(a.staticTexts["weight"].label, "5 кг", "вес не 5 кг")
-        out("PHONE weight=\(a.staticTexts["weight"].label)")
+        // «+ кг» есть только у упражнений со снарядом (P-043): на остальных веса проверять нечего.
+        let add = a.buttons["weight-add"]
+        if add.waitForExistence(timeout: 3) {
+            add.tap(); sleep(1)
+            a.buttons["weight-plus"].tap(); sleep(1)
+            XCTAssertEqual(a.staticTexts["weight"].label, "5 кг", "вес не 5 кг")
+            out("PHONE weight=\(a.staticTexts["weight"].label)")
+        } else { out("PHONE weight: упражнение без снаряда, вес не проверялся") }
         let plus = a.buttons["time-plus"]
         if plus.exists {
             let t0 = a.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9]{2}")).allElementsBoundByIndex.map(\.label)

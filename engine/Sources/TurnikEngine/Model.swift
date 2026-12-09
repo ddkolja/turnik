@@ -153,8 +153,12 @@ public struct StepResult: Sendable, Equatable {
     public let seconds: Int
     /// Пропущено, а не сделано: в итог и историю не идёт.
     public let skipped: Bool
-    public init(id: String, name: String, phase: PlanStep.Phase, reps: Int, seconds: Int, skipped: Bool = false) {
+    /// Номер круга (подхода плана) и момент окончания шага, секунд активного времени от старта.
+    public let round: Int
+    public let endedAt: Int
+    public init(id: String, name: String, phase: PlanStep.Phase, reps: Int, seconds: Int, skipped: Bool = false, round: Int = 1, endedAt: Int = 0) {
         self.id = id; self.name = name; self.phase = phase; self.reps = reps; self.seconds = seconds; self.skipped = skipped
+        self.round = round; self.endedAt = endedAt
     }
 }
 
@@ -162,6 +166,8 @@ public struct StepResult: Sendable, Equatable {
 public struct Summary: Sendable, Equatable {
     public var duration: TimeInterval = 0
     public var main: [StepResult] = []
+    /// Время каждого круга основной части, секунд, с отдыхом между упражнениями. Пусто, если круг один.
+    public var rounds: [Int] = []
 }
 
 public struct WorkoutState: Sendable, Equatable {
@@ -205,7 +211,12 @@ public struct WorkoutState: Sendable, Equatable {
                 merged[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: o.reps + r.reps, seconds: o.seconds + r.seconds)
             } else { merged.append(r) }
         }
-        return Summary(duration: activeElapsed.rounded(), main: merged)
+        var ends: [Int: Int] = [:]
+        for r in results where r.phase == .main { ends[r.round] = max(ends[r.round] ?? 0, r.endedAt) }
+        var prev = results.last(where: { $0.phase == .warmup })?.endedAt ?? 0
+        var rounds: [Int] = []
+        for k in ends.keys.sorted() { rounds.append(max(0, ends[k]! - prev)); prev = ends[k]! }
+        return Summary(duration: activeElapsed.rounded(), main: merged, rounds: rounds.count > 1 ? rounds : [])
     }
 
     /// И-1: сеанс HealthKit жив ⇔ running или paused.

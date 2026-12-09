@@ -15,6 +15,17 @@ struct WatchCatalogLinks: View {
 private func get<T: Decodable>(_ path: String, _ t: T.Type) async throws -> T { try JSONDecoder().decode(T.self, from: try await Net.call("GET", path)) }
 
 /// Название формата тренировки — те же слова, что на телефоне.
+/// Точка формата в списке тренировок (как в макете «Выбор тренировки»).
+func watchFormatColor(_ f: String) -> Color {
+    switch f {
+    case "CIRCUIT": return Color(red: 0.30, green: 0.67, blue: 0.97)
+    case "AMRAP": return Color(red: 0.72, green: 0.58, blue: 1.0)
+    case "TABATA": return Color(red: 1.0, green: 0.72, blue: 0.0)
+    case "EMOM": return Color(red: 0.19, green: 0.82, blue: 0.35)
+    default: return Color(white: 0.56)
+    }
+}
+
 func watchFormatName(_ f: String) -> String {
     switch f {
     case "CIRCUIT": return tr("Круговая")

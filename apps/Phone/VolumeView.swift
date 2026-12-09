@@ -176,7 +176,7 @@ struct VolumeView: View {
         let body: [String: Any] = [
             "clientKey": clientKey, "status": "finished", "startedAt": iso.string(from: startedAt), "finishedAt": iso.string(from: end),
             "durationSec": max(0, Int(end.timeIntervalSince(startedAt))), "planVersion": 1, "deviceOrigin": "phone",
-            "title": "\(goal) \(pickedName.lowercased())",
+            "title": "\(goal) \(pickedName.lowercased())", "kind": "volume",
             "exercises": [["exerciseId": pickedId, "name": pickedName, "sets": sets.count, "reps": sets.map(\.reps), "skipped": false]],
             "events": [Any](),
         ]

@@ -58,6 +58,15 @@ struct VitalsTests {
         #expect(Vitals(workout: UUID(), heartRate: 140, hrAvg: 0, hrMax: 0, hrMin: 0, kcal: 0).pulse(at: now) == 0)   // без времени замера не показываем
     }
 
+    @Test("расчёт калорий не теряет пульс из-за короткой паузы между замерами")
+    func energySurvivesShortGap() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        func v(_ age: TimeInterval) -> Vitals { Vitals(workout: UUID(), heartRate: 140, hrAvg: 130, hrMax: 160, hrMin: 90, kcal: 1, at: now.addingTimeInterval(-age)) }
+        #expect(v(10).energyPulse(at: now) == 140)
+        #expect(v(59).energyPulse(at: now) == 140)
+        #expect(v(60).energyPulse(at: now) == 0)   // дольше минуты без замера — считаем по упражнению
+    }
+
     @Test("запоздавший старый замер не заменяет новый")
     func olderSampleIgnored() throws {
         let s = Session(plan: plan, journal: try Journal(url: tmp()))

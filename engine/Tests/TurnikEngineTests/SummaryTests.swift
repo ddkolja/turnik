@@ -41,4 +41,21 @@ struct SummaryTests {
         #expect(s.summary.main.count == 1)
         #expect(s.summary.main[0].reps == 20)
     }
+
+    @Test("время каждого круга: от конца прошлого круга до конца этого, паузы не входят")
+    func roundTimes() {
+        func s(_ r: Int) -> PlanStep { PlanStep(id: "a", name: "a", type: .reps, reps: 5, phase: .main, setIndex: r, totalSets: 2) }
+        let events = [ev(1, 0, .started), ev(2, 16, .stepCompleted(reps: 5)), ev(3, 100, .stepCompleted(reps: 5)), ev(4, 101, .finished)]
+        let st = reduce(plan: [s(1), s(2)], events: events, now: Date(timeIntervalSince1970: 1200))
+        #expect(st.summary.rounds.count == 2)
+        #expect(st.summary.rounds.reduce(0, +) == Int(st.results.last!.endedAt))
+        #expect(st.summary.rounds[0] > 0 && st.summary.rounds[1] > 0)
+    }
+
+    @Test("один круг — списка кругов нет")
+    func singleRound() {
+        let events = [ev(1, 0, .started), ev(2, 16, .stepCompleted(reps: 5)), ev(3, 17, .finished)]
+        let st = reduce(plan: [step("a", .main)], events: events, now: Date(timeIntervalSince1970: 1100))
+        #expect(st.summary.rounds.isEmpty)
+    }
 }

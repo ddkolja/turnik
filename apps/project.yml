@@ -40,7 +40,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "30"
+        CURRENT_PROJECT_VERSION: "31"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
@@ -54,7 +54,7 @@ targets:
           CODE_SIGN_STYLE: Automatic
           CODE_SIGN_IDENTITY: Apple Development
           MARKETING_VERSION: "2.0.0"
-          CURRENT_PROJECT_VERSION: "30"
+          CURRENT_PROJECT_VERSION: "31"
           PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik
           TURNIK_PHONE_BUNDLE_ID: net.dieza.turnik
           TURNIK_SERVER_URL: https://turnik.dieza.net
@@ -87,7 +87,7 @@ targets:
         TURNIK_SERVER_URL: http://127.0.0.1:18080
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: "30"
+        CURRENT_PROJECT_VERSION: "31"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
@@ -101,7 +101,7 @@ targets:
           CODE_SIGN_STYLE: Automatic
           CODE_SIGN_IDENTITY: Apple Development
           MARKETING_VERSION: "2.0.0"
-          CURRENT_PROJECT_VERSION: "30"
+          CURRENT_PROJECT_VERSION: "31"
           PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik.watchkitapp
           TURNIK_PHONE_BUNDLE_ID: net.dieza.turnik
           TURNIK_SERVER_URL: https://turnik.dieza.net

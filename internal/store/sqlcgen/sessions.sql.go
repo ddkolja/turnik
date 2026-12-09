@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addXP = `-- name: AddXP :exec
+INSERT INTO user_progress (user_id, xp, level)
+VALUES ($1, $2::int, $2::int / $3::int + 1)
+ON CONFLICT (user_id) DO UPDATE
+SET xp = user_progress.xp + $2::int, level = (user_progress.xp + $2::int) / $3::int + 1
+`
+
+type AddXPParams struct {
+	UserID   uuid.UUID `json:"userId"`
+	Xp       int32     `json:"xp"`
+	PerLevel int32     `json:"perLevel"`
+}
+
+func (q *Queries) AddXP(ctx context.Context, arg AddXPParams) error {
+	_, err := q.db.Exec(ctx, addXP, arg.UserID, arg.Xp, arg.PerLevel)
+	return err
+}
+
 const deleteLiveWorkout = `-- name: DeleteLiveWorkout :exec
 DELETE FROM live_workouts WHERE user_id = $1 AND workout = $2
 `
@@ -826,4 +844,15 @@ func (q *Queries) WorkoutMuscles(ctx context.Context, id uuid.UUID) (WorkoutMusc
 	var i WorkoutMusclesRow
 	err := row.Scan(&i.TargetMuscles, &i.Difficulty)
 	return i, err
+}
+
+const workoutXPReward = `-- name: WorkoutXPReward :one
+SELECT xp_reward FROM workouts WHERE id = $1
+`
+
+func (q *Queries) WorkoutXPReward(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, workoutXPReward, id)
+	var xp_reward int32
+	err := row.Scan(&xp_reward)
+	return xp_reward, err
 }

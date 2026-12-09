@@ -88,7 +88,7 @@
     var now = Date.now();
     var body = { clientKey: clientKey, status: 'finished', startedAt: new Date(startedAt).toISOString(), finishedAt: new Date(now).toISOString(),
       durationSec: Math.max(0, Math.round((now - startedAt) / 1000)), planVersion: 1, deviceOrigin: 'web',
-      title: goal + ' ' + ex.name.toLowerCase(),
+      title: goal + ' ' + ex.name.toLowerCase(), kind: 'volume',
       exercises: [{ exerciseId: ex.id, name: ex.name, sets: sets.length, reps: sets.map(function (s) { return s.reps; }), skipped: false }], events: [] };
     try {
       var res = await fetch('/v1/sync/sessions', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

@@ -26,17 +26,26 @@ struct WatchLibrary: View {
                         Text(tr("Все")).tag("all"); Text(tr("Избранное")).tag("fav"); Text(tr("Мои")).tag("mine")
                     }.accessibilityIdentifier("watch-section")
                     if query.isEmpty && section == "all" { WatchCatalogLinks(m: m) }
-                    ForEach(rows) { w in
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { i, w in
                         NavigationLink { WatchCard(m: m, workout: w) } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(w.nameRu).font(.system(size: 15, weight: .semibold)).lineLimit(2)
-                                HStack(spacing: 3) {
-                                    if w.favorite { Image(systemName: "heart.fill").font(.system(size: 8)).foregroundStyle(T.heart) }
-                                    if w.own { Text(tr("МОЯ")).font(.system(size: 8, weight: .black)).foregroundStyle(T.good) }
-                                    Text("\(w.durationMinutes) \(tr("мин")) · \(w.mainCount) \(tr("упр."))").font(.caption2).foregroundStyle(T.dim)
+                            HStack(spacing: 8) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(w.nameRu).font(.system(size: 13, weight: .semibold)).tracking(-0.13).lineLimit(1)
+                                    HStack(spacing: 4) {
+                                        Circle().fill(watchFormatColor(w.workoutType)).frame(width: 5, height: 5)
+                                        if w.favorite { Image(systemName: "heart.fill").font(.system(size: 8)).foregroundStyle(T.heart) }
+                                        if w.own { Text(tr("МОЯ")).font(.system(size: 8, weight: .black)).foregroundStyle(T.good) }
+                                        Text("\(watchFormatName(w.workoutType)) · \(w.durationMinutes) \(tr("мин"))")
+                                            .font(.system(size: 9, weight: .medium)).foregroundStyle(Color(white: 0.56)).lineLimit(1)
+                                    }
                                 }
+                                Spacer(minLength: 0)
                             }
-                        }.accessibilityIdentifier("watch-workout-\(w.id)")
+                        }
+                        .accessibilityIdentifier("watch-workout-\(w.id)")
+                        .listRowBackground(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(LinearGradient(colors: [Color(red: 0.09, green: 0.094, blue: 0.10), Color(red: 0.063, green: 0.067, blue: 0.075)], startPoint: .top, endPoint: .bottom))
+                            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(i == 0 ? Color(red: 1, green: 0.42, blue: 0.21).opacity(0.55) : Color.white.opacity(0.05), lineWidth: i == 0 ? 1.5 : 1)))
                     }
                     if loaded && rows.isEmpty && error.isEmpty { Text(tr("Ничего не найдено")).foregroundStyle(T.dim) }
                     if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
@@ -47,6 +56,7 @@ struct WatchLibrary: View {
             }
         }
         .navigationTitle("Turnik")
+        .containerBackground(Color.black, for: .navigation)
         .onReceive(NotificationCenter.default.publisher(for: .turnikAuthChanged)) { _ in signedIn = Net.signedIn }
     }
 
@@ -78,47 +88,117 @@ struct WatchCard: View {
         let format: String?; let durationMinutes: Int?; let difficulty: Int?; let description: String?
     }
 
+    private static let ember = Color(red: 1.0, green: 0.42, blue: 0.21)
+    private static let green = Color(red: 0.19, green: 0.82, blue: 0.35)
+
     var body: some View {
-        List {
-            if let c = card {
-                Button { Task { await start(c) } } label: {
-                    Text(starting ? tr("Загрузка…") : tr("Старт")).font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity)
-                }.tint(T.accent).buttonStyle(.borderedProminent).disabled(starting || c.main.isEmpty).accessibilityIdentifier("watch-start")
-                HStack(spacing: 6) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(watchFormatName(c.format ?? workout.workoutType)).font(.system(size: 10, weight: .bold)).foregroundStyle(T.accent)
-                        Text("\(c.durationMinutes ?? workout.durationMinutes) \(tr("мин")) · \(c.main.count) \(tr("упр.")) · \(c.difficulty ?? workout.difficulty) ★")
-                            .font(.system(size: 10)).foregroundStyle(T.dim)
-                    }
-                    Spacer(minLength: 2)
-                    Button {
-                        let on = !fav
-                        fav = on   // сразу отзывается, как на телефоне; ответ сервера уточнит
-                        haptic(.click)
-                        Task { if let v = try? await Net.toggleFavorite(workoutId: workout.id) { fav = v } else { fav = !on } }
-                    } label: {
-                        Image(systemName: fav ? "heart.fill" : "heart")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(fav ? T.heart : T.dim)
-                    }.buttonStyle(.borderless).accessibilityIdentifier("watch-fav")
-                }
-                if let d = c.description, !d.isEmpty { Text(d).font(.system(size: 10)).foregroundStyle(T.dim).lineLimit(4) }
-                if !c.warmup.options.isEmpty { Toggle(tr("Разминка"), isOn: $warm).tint(T.accent).accessibilityIdentifier("watch-warm") }
-                if !c.cooldown.options.isEmpty { Toggle(tr("Заминка"), isOn: $cool).tint(T.accent).accessibilityIdentifier("watch-cool") }
-                if c.cycles > 1 { LabeledContent(tr("Круги"), value: "\(c.cycles)") }
-                ForEach(c.main) { it in
-                    HStack { Text(it.exercise.nameRu).font(.caption).lineLimit(2); Spacer(minLength: 2); Text(line(it)).font(.caption2).foregroundStyle(T.dim) }
-                }
-            } else if error.isEmpty { ProgressView() }
-            if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
+        TabView {
+            startPage
+            planPage
+            optionsPage
         }
-        .navigationTitle(workout.nameRu)
+        .tabViewStyle(.verticalPage)
+        .containerBackground(Color.black, for: .navigation)
+        .toolbar { ToolbarItem(placement: .topBarLeading) { Text(tr("Сегодня")).font(.system(size: 9, weight: .semibold)).tracking(1.2).foregroundStyle(Color(white: 0.56)) } }
         .task {
             fav = workout.favorite
             do {
                 let c = try JSONDecoder().decode(Card.self, from: try await Net.card(id: workout.id))
                 warm = c.warmup.include; cool = c.cooldown.include; card = c
             } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    /// Страница 1 — по макету «Старт тренировки» (Start.dc.html).
+    @ViewBuilder private var startPage: some View {
+        if let c = card {
+            let rounds = max(c.cycles, 1)
+            VStack(spacing: 0) {
+                Image("ExerciseArt").resizable().scaledToFit().frame(height: 26).accessibilityHidden(true)
+                Text(watchFormatName(c.format ?? workout.workoutType).uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1.2)
+                    .foregroundStyle(Self.green).padding(.top, 4)
+                Text(workout.nameRu).font(.system(size: 15, weight: .semibold)).tracking(-0.15).multilineTextAlignment(.center)
+                    .lineLimit(2).minimumScaleFactor(0.8).padding(.top, 2).padding(.horizontal, 8)
+                HStack(spacing: 0) {
+                    stat("\(rounds)", plural(rounds, tr("круг"), tr("круга"), tr("кругов")))
+                    Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
+                    stat("\(c.main.count)", tr("упр."))
+                    Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
+                    stat("\(c.durationMinutes ?? workout.durationMinutes)", tr("мин"))
+                }
+                .padding(.horizontal, 6).frame(height: 40)
+                .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.055)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.05), lineWidth: 1))
+                .padding(.horizontal, 14).padding(.top, 6)
+                Spacer(minLength: 3)
+                Button { Task { await start(c) } } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: "play.fill").font(.system(size: 12))
+                        Text(starting ? tr("Загрузка…") : tr("Старт")).font(.system(size: 14, weight: .bold))
+                    }
+                    .foregroundStyle(Color(red: 0.165, green: 0.047, blue: 0)).frame(maxWidth: .infinity).frame(height: 36)
+                    .background(LinearGradient(colors: [Color(red: 1, green: 0.60, blue: 0.43), Self.ember, Color(red: 0.89, green: 0.32, blue: 0.12)], startPoint: .top, endPoint: .bottom), in: Capsule())
+                    .shadow(color: Self.ember.opacity(0.4), radius: 8).contentShape(Capsule())
+                }.buttonStyle(.plain).disabled(starting || c.main.isEmpty).accessibilityIdentifier("watch-start").padding(.horizontal, 22)
+            }
+            .padding(.bottom, 9)
+        } else if error.isEmpty { ProgressView() }
+        else { Text(error).font(.caption2).foregroundStyle(.red) }
+    }
+
+    private func stat(_ value: String, _ label: String) -> some View {
+        VStack(spacing: 3) {
+            Text(value).font(.system(size: 20, weight: .semibold)).tracking(-0.4).monospacedDigit()
+            Text(label.uppercased()).font(.system(size: 8, weight: .semibold)).tracking(0.7).foregroundStyle(Color(white: 0.56)).lineLimit(1).minimumScaleFactor(0.7)
+        }.frame(maxWidth: .infinity)
+    }
+
+    /// Страница 2 — «Старт · план»: упражнения по порядку.
+    @ViewBuilder private var planPage: some View {
+        if let c = card {
+            VStack(spacing: 6) {
+                ScrollView {
+                    VStack(spacing: 6) {
+                        ForEach(Array(c.main.enumerated()), id: \.element.id) { i, it in
+                            HStack(spacing: 6) {
+                                Text("\(i + 1)").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20).background(Color(white: 0.15), in: Circle())
+                                Text(it.exercise.nameRu).font(.system(size: 10.5, weight: .semibold)).tracking(-0.26).lineLimit(1)
+                                Spacer(minLength: 2)
+                                Text(line(it)).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
+                            }
+                            .padding(.leading, 6).padding(.trailing, 8).frame(height: 40)
+                            .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.063)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Color.white.opacity(0.05), lineWidth: 1))
+                        }
+                    }
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    let rounds = max(c.cycles, 1)
+                    Text("\(rounds) \(plural(rounds, tr("круг"), tr("круга"), tr("кругов")))".uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
+                    Spacer()
+                    Text("~\(c.durationMinutes ?? workout.durationMinutes) \(tr("мин"))").font(.system(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(Self.green)
+                }.padding(.horizontal, 6).padding(.bottom, 8)
+            }
+            .padding(.horizontal, 8)
+        }
+    }
+
+    /// Страница 3 — настройки перед стартом: разминка, заминка, избранное, описание.
+    @ViewBuilder private var optionsPage: some View {
+        if let c = card {
+            List {
+                if !c.warmup.options.isEmpty { Toggle(tr("Разминка"), isOn: $warm).tint(T.accent).accessibilityIdentifier("watch-warm") }
+                if !c.cooldown.options.isEmpty { Toggle(tr("Заминка"), isOn: $cool).tint(T.accent).accessibilityIdentifier("watch-cool") }
+                Button {
+                    let on = !fav
+                    fav = on   // сразу отзывается, как на телефоне; ответ сервера уточнит
+                    haptic(.click)
+                    Task { if let v = try? await Net.toggleFavorite(workoutId: workout.id) { fav = v } else { fav = !on } }
+                } label: {
+                    Label(workout.nameRu, systemImage: fav ? "heart.fill" : "heart").foregroundStyle(fav ? T.heart : T.dim).lineLimit(1)
+                }.accessibilityIdentifier("watch-fav")
+                if let d = c.description, !d.isEmpty { Text(d).font(.system(size: 10)).foregroundStyle(T.dim).lineLimit(6) }
+            }
         }
     }
 

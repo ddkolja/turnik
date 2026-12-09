@@ -9,7 +9,7 @@ import (
 	"github.com/google/uuid"
 )
 
-// Event — событие журнала движка (ARCHITECTURE §4); сервер его не исполняет, а только сверяет итог.
+// Event — событие журнала движка; сервер его не исполняет, а только сверяет итог.
 type Event struct {
 	ID   uuid.UUID
 	Seq  int

@@ -309,7 +309,7 @@ extension Timeline {
         // Шаг уходит без результата в итоге: переход как после выполненного, запись помечена пропуском.
         let spent = t - phaseStart
         log.append((step, 0))
-        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: 0, seconds: Int(spent.rounded()), skipped: true))
+        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: 0, seconds: Int(spent.rounded()), skipped: true, round: cur.setIndex, endedAt: Int(t.rounded())))
         repeating = false
         if let next = ahead.last { revisitStep(next.index, at: t); return }
         let rest = restAfter(step, spent: spent)

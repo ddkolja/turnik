@@ -42,6 +42,9 @@ enum SubmitBody {
             "events": events.filter { !serverUnknown($0.kind) }.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
         ]
         if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
+        // Закончили досрочно — опыт дают за пройденную долю основной части.
+        let mainTotal = session.plan.filter { $0.phase == .main }.count
+        if mainTotal > 0 { body["completion"] = min(1, Double(state.results.filter { $0.phase == .main }.count) / Double(mainTotal)) }
         // Разминка и заминка — одна отметка с названием набора, а не список упражнений.
         let warmDone = state.results.contains { $0.phase == .warmup }, coolDone = state.results.contains { $0.phase == .cooldown }
         body["warmup"] = ["done": warmDone, "name": warmDone ? phaseNames.warmup : ""] as [String: Any]

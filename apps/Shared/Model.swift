@@ -284,7 +284,7 @@ final class Model: ObservableObject {
         kcalTick = now
         guard dt > 0 else { return }
         let s = session.plan.indices.contains(state.stepIndex) ? session.plan[state.stepIndex] : nil
-        kcalAcc += body.kcalPerSecond(heartRate: heartRate, step: s, resting: state.phase == .rest, extraKg: weightKg) * dt
+        kcalAcc += body.kcalPerSecond(heartRate: session.vitals?.energyPulse(at: now) ?? 0, step: s, resting: state.phase == .rest, extraKg: weightKg) * dt
         if let w = kcalWorkout { UserDefaults.standard.set(kcalAcc, forKey: "kcal.\(w)") }
     }
 

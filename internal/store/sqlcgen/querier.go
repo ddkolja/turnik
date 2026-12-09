@@ -19,6 +19,7 @@ type Querier interface {
 	AddPostView(ctx context.Context, arg AddPostViewParams) error
 	AddRoutineItems(ctx context.Context, arg AddRoutineItemsParams) error
 	AddUserGymItems(ctx context.Context, arg AddUserGymItemsParams) error
+	AddXP(ctx context.Context, arg AddXPParams) error
 	ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutParams) (int64, error)
 	BlockUser(ctx context.Context, arg BlockUserParams) error
 	ClearUserGymItems(ctx context.Context, gymID uuid.UUID) error
@@ -185,6 +186,7 @@ type Querier interface {
 	WorkoutDoneStats(ctx context.Context, arg WorkoutDoneStatsParams) (WorkoutDoneStatsRow, error)
 	WorkoutMuscles(ctx context.Context, id uuid.UUID) (WorkoutMusclesRow, error)
 	WorkoutVisible(ctx context.Context, arg WorkoutVisibleParams) (bool, error)
+	WorkoutXPReward(ctx context.Context, id uuid.UUID) (int32, error)
 }
 
 var _ Querier = (*Queries)(nil)

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/ddkolja/turnik/internal/progress"
 	"github.com/ddkolja/turnik/internal/store/sqlcgen"
 )
 
@@ -45,7 +46,7 @@ type Exercise struct {
 	Seconds    []int32 // фактическое время подходов без пауз; пусто — не измерялось
 }
 
-// Submission — результат тренировки от основного устройства (итог считается один раз, ARCHITECTURE §7).
+// Submission — результат тренировки от основного устройства (итог считается один раз).
 type Submission struct {
 	ClientKey    string
 	WorkoutID    *uuid.UUID
@@ -61,9 +62,11 @@ type Submission struct {
 	HrBpm        []int16
 	PlanVersion  int32
 	DeviceOrigin string
-	Title        string // название сессии без тренировки из каталога («Сумма»); пусто — нет
-	Warmup       Phase  // была ли разминка и как называется набор
-	Cooldown     Phase  // то же для заминки
+	Title        string   // название сессии без тренировки из каталога («Сумма»); пусто — нет
+	Kind         string   // "volume" — «Сумма»; пусто — обычная запись (нужно только для опыта)
+	Completion   *float64 // доля пройденной основной части (0..1); nil — вся
+	Warmup       Phase    // была ли разминка и как называется набор
+	Cooldown     Phase    // то же для заминки
 	Exercises    []Exercise
 	Events       []Event
 }
@@ -161,10 +164,30 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 				return err
 			}
 		}
+		if err := awardXP(ctx, q, userID, in); err != nil {
+			return err
+		}
 		res = Result{Session: row, Created: true}
 		return nil
 	})
 	return res, err
+}
+
+// awardXP начисляет опыт в той же транзакции, что и запись тренировки: повторная отправка сюда не доходит.
+func awardXP(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, in Submission) error {
+	var reward *int32
+	if in.WorkoutID != nil {
+		r, err := q.WorkoutXPReward(ctx, *in.WorkoutID)
+		if err != nil {
+			return fmt.Errorf("награда тренировки: %w", err)
+		}
+		reward = &r
+	}
+	xp := earnedXP(in, reward)
+	if xp == 0 {
+		return nil
+	}
+	return q.AddXP(ctx, sqlcgen.AddXPParams{UserID: userID, Xp: xp, PerLevel: progress.XPPerLevel})
 }
 
 // compareWithJournal возвращает описание расхождения длительности или пустую строку.

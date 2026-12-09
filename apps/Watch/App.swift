@@ -56,7 +56,9 @@ struct WatchRoot: View {
 
     @ViewBuilder private var screen: some View {
         #if DEBUG
-        if let demo = ProcessInfo.processInfo.environment["TURNIK_DEMO"] { PlayDemo(kind: demo) } else { live }
+        if let demo = ProcessInfo.processInfo.environment["TURNIK_DEMO"] {
+            if demo == "rounds" { WatchRoundsPage(rounds: [522, 531, 521], total: 1574).containerBackground(.black, for: .navigation) } else { PlayDemo(kind: demo) }
+        } else { live }
         #else
         live
         #endif
@@ -84,11 +86,17 @@ private struct PlayDemo: View {
     var body: some View {
         var m = WorkoutScreenModel()
         m.name = "Подтягивания широким хватом"; m.nextName = "Отжимания на брусьях"; m.value = 12
-        m.round = 1; m.totalRounds = 3; m.heartRate = 132; m.progress = 0.35; m.canGoBack = true; m.setElapsed = 23; m.timeLeft = 41
-        if kind == "rest" { m.resting = true; m.value = 84; m.prepValue = 15; m.onPrep = { _ in } }
+        m.round = 1; m.totalRounds = 3; m.heartRate = 132; m.kcal = 442; m.progress = 0.35; m.canGoBack = true; m.setElapsed = 23; m.timeLeft = 41
+        if kind == "rest" { m.resting = true; m.value = 84; m.restTotal = 90; m.prepValue = 15; m.onPrep = { _ in } }
         if kind == "long" { m.name = "Подтягивания обратным узким хватом с паузой в верхней точке"; m.setLabel = "подход 2 из 4"; m.sideLabel = "ЛЕВАЯ"; m.timeLeft = -1 }
         if kind == "time" { m.name = "Планка"; m.isTime = true; m.value = 45; m.timeLeft = -1 }
-        return NavigationStack { WorkoutScreen(m: m, onNext: {}, onPause: {}, onBack: {}, onRepsStep: { _ in }, onRepsSet: { _ in }) }
+        if kind == "stage" { m.name = "Вис на турнике"; m.isTime = true; m.value = 18; m.timeLeft = -1; m.stage = true; m.phaseLabel = "РАЗМИНКА"; m.segments = Array(repeating: .warmup, count: 8) + [.main]; m.stepNo = 6; m.totalSteps = 9; m.segmentFill = 0.45 }
+        if kind == "cool" { m.name = "Растяжка трицепса"; m.isTime = true; m.value = 9; m.timeLeft = -1; m.stage = true; m.inCooldown = true; m.phaseLabel = "ЗАМИНКА"; m.sideLabel = "ЛЕВАЯ"; m.segments = [.main] + Array(repeating: .cooldown, count: 10); m.stepNo = 3; m.totalSteps = 11; m.segmentFill = 0.45 }
+        var ex = WatchExInfo(); ex.id = "demo"; ex.nameRu = "Отжимания на кулаках"; ex.muscleGroupPrimary = "CHEST"; ex.muscleGroupsSecondary = ["ARMS", "SHOULDERS"]; ex.difficulty = 3
+        ex.descriptionRu = "Кулаки под плечами, корпус прямой. Локти около 45 градусов, вниз до груди. Выдох — вверх, поясница ровно"; ex.tipsRu = "Не сгибайте запястья"
+        WatchExInfo.seed(ex); m.exerciseId = "demo"
+        if kind == "pause" { m.paused = true; m.elapsed = 760; m.round = 2; m.totalRounds = 3; m.name = "Тяга на турнике" }
+        return NavigationStack { WorkoutScreen(m: m, onNext: {}, onPause: {}, onBack: {}, onRepsStep: { _ in }, onRepsSet: { _ in }, onAdjust: { _ in }, onFinish: {}, onExit: {}) }
     }
 }
 #endif

@@ -250,6 +250,7 @@ struct WorkoutView: View {
                               onBack: { m.act(.stepBack) },
                               onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
                               onRepsSet: { m.setReps($0) },
+                              onAdjust: m.state.phase == .rest ? { m.act(.timeAdjusted(seconds: $0)) } : nil,
                               onFinish: { m.act(.finished) },
                               onExit: { m.act(.discarded) })
     }
@@ -265,6 +266,7 @@ struct WorkoutScreen: View {
     var onBack: (() -> Void)? = nil
     var onRepsStep: ((Int) -> Void)? = nil
     var onRepsSet: ((Int) -> Void)? = nil
+    var onAdjust: ((Int) -> Void)? = nil
     var onFinish: (() -> Void)? = nil
     var onExit: (() -> Void)? = nil
 
@@ -274,12 +276,17 @@ struct WorkoutScreen: View {
     var body: some View {
         Group {
             if m.paused {
-                pauseScreen
-                    .containerBackground(LinearGradient(colors: [m.tint.opacity(0.20), .black], startPoint: .top, endPoint: .bottom), for: .navigation)
-                    .toolbar { ToolbarItem(placement: .topBarLeading) { topBadge } }
-                    .foregroundStyle(.white)
+                TabView {
+                    pauseMain
+                    pauseStats
+                    pauseScreen
+                }
+                .tabViewStyle(.verticalPage)
+                .containerBackground(Color.black, for: .navigation)
+                .toolbar { ToolbarItem(placement: .topBarLeading) { WatchVitalsPill(heartRate: m.heartRate, kcal: m.kcal, label: tr("ПАУЗА")) } }
+                .foregroundStyle(.white)
             } else {
-                WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRepsStep: onRepsStep, onRepsSet: onRepsSet)
+                WatchPlayPages(m: m, play: WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRepsStep: onRepsStep, onRepsSet: onRepsSet, onAdjust: onAdjust))
             }
         }
         .confirmationDialog(tr("Завершить тренировку?"), isPresented: $askFinish, titleVisibility: .visible) {
@@ -292,49 +299,61 @@ struct WorkoutScreen: View {
         } message: { Text(tr("Ничего не запишется в историю и профиль.")) }
     }
 
-    // MARK: Левый верхний угол — в строке с часами
+    // MARK: Пауза — по макету «Пауза · управление» (Pause.dc.html)
 
-    private var topBadge: some View {
-        HStack(spacing: 4 * ui) {
-            Image(systemName: "pause.fill").font(.system(size: 10 * ui, weight: .heavy))
-            Text(tr("ПАУЗА")).font(.system(size: 13 * ui, weight: .heavy)).accessibilityIdentifier("status")
-            Text(mmss(m.elapsed)).font(.system(size: 13 * ui, weight: .bold)).monospacedDigit().foregroundStyle(T.dim)
-        }.foregroundStyle(T.accent).fixedSize()
+    private var pauseMain: some View {
+        let current = m.resting && !m.nextName.isEmpty ? m.nextName : m.name
+        let caption = m.totalRounds > 1 && !m.stage ? tf("Круг %@/%@ · %@", m.round, m.totalRounds, current) : current
+        let green = Color(red: 0.19, green: 0.82, blue: 0.35)
+        let ember = Color(red: 1.0, green: 0.42, blue: 0.21)
+        return VStack(spacing: 0) {
+            Spacer(minLength: 2)
+            VStack(spacing: 5) {
+                HStack(spacing: 5) {
+                    Image(systemName: "pause.fill").font(.system(size: 8))
+                    Text(tr("ПАУЗА")).font(.system(size: 9, weight: .semibold)).tracking(1.2)
+                }
+                .foregroundStyle(Color(white: 0.9)).padding(.horizontal, 9).frame(height: 20)
+                .background(Color(red: 0.09, green: 0.09, blue: 0.10), in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
+                .accessibilityIdentifier("progress")
+                Text(mmss(m.elapsed)).font(.system(size: 42, weight: .semibold)).tracking(-1.6).monospacedDigit()
+                    .foregroundStyle(green).shadow(color: green.opacity(0.45), radius: 7).lineLimit(1).minimumScaleFactor(0.6)
+                Text(caption).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56))
+                    .lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("step")
+            }
+            Spacer(minLength: 3)
+            VStack(spacing: 5) {
+                Button { haptic(.start); onPause() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "play.fill").font(.system(size: 12))
+                        Text(tr("Продолжить")).font(.system(size: 14, weight: .bold))
+                    }
+                    .foregroundStyle(Color(red: 0.165, green: 0.047, blue: 0))
+                    .frame(maxWidth: .infinity).frame(height: 36)
+                    .background(LinearGradient(colors: [Color(red: 1, green: 0.60, blue: 0.43), ember, Color(red: 0.89, green: 0.32, blue: 0.12)], startPoint: .top, endPoint: .bottom), in: Capsule())
+                    .shadow(color: ember.opacity(0.4), radius: 8)
+                    .contentShape(Capsule())
+                }.buttonStyle(.plain).accessibilityIdentifier("resume").modifier(PrimaryActionGesture())
+                if onFinish != nil {
+                    Button { askFinish = true } label: {
+                        Text(tr("Завершить")).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(red: 1, green: 0.48, blue: 0.43))
+                            .frame(maxWidth: .infinity).frame(height: 28)
+                            .background(Color(red: 0.165, green: 0.067, blue: 0.08), in: Capsule())
+                            .overlay(Capsule().strokeBorder(Color(red: 1, green: 0.35, blue: 0.31).opacity(0.18), lineWidth: 1))
+                            .contentShape(Capsule())
+                    }.buttonStyle(.plain).accessibilityIdentifier("finish")
+                }
+            }.padding(.horizontal, 22)
+        }
+        .padding(.bottom, 9)
     }
 
     // MARK: Пауза — отдельный экран
 
     private var pauseScreen: some View {
-        let position = m.totalSteps > 0
-            ? (m.totalRounds > 1 ? tf("КРУГ %@/%@ · %@ из %@", m.round, m.totalRounds, m.stepNo, m.totalSteps) : tf("%@ из %@", m.stepNo, m.totalSteps)) : ""
-        let current = m.resting && !m.nextName.isEmpty ? m.nextName : m.name
-        let share = m.totalSteps > 0 ? min(1, Double(m.stepNo) / Double(m.totalSteps)) : m.progress
         return ScrollView {
             VStack(spacing: 8 * ui) {
-                VStack(alignment: .leading, spacing: 4 * ui) {
-                    if !position.isEmpty { Text(position).font(.system(size: 10 * ui, weight: .heavy)).tracking(0.8).foregroundStyle(T.dim).accessibilityIdentifier("progress") }
-                    Text(current).font(.system(size: 17 * ui, weight: .black)).lineLimit(2).minimumScaleFactor(0.7).accessibilityIdentifier("step")
-                    GeometryReader { g in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.14))
-                            Capsule().fill(T.accent).frame(width: g.size.width * share)
-                        }
-                    }.frame(height: 5 * ui).padding(.top, 3 * ui)
-                }
-                .padding(10 * ui).frame(maxWidth: .infinity, alignment: .leading)
-                .background(T.card, in: RoundedRectangle(cornerRadius: 12 * ui))
-
-                Button { haptic(.start); onPause() } label: {
-                    HStack(spacing: 6 * ui) {
-                        Image(systemName: "play.fill").font(.system(size: 14 * ui, weight: .heavy))
-                        Text(tr("ПРОДОЛЖИТЬ")).font(.system(size: 15 * ui, weight: .heavy))
-                    }
-                    .frame(maxWidth: .infinity).padding(.vertical, 13 * ui)
-                    .background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
-                }.buttonStyle(.borderless).accessibilityIdentifier("resume").modifier(PrimaryActionGesture())
-
-                summary
-
                 #if os(watchOS)
                 NavigationLink { WatchSound() } label: {
                     HStack(spacing: 5 * ui) {
@@ -348,19 +367,6 @@ struct WorkoutScreen: View {
                 }.buttonStyle(.borderless).accessibilityIdentifier("sound-link")
                 #endif
 
-                if onFinish != nil {
-                    Rectangle().fill(Color.white.opacity(0.12)).frame(height: 1).padding(.top, 2 * ui)
-                    Button { askFinish = true } label: {
-                        HStack(spacing: 5 * ui) {
-                            Image(systemName: "flag.checkered").font(.system(size: 12 * ui, weight: .bold))
-                            Text(tr("Завершить тренировку")).font(.system(size: 13 * ui, weight: .bold))
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 10 * ui)
-                        .background(T.card, in: RoundedRectangle(cornerRadius: 11 * ui))
-                        .overlay(RoundedRectangle(cornerRadius: 11 * ui).stroke(Color.white.opacity(0.14), lineWidth: 1))
-                    }.buttonStyle(.borderless).accessibilityIdentifier("finish")
-                    Text(tr("Засчитаем сделанное (калории по факту).")).font(.system(size: 10 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)
-                }
                 if onExit != nil {
                     Button { askExit = true } label: {
                         HStack(spacing: 5 * ui) {
@@ -376,21 +382,86 @@ struct WorkoutScreen: View {
         }
     }
 
-    private var summary: some View {
-        VStack(spacing: 6 * ui) {
-            HStack(spacing: 6 * ui) { cell(mmss(m.elapsed), tr("время"), .white); cell("\(m.doneCount)", tr("сделано"), T.good) }
-            HStack(spacing: 6 * ui) { cell("\(m.leftCount)", tr("осталось"), .white); cell(m.heartRate > 0 ? "\(m.heartRate)" : "—", tr("пульс"), T.heart) }
-            if m.kcal > 0 { cell("\(m.kcal)", tr("ккал"), T.time) }
+    /// Вторая страница паузы — по макету «Пауза · статистика» (PauseStats.dc.html).
+    private var pauseStats: some View {
+        let ember = Color(red: 1.0, green: 0.42, blue: 0.21)
+        func card(_ value: String, _ label: String, _ color: Color) -> some View {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(value).font(.system(size: 20, weight: .semibold)).tracking(-0.6).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
+                Text(label.uppercased()).font(.system(size: 8, weight: .semibold)).tracking(0.6).foregroundStyle(Color(white: 0.56))
+            }
+            .padding(.horizontal, 10).frame(maxWidth: .infinity, alignment: .leading).frame(height: 52)
+            .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.055)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.05), lineWidth: 1))
         }
-    }
-
-    private func cell(_ value: String, _ label: String, _ color: Color) -> some View {
-        VStack(spacing: 0) {
-            Text(value).font(.system(size: 19 * ui, weight: .heavy, design: .rounded)).monospacedDigit().foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.6)
-            Text(label).font(.system(size: 9 * ui, weight: .bold)).tracking(0.5).foregroundStyle(T.label)
-        }.frame(maxWidth: .infinity).padding(.vertical, 8 * ui).background(T.card, in: RoundedRectangle(cornerRadius: 11 * ui))
+        return VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                card(m.heartRate > 0 ? "\(m.heartRate)" : "—", tr("пульс"), Color(red: 1, green: 0.48, blue: 0.43))
+                card(m.kcal > 0 ? "\(m.kcal)" : "—", tr("ккал"), Color(red: 1, green: 0.70, blue: 0.25))
+            }
+            HStack(spacing: 6) {
+                card(mmss(m.elapsed), tr("время"), Color(red: 0.19, green: 0.82, blue: 0.35))
+                card(m.totalRounds > 1 && !m.stage ? "\(m.round)/\(m.totalRounds)" : "\(m.stepNo)/\(m.totalSteps)", m.totalRounds > 1 && !m.stage ? tr("круг") : tr("упр."), .white)
+            }
+            Spacer(minLength: 3)
+            Button { haptic(.start); onPause() } label: {
+                HStack(spacing: 7) {
+                    Image(systemName: "play.fill").font(.system(size: 12))
+                    Text(tr("Продолжить")).font(.system(size: 14, weight: .bold))
+                }
+                .foregroundStyle(Color(red: 0.165, green: 0.047, blue: 0)).frame(maxWidth: .infinity).frame(height: 36)
+                .background(LinearGradient(colors: [Color(red: 1, green: 0.60, blue: 0.43), ember, Color(red: 0.89, green: 0.32, blue: 0.12)], startPoint: .top, endPoint: .bottom), in: Capsule())
+                .shadow(color: ember.opacity(0.4), radius: 8).contentShape(Capsule())
+            }.buttonStyle(.plain).padding(.horizontal, 8)
+        }
+        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 9)
     }
 }
+/// Страница кругов — по макету «Финал · круги» (SummaryRounds.dc.html): время каждого круга, лучший отмечен.
+struct WatchRoundsPage: View {
+    let rounds: [Int]
+    let total: Int
+    var body: some View {
+        GeometryReader { g in page(width: g.size.width - 16) }
+    }
+
+    private func page(width: CGFloat) -> some View {
+        let blue = Color(red: 0.30, green: 0.66, blue: 1.0), dark = Color(red: 0.17, green: 0.25, blue: 0.33)
+        let best = rounds.enumerated().min(by: { $0.element < $1.element })?.offset ?? 0
+        let longest = Double(max(1, rounds.max() ?? 1))
+        return VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: 4) {
+                    ForEach(Array(rounds.enumerated()), id: \.offset) { i, sec in
+                        HStack(spacing: 6) {
+                            Text("\(i + 1)").font(.system(size: 11, weight: .semibold)).frame(width: 22, height: 22).background(Color(white: 0.15), in: Circle())
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(mmss(sec)).font(.system(size: 14, weight: .semibold)).tracking(-0.3).monospacedDigit()
+                                Capsule().fill(i == best ? blue : dark).frame(width: 46 * CGFloat(Double(sec) / longest), height: 3)
+                            }
+                            Spacer(minLength: 0)
+                            if i == best {
+                                Text(tr("ЛУЧШИЙ")).font(.system(size: 8, weight: .bold)).tracking(0.5).foregroundStyle(blue).fixedSize()
+                                    .padding(.horizontal, 6).frame(height: 14).background(blue.opacity(0.16), in: Capsule())
+                            }
+                        }
+                        .padding(.leading, 8).padding(.trailing, 10).frame(width: width, height: 38)
+                        .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.063)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.white.opacity(0.05), lineWidth: 1))
+                    }
+                }.frame(maxWidth: .infinity)
+            }
+            HStack(alignment: .firstTextBaseline) {
+                Text(tr("Всего").uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1.2).foregroundStyle(Color(white: 0.56))
+                Spacer()
+                Text(mmss(total)).font(.system(size: 18, weight: .semibold)).tracking(-0.5).monospacedDigit().foregroundStyle(blue)
+            }.padding(.horizontal, 8).padding(.top, 2).padding(.bottom, 8)
+        }
+        .padding(.horizontal, 8)
+        .toolbar { ToolbarItem(placement: .topBarLeading) { Text(tr("Круги").uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1.2).foregroundStyle(Color(white: 0.56)) } }
+    }
+}
+
 #endif
 
 /// Двойное касание пальцами (Series 9 / Ultra 2, watchOS 11+). По документации Apple сцене назначается ОДНО
@@ -412,14 +483,126 @@ struct PrimaryActionGesture: ViewModifier {
 
 struct SummaryScreen: View {
     @ObservedObject var m: Model
+    private static let blue = Color(red: 0.30, green: 0.66, blue: 1.0)
+
     var body: some View {
+        #if os(watchOS)
+        TabView {
+            main
+            if let v = m.session.vitals, v.hrAvg > 0 { pulsePage(v) }
+            if m.state.summary.rounds.count > 1 { WatchRoundsPage(rounds: m.state.summary.rounds, total: Int(m.state.summary.duration)) }
+            details
+        }
+        .tabViewStyle(.verticalPage)
+        .containerBackground(Color.black, for: .navigation)
+        .foregroundStyle(.white)
+        #else
+        details
+        #endif
+    }
+
+    #if os(watchOS)
+    /// Первая страница — по макету «Финал · итог» (Summary.dc.html).
+    private var main: some View {
         let sm = m.state.summary
-        ScrollView {
+        let parts = max(1, min(sm.main.count, 8))
+        return VStack(spacing: 0) {
+            HStack(spacing: 5) {
+                Image(systemName: "checkmark").font(.system(size: 7, weight: .black)).foregroundStyle(Color(red: 0.016, green: 0.094, blue: 0.18))
+                    .frame(width: 14, height: 14).background(Self.blue, in: Circle())
+                Text(tr("ГОТОВО")).font(.system(size: 9, weight: .semibold)).tracking(1.1).foregroundStyle(Self.blue)
+            }
+            .accessibilityElement(children: .combine).accessibilityIdentifier("status")
+            .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 2)
+            ZStack {
+                ForEach(0..<parts, id: \.self) { n in
+                    Circle().trim(from: CGFloat(n) / CGFloat(parts) + 0.012, to: CGFloat(n + 1) / CGFloat(parts) - 0.012)
+                        .stroke(LinearGradient(colors: [Color(red: 0.71, green: 0.86, blue: 1.0), Self.blue], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                        .rotationEffect(.degrees(-90)).shadow(color: Self.blue.opacity(0.55), radius: 3)
+                }
+                VStack(spacing: 3) {
+                    Text(m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время")).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
+                    Text(mmss(Int(sm.duration))).font(.system(size: 21, weight: .semibold)).tracking(-0.8).monospacedDigit().foregroundStyle(Self.blue)
+                        .shadow(color: Self.blue.opacity(0.5), radius: 6).accessibilityIdentifier("summary-duration")
+                    Text("\(sm.main.count) " + tr("упражнений")).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56))
+                }
+            }
+            .frame(width: 76, height: 76).padding(.top, 4)
+            if !m.planTitle.isEmpty {
+                Text(m.planTitle).font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 6)
+            }
+            WatchVitalsPill(heartRate: m.session.vitals?.hrAvg ?? 0, kcal: m.kcal, label: tr("пульс средний")).padding(.top, 5)
+            Spacer(minLength: 3)
+            Button { haptic(.success); m.act(.summaryDismissed) } label: {
+                Text(tr("Готово")).font(.system(size: 14, weight: .bold)).foregroundStyle(Color(red: 0.016, green: 0.094, blue: 0.18))
+                    .frame(maxWidth: .infinity).frame(height: 36)
+                    .background(LinearGradient(colors: [Color(red: 0.65, green: 0.85, blue: 1), Self.blue, Color(red: 0.145, green: 0.47, blue: 0.88)], startPoint: .top, endPoint: .bottom), in: Capsule())
+                    .shadow(color: Self.blue.opacity(0.4), radius: 8).contentShape(Capsule())
+            }.buttonStyle(.plain).accessibilityIdentifier("done").modifier(PrimaryActionGesture()).padding(.horizontal, 22)
+        }
+        .padding(.bottom, 9)
+    }
+    #endif
+
+    #if os(watchOS)
+    private let detailDurationId = "summary-duration-detail"   // «summary-duration» — число на первой странице
+    #else
+    private let detailDurationId = "summary-duration"
+    #endif
+
+    #if os(watchOS)
+    /// Страница пульса — по макету «Финал · пульс» (SummaryHR.dc.html): средний, столбики по ходу тренировки, макс / мин / ккал.
+    private func pulsePage(_ v: Vitals) -> some View {
+        let blue = Color(red: 0.49, green: 0.74, blue: 1.0)
+        let pts = m.pulse.map(\.hr)
+        let bars = 17
+        let sampled: [Int] = pts.count < 2 ? [] : (0..<bars).map { i in
+            let a = i * pts.count / bars, b = max(a + 1, (i + 1) * pts.count / bars)
+            return pts[a..<min(b, pts.count)].reduce(0, +) / max(1, min(b, pts.count) - a)
+        }
+        let lo = (sampled.min() ?? 0), hi = max(lo + 1, sampled.max() ?? 1)
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("\(v.hrAvg)").font(.system(size: 38, weight: .semibold)).tracking(-1.5).monospacedDigit().foregroundStyle(blue).shadow(color: blue.opacity(0.45), radius: 7)
+                Text(tr("пульс средний")).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56)).lineLimit(1).minimumScaleFactor(0.7)
+            }.padding(.top, 2)
+            HStack(alignment: .bottom, spacing: 3) {
+                ForEach(Array(sampled.enumerated()), id: \.offset) { _, hr in
+                    let f = Double(hr - lo) / Double(hi - lo)
+                    RoundedRectangle(cornerRadius: 3).fill(LinearGradient(colors: [blue, Color(red: 0.12, green: 0.31, blue: 0.56)], startPoint: .top, endPoint: .bottom))
+                        .opacity(0.6 + 0.36 * f).frame(height: 10 + 20 * f)
+                }
+            }.frame(height: 32, alignment: .bottom).padding(.top, 8).padding(.trailing, 4)
+            HStack(spacing: 6) {
+                stat("\(v.hrMax)", tr("пульс макс."), Color(red: 1, green: 0.48, blue: 0.43))
+                stat("\(v.hrMin)", tr("мин"), .white)
+                stat(m.kcal > 0 ? "\(m.kcal)" : "—", tr("ккал"), Color(red: 1, green: 0.70, blue: 0.25))
+            }.padding(.top, 10).padding(.trailing, 4)
+            Spacer(minLength: 0)
+        }
+        .padding(.leading, 14).padding(.trailing, 10).padding(.bottom, 9)
+    }
+
+    private func stat(_ value: String, _ label: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(value).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(color)
+            Text(label.uppercased()).font(.system(size: 8, weight: .semibold)).tracking(0.5).foregroundStyle(Color(white: 0.56)).lineLimit(1).minimumScaleFactor(0.6)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+    #endif
+
+    /// Подробные показатели (на телефоне — весь экран).
+    private var details: some View {
+        let sm = m.state.summary
+        return ScrollView {
             VStack(spacing: 8 * ui) {
+                #if !os(watchOS)
                 Text(tr("ГОТОВО")).font(.system(size: 11 * ui, weight: .heavy)).tracking(1.4).foregroundStyle(T.accent).accessibilityIdentifier("status")
+                #endif
                 if !m.planTitle.isEmpty { Text(m.planTitle).font(.system(size: 15 * ui, weight: .bold)).multilineTextAlignment(.center).lineLimit(2) }
                 HStack(spacing: 4 * ui) {
-                    Metric(value: mmss(Int(sm.duration)), label: m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время"), size: 18, id: "summary-duration")
+                    Metric(value: mmss(Int(sm.duration)), label: m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время"), size: 18, id: detailDurationId)
                     Metric(value: "\(sm.main.count)", label: tr("упражнений"), color: T.good, size: 18)
                     Metric(value: m.kcal > 0 ? "\(m.kcal)" : "—", label: tr("ккал"), color: T.time, size: 18)
                 }.card()
@@ -442,10 +625,12 @@ struct SummaryScreen: View {
                 if !m.submitNote.isEmpty {
                     Text(m.submitNote).font(.system(size: 10 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center).accessibilityIdentifier("submit-note")
                 }
+                #if !os(watchOS)
                 Button { haptic(.success); m.act(.summaryDismissed) } label: {
                     Text(tr("Готово")).font(.system(size: 15 * ui, weight: .bold)).foregroundStyle(.white)
                         .frame(maxWidth: .infinity).padding(.vertical, 12 * ui).background(T.accent, in: RoundedRectangle(cornerRadius: 12 * ui))
                 }.buttonStyle(.borderless).accessibilityIdentifier("done").modifier(PrimaryActionGesture())
+                #endif
             }.padding(.horizontal, 4 * ui).padding(.top, 4 * ui)
         }
         #if !os(watchOS)

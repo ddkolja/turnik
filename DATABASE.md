@@ -1,0 +1,32 @@
+# DATABASE — Turnik
+
+PostgreSQL. Схема — только в `migrations/` (источник правды), запросы — только в `internal/store/queries/*.sql`.
+
+## Правила
+- Роли: `turnik_owner` владеет схемой и накатывает миграции; `turnik_app` (приложение) — только чтение и запись строк, без суперправ и DDL.
+- Ключи `uuid`; у перенесённых строк `legacy_id` (старый cuid). Время — `timestamptz`.
+- Целостность — ограничениями в БД; формулы и правила — в Go.
+
+## Таблицы
+| Область | Таблицы |
+|---|---|
+| Учётки | `users`, `user_identities`, `user_profiles`, `user_devices`, `account_merges`* |
+| Каталог | `exercises`, `equipment`, `exercise_equipment`, `exercise_progressions`, `workout_categories`, `workouts`, `workout_exercises`, `routines`, `routine_items`, `video_complexes`, `programs`, `program_weeks`, `program_days` |
+| Своё у человека | `user_favorite_*`, `user_equipment`, `user_gyms`, `user_gym_items`, `user_workout_versions`, `user_programs`, `workout_progress`*, `workout_starts` |
+| Тренировки | `workout_sessions`, `session_exercises`, `session_events`, `session_diagnostics`, `live_workouts` |
+| Прогресс | `user_progress` (опыт и уровень пишутся в транзакции тренировки; серия считается по самим тренировкам), `body_measurements`, `daily_activity`, `achievements`, `achievement_unlocks`*, `challenges`, `user_challenges` |
+| Лента | `social_posts`, `post_media`, `post_likes`, `post_comments`, `post_views`, `post_reports`, `user_follows`, `user_blocks` |
+| Задел под покупки и служебное | `entitlements`*, `purchase_transactions`*, `store_notifications`*, `device_tokens`*, `diag_log`* |
+
+\* кодом сервера сейчас не используется.
+
+## Тренировки
+- `workout_sessions`: одна запись на `(user_id, client_key)` — повторная отправка не плодит дублей. Результат пишется одной транзакцией.
+- `session_exercises`: по подходам — повторы, вес, `seconds` (фактическое время подхода; `NULL` — не измерялось).
+- `session_events`: журнал занятия. Расхождение длительности с журналом пишется в `session_diagnostics`.
+- `live_workouts`: одна незаконченная тренировка на человека.
+
+## Миграции
+1. Новый файл в `migrations/`, затем `atlas migrate hash --dir file://migrations`.
+2. `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate`.
+3. На проде накатывает `deploy/remote-deploy.sh` (учёт в `deploy_migrations`, перед этим дамп). Миграции только добавляют: прежний бинарь должен с ними работать.

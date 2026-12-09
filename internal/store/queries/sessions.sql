@@ -119,3 +119,12 @@ SELECT data FROM live_workouts WHERE user_id = $1 AND updated_at > now() - inter
 
 -- name: DeleteLiveWorkout :exec
 DELETE FROM live_workouts WHERE user_id = $1 AND workout = $2;
+
+-- name: WorkoutXPReward :one
+SELECT xp_reward FROM workouts WHERE id = $1;
+
+-- name: AddXP :exec
+INSERT INTO user_progress (user_id, xp, level)
+VALUES (sqlc.arg(user_id), sqlc.arg(xp)::int, sqlc.arg(xp)::int / sqlc.arg(per_level)::int + 1)
+ON CONFLICT (user_id) DO UPDATE
+SET xp = user_progress.xp + sqlc.arg(xp)::int, level = (user_progress.xp + sqlc.arg(xp)::int) / sqlc.arg(per_level)::int + 1;

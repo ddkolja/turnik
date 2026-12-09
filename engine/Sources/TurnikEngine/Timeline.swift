@@ -133,7 +133,7 @@ struct Timeline {
         if old != nil { ahead.removeLast() } else { learn(cur, spent: spent) }
         let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : old?.reps ?? cur.reps) : 0
         if cur.type == .reps, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
-        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: old?.seconds ?? Int(spent.rounded())))
+        results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: old?.seconds ?? Int(spent.rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
         var added = 0
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
             added = repsDone
@@ -235,13 +235,13 @@ struct Timeline {
         let h = ahead.count - 1 - (i - results.count)   // запись, к которой вернулись «назад»
         if i >= results.count, ahead.indices.contains(h), reps > 0, plan[ahead[h].index].type == .reps {
             let o = ahead[h].result
-            ahead[h].result = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds)
+            ahead[h].result = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds, skipped: o.skipped, round: o.round, endedAt: o.endedAt)
             if ahead[h].accum > 0 { ahead[h].accum = reps }
             return
         }
         guard results.indices.contains(i), reps > 0, plan[log[i].index].type == .reps else { return }
         let o = results[i]
-        results[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds)
+        results[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds, skipped: o.skipped, round: o.round, endedAt: o.endedAt)
         // Поправили последний подход упражнения — следующий круг берёт исправленное число.
         let k = repsKey(plan[log[i].index])
         if !log.dropFirst(i + 1).contains(where: { repsKey(plan[$0.index]) == k }) { remember(reps, at: log[i].index) }

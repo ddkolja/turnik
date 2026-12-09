@@ -1,4 +1,4 @@
-// Package httpapi — HTTP-слой: знает только сервисы, правил не содержит (ARCHITECTURE §14).
+// Package httpapi — HTTP-слой: знает только сервисы, правил не содержит.
 package httpapi
 
 import (
@@ -451,6 +451,8 @@ type submitDTO struct {
 	PlanVersion  int32          `json:"planVersion"`
 	DeviceOrigin string         `json:"deviceOrigin"`
 	Title        string         `json:"title"`
+	Kind         string         `json:"kind"`
+	Completion   *float64       `json:"completion"`
 	Warmup       sessions.Phase `json:"warmup"`
 	Cooldown     sessions.Phase `json:"cooldown"`
 	Exercises    []exerciseIn   `json:"exercises"`
@@ -484,7 +486,7 @@ func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
 		ClientKey: in.ClientKey, WorkoutID: in.WorkoutID, Status: in.Status, StartedAt: in.StartedAt,
 		FinishedAt: in.FinishedAt, DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax,
 		HrMin: in.HrMin, HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin, Title: in.Title,
-		Warmup: in.Warmup, Cooldown: in.Cooldown,
+		Warmup: in.Warmup, Cooldown: in.Cooldown, Kind: in.Kind, Completion: in.Completion,
 	}
 	for _, e := range in.Exercises {
 		sub.Exercises = append(sub.Exercises, sessions.Exercise{ExerciseID: e.ExerciseID, Name: e.Name, Sets: e.Sets, Reps: e.Reps, Weights: e.Weights, Skipped: e.Skipped, Seconds: e.Seconds})
@@ -508,12 +510,22 @@ func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, code, map[string]any{"id": res.Session.ID})
 }
 
-// clientIP — адрес прямого соединения. За обратным прокси здесь будет адрес прокси: заголовкам вида
-// X-Forwarded-For без списка доверенных прокси верить нельзя (подделываются), поэтому они не читаются.
+// clientIP — адрес человека. Прод стоит за Cloudflare и nginx, и само соединение приходит от прокси.
+// Заголовкам верим, только когда соединение из своей сети (loopback, docker): напрямую их можно подделать.
+// CF-Connecting-IP ставит Cloudflare; X-Real-IP и последний адрес X-Forwarded-For — сам nginx.
 func clientIP(r *http.Request) string {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
 		return r.RemoteAddr
+	}
+	if peer := net.ParseIP(host); peer == nil || !(peer.IsLoopback() || peer.IsPrivate()) {
+		return host
+	}
+	chain := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	for _, v := range []string{r.Header.Get("CF-Connecting-IP"), r.Header.Get("X-Real-IP"), chain[len(chain)-1]} {
+		if ip := net.ParseIP(strings.TrimSpace(v)); ip != nil {
+			return ip.String()
+		}
 	}
 	return host
 }
