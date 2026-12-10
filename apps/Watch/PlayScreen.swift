@@ -96,15 +96,15 @@ struct WatchPlayScreen: View {
 
     private var timeBody: some View {
         GeometryReader { g in
-            let k = min(1.06, g.size.width / 198)
+            let k = min(1.25, g.size.width / 198 * 1.14)
             VStack(spacing: 0) {
                 if m.stage { stageBar.padding(.top, 2) }
-                Text(name).font(.system(size: 15 * k, weight: .semibold)).tracking(-0.15)
+                Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
                     .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity).padding(.horizontal, 14 * k).padding(.top, m.stage ? 8 : 4)
                     .accessibilityIdentifier("step")
                     #if DEBUG
-                    .accessibilityValue("\(Int(15 * k))")
+                    .accessibilityValue("\(Int(17 * k))")
                     #endif
                 if !m.sideLabel.isEmpty { sidePills.padding(.top, 6) }
                 else if !m.setLabel.isEmpty { workInfoLine.padding(.top, 4) }
@@ -129,16 +129,16 @@ struct WatchPlayScreen: View {
         GeometryReader { g in
             // Макет нарисован на экране 198×242. Настоящий экран ниже: под плашку и часы уходит ~50 pt, остаётся ~170.
             // Поэтому высоты здесь свои (рассчитаны под 223 pt), а ширины и шрифты — по макету, пропорционально ширине.
-            let k = min(1.06, g.size.width / 198)
+            let k = min(1.25, g.size.width / 198 * 1.14)
             VStack(spacing: 0) {
-                Image("ExerciseArt").resizable().scaledToFit().frame(height: 28).padding(.top, -4)
+                Color.clear.frame(height: 22).padding(.top, -6)   // место под картинку упражнения
                     .accessibilityElement().accessibilityIdentifier("art").accessibilityLabel(tr("Упражнение"))
-                Text(name).font(.system(size: 15 * k, weight: .semibold)).tracking(-0.15)
+                Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
                     .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity).padding(.horizontal, 6 * k).padding(.top, 3)
                     .accessibilityIdentifier("step")
                     #if DEBUG
-                    .accessibilityValue("\(Int(15 * k))")
+                    .accessibilityValue("\(Int(17 * k))")
                     #endif
                 workInfoLine.padding(.top, 4)
                 workCapsule(k: k).padding(.top, 5).padding(.horizontal, 14 * k)
@@ -170,15 +170,15 @@ struct WatchPlayScreen: View {
         let counting = m.timeLeft >= 0 && !m.isTime
         return HStack(spacing: 6) {
             if !m.sideLabel.isEmpty { sideBadge }
-            Text(parts.joined(separator: " · ")).font(.system(size: 11, weight: .medium)).monospacedDigit()
+            Text(parts.joined(separator: " · ")).font(.system(size: 13, weight: .medium)).monospacedDigit()
                 .foregroundStyle(Color(white: 0.56)).accessibilityIdentifier("set")
             if let n = m.recorded {
-                Text(tf("уже засчитано: %@", n)).font(.system(size: 11, weight: .semibold)).foregroundStyle(Self.ember).accessibilityIdentifier("recorded")
+                Text(tf("уже засчитано: %@", n)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Self.ember).accessibilityIdentifier("recorded")
             } else if counting || (!m.isTime && m.timeLeft < 0) {
                 Circle().fill(Color(white: 0.28)).frame(width: 3, height: 3)
                 HStack(spacing: 4) {
                     if counting { timerRing }
-                    Text(mmss(counting ? m.timeLeft : m.setElapsed)).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                    Text(mmss(counting ? m.timeLeft : m.setElapsed)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(Self.ember).accessibilityIdentifier("set-time")
                 }
             }
@@ -197,18 +197,18 @@ struct WatchPlayScreen: View {
 
     /// Повторы в одной капсуле «− N +»; колёсико тоже меняет число. У упражнения на время — только число.
     private func workCapsule(k: CGFloat) -> some View {
-        let height: CGFloat = 40, knob: CGFloat = 32
+        let height: CGFloat = 44, knob: CGFloat = 36
         return HStack(spacing: 0) {
             if m.isTime {
                 Text(m.value >= 60 ? mmss(m.value) : "\(m.value)")
-                    .font(.system(size: 38 * k, weight: .semibold)).tracking(-1.1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                    .font(.system(size: 42 * k, weight: .semibold)).tracking(-1.1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                     .foregroundStyle(dimmed ? Color.white : Self.ember).accessibilityIdentifier("reps")
                     .frame(maxWidth: .infinity)
             } else {
                 if let step = onRepsStep { knobButton("minus", size: knob, id: "reps-minus", label: tr("Меньше повторений")) { step(-1) } }
                 else { Color.clear.frame(width: knob, height: knob) }
                 Spacer(minLength: 0)
-                Text("\(m.value)").font(.system(size: 38 * k, weight: .semibold)).tracking(-1.1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                Text("\(m.value)").font(.system(size: 42 * k, weight: .semibold)).tracking(-1.1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                     .foregroundStyle(dimmed ? Color.white : Self.ember)
                     .shadow(color: dimmed ? .clear : Self.ember.opacity(0.5), radius: 7)
                     .accessibilityIdentifier("reps")
@@ -239,15 +239,15 @@ struct WatchPlayScreen: View {
 
     /// Назад · круглая зелёная «сделал» строго по центру · пауза.
     private func workButtons(k: CGFloat) -> some View {
-        let side: CGFloat = 28
+        let side: CGFloat = 30
         return HStack(spacing: 8 * k) {
             if let onBack, m.canGoBack {
                 workChip("arrow.uturn.backward", side: side, id: "back", label: tr("Назад к сделанному"), onBack)
             } else { Color.clear.frame(width: side, height: side) }
             Button { onNext() } label: {
-                Image(systemName: m.isTime ? "forward.end.fill" : "checkmark").font(.system(size: m.isTime ? 16 : 20, weight: .black))
+                Image(systemName: m.isTime ? "forward.end.fill" : "checkmark").font(.system(size: m.isTime ? 18 : 22, weight: .black))
                     .foregroundStyle(m.isTime ? Color(red: 0.165, green: 0.047, blue: 0) : Color(red: 0.01, green: 0.125, blue: 0.05))
-                    .frame(maxWidth: .infinity).frame(height: 34)
+                    .frame(maxWidth: .infinity).frame(height: 36)
                     .background(dimmed ? AnyShapeStyle((m.isTime ? Self.ember : Self.go).opacity(0.55)) : AnyShapeStyle(LinearGradient(colors: m.isTime ? [Self.skipTop, Self.ember, Self.skipBottom] : [Self.goTop, Self.go, Self.goBottom], startPoint: .top, endPoint: .bottom)), in: Capsule())
                     .shadow(color: dimmed ? .clear : (m.isTime ? Self.ember : Self.go).opacity(0.4), radius: 8)
                     .contentShape(Capsule())
@@ -261,7 +261,7 @@ struct WatchPlayScreen: View {
 
     private func workChip(_ icon: String, side: CGFloat, id: String, label: String, _ action: @escaping () -> Void) -> some View {
         Button { haptic(.click); action() } label: {
-            Image(systemName: icon).font(.system(size: 12, weight: .bold)).foregroundStyle(Color(white: 0.9))
+            Image(systemName: icon).font(.system(size: 14, weight: .bold)).foregroundStyle(Color(white: 0.9))
                 .frame(width: side, height: side)
                 .background(LinearGradient(colors: [Self.chipTop, Self.chipBottom], startPoint: .top, endPoint: .bottom), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
@@ -277,16 +277,16 @@ struct WatchPlayScreen: View {
 
     private var restBody: some View {
         GeometryReader { g in
-            let k = min(1.06, g.size.width / 198)
+            let k = min(1.25, g.size.width / 198 * 1.14)
             VStack(spacing: 0) {
                 restRing(size: 66).padding(.top, 2)
                 VStack(spacing: 1) {
                     Text(m.totalRounds > 1 && !m.stage ? tf("Дальше · %@/%@", m.round, m.totalRounds) : tr("Дальше"))
                         .font(.system(size: 9, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit().accessibilityIdentifier("set")
-                    Text(name).font(.system(size: 12 * k, weight: .semibold)).tracking(-0.12)
+                    Text(name).font(.system(size: 14 * k, weight: .semibold)).tracking(-0.12)
                         .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("step")
                         #if DEBUG
-                        .accessibilityValue("\(Int(12 * k))")
+                        .accessibilityValue("\(Int(14 * k))")
                         #endif
                 }.padding(.top, 3).padding(.horizontal, 8)
                 restPrepCapsule.padding(.top, 3)
@@ -366,7 +366,7 @@ struct WatchPlayScreen: View {
             } else { Color.clear.frame(width: 32, height: 32) }
             Button { haptic(.click); onNext() } label: {
                 Image(systemName: "forward.end.fill").font(.system(size: 16, weight: .black)).foregroundStyle(Color(red: 0.165, green: 0.047, blue: 0))
-                    .frame(maxWidth: .infinity).frame(height: 34)
+                    .frame(maxWidth: .infinity).frame(height: 36)
                     .background(dimmed ? AnyShapeStyle(Self.ember.opacity(0.55)) : AnyShapeStyle(LinearGradient(colors: [Self.skipTop, Self.ember, Self.skipBottom], startPoint: .top, endPoint: .bottom)), in: Capsule())
                     .shadow(color: dimmed ? .clear : Self.ember.opacity(0.4), radius: 8)
                     .contentShape(Capsule())
@@ -382,7 +382,7 @@ struct WatchPlayScreen: View {
 
     private func timeChip(_ text: String, id: String, label: String, _ action: @escaping () -> Void) -> some View {
         Button { haptic(.click); action() } label: {
-            Text(text).font(.system(size: 11, weight: .semibold)).monospacedDigit().foregroundStyle(Color(white: 0.9))
+            Text(text).font(.system(size: 13, weight: .semibold)).monospacedDigit().foregroundStyle(Color(white: 0.9))
                 .frame(width: 32, height: 32)
                 .background(LinearGradient(colors: [Self.chipTop, Self.chipBottom], startPoint: .top, endPoint: .bottom), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
@@ -520,15 +520,15 @@ struct WatchPlayPages<Play: View>: View {
     }
 
     private func chip(_ text: String, _ color: Color) -> some View {
-        Text(text).font(.system(size: 10, weight: .semibold)).foregroundStyle(color).lineLimit(1).padding(.horizontal, 8).frame(height: 20)
+        Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 8).frame(height: 24)
             .background(color.opacity(0.14), in: Capsule()).overlay(Capsule().strokeBorder(color.opacity(0.28), lineWidth: 1))
     }
 
     private func musclesPage(_ e: WatchExInfo) -> some View {
         let ember = Color(red: 1, green: 0.42, blue: 0.21), amber = Color(red: 1, green: 0.72, blue: 0)
         return VStack(alignment: .leading, spacing: 0) {
-            Text(e.nameRu).font(.system(size: 13, weight: .semibold)).tracking(-0.26).lineLimit(2).padding(.top, 2)
-            Image("ExerciseArt").resizable().scaledToFit().frame(height: 44).frame(maxWidth: .infinity).padding(.top, 6).accessibilityHidden(true)
+            Text(e.nameRu).font(.system(size: 15, weight: .semibold)).tracking(-0.26).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
+            Color.clear.frame(height: 44).frame(maxWidth: .infinity).padding(.top, 6)   // место под картинку мышц
             HStack(spacing: 5) {
                 chip(WatchExInfo.muscleName(e.muscleGroupPrimary), ember)
                 ForEach(e.muscleGroupsSecondary.prefix(2), id: \.self) { chip(WatchExInfo.muscleName($0), amber) }
@@ -546,12 +546,12 @@ struct WatchPlayPages<Play: View>: View {
 
     private func techPage(_ e: WatchExInfo) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(e.nameRu).font(.system(size: 13, weight: .semibold)).tracking(-0.26).lineLimit(2).padding(.top, 2)
+            Text(e.nameRu).font(.system(size: 15, weight: .semibold)).tracking(-0.26).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(Array(e.steps.enumerated()), id: \.offset) { i, s in
                     HStack(alignment: .top, spacing: 8) {
-                        Text("\(i + 1)").font(.system(size: 10, weight: .bold)).foregroundStyle(tint).frame(width: 18, height: 18).background(tint.opacity(0.16), in: Circle())
-                        Text(s).font(.system(size: 10.5, weight: .medium)).foregroundStyle(Color(white: 0.9)).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
+                        Text("\(i + 1)").font(.system(size: 11, weight: .bold)).foregroundStyle(tint).frame(width: 20, height: 20).background(tint.opacity(0.16), in: Circle())
+                        Text(s).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Color(white: 0.9)).lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }.padding(.top, 7)
@@ -559,7 +559,7 @@ struct WatchPlayPages<Play: View>: View {
             if !e.tipsRu.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "flame.fill").font(.system(size: 10)).foregroundStyle(Color(red: 1, green: 0.72, blue: 0))
-                    Text(e.tipsRu).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(red: 1, green: 0.72, blue: 0)).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(e.tipsRu).font(.system(size: 11.5, weight: .medium)).foregroundStyle(Color(red: 1, green: 0.72, blue: 0)).lineLimit(2).minimumScaleFactor(0.8)
                 }
                 .padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading)
                 .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.055)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 12, style: .continuous))

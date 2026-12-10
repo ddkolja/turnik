@@ -114,10 +114,10 @@ struct WatchCard: View {
         if let c = card {
             let rounds = max(c.cycles, 1)
             VStack(spacing: 0) {
-                Image("ExerciseArt").resizable().scaledToFit().frame(height: 26).accessibilityHidden(true)
+                Color.clear.frame(height: 30)   // место под картинку
                 Text(watchFormatName(c.format ?? workout.workoutType).uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1.2)
                     .foregroundStyle(Self.green).padding(.top, 4)
-                Text(workout.nameRu).font(.system(size: 15, weight: .semibold)).tracking(-0.15).multilineTextAlignment(.center)
+                Text(workout.nameRu).font(.system(size: 17, weight: .semibold)).tracking(-0.15).multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.8).padding(.top, 2).padding(.horizontal, 8)
                 HStack(spacing: 0) {
                     stat("\(rounds)", plural(rounds, tr("круг"), tr("круга"), tr("кругов")))
@@ -126,7 +126,7 @@ struct WatchCard: View {
                     Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
                     stat("\(c.durationMinutes ?? workout.durationMinutes)", tr("мин"))
                 }
-                .padding(.horizontal, 6).frame(height: 40)
+                .padding(.horizontal, 6).frame(height: 48)
                 .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.055)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.white.opacity(0.05), lineWidth: 1))
                 .padding(.horizontal, 14).padding(.top, 6)
@@ -134,9 +134,9 @@ struct WatchCard: View {
                 Button { Task { await start(c) } } label: {
                     HStack(spacing: 7) {
                         Image(systemName: "play.fill").font(.system(size: 12))
-                        Text(starting ? tr("Загрузка…") : tr("Старт")).font(.system(size: 14, weight: .bold))
+                        Text(starting ? tr("Загрузка…") : tr("Старт")).font(.system(size: 16, weight: .bold))
                     }
-                    .foregroundStyle(Color(red: 0.165, green: 0.047, blue: 0)).frame(maxWidth: .infinity).frame(height: 36)
+                    .foregroundStyle(Color(red: 0.165, green: 0.047, blue: 0)).frame(maxWidth: .infinity).frame(height: 42)
                     .background(LinearGradient(colors: [Color(red: 1, green: 0.60, blue: 0.43), Self.ember, Color(red: 0.89, green: 0.32, blue: 0.12)], startPoint: .top, endPoint: .bottom), in: Capsule())
                     .shadow(color: Self.ember.opacity(0.4), radius: 8).contentShape(Capsule())
                 }.buttonStyle(.plain).disabled(starting || c.main.isEmpty).accessibilityIdentifier("watch-start").padding(.horizontal, 22)
@@ -148,8 +148,8 @@ struct WatchCard: View {
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(spacing: 3) {
-            Text(value).font(.system(size: 20, weight: .semibold)).tracking(-0.4).monospacedDigit()
-            Text(label.uppercased()).font(.system(size: 8, weight: .semibold)).tracking(0.7).foregroundStyle(Color(white: 0.56)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(value).font(.system(size: 24, weight: .semibold)).tracking(-0.4).monospacedDigit()
+            Text(label.uppercased()).font(.system(size: 10, weight: .semibold)).tracking(0.7).foregroundStyle(Color(white: 0.56)).lineLimit(1).minimumScaleFactor(0.7)
         }.frame(maxWidth: .infinity)
     }
 
@@ -161,8 +161,8 @@ struct WatchCard: View {
                     VStack(spacing: 6) {
                         ForEach(Array(c.main.enumerated()), id: \.element.id) { i, it in
                             HStack(spacing: 6) {
-                                Text("\(i + 1)").font(.system(size: 10, weight: .semibold)).frame(width: 20, height: 20).background(Color(white: 0.15), in: Circle())
-                                Text(it.exercise.nameRu).font(.system(size: 10.5, weight: .semibold)).tracking(-0.26).lineLimit(1)
+                                Text("\(i + 1)").font(.system(size: 12, weight: .semibold)).frame(width: 24, height: 24).background(Color(white: 0.15), in: Circle())
+                                Text(it.exercise.nameRu).font(.system(size: 13, weight: .semibold)).tracking(-0.26).lineLimit(1)
                                 Spacer(minLength: 2)
                                 Text(line(it)).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
                             }
