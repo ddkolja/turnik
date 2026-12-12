@@ -33,10 +33,13 @@ public struct PlanItem: Codable, Sendable, Equatable {
     public var restFixed: Bool?
     public var amrap: Bool?
     public var targetReps: Int?
+    /// Вес отягощения, заданный в плане тренировки, кг.
+    public var weightKg: Double?
     public var exercise: ExerciseSpec
 
     public init(id: String, reps: Int? = nil, durationSec: Int? = nil, restSec: Int? = nil, sets: Int? = nil,
-                restFixed: Bool? = nil, amrap: Bool? = nil, targetReps: Int? = nil, exercise: ExerciseSpec) {
+                restFixed: Bool? = nil, amrap: Bool? = nil, targetReps: Int? = nil, weightKg: Double? = nil, exercise: ExerciseSpec) {
+        self.weightKg = weightKg
         self.id = id; self.reps = reps; self.durationSec = durationSec; self.restSec = restSec; self.sets = sets
         self.restFixed = restFixed; self.amrap = amrap; self.targetReps = targetReps; self.exercise = exercise
     }
@@ -48,6 +51,8 @@ public struct PlanInput: Codable, Sendable, Equatable {
     public var main: [PlanItem]
     public var cycles: Int
     public var cycleRestSec: Int
+    /// Отдых между кругами играть ровно как задан (своя тренировка): без пола 120 с старого приложения, 0 — без отдыха.
+    public var cycleRestExact: Bool?
     public var restBetweenExerciseSec: Int?
     public var warmupItems: [PlanItem] = []
     public var cooldownItems: [PlanItem] = []
@@ -55,6 +60,8 @@ public struct PlanInput: Codable, Sendable, Equatable {
     public var format: String?
     /// Длина тренировки в минутах; у AMRAP — окно.
     public var durationMinutes: Int?
+    /// Сложность тренировки 1…5: от неё зависит время на подход с повторами.
+    public var difficulty: Int?
     /// Формат в верхнем регистре; пусто — обычная тренировка.
     public var formatCode: String { (format ?? "").uppercased() }
     /// Окно AMRAP, секунд (не меньше минуты; без длины — 20 минут, как в старом плеере).
@@ -62,11 +69,19 @@ public struct PlanInput: Codable, Sendable, Equatable {
 
     /// Правила таймеров плеера для формата: EMOM — подход с началом каждой минуты, табата — отдых 10 с.
     public var runOptions: RunOptions {
+        var o: RunOptions
         switch (format ?? "").uppercased() {
-        case "EMOM": return RunOptions(format: .emom)
-        case "TABATA": return RunOptions(format: .tabata)
-        default: return RunOptions()
+        case "EMOM": o = RunOptions(format: .emom)
+        case "TABATA": o = RunOptions(format: .tabata)
+        default: o = RunOptions()
         }
+        o.difficultyFactor = Self.difficultyFactor(difficulty)
+        return o
+    }
+
+    /// Коэффициент времени на подход: чем тренировка сложнее, тем быстрее темп (как в старом плеере).
+    public static func difficultyFactor(_ d: Int?) -> Double {
+        switch Int(d ?? 3) { case ...1: return 1.15; case 2: return 1.07; case 3: return 1.0; case 4: return 0.92; default: return 0.85 }
     }
 
     public init(main: [PlanItem], cycles: Int, cycleRestSec: Int, restBetweenExerciseSec: Int? = nil,

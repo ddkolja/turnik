@@ -42,6 +42,25 @@ struct JournalTests {
         try r.append(ev(2, .paused))
         #expect(try Journal(url: u).events.count == 2)
     }
+    @Test("файл журнала не открыть — работа в памяти, без падения")
+    func unwritableFallsBackToMemory() throws {
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("nope-\(UUID())/sub/journal.jsonl")
+        #expect(throws: (any Error).self) { try Journal(url: u) }
+        let j = Journal.open(url: u)
+        #expect(j.persistent == false)
+        #expect(try j.append(ev(1, .started)) == true)
+        #expect(try j.append(ev(2, .paused)) == true)
+        #expect(j.events.map(\.kind) == [.started, .paused])
+        #expect(!FileManager.default.fileExists(atPath: u.path))
+    }
+    @Test("файл открывается — open пишет на диск")
+    func openPersists() throws {
+        let u = tmp(); defer { try? FileManager.default.removeItem(at: u) }
+        let j = Journal.open(url: u)
+        #expect(j.persistent == true)
+        try j.append(ev(1, .started))
+        #expect(try Journal(url: u).events.count == 1)
+    }
     @Test("журнал + reduce восстанавливают состояние")
     func restores() throws {
         let u = tmp(); defer { try? FileManager.default.removeItem(at: u) }

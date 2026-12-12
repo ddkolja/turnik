@@ -60,6 +60,7 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
     s.voiceId = d.legacyId ?? ""
     s.noPlannedReps = planned == 0
     s.weighted = d.isWeighted ?? false
+    s.planWeightKg = max(0, ex.weightKg ?? 0)
     return s
 }
 
@@ -83,7 +84,8 @@ func pushSplit(_ out: inout [PlanStep], _ ex: PlanItem, cycle c: Int, totalSets:
 /// Разминка + основная (×круги) + заминка.
 public func buildPlan(_ input: PlanInput) -> [PlanStep] {
     let cycles = max(1, input.cycles)
-    let cycleRest = input.cycleRestSec != 0 ? input.cycleRestSec : 90
+    let exactCycle = input.cycleRestExact == true
+    let cycleRest = exactCycle ? max(0, input.cycleRestSec) : (input.cycleRestSec != 0 ? input.cycleRestSec : 90)
     let main = muscleUpFirst(input.main)
     let warmIds = Set(input.warmupItems.map(\.exercise.id))
     let cooldown = input.cooldownItems.filter { !warmIds.contains($0.exercise.id) }
@@ -110,7 +112,7 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
             let fixed = ex.restFixed == true
             let rest: Int
             if last {
-                rest = c < cycles ? (fixed ? orZero(ex.restSec) : max(cycleRest, 120)) : 0
+                rest = c < cycles ? (fixed ? orZero(ex.restSec) : (exactCycle ? cycleRest : max(cycleRest, 120))) : 0
             } else {
                 rest = fixed ? orZero(ex.restSec) : or(ex.restSec, orZero(input.restBetweenExerciseSec))
             }
@@ -179,4 +181,23 @@ public func toWatchSteps(_ steps: [PlanStep], format: String? = nil, leftSuffix:
                          isTime: isTime, seconds: isTime ? s.duration : 0, reps: reps, restSec: s.restSec,
                          perSide: s.perSide, openEnded: openEnded)
     }
+}
+
+/// «Дальше» на экране: ближайшие `limit` упражнений с числами. Две стороны одного упражнения — одной строкой:
+/// сумма и по сторонам («30 · 15/15»; по времени — «60 с · 30/30»). `overrides` — повторы, выставленные руками, по номеру шага.
+public func upcomingLabels(_ plan: [PlanStep], from: Int, overrides: [Int: Int] = [:], limit: Int = 3) -> [(name: String, count: String)] {
+    var out: [(name: String, count: String)] = []
+    var j = max(0, from)
+    func num(_ k: Int) -> Int { plan[k].type == .time ? plan[k].duration : (overrides[k] ?? plan[k].reps) }
+    while j < plan.count, out.count < limit {
+        let p = plan[j]
+        if p.side == .left, j + 1 < plan.count, plan[j + 1].side == .right, plan[j + 1].exerciseId == p.exerciseId {
+            let a = num(j), b = num(j + 1)
+            let sum = p.type == .time ? "\(a + b) с" : "\(a + b)"
+            out.append((p.name, "\(sum) · \(a)/\(b)")); j += 2; continue
+        }
+        let n = num(j)
+        out.append((p.name, p.type == .time ? "\(n) с" : (n > 0 ? "\(n)" : ""))); j += 1
+    }
+    return out
 }

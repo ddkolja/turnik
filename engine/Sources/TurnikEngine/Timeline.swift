@@ -87,6 +87,15 @@ struct Timeline {
         return rest
     }
 
+    /// Отдых между кругами впереди (по первой границе круга от текущего шага); nil — кругов впереди нет.
+    func cycleRestAhead() -> Int? {
+        let from = min(max(0, phase == .rest ? step : step), plan.count)
+        for i in from..<max(from, plan.count - 1) where plan[i].phase == .main && plan[i + 1].phase == .main && plan[i + 1].setIndex > plan[i].setIndex {
+            return restAfter(i)
+        }
+        return nil
+    }
+
     /// Шаг с учётом повторов, выставленных руками, и того, сколько человек сделал в прошлом круге.
     func effective(_ i: Int) -> PlanStep {
         var s = plan[i]

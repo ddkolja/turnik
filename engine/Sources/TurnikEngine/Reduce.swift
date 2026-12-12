@@ -106,6 +106,8 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
     // План отдаём с учётом повторов, выставленных руками и сделанных в прошлых кругах:
     // во втором круге упражнение уже стоит с тем числом, которое человек реально сделал.
     state.plan = tl.plan.indices.map { tl.effective($0) }
+    state.restAll = tl.options.restOverride
+    state.cycleRestNow = tl.cycleRestAhead()
     state.skippedCount = tl.skippedCount
     state.repsOverrides = tl.overrides
     state.targetDone = tl.plan.indices.contains(tl.step) ? (tl.accum[tl.plan[tl.step].id] ?? 0) : 0

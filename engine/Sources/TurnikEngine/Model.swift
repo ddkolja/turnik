@@ -23,6 +23,8 @@ public struct PlanStep: Sendable, Equatable {
     public var noPlannedReps = false
     /// Упражнение со снарядом: вес показываем и правим только у таких.
     public var weighted = false
+    /// Вес из плана тренировки, кг (0 — не задан).
+    public var planWeightKg = 0.0
     public var perSide = false
     public var exerciseId = ""
     /// Старый идентификатор упражнения — ключ записанного голосом названия (пусто, если озвучки нет).
@@ -81,10 +83,14 @@ public enum PlanEdit: Sendable, Equatable, Codable {
     case addRound
     case setRounds(Int)
     case replace(exerciseId: String, phase: PlanStep.Phase, with: ExerciseSpec)
+    /// Другой вариант на те же мышцы: меняется только движение, время, повторы, отдых и отсчёт остаются.
+    case variant(exerciseId: String, phase: PlanStep.Phase, with: ExerciseSpec)
     /// Добавить упражнение после данного во все оставшиеся круги.
     case add(after: String, phase: PlanStep.Phase, exercise: ExerciseSpec)
     /// Общий «отдых у всех»; nil — снять. Выставленное руками на отдельных упражнениях сбрасывается.
     case globalRest(Int?)
+    /// Отдых между кругами, секунд (0…3600); nil — как в плане. Действует и на идущий сейчас отдых между кругами.
+    case setCycleRest(Int?)
     /// «Вернуть как была»: оставшаяся часть — снова по исходному плану; сделанное остаётся сделанным.
     case restore
 }
@@ -203,6 +209,10 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var skippedCount = 0
     /// План с учётом правок по ходу занятия.
     public internal(set) var plan: [PlanStep] = []
+    /// «Отдых у всех», выставленный правкой; nil — отдых как в плане.
+    public internal(set) var restAll: Int?
+    /// Отдых между оставшимися кругами, секунд; nil — кругов впереди нет.
+    public internal(set) var cycleRestNow: Int?
     public var summary: Summary {
         var merged: [StepResult] = []
         for r in results where r.phase == .main && !r.skipped {

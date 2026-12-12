@@ -30,6 +30,15 @@ extension Timeline {
         exercise ? enterExercise(step, at: t) : enterStep(step, at: t)
     }
 
+    /// Предел отдыха, который можно поставить руками: час.
+    static let maxRest = 3600
+
+    /// Идущий отдых пересчитывается по новым правилам, прошедшее время остаётся прошедшим.
+    private mutating func applyRestNow(at t: TimeInterval) {
+        guard phase == .rest, plan.indices.contains(step) else { return }
+        duration = TimeInterval(restAfter(step))
+    }
+
     mutating func apply(_ edit: PlanEdit, at t: TimeInterval) {
         guard phase != .none, phase != .done else { return }
         let from = editFrom
@@ -50,9 +59,14 @@ extension Timeline {
         case .setRoutine(let ph, let items): setRoutine(ph, items, at: t)
 
         case .setRest(let ex, let ph, let sec):
-            let v = max(0, min(300, sec))
+            let v = max(0, min(Self.maxRest, sec))
             for i in plan.indices where ahead(i, ex, ph) && plan[i].side != .left {   // между «левой» и «правой» отдыха нет
                 plan[i].restSec = v; plan[i].restUser = true
+            }
+            // Отдых идёт после этого упражнения прямо сейчас — меняем его сразу.
+            if phase == .rest, plan.indices.contains(step), plan[step].exerciseId == ex, plan[step].phase == ph, plan[step].side != .left {
+                plan[step].restSec = v; plan[step].restUser = true
+                applyRestNow(at: t)
             }
         case .setReps(let ex, let ph, let reps):
             let v = max(1, min(999, reps))
@@ -71,10 +85,20 @@ extension Timeline {
         case .addRound: addRound()
         case .setRounds(let n): setRounds(n)
         case .replace(let ex, let ph, let spec): replace(ex, ph, spec, at: t)
+        case .variant(let ex, let ph, let spec):
+            for i in plan.indices where ahead(i, ex, ph) {
+                plan[i].exerciseId = spec.id; plan[i].name = spec.nameRu; plan[i].voiceId = spec.legacyId ?? ""
+                plan[i].weighted = spec.isWeighted ?? false; plan[i].perSide = spec.perSide ?? false
+                if spec.perSide != true { plan[i].side = nil }
+            }
         case .add(let after, let ph, let spec): add(after, ph, spec)
         case .globalRest(let v):
-            options.restOverride = v
+            options.restOverride = v.map { max(0, min(Self.maxRest, $0)) }
             for i in plan.indices where plan[i].restUser { plan[i].restUser = false }
+            applyRestNow(at: t)
+        case .setCycleRest(let v):
+            options.cycleRestOverride = v.map { max(0, min(Self.maxRest, $0)) }
+            applyRestNow(at: t)
         case .restore:
             // Из исходного плана убираем то, что уже сделано (по упражнению, части, кругу и стороне); остальное — как было задумано.
             var rest = original
@@ -84,6 +108,7 @@ extension Timeline {
             let hitCurrent = standing && plan.indices.contains(step)
             plan = Array(plan[..<from]) + rest
             options.restOverride = originalOptions.restOverride
+            options.cycleRestOverride = originalOptions.cycleRestOverride
             dropOverridesAhead()
             if hitCurrent { step = min(step, max(0, plan.count - 1)); reenter(at: t, exercise: phase == .exercise) }
         }

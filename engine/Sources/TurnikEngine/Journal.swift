@@ -7,10 +7,20 @@ public final class Journal: @unchecked Sendable {
         var id: UUID, seq: Int, at: Double, k: String, reps: Int?, i: Int?, w: UUID?, p: Data?, f: String?
     }
 
-    private let url: URL
+    /// nil — журнал только в памяти (файл не открылся).
+    private let url: URL?
     private let lock = NSLock()
     private var all: [Event] = []
     private var ids = Set<UUID>()
+    /// false — пишется только в память: после перезапуска тренировку не восстановить.
+    public var persistent: Bool { url != nil }
+
+    /// Файл, а если он не открывается (нет места, нет доступа) — память. Не падает.
+    public static func open(url: URL) -> Journal {
+        (try? Journal(url: url)) ?? Journal()
+    }
+
+    private init() { url = nil }
 
     public init(url: URL) throws {
         self.url = url
@@ -41,6 +51,7 @@ public final class Journal: @unchecked Sendable {
     public func append(_ e: Event) throws -> Bool {
         try lock.withLock {
             guard ids.insert(e.id).inserted else { return false }
+            guard let url else { all.append(e); return true }
             var line = try JSONEncoder().encode(Journal.row(e)); line.append(UInt8(ascii: "\n"))
             let h = try FileHandle(forWritingTo: url)
             defer { try? h.close() }
