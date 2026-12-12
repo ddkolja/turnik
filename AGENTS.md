@@ -28,6 +28,6 @@
 - Приложение — TestFlight: поднять `CURRENT_PROJECT_VERSION` в `apps/project.yml` (4 места), `xcodebuild archive` и `-exportArchive`. Сервер с новыми полями выкладывать раньше приложения.
 
 ## Имена
-- Этот проект — `turnik`: на сервере `sniper` каталог `/home/ubuntu/turnik`, контейнер `turnik-server`, база `turnik`, адрес `turnik.dieza.net`. `origin` = `ddkolja/turnik`, GitHub перенаправляет его в `ddkolja/turnik-archive` — туда и уходят пуши этого проекта.
+- Этот проект — `turnik`: на сервере `sniper` каталог `/home/ubuntu/turnik`, контейнер `turnik-server`, база `turnik`, адрес `turnik.dieza.net`. `origin` = `ddkolja/turnik`.
 - Старое приложение на Next.js — `turnik-archive` (`/Users/nikolai/Coding/turnik-archive`, на сервере `/home/ubuntu/turnik-archive`, контейнер `turnik-archive-app`, база `turnik_archive`): только для справки, не выкладывать.
 - Общий контейнер PostgreSQL `turnik-db` описан в `turnik-archive/docker-compose.yml` (проект compose `turnik`, тома `turnik_*`); не пересоздавать без проверки. Каталог его инициализации — `/home/ubuntu/turnik/docker/postgres/init`.
