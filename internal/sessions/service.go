@@ -63,7 +63,7 @@ type Submission struct {
 	PlanVersion  int32
 	DeviceOrigin string
 	Title        string   // название сессии без тренировки из каталога («Сумма»); пусто — нет
-	Kind         string   // "volume" — «Сумма»; пусто — обычная запись (нужно только для опыта)
+	Kind         string   // "volume" — «Сумма», "practice" — набор; пусто — обычная запись (нужно только для опыта)
 	Completion   *float64 // доля пройденной основной части (0..1); nil — вся
 	Warmup       Phase    // была ли разминка и как называется набор
 	Cooldown     Phase    // то же для заминки
@@ -129,6 +129,7 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 			DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax, HrMin: in.HrMin,
 			HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin, Title: titlePtr(in.Title),
 			WarmupDone: in.Warmup.Done, WarmupName: namePtr(in.Warmup), CooldownDone: in.Cooldown.Done, CooldownName: namePtr(in.Cooldown),
+			IsPractice: in.Kind == "practice",
 		})
 		if errors.Is(err, pgx.ErrNoRows) { // ключ уже есть — отдаём прежнюю запись
 			existing, getErr := q.GetSessionByClientKey(ctx, sqlcgen.GetSessionByClientKeyParams{UserID: userID, ClientKey: &key})

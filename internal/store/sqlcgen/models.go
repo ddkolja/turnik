@@ -615,6 +615,7 @@ type WorkoutSession struct {
 	WarmupName           *string            `json:"warmupName"`
 	CooldownDone         bool               `json:"cooldownDone"`
 	CooldownName         *string            `json:"cooldownName"`
+	IsPractice           bool               `json:"isPractice"`
 }
 
 type WorkoutStart struct {

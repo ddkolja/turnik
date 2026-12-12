@@ -147,7 +147,7 @@ func (q *Queries) GetOwnSessionForUpdate(ctx context.Context, arg GetOwnSessionF
 }
 
 const getSessionByClientKey = `-- name: GetSessionByClientKey :one
-SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name FROM workout_sessions WHERE user_id = $1 AND client_key = $2
+SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice FROM workout_sessions WHERE user_id = $1 AND client_key = $2
 `
 
 type GetSessionByClientKeyParams struct {
@@ -193,6 +193,7 @@ func (q *Queries) GetSessionByClientKey(ctx context.Context, arg GetSessionByCli
 		&i.WarmupName,
 		&i.CooldownDone,
 		&i.CooldownName,
+		&i.IsPractice,
 	)
 	return i, err
 }
@@ -200,10 +201,10 @@ func (q *Queries) GetSessionByClientKey(ctx context.Context, arg GetSessionByCli
 const insertSession = `-- name: InsertSession :one
 INSERT INTO workout_sessions (user_id, workout_id, client_key, status, started_at, finished_at, duration_sec,
                               kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin, title,
-                              warmup_done, warmup_name, cooldown_done, cooldown_name)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+                              warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
-RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name
+RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice
 `
 
 type InsertSessionParams struct {
@@ -227,6 +228,7 @@ type InsertSessionParams struct {
 	WarmupName   *string            `json:"warmupName"`
 	CooldownDone bool               `json:"cooldownDone"`
 	CooldownName *string            `json:"cooldownName"`
+	IsPractice   bool               `json:"isPractice"`
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error) {
@@ -251,6 +253,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		arg.WarmupName,
 		arg.CooldownDone,
 		arg.CooldownName,
+		arg.IsPractice,
 	)
 	var i WorkoutSession
 	err := row.Scan(
@@ -288,6 +291,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		&i.WarmupName,
 		&i.CooldownDone,
 		&i.CooldownName,
+		&i.IsPractice,
 	)
 	return i, err
 }
@@ -474,7 +478,7 @@ func (q *Queries) ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.U
 }
 
 const listFinishedSessions = `-- name: ListFinishedSessions :many
-SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, '') AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg,
+SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, CASE WHEN s.is_practice AND s.device_origin = 'legacy' THEN s.notes END, '')::text AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg,
        s.warmup_done, s.warmup_name, s.cooldown_done, s.cooldown_name
 FROM workout_sessions s
 LEFT JOIN workouts w ON w.id = s.workout_id
@@ -502,6 +506,7 @@ type ListFinishedSessionsRow struct {
 	CooldownName *string            `json:"cooldownName"`
 }
 
+// Практики из старого приложения: название набора лежит в notes.
 func (q *Queries) ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error) {
 	rows, err := q.db.Query(ctx, listFinishedSessions, arg.UserID, arg.Limit)
 	if err != nil {
@@ -671,7 +676,7 @@ func (q *Queries) SaveLiveWorkout(ctx context.Context, arg SaveLiveWorkoutParams
 }
 
 const sessionStartsSince = `-- name: SessionStartsSince :many
-SELECT started_at, duration_sec FROM workout_sessions
+SELECT started_at, duration_sec, is_practice FROM workout_sessions
 WHERE user_id = $1 AND status = 'finished' AND started_at >= $2
 ORDER BY started_at
 `
@@ -684,6 +689,7 @@ type SessionStartsSinceParams struct {
 type SessionStartsSinceRow struct {
 	StartedAt   pgtype.Timestamptz `json:"startedAt"`
 	DurationSec int32              `json:"durationSec"`
+	IsPractice  bool               `json:"isPractice"`
 }
 
 func (q *Queries) SessionStartsSince(ctx context.Context, arg SessionStartsSinceParams) ([]SessionStartsSinceRow, error) {
@@ -695,7 +701,7 @@ func (q *Queries) SessionStartsSince(ctx context.Context, arg SessionStartsSince
 	var items []SessionStartsSinceRow
 	for rows.Next() {
 		var i SessionStartsSinceRow
-		if err := rows.Scan(&i.StartedAt, &i.DurationSec); err != nil {
+		if err := rows.Scan(&i.StartedAt, &i.DurationSec, &i.IsPractice); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -4,10 +4,12 @@ package sessions_test
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ddkolja/turnik/internal/sessions"
 )
@@ -217,5 +219,74 @@ func TestHistory_WarmupCooldownAreFlagsWithNames(t *testing.T) {
 	}
 	if h[1].Warmup.Done || h[1].Cooldown.Done || h[1].Warmup.Name != "" {
 		t.Fatalf("без отметок — ничего не показываем: %+v", h[1])
+	}
+}
+
+// Практика в истории — с названием набора; у перенесённых из старого приложения оно лежит в notes.
+func TestHistory_PracticeName(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, os.Getenv("TURNIK_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	day := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	in := onDay("practice", day, 300, 0, []int32{1}, nil)
+	in.Title, in.Kind = "Суставная разминка", "practice"
+	if _, err := svc.Submit(ctx, uid, in); err != nil {
+		t.Fatal(err)
+	}
+	old := onDay("legacy", day.AddDate(0, 0, -1), 300, 0, []int32{1}, nil)
+	if _, err := svc.Submit(ctx, uid, old); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "UPDATE workout_sessions SET notes = 'Стрельникова: полный комплекс', device_origin = 'legacy', is_practice = true WHERE user_id = $1 AND client_key = 'legacy'", uid); err != nil {
+		t.Fatal(err)
+	}
+	h, err := svc.History(ctx, uid, 10)
+	if err != nil || len(h) != 2 {
+		t.Fatalf("история: %d (err %v)", len(h), err)
+	}
+	if h[0].WorkoutName == nil || *h[0].WorkoutName != "Суставная разминка" {
+		t.Errorf("новая практика: %v", h[0].WorkoutName)
+	}
+	if h[1].WorkoutName == nil || *h[1].WorkoutName != "Стрельникова: полный комплекс" {
+		t.Errorf("перенесённая практика: %v", h[1].WorkoutName)
+	}
+}
+
+// Практики (наборы) серию не продлевают — как в старом приложении (решение владельца 11.12.2026);
+// в календаре и счёте по дням они остаются.
+func TestStats_PracticeDoesNotExtendStreak(t *testing.T) {
+	svc, _, uid := setup(t)
+	ctx := context.Background()
+	now := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
+	if _, err := svc.Submit(ctx, uid, onDay("w", now.AddDate(0, 0, -2), 600, 50, []int32{8}, nil)); err != nil {
+		t.Fatal(err)
+	}
+	for i, key := range []string{"p-today", "p-yesterday"} {
+		p := onDay(key, now.AddDate(0, 0, -i), 300, 0, []int32{1}, nil)
+		p.Title, p.Kind = "Дыхание", "practice"
+		if _, err := svc.Submit(ctx, uid, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := svc.Stats(ctx, uid, time.UTC, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.StreakDays != 0 {
+		t.Fatalf("серия: %d, ждали 0 — вчера и сегодня только практики, тренировка позавчера", st.StreakDays)
+	}
+	if st.Days["2026-12-03"] != 1 || st.Days["2026-12-02"] != 1 {
+		t.Fatalf("практики пропали из календаря: %v", st.Days)
+	}
+	w := onDay("w2", now, 600, 50, []int32{8}, nil)
+	if _, err := svc.Submit(ctx, uid, w); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ = svc.Stats(ctx, uid, time.UTC, now); st.StreakDays != 1 {
+		t.Fatalf("тренировка сегодня: серия %d, ждали 1", st.StreakDays)
 	}
 }

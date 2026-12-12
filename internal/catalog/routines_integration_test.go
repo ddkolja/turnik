@@ -85,6 +85,17 @@ func TestRoutines_DetailAndPlan(t *testing.T) {
 	if len(p.WarmupItems) != 0 || len(p.CooldownItems) != 0 {
 		t.Fatal("в плане набора нет разминки и заминки")
 	}
+	if p.VocalVoice != "bass" {
+		t.Fatalf("распевки: тип голоса набора уходит в план (от него стартовая нота рояля): %q", p.VocalVoice)
+	}
+	warm := addRoutine(t, f, "w", "WARMUP", "", nil, false, [2]any{plank, 30})
+	if wp, err := f.svc.RoutinePlan(ctx, f.owner, warm); err != nil || wp.VocalVoice != "" {
+		t.Fatalf("у разминки голоса нет: %q %v", wp.VocalVoice, err)
+	}
+	nov := addRoutine(t, f, "nv", "VOCAL", "", nil, false, [2]any{plank, 30})
+	if np, err := f.svc.RoutinePlan(ctx, f.owner, nov); err != nil || np.VocalVoice != "beginner" {
+		t.Fatalf("распевки без типа голоса — начинающий, как в старом: %q %v", np.VocalVoice, err)
+	}
 }
 
 func TestRoutines_CreateDeleteDefault(t *testing.T) {

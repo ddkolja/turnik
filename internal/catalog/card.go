@@ -71,16 +71,17 @@ type versionData struct {
 }
 
 type versionRow struct {
-	ID          string `json:"id"`
-	Phase       string `json:"phase"`
-	Sets        *int32 `json:"sets"`
-	Reps        *int32 `json:"reps"`
-	DurationSec *int32 `json:"durationSec"`
-	RestSec     *int32 `json:"restSec"`
-	RestFixed   *bool  `json:"restFixed"`
-	Amrap       *bool  `json:"amrap"`
-	TargetReps  *int32 `json:"targetReps"`
-	ExerciseID  string `json:"exerciseId"`
+	ID          string   `json:"id"`
+	Phase       string   `json:"phase"`
+	Sets        *int32   `json:"sets"`
+	Reps        *int32   `json:"reps"`
+	DurationSec *int32   `json:"durationSec"`
+	RestSec     *int32   `json:"restSec"`
+	RestFixed   *bool    `json:"restFixed"`
+	WeightKg    *float64 `json:"weightKg,omitempty"`
+	Amrap       *bool    `json:"amrap"`
+	TargetReps  *int32   `json:"targetReps"`
+	ExerciseID  string   `json:"exerciseId"`
 	Exercise    struct {
 		ID string `json:"id"`
 	} `json:"exercise"`
@@ -190,7 +191,7 @@ func (s *Service) Card(ctx context.Context, userID, workoutID uuid.UUID) (Card, 
 func planItemOf(r sqlcgen.ListWorkoutPlanRowsRow) PlanItem {
 	return PlanItem{
 		ID: r.ID.String(), Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec, Sets: r.Sets,
-		RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps,
+		RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps, WeightKg: r.WeightKg,
 		Exercise: ExerciseSpec{
 			ID: r.ExerciseID.String(), NameRu: r.NameRu, NameEn: &r.NameEn, ExerciseType: &r.ExerciseType,
 			DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &r.PerSide,
@@ -308,7 +309,7 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 		return PlanInput{}, err
 	}
 	rest := c.RestBetweenExerciseSec
-	p := PlanInput{WorkoutID: c.WorkoutID.String(), Format: c.Format, DurationMinutes: c.DurationMinutes, Main: c.Main, Cycles: c.Cycles, CycleRestSec: c.CycleRestSec,
+	p := PlanInput{WorkoutID: c.WorkoutID.String(), Format: c.Format, DurationMinutes: c.DurationMinutes, Difficulty: c.Difficulty, Main: c.Main, Cycles: c.Cycles, CycleRestSec: c.CycleRestSec, CycleRestExact: c.Own,
 		RestBetweenExerciseSec: &rest, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
 
 	phase := func(choice PhaseChoice, pick *PhasePick) ([]PlanItem, string, error) {

@@ -169,7 +169,7 @@ func (s *Service) Routine(ctx context.Context, userID, id uuid.UUID) (RoutineDet
 }
 
 // RoutinePlan — вход плана для устройства: все упражнения набора идут по таймеру («30 секунд мельницы»),
-// стороны — на усмотрение движка, у вокала между упражнениями 10 с отдыха. Идентификатор с префиксом routine-,
+// стороны — на усмотрение движка, у вокала между упражнениями 10 с отдыха и тип голоса для рояля. Идентификатор с префиксом routine-,
 // чтобы такая сессия не привязывалась к тренировке.
 func (s *Service) RoutinePlan(ctx context.Context, userID, id uuid.UUID) (PlanInput, error) {
 	head, rows, err := s.routineRows(ctx, userID, id)
@@ -181,6 +181,12 @@ func (s *Service) RoutinePlan(ctx context.Context, userID, id uuid.UUID) (PlanIn
 		rest = 10
 	}
 	p := PlanInput{WorkoutID: "routine-" + head.ID.String(), Main: routineItems(rows, rest), Cycles: 1, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
+	if head.Type == "VOCAL" {
+		p.VocalVoice = "beginner"
+		if head.Subgroup != nil && *head.Subgroup != "" {
+			p.VocalVoice = *head.Subgroup
+		}
+	}
 	return s.withLegacy(ctx, p)
 }
 

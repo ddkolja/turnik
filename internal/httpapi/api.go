@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/admin"
 	"github.com/ddkolja/turnik/internal/auth"
 	"github.com/ddkolja/turnik/internal/catalog"
 	"github.com/ddkolja/turnik/internal/profile"
@@ -111,8 +112,8 @@ type Catalog interface {
 	Favorites(ctx context.Context, userID uuid.UUID, kind catalog.FavKind) ([]uuid.UUID, error)
 	ToggleFavorite(ctx context.Context, userID uuid.UUID, kind catalog.FavKind, id uuid.UUID) (bool, error)
 	ListPrograms(ctx context.Context, userID uuid.UUID) ([]catalog.ProgramSummary, error)
-	Program(ctx context.Context, userID, id uuid.UUID) (catalog.ProgramDetail, error)
-	JoinProgram(ctx context.Context, userID, id uuid.UUID) (catalog.Joined, error)
+	Program(ctx context.Context, userID, id uuid.UUID, loc *time.Location, now time.Time) (catalog.ProgramDetail, error)
+	JoinProgram(ctx context.Context, userID, id uuid.UUID, loc *time.Location, now time.Time) (catalog.Joined, error)
 	LeaveProgram(ctx context.Context, userID, id uuid.UUID) error
 	ListComplexes(ctx context.Context) ([]catalog.Complex, error)
 	RoutineHub(ctx context.Context) (map[string]int, error)
@@ -134,12 +135,20 @@ type Catalog interface {
 	DeleteWorkout(ctx context.Context, userID, id uuid.UUID) error
 }
 
+// Admin — служебные страницы владельца (сводка, архив).
+type Admin interface {
+	Overview(ctx context.Context, isAdmin bool) (admin.Overview, error)
+	Archive(ctx context.Context, isAdmin bool) ([]admin.ArchiveRow, error)
+	SetArchived(ctx context.Context, isAdmin bool, kind string, id uuid.UUID, archived bool, reason string) error
+}
+
 // Deps — зависимости сервера.
 type Deps struct {
 	Accounts Accounts
 	Sessions Sessions
 	Catalog  Catalog
 	Social   Social
+	Admin    Admin // nil — служебных страниц нет
 	Profiles Profiles
 	Devices  Devices
 	Live     Live // ход идущей тренировки; nil — не храним

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -144,7 +145,11 @@ func (a *api) getProgram(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	d, err := a.Catalog.Program(r.Context(), p.User.ID, id)
+	loc, ok := tzQuery(w, r)
+	if !ok {
+		return
+	}
+	d, err := a.Catalog.Program(r.Context(), p.User.ID, id, loc, time.Now())
 	if a.exerciseReply(w, "программа", err) {
 		return
 	}
@@ -157,7 +162,11 @@ func (a *api) joinProgram(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	j, err := a.Catalog.JoinProgram(r.Context(), p.User.ID, id)
+	loc, ok := tzQuery(w, r)
+	if !ok {
+		return
+	}
+	j, err := a.Catalog.JoinProgram(r.Context(), p.User.ID, id, loc, time.Now())
 	if a.exerciseReply(w, "начало программы", err) {
 		return
 	}
@@ -396,4 +405,18 @@ func (a *api) setWorkoutVisibility(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// tzQuery — часовой пояс из ?tz= (по нему считаются календарные дни); нет — UTC.
+func tzQuery(w http.ResponseWriter, r *http.Request) (*time.Location, bool) {
+	tz := r.URL.Query().Get("tz")
+	if tz == "" {
+		return time.UTC, true
+	}
+	l, err := time.LoadLocation(tz)
+	if err != nil {
+		httpError(w, http.StatusBadRequest, "неизвестный часовой пояс")
+		return nil, false
+	}
+	return l, true
 }

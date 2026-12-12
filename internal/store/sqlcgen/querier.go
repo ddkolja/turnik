@@ -20,6 +20,13 @@ type Querier interface {
 	AddRoutineItems(ctx context.Context, arg AddRoutineItemsParams) error
 	AddUserGymItems(ctx context.Context, arg AddUserGymItemsParams) error
 	AddXP(ctx context.Context, arg AddXPParams) error
+	AdminArchiveRoutines(ctx context.Context) ([]AdminArchiveRoutinesRow, error)
+	AdminArchiveWorkouts(ctx context.Context) ([]AdminArchiveWorkoutsRow, error)
+	AdminOverview(ctx context.Context) (AdminOverviewRow, error)
+	AdminRecentSessions(ctx context.Context) ([]AdminRecentSessionsRow, error)
+	AdminSetRoutineArchived(ctx context.Context, arg AdminSetRoutineArchivedParams) (int64, error)
+	AdminSetWorkoutArchived(ctx context.Context, arg AdminSetWorkoutArchivedParams) (int64, error)
+	AdminTopWorkouts(ctx context.Context) ([]AdminTopWorkoutsRow, error)
 	ArchiveOwnWorkout(ctx context.Context, arg ArchiveOwnWorkoutParams) (int64, error)
 	BlockUser(ctx context.Context, arg BlockUserParams) error
 	ClearUserGymItems(ctx context.Context, gymID uuid.UUID) error
@@ -113,6 +120,7 @@ type Querier interface {
 	ListFeed(ctx context.Context, arg ListFeedParams) ([]ListFeedRow, error)
 	ListFilterCategories(ctx context.Context) ([]ListFilterCategoriesRow, error)
 	ListFilterEquipment(ctx context.Context) ([]ListFilterEquipmentRow, error)
+	// Практики из старого приложения: название набора лежит в notes.
 	ListFinishedSessions(ctx context.Context, arg ListFinishedSessionsParams) ([]ListFinishedSessionsRow, error)
 	ListGymMachines(ctx context.Context, dollar_1 []string) ([]ListGymMachinesRow, error)
 	ListIdentitiesOfUser(ctx context.Context, userID uuid.UUID) ([]ListIdentitiesOfUserRow, error)
@@ -149,6 +157,7 @@ type Querier interface {
 	PostExists(ctx context.Context, id uuid.UUID) (bool, error)
 	PostVisible(ctx context.Context, arg PostVisibleParams) (bool, error)
 	ProgramExists(ctx context.Context, id uuid.UUID) (bool, error)
+	ProgramWeeks(ctx context.Context, id uuid.UUID) (int32, error)
 	RecountComments(ctx context.Context, postID uuid.UUID) error
 	RecountLikes(ctx context.Context, postID uuid.UUID) (int32, error)
 	RecountViews(ctx context.Context, postID uuid.UUID) error

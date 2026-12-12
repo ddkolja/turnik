@@ -11,7 +11,7 @@ WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibi
 ORDER BY name_ru, id;
 
 -- name: ListWorkoutPlanRows :many
-SELECT we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase,
+SELECT we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg,
        e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
        e.per_side, e.side_mode, e.is_weighted
 FROM workout_exercises we
@@ -22,7 +22,8 @@ ORDER BY we.order_index, we.id;
 -- name: ListExercisesForUser :many
 SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
-       e.description_ru, e.image_urls
+       e.description_ru, e.image_urls, e.variant_group, e.variant_label,
+       ARRAY(SELECT q.slug FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id WHERE ee.exercise_id = e.id ORDER BY q.slug)::text[] AS equipment
 FROM exercises e
 WHERE e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(term_user))
 ORDER BY e.name_ru, e.id;
@@ -137,7 +138,10 @@ ORDER BY pw.week_number, pd.day_number;
 SELECT week_number FROM program_weeks WHERE program_id = $1 ORDER BY week_number;
 
 -- name: GetActiveUserProgram :one
-SELECT current_week, current_day FROM user_programs WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE' ORDER BY started_at DESC LIMIT 1;
+SELECT current_week, current_day, started_at FROM user_programs WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE' ORDER BY started_at DESC LIMIT 1;
+
+-- name: ProgramWeeks :one
+SELECT duration_weeks FROM programs WHERE id = $1;
 
 -- name: EndOtherActivePrograms :exec
 UPDATE user_programs SET status = 'ABANDONED', completed_at = now() WHERE user_id = $1 AND status = 'ACTIVE' AND program_id <> $2;
@@ -175,7 +179,7 @@ WHERE r.type = $1 AND r.owner_user_id IS NULL AND NOT r.is_archived
 ORDER BY COALESCE(r.subgroup, ''), r.sort_order, r.name_ru, r.id;
 
 -- name: GetRoutineForUser :one
-SELECT id, type, name_ru, total_sec, owner_user_id FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2);
+SELECT id, type, name_ru, total_sec, owner_user_id, subgroup FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2);
 
 -- name: ListRoutineItems :many
 SELECT i.id, i.duration_sec, e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,

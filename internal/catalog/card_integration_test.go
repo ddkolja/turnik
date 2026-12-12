@@ -295,3 +295,46 @@ func TestCard_BasedOnAndDifficulty(t *testing.T) {
 		t.Fatalf("«переделано из»: %+v (err %v)", c.BasedOn, err)
 	}
 }
+
+// Свой отдых между кругами играется как задан (без пола в 120 с): сервер помечает такие планы, каталожные — нет.
+func TestStartPlan_CycleRestExactOnlyForOwn(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `INSERT INTO workout_exercises (workout_id, exercise_id, sort_order, phase, reps)
+		SELECT $1, id, 1, 'MAIN', 10 FROM exercises WHERE owner_user_id IS NULL LIMIT 1`, f.private); err != nil {
+		t.Logf("упражнение в своей тренировке: %v", err)
+	}
+	own, err := f.svc.StartPlan(ctx, f.owner, f.private, catalog.StartChoice{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !own.CycleRestExact || sys.CycleRestExact {
+		t.Fatalf("точный отдых: своя %v, каталожная %v", own.CycleRestExact, sys.CycleRestExact)
+	}
+}
+
+// Вес отягощения из плана тренировки уходит в план для устройства.
+func TestPlan_CarriesWeightFromPlan(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `UPDATE workout_exercises SET weight_kg = 12.5 WHERE id = (SELECT id FROM workout_exercises WHERE workout_id = $1 AND phase = 'MAIN' ORDER BY order_index LIMIT 1)`, f.system); err != nil {
+		t.Fatal(err)
+	}
+	p, err := f.svc.Plan(ctx, f.owner, f.system)
+	if err != nil || len(p.Main) == 0 {
+		t.Fatalf("план: %v %v", p, err)
+	}
+	if p.Difficulty < 1 || p.Difficulty > 5 {
+		t.Fatalf("сложность тренировки не дошла до плана: %d", p.Difficulty)
+	}
+	if p.Main[0].WeightKg == nil || *p.Main[0].WeightKg != 12.5 {
+		t.Fatalf("вес из плана не дошёл: %+v", p.Main[0].WeightKg)
+	}
+	if len(p.Main) > 1 && p.Main[1].WeightKg != nil {
+		t.Fatalf("у упражнения без веса он должен быть пуст: %v", *p.Main[1].WeightKg)
+	}
+}

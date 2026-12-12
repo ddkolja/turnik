@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -51,6 +52,30 @@ type ProgramWeek struct {
 type Joined struct {
 	CurrentWeek int32 `json:"currentWeek"`
 	CurrentDay  int32 `json:"currentDay"`
+	Finished    bool  `json:"finished"` // все недели прошли
+}
+
+// ProgramPosition — день программы по календарю: новый день наступает в 00:00 по поясу человека
+// (решение владельца 11.12.2026); день начала — первый. После последнего дня — пройдена (остаётся на последнем).
+func ProgramPosition(started, now time.Time, loc *time.Location, weeks int32) Joined {
+	if loc == nil {
+		loc = time.UTC
+	}
+	date := func(t time.Time) time.Time {
+		l := t.In(loc)
+		return time.Date(l.Year(), l.Month(), l.Day(), 0, 0, 0, 0, time.UTC)
+	}
+	days := int32(date(now).Sub(date(started)).Hours() / 24)
+	if days < 0 {
+		days = 0
+	}
+	if weeks < 1 {
+		weeks = 1
+	}
+	if days >= weeks*7 {
+		return Joined{CurrentWeek: weeks, CurrentDay: 7, Finished: true}
+	}
+	return Joined{CurrentWeek: days/7 + 1, CurrentDay: days%7 + 1}
 }
 
 // ProgramDetail — карточка программы с неделями и днями.
@@ -78,7 +103,7 @@ func (s *Service) ListPrograms(ctx context.Context, _ uuid.UUID) ([]ProgramSumma
 }
 
 // Program — карточка программы; Joined заполнено, если пользователь её проходит.
-func (s *Service) Program(ctx context.Context, userID, id uuid.UUID) (ProgramDetail, error) {
+func (s *Service) Program(ctx context.Context, userID, id uuid.UUID, loc *time.Location, now time.Time) (ProgramDetail, error) {
 	var d ProgramDetail
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
 		p, err := q.GetProgram(ctx, sqlcgen.GetProgramParams{UserID: userID, ID: id})
@@ -112,7 +137,8 @@ func (s *Service) Program(ctx context.Context, userID, id uuid.UUID) (ProgramDet
 			w.Days = append(w.Days, day)
 		}
 		if a, err := q.GetActiveUserProgram(ctx, sqlcgen.GetActiveUserProgramParams{UserID: userID, ProgramID: id}); err == nil {
-			d.Joined = &Joined{CurrentWeek: a.CurrentWeek, CurrentDay: a.CurrentDay}
+			j := ProgramPosition(a.StartedAt.Time, now, loc, p.DurationWeeks)
+			d.Joined = &j
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
@@ -135,7 +161,7 @@ func derefInt32(p *int32) int32 {
 }
 
 // JoinProgram начинает программу: активная программа у человека всегда одна, прежняя завершается как брошенная.
-func (s *Service) JoinProgram(ctx context.Context, userID, id uuid.UUID) (Joined, error) {
+func (s *Service) JoinProgram(ctx context.Context, userID, id uuid.UUID, loc *time.Location, now time.Time) (Joined, error) {
 	j := Joined{CurrentWeek: 1, CurrentDay: 1}
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
 		ok, err := q.ProgramExists(ctx, id)
@@ -149,7 +175,11 @@ func (s *Service) JoinProgram(ctx context.Context, userID, id uuid.UUID) (Joined
 			return err
 		}
 		if a, err := q.GetActiveUserProgram(ctx, sqlcgen.GetActiveUserProgramParams{UserID: userID, ProgramID: id}); err == nil {
-			j = Joined{CurrentWeek: a.CurrentWeek, CurrentDay: a.CurrentDay}
+			weeks, err := q.ProgramWeeks(ctx, id)
+			if err != nil {
+				return err
+			}
+			j = ProgramPosition(a.StartedAt.Time, now, loc, weeks)
 			return nil
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err

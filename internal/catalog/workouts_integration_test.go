@@ -165,3 +165,55 @@ func TestWorkoutFormat_StoredAndKept(t *testing.T) {
 		t.Fatalf("неизвестный тип: %v", err)
 	}
 }
+
+// В списке упражнений у каждого — его снаряжение (по нему окна выбора прячут то, чего нет на площадке).
+func TestListExercises_Equipment(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	var ex uuid.UUID
+	if err := f.pool.QueryRow(ctx, `INSERT INTO exercises (slug, owner_user_id, name_ru, name_en, category, muscle_group_primary, difficulty, exercise_type, description_ru)
+		VALUES ('eq-ex', $1, 'Со снарядами', 'Eq', 'STRENGTH', 'BACK', 2, 'REPS', '') RETURNING id`, f.owner).Scan(&ex); err != nil {
+		t.Fatal(err)
+	}
+	for _, slug := range []string{"rings-t", "high_bar-t"} {
+		if _, err := f.pool.Exec(ctx, `WITH q AS (INSERT INTO equipment (slug, name_ru, name_en, category) VALUES ($2, $2, $2, 'GYM')
+				ON CONFLICT (slug) DO UPDATE SET slug = EXCLUDED.slug RETURNING id)
+			INSERT INTO exercise_equipment (exercise_id, equipment_id) SELECT $1, id FROM q`, ex, slug); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list, err := f.svc.ListExercises(ctx, f.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range list {
+		if e.Equipment == nil {
+			t.Fatalf("%s: equipment должен быть списком, не null", e.Slug)
+		}
+		if e.ID == ex && (len(e.Equipment) != 2 || e.Equipment[0] != "high_bar-t" || e.Equipment[1] != "rings-t") {
+			t.Fatalf("снаряжение: %v", e.Equipment)
+		}
+	}
+}
+
+// Варианты на те же мышцы: список упражнений отдаёт группу и подпись кнопки.
+func TestListExercises_CarriesVariantGroup(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `UPDATE exercises SET variant_group = 'warm-run', variant_label = 'колени' WHERE id = (SELECT id FROM exercises WHERE owner_user_id IS NULL ORDER BY slug LIMIT 1)`); err != nil {
+		t.Fatal(err)
+	}
+	list, err := f.svc.ListExercises(ctx, f.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := 0
+	for _, e := range list {
+		if e.VariantGroup != nil && *e.VariantGroup == "warm-run" && e.VariantLabel != nil && *e.VariantLabel == "колени" {
+			found++
+		}
+	}
+	if found != 1 {
+		t.Fatalf("упражнений с группой вариантов: %d", found)
+	}
+}

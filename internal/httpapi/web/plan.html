@@ -4,7 +4,7 @@
 <form method="post" action="/plans/{{.P.ID}}/favorite" style="margin:0"><input type="hidden" name="back" value="/plans/{{.P.ID}}"><button class="fav {{if .P.Favorite}}on{{end}}" aria-label="В избранное">{{if .P.Favorite}}♥{{else}}♡{{end}}</button></form></div>
 <div class="dim">{{.P.DurationWeeks}} {{.PWeeksWord}} тренировок</div>
 <h3>О программе</h3><p class="dim">{{.P.Description}}</p>
-{{if .P.Joined}}<div class="card row"><div><div class="dim">Ваш прогресс</div><b>Неделя {{.P.Joined.CurrentWeek}} из {{.P.DurationWeeks}} • День {{.P.Joined.CurrentDay}} из 7</b></div>
+{{if .P.Joined}}<div class="card row"><div><div class="dim">Ваш прогресс</div><b>{{if .P.Joined.Finished}}Программа пройдена{{else}}Неделя {{.P.Joined.CurrentWeek}} из {{.P.DurationWeeks}} • День {{.P.Joined.CurrentDay}} из 7{{end}}</b></div>
 <form method="post" action="/plans/{{.P.ID}}/leave" style="margin:0"><input type="hidden" name="back" value="/plans/{{.P.ID}}"><button class="ghost">Покинуть</button></form></div>
 {{else}}<form method="post" action="/plans/{{.P.ID}}/join"><input type="hidden" name="back" value="/plans/{{.P.ID}}"><button style="width:100%;padding:14px;font-weight:800">НАЧАТЬ ПРОГРАММУ</button></form>{{end}}
 <h3>План тренировок</h3>

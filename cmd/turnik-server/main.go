@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/admin"
 	"github.com/ddkolja/turnik/internal/auth"
 	"github.com/ddkolja/turnik/internal/catalog"
 	"github.com/ddkolja/turnik/internal/config"
@@ -79,7 +80,7 @@ func run(log *slog.Logger) error {
 	srv := &http.Server{
 		Addr: addr,
 		Handler: httpapi.New(httpapi.Deps{
-			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: cat, Social: social.NewService(st), Profiles: profile.NewService(st), Devices: profile.NewService(st), Live: sessions.NewService(st),
+			Accounts: account.NewService(st), Sessions: sessions.NewService(st), Catalog: cat, Social: social.NewService(st), Admin: admin.NewService(st), Profiles: profile.NewService(st), Devices: profile.NewService(st), Live: sessions.NewService(st),
 			Signer: auth.NewSigner([]byte(secret)), Secure: cfg.CookieSecure, Log: log,
 			TelegramBotToken: cfg.TelegramBotToken, TelegramBotUsername: cfg.TelegramBotUsername,
 			Apple: appleVerifier(cfg), AppleBundleIDs: cfg.AppleBundleIDs, AppleServicesID: cfg.AppleServicesID,

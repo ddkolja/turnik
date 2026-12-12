@@ -67,8 +67,10 @@ func TestSubmit_AwardsXP(t *testing.T) {
 	want("«Сумма»: 20 + повторы/20", 201, 1) // 15 повторов → 20 + 1
 	submit("practice", func(s *sessions.Submission) {})
 	want("практика", 211, 1)
+	submit("practice-named", func(s *sessions.Submission) { s.Title = "Утренняя зарядка"; s.Kind = "practice" })
+	want("практика с названием — как практика, не как внесённая вручную", 221, 1)
 	submit("empty", func(s *sessions.Submission) { s.WorkoutID = &workout; s.Exercises = nil })
-	want("ничего не сделано", 211, 1)
+	want("ничего не сделано", 221, 1)
 	if _, err := pool.Exec(ctx, "UPDATE user_progress SET xp = 990 WHERE user_id = $1", uid); err != nil {
 		t.Fatal(err)
 	}

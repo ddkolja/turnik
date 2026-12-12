@@ -1,0 +1,8 @@
+{{define "content"}}<h1>Архив</h1>
+<p class="dim">Убранное отсюда не показывается людям в списках и поиске. Убрано сейчас: {{.Count}}. Наборы: разминки и заминки; тренировки: «упражнений · кругов».</p>
+{{range .Archive}}<div class="card" {{if .Archived}}style="border-color:var(--danger)"{{end}}>
+<div class="row"><span><b>{{.Name}}</b><div class="dim">{{if eq .Kind "routine"}}набор{{else}}тренировка{{end}} · {{.Meta}}</div>{{if .Archived}}<div class="err">{{.Reason}}</div>{{end}}</span>
+<form method="post" action="/admin/archive" class="row" style="margin:0;gap:8px"><input type="hidden" name="kind" value="{{.Kind}}"><input type="hidden" name="id" value="{{.ID}}">
+{{if .Archived}}<input type="hidden" name="archived" value="0"><button class="ghost">Вернуть</button>
+{{else}}<input type="hidden" name="archived" value="1"><input name="reason" placeholder="Причина" maxlength="200" aria-label="Причина"><button class="ghost">Убрать</button>{{end}}</form></div></div>
+{{else}}<p class="dim">Пусто.</p>{{end}}{{end}}

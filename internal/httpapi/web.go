@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ddkolja/turnik/internal/account"
+	"github.com/ddkolja/turnik/internal/admin"
 	"github.com/ddkolja/turnik/internal/auth"
 	"github.com/ddkolja/turnik/internal/catalog"
 	"github.com/ddkolja/turnik/internal/store/sqlcgen"
@@ -48,7 +49,7 @@ func pct(a, b int) int {
 }
 
 func init() {
-	for _, p := range []string{"login", "log", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition", "volume", "routine_new", "workouts_users"} {
+	for _, p := range []string{"login", "log", "workouts", "workout", "history", "stats", "profile", "soon", "exercises", "exercise", "exercise_new", "plans", "plan", "favorites", "complexes", "complex", "result", "community", "community_post", "gym", "gym_edit", "routines", "practice", "routine", "dashboard", "onboarding", "onboarding_result", "legal_support", "legal_terms", "legal_privacy", "calories", "nutrition", "volume", "routine_new", "workouts_users", "admin_archive", "admin"} {
 		files := []string{"web/layout.html", "web/" + p + ".html"}
 		if strings.HasPrefix(p, "community") {
 			files = append(files, "web/postcard.html")
@@ -105,6 +106,8 @@ type pageData struct {
 	PDiff, PGoal, PWeeksWord          string
 	FavW, FavP, FavE                  []favItem
 	Ex                                []exRow
+	Archive                           []admin.ArchiveRow
+	Overview                          admin.Overview
 	Count                             int
 	Sections, Muscles                 []chipLink
 	Section, MG, Back                 string
@@ -213,6 +216,9 @@ func (a *api) webRoutes(r chi.Router) {
 	}))
 	r.Get("/workout/{id}", legacy(func(r *http.Request) string { return "/workouts/" + chi.URLParam(r, "id") }))
 	r.Get("/profile", legacy(func(*http.Request) string { return "/me" }))
+	r.Method("GET", "/admin", a.webAuth(a.webAdmin))
+	r.Method("GET", "/admin/archive", a.webAuth(a.webAdminArchive))
+	r.Method("POST", "/admin/archive", a.webAuth(a.webAdminArchiveSet))
 	r.Method("GET", "/workouts/users", a.webAuth(a.webWorkoutsByUsers))
 	r.Method("GET", "/workouts/{id}", a.webAuth(a.webWorkout))
 	r.Method("POST", "/workouts/{id}/visibility", a.webAuth(a.webWorkoutVisibility))
@@ -260,7 +266,7 @@ func (a *api) webRoutes(r chi.Router) {
 	r.Method("GET", "/plans", a.webAuth(a.webPlans))
 	r.Method("GET", "/plans/{id}", a.webAuth(a.webPlan))
 	r.Method("POST", "/plans/{id}/join", a.webAuth(a.planAction(func(r *http.Request, uid, id uuid.UUID) error {
-		_, err := a.Catalog.JoinProgram(r.Context(), uid, id)
+		_, err := a.Catalog.JoinProgram(r.Context(), uid, id, tzFromCookie(r), time.Now())
 		return err
 	})))
 	r.Method("POST", "/plans/{id}/leave", a.webAuth(a.planAction(func(r *http.Request, uid, id uuid.UUID) error { return a.Catalog.LeaveProgram(r.Context(), uid, id) })))

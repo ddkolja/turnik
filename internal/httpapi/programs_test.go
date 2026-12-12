@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -18,7 +19,7 @@ const (
 func (fakeCatalog) ListPrograms(context.Context, uuid.UUID) ([]catalog.ProgramSummary, error) {
 	return []catalog.ProgramSummary{{ID: uuid.MustParse(prOK), Name: "Сила с нуля", Description: "Три недели", Difficulty: 2, DurationWeeks: 3}}, nil
 }
-func (fakeCatalog) Program(_ context.Context, _, id uuid.UUID) (catalog.ProgramDetail, error) {
+func (fakeCatalog) Program(_ context.Context, _, id uuid.UUID, _ *time.Location, _ time.Time) (catalog.ProgramDetail, error) {
 	if id.String() == prNone {
 		return catalog.ProgramDetail{}, catalog.ErrProgramNotFound
 	}
@@ -26,7 +27,7 @@ func (fakeCatalog) Program(_ context.Context, _, id uuid.UUID) (catalog.ProgramD
 		Weeks:  []catalog.ProgramWeek{{Number: 1, Days: []catalog.ProgramDay{{Number: 1, Workout: &catalog.DayWorkout{ID: uuid.MustParse(exOK), Name: "Дьявольский микс", Minutes: 20, Exercises: 8}}, {Number: 2, Rest: true}}}},
 		Joined: &catalog.Joined{CurrentWeek: 1, CurrentDay: 2}}, nil
 }
-func (fakeCatalog) JoinProgram(_ context.Context, _, id uuid.UUID) (catalog.Joined, error) {
+func (fakeCatalog) JoinProgram(_ context.Context, _, id uuid.UUID, _ *time.Location, _ time.Time) (catalog.Joined, error) {
 	if id.String() == prNone {
 		return catalog.Joined{}, catalog.ErrProgramNotFound
 	}

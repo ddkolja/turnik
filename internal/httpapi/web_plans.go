@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -67,7 +68,7 @@ func (a *api) webPlan(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	p, err := a.Catalog.Program(r.Context(), u.ID, id)
+	p, err := a.Catalog.Program(r.Context(), u.ID, id, tzFromCookie(r), time.Now())
 	if errors.Is(err, catalog.ErrProgramNotFound) {
 		http.NotFound(w, r)
 		return

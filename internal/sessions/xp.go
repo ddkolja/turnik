@@ -37,6 +37,8 @@ func earnedXP(in Submission, reward *int32) int32 {
 			part = min(1, max(minCompletion, *in.Completion))
 		}
 		return int32(math.Round(float64(full) * part))
+	case in.Kind == "practice": // набор (разминка, дыхание, распевки…); название — только для истории
+		return practiceXP
 	case in.Kind == "volume":
 		return min(volumeMaxXP, 20+int32(math.Round(float64(reps)/20)))
 	case in.Title != "":

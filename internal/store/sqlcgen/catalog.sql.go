@@ -314,7 +314,7 @@ func (q *Queries) FirstWorkoutCategory(ctx context.Context) (uuid.UUID, error) {
 }
 
 const getActiveUserProgram = `-- name: GetActiveUserProgram :one
-SELECT current_week, current_day FROM user_programs WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE' ORDER BY started_at DESC LIMIT 1
+SELECT current_week, current_day, started_at FROM user_programs WHERE user_id = $1 AND program_id = $2 AND status = 'ACTIVE' ORDER BY started_at DESC LIMIT 1
 `
 
 type GetActiveUserProgramParams struct {
@@ -323,14 +323,15 @@ type GetActiveUserProgramParams struct {
 }
 
 type GetActiveUserProgramRow struct {
-	CurrentWeek int32 `json:"currentWeek"`
-	CurrentDay  int32 `json:"currentDay"`
+	CurrentWeek int32              `json:"currentWeek"`
+	CurrentDay  int32              `json:"currentDay"`
+	StartedAt   pgtype.Timestamptz `json:"startedAt"`
 }
 
 func (q *Queries) GetActiveUserProgram(ctx context.Context, arg GetActiveUserProgramParams) (GetActiveUserProgramRow, error) {
 	row := q.db.QueryRow(ctx, getActiveUserProgram, arg.UserID, arg.ProgramID)
 	var i GetActiveUserProgramRow
-	err := row.Scan(&i.CurrentWeek, &i.CurrentDay)
+	err := row.Scan(&i.CurrentWeek, &i.CurrentDay, &i.StartedAt)
 	return i, err
 }
 
@@ -454,7 +455,7 @@ func (q *Queries) GetProgram(ctx context.Context, arg GetProgramParams) (GetProg
 }
 
 const getRoutineForUser = `-- name: GetRoutineForUser :one
-SELECT id, type, name_ru, total_sec, owner_user_id FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2)
+SELECT id, type, name_ru, total_sec, owner_user_id, subgroup FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2)
 `
 
 type GetRoutineForUserParams struct {
@@ -468,6 +469,7 @@ type GetRoutineForUserRow struct {
 	NameRu      string     `json:"nameRu"`
 	TotalSec    int32      `json:"totalSec"`
 	OwnerUserID *uuid.UUID `json:"ownerUserId"`
+	Subgroup    *string    `json:"subgroup"`
 }
 
 func (q *Queries) GetRoutineForUser(ctx context.Context, arg GetRoutineForUserParams) (GetRoutineForUserRow, error) {
@@ -479,6 +481,7 @@ func (q *Queries) GetRoutineForUser(ctx context.Context, arg GetRoutineForUserPa
 		&i.NameRu,
 		&i.TotalSec,
 		&i.OwnerUserID,
+		&i.Subgroup,
 	)
 	return i, err
 }
@@ -1004,7 +1007,8 @@ func (q *Queries) ListExerciseSpecsByRef(ctx context.Context, arg ListExerciseSp
 const listExercisesForUser = `-- name: ListExercisesForUser :many
 SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
-       e.description_ru, e.image_urls
+       e.description_ru, e.image_urls, e.variant_group, e.variant_label,
+       ARRAY(SELECT q.slug FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id WHERE ee.exercise_id = e.id ORDER BY q.slug)::text[] AS equipment
 FROM exercises e
 WHERE e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = $1)
 ORDER BY e.name_ru, e.id
@@ -1030,6 +1034,9 @@ type ListExercisesForUserRow struct {
 	OwnerUserID           *uuid.UUID `json:"ownerUserId"`
 	DescriptionRu         string     `json:"descriptionRu"`
 	ImageUrls             []string   `json:"imageUrls"`
+	VariantGroup          *string    `json:"variantGroup"`
+	VariantLabel          *string    `json:"variantLabel"`
+	Equipment             []string   `json:"equipment"`
 }
 
 func (q *Queries) ListExercisesForUser(ctx context.Context, termUser uuid.UUID) ([]ListExercisesForUserRow, error) {
@@ -1061,6 +1068,9 @@ func (q *Queries) ListExercisesForUser(ctx context.Context, termUser uuid.UUID) 
 			&i.OwnerUserID,
 			&i.DescriptionRu,
 			&i.ImageUrls,
+			&i.VariantGroup,
+			&i.VariantLabel,
+			&i.Equipment,
 		); err != nil {
 			return nil, err
 		}
@@ -1848,7 +1858,7 @@ func (q *Queries) ListWorkoutItems(ctx context.Context, arg ListWorkoutItemsPara
 }
 
 const listWorkoutPlanRows = `-- name: ListWorkoutPlanRows :many
-SELECT we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase,
+SELECT we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg,
        e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $2::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $2::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
        e.per_side, e.side_mode, e.is_weighted
 FROM workout_exercises we
@@ -1872,6 +1882,7 @@ type ListWorkoutPlanRowsRow struct {
 	Amrap              bool      `json:"amrap"`
 	TargetReps         *int32    `json:"targetReps"`
 	Phase              string    `json:"phase"`
+	WeightKg           *float64  `json:"weightKg"`
 	ExerciseID         uuid.UUID `json:"exerciseId"`
 	NameRu             string    `json:"nameRu"`
 	NameEn             string    `json:"nameEn"`
@@ -1902,6 +1913,7 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRo
 			&i.Amrap,
 			&i.TargetReps,
 			&i.Phase,
+			&i.WeightKg,
 			&i.ExerciseID,
 			&i.NameRu,
 			&i.NameEn,
@@ -2111,6 +2123,17 @@ func (q *Queries) ProgramExists(ctx context.Context, id uuid.UUID) (bool, error)
 	var column_1 bool
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const programWeeks = `-- name: ProgramWeeks :one
+SELECT duration_weeks FROM programs WHERE id = $1
+`
+
+func (q *Queries) ProgramWeeks(ctx context.Context, id uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, programWeeks, id)
+	var duration_weeks int32
+	err := row.Scan(&duration_weeks)
+	return duration_weeks, err
 }
 
 const removeFavoriteExercise = `-- name: RemoveFavoriteExercise :execrows

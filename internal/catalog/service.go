@@ -49,6 +49,7 @@ type PlanItem struct {
 	RestSec     *int32       `json:"restSec"`
 	Sets        *int32       `json:"sets"`
 	RestFixed   *bool        `json:"restFixed"`
+	WeightKg    *float64     `json:"weightKg,omitempty"`
 	Amrap       *bool        `json:"amrap"`
 	TargetReps  *int32       `json:"targetReps"`
 	Exercise    ExerciseSpec `json:"exercise"`
@@ -60,16 +61,22 @@ type PlanInput struct {
 	// Format — формат тренировки (CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA): от него зависят отдых и таймеры плеера.
 	Format string `json:"format"`
 	// DurationMinutes — длина тренировки; у AMRAP это окно, в которое надо уложиться.
-	DurationMinutes        int32      `json:"durationMinutes"`
-	Main                   []PlanItem `json:"main"`
-	Cycles                 int32      `json:"cycles"`
-	CycleRestSec           int32      `json:"cycleRestSec"`
+	DurationMinutes int32 `json:"durationMinutes"`
+	// Difficulty — сложность тренировки 1…5: от неё зависит время на подход с повторами.
+	Difficulty   int32      `json:"difficulty,omitempty"`
+	Main         []PlanItem `json:"main"`
+	Cycles       int32      `json:"cycles"`
+	CycleRestSec int32      `json:"cycleRestSec"`
+	// CycleRestExact — отдых между кругами играть ровно как задан (своя тренировка); у каталожных остаётся пол в 120 с, как в старом приложении.
+	CycleRestExact         bool       `json:"cycleRestExact,omitempty"`
 	RestBetweenExerciseSec *int32     `json:"restBetweenExerciseSec"`
 	WarmupItems            []PlanItem `json:"warmupItems"`
 	CooldownItems          []PlanItem `json:"cooldownItems"`
 	// Названия выбранных наборов: уходят в запись тренировки как одна отметка вместо списка упражнений.
 	WarmupName   string `json:"warmupName,omitempty"`
 	CooldownName string `json:"cooldownName,omitempty"`
+	// VocalVoice — тип голоса набора распевок (bass, mezzo…; без типа — beginner): от него стартовая нота рояля.
+	VocalVoice string `json:"vocalVoice,omitempty"`
 }
 
 // Plan собирает вход плана для тренировки, доступной пользователю.
@@ -87,13 +94,13 @@ func (s *Service) Plan(ctx context.Context, userID, workoutID uuid.UUID) (PlanIn
 		out.WorkoutID = w.ID.String()
 		out.Format = w.WorkoutType
 		out.DurationMinutes = w.DurationMinutes
-		out.Cycles, out.CycleRestSec = w.Cycles, w.CycleRestSec
+		out.Cycles, out.CycleRestSec, out.Difficulty = w.Cycles, w.CycleRestSec, w.Difficulty
 		rest := w.RestBetweenExerciseSec
 		out.RestBetweenExerciseSec = &rest
 		for _, r := range rows {
 			item := PlanItem{
 				ID: r.ID.String(), Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec, Sets: r.Sets,
-				RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps,
+				RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps, WeightKg: r.WeightKg,
 				Exercise: ExerciseSpec{
 					ID: r.ExerciseID.String(), NameRu: r.NameRu, NameEn: &r.NameEn, ExerciseType: &r.ExerciseType,
 					DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &r.PerSide,

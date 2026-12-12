@@ -128,7 +128,9 @@ func (s *Service) Stats(ctx context.Context, userID uuid.UUID, loc *time.Locatio
 		}
 		for _, r := range rows {
 			d := r.StartedAt.Time.In(loc).Format(dayFmt)
-			have[d] = true
+			if !r.IsPractice { // практика серию не продлевает (как в старом приложении)
+				have[d] = true
+			}
 			st.Days[d]++
 			if w, ok := days[d]; ok {
 				w.Workouts++

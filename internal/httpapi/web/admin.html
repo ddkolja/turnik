@@ -1,0 +1,11 @@
+{{define "content"}}<h1>Админка</h1>
+<p><a class="chip" href="/admin/archive">Архив: убрать или вернуть тренировку и набор</a></p>
+<div class="grid">
+<div class="card"><div class="dim">Люди</div><div class="big">{{.Overview.Users}}</div><div class="dim">за 7 дней +{{.Overview.Users7}}, за 30 дней +{{.Overview.Users30}}</div></div>
+<div class="card"><div class="dim">Занимались</div><div class="big">{{.Overview.Active7}}</div><div class="dim">за 7 дней · за 30 дней: {{.Overview.Active30}}</div></div>
+<div class="card"><div class="dim">Тренировок всего</div><div class="big">{{.Overview.Sessions}}</div><div class="dim">сутки {{.Overview.Sessions1}} · 7 дней {{.Overview.Sessions7}} · 30 дней {{.Overview.Sessions30}}</div></div>
+<div class="card"><div class="dim">Время и расход</div><div class="big">{{.Overview.TotalMin}} мин</div><div class="dim">{{.Overview.TotalKcal}} ккал</div></div></div>
+<h2>Популярные тренировки</h2>
+{{range .Overview.Top}}<div class="card row"><span>{{.Name}}</span><b>{{.N}}</b></div>{{else}}<p class="dim">Пока ничего.</p>{{end}}
+<h2>Последние тренировки</h2>
+{{range .Overview.Recent}}<div class="card row"><span><b>{{.Name}}</b><div class="dim">{{.Who}}</div></span><span class="dim">{{.At.Format "02.01 15:04"}}</span></div>{{else}}<p class="dim">Пока ничего.</p>{{end}}{{end}}
