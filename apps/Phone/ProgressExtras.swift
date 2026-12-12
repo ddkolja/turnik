@@ -30,13 +30,12 @@ extension API {
     }
 }
 
-private func panel<C: View>(@ViewBuilder _ c: () -> C) -> some View {
-    c().padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
+@MainActor private func panel<C: View>(@ViewBuilder _ c: () -> C) -> some View {
+    c().padding(16).frame(maxWidth: .infinity, alignment: .leading).designCard(radius: 20)
 }
 
 private func blockTitle(_ t: String) -> some View {
-    Text(t.uppercased()).font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+    Text(t.uppercased()).font(.system(size: 12, weight: .heavy)).tracking(1.4).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
 }
 
 struct TodayRing: View {
@@ -61,22 +60,61 @@ struct TodayRing: View {
     }
 }
 
+/// Плитки 2×2: крупное число и подпись.
 struct ProgressTiles: View {
     let p: ProgressData
+    var reps: Int?
     var body: some View {
-        HStack(spacing: 10) {
+        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
             tile(tr("Тренировок"), "\(p.workouts)", id: "stat-workouts")
             tile(tr("Всего времени"), tf("%@ч", p.hours), id: "stat-time")
             tile(tr("Калории"), p.kcal > 0 ? "\(p.kcal)" : "—", id: "stat-kcal")
+            tile(tr("Повторений"), reps.map(String.init) ?? "—", id: "stat-reps")
         }
     }
     private func tile(_ title: String, _ value: String, id: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 11, weight: .bold)).foregroundStyle(T.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
-            Text(value).font(.system(size: 20, weight: .black)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier(id)
+            Text(value).font(.display(34)).lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier(id)
+            Text(title.uppercased()).font(.system(size: 12, weight: .heavy)).tracking(1.4).foregroundStyle(T.textSecondary).lineLimit(1).minimumScaleFactor(0.7)
         }
-        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-        .background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
+        .padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity, alignment: .leading).designCard(radius: 18)
+    }
+}
+
+/// Текущая неделя столбиками: минуты по дням, сегодня — акцентом и жирным.
+struct WeekCard: View {
+    let days: [StatsDayRow]
+    private static let parse: DateFormatter = { let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"; return f }()
+    private func weekday(_ d: StatsDayRow) -> String {
+        guard let date = Self.parse.date(from: String(d.day.prefix(10))) else { return "" }
+        let f = DateFormatter(); f.locale = AppLang.locale; f.dateFormat = "EEEEEE"
+        return f.string(from: date).capitalized
+    }
+    var body: some View {
+        let top = max(1, days.map(\.seconds).max() ?? 1)
+        let today = Self.parse.string(from: Date())
+        return panel {
+            VStack(spacing: 14) {
+                HStack {
+                    blockTitle(tr("Эта неделя"))
+                    Text(durationText(days.reduce(0) { $0 + $1.seconds })).font(.system(size: 13, weight: .bold)).fixedSize()
+                        .opacity(days.contains { $0.seconds > 0 } ? 1 : 0)
+                }
+                HStack(alignment: .bottom, spacing: 8) {
+                    ForEach(days) { d in
+                        let now = d.day.hasPrefix(today), min = d.seconds / 60
+                        VStack(spacing: 6) {
+                            Text(d.seconds > 0 ? tf("%@ мин", Swift.max(1, min)) : "—").font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(now ? T.text : T.textSecondary).lineLimit(1).minimumScaleFactor(0.6)
+                            RoundedRectangle(cornerRadius: 6).fill(now && d.seconds > 0 ? T.accent : d.seconds > 0 ? T.textSecondary.opacity(0.55) : T.border)
+                                .frame(maxWidth: 32).frame(height: Swift.max(6, CGFloat(d.seconds) / CGFloat(top) * 110))
+                            Text(weekday(d)).font(.system(size: 13, weight: now ? .heavy : .semibold)).foregroundStyle(now ? T.accent : T.textSecondary)
+                        }.frame(maxWidth: .infinity).accessibilityElement(children: .ignore)
+                            .accessibilityLabel(weekday(d)).accessibilityValue(tf("%@ мин", min))
+                    }
+                }.frame(minHeight: 150, alignment: .bottom)
+            }
+        }.accessibilityIdentifier("week-card")
     }
 }
 
@@ -162,21 +200,25 @@ struct HeatmapCard: View {
     private func color(_ v: Int) -> Color { [T.border, T.accent.opacity(0.35), T.accent.opacity(0.65), T.accent][min(max(v, 0), 3)] }
 }
 
+/// Серия — главное на «Прогрессе»: огонь, крупное число и что дальше.
 struct StreakCard: View {
     let s: ProgressData.Streak
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            blockTitle(tr("Серия"))
-            panel {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("\(s.current)").font(.system(size: 34, weight: .black)).monospacedDigit().accessibilityIdentifier("streak-current")
-                        Text(tf("%@ подряд", plural(s.current, tr("день"), tr("дня"), tr("дней")))).font(.system(size: 15, weight: .bold))
+        panel {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 16) {
+                    Image(systemName: "flame.fill").font(.system(size: 36, weight: .bold)).foregroundStyle(T.onAccent)
+                        .frame(width: 72, height: 72).background(T.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous)).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(s.current)").font(.display(56)).accessibilityIdentifier("streak-current")
+                            Text(tf("%@ подряд", plural(s.current, tr("день"), tr("дня"), tr("дней")))).font(.display(24, .semibold)).foregroundStyle(T.textSecondary).lineLimit(2).minimumScaleFactor(0.7)
+                        }
+                        Text(tf("%@ Лучшая серия · %@ %@", s.best, s.freeze, plural(s.freeze, tr("заморозка"), tr("заморозки"), tr("заморозок")))).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("streak-best")
                     }
-                    Text(tf("%@ Лучшая серия · %@ %@", s.best, s.freeze, plural(s.freeze, tr("заморозка"), tr("заморозки"), tr("заморозок")))).font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("streak-best")
-                    HStack { Text(tf("До %@ дней", s.toDays)).font(.system(size: 12)).foregroundStyle(T.textSecondary); Spacer(); Text("\(min(s.current, s.toDays))/\(s.toDays)").font(.system(size: 12)).foregroundStyle(T.textSecondary) }
-                    ProgressView(value: Double(min(s.current, s.toDays)), total: Double(max(1, s.toDays))).tint(T.accent)
                 }
+                HStack { Text(tf("До %@ дней", s.toDays)); Spacer(); Text("\(min(s.current, s.toDays))/\(s.toDays)") }.font(.system(size: 12)).foregroundStyle(T.textSecondary)
+                ProgressView(value: Double(min(s.current, s.toDays)), total: Double(max(1, s.toDays))).tint(T.accent)
             }
         }
     }

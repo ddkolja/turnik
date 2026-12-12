@@ -14,7 +14,7 @@ struct ProgramSummary: Decodable, Identifiable, Hashable {
 struct DayWorkout: Decodable, Hashable { let id: String; let name: String; let minutes: Int; let exercises: Int }
 struct ProgramDay: Decodable, Hashable { let number: Int; let rest: Bool; let workout: DayWorkout? }
 struct ProgramWeek: Decodable, Hashable { let number: Int; let days: [ProgramDay] }
-struct JoinedState: Decodable, Hashable { let currentWeek: Int; let currentDay: Int }
+struct JoinedState: Decodable, Hashable { let currentWeek: Int; let currentDay: Int; var finished: Bool? }
 struct ProgramDetail: Decodable {
     let id: String, name: String, description: String
     let difficulty: Int, durationWeeks: Int
@@ -26,8 +26,10 @@ struct ProgramDetail: Decodable {
 
 extension API {
     func programs() async throws -> [ProgramSummary] { try JSONDecoder().decode([ProgramSummary].self, from: try await get("v1/programs")) }
-    func program(_ id: String) async throws -> ProgramDetail { try JSONDecoder().decode(ProgramDetail.self, from: try await get("v1/programs/\(id)")) }
-    func joinProgram(_ id: String) async throws { _ = try await send("POST", "v1/programs/\(id)/join", body: nil) }
+    /// День программы считается по календарю в поясе телефона: новый день — после 00:00.
+    private var tzQuery: String { "tz=" + (TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "UTC") }
+    func program(_ id: String) async throws -> ProgramDetail { try JSONDecoder().decode(ProgramDetail.self, from: try await get("v1/programs/\(id)?\(tzQuery)")) }
+    func joinProgram(_ id: String) async throws { _ = try await send("POST", "v1/programs/\(id)/join?\(tzQuery)", body: nil) }
     func leaveProgram(_ id: String) async throws { _ = try await send("DELETE", "v1/programs/\(id)/join", body: nil) }
 }
 
@@ -164,7 +166,7 @@ struct ProgramDetailView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(tr("Ваш прогресс")).font(.system(size: 13, weight: .bold)).foregroundStyle(T.textSecondary)
-                    Text(tf("Неделя %@ из %@ • День %@ из 7", j.currentWeek, d.durationWeeks, j.currentDay)).font(.system(size: 15, weight: .bold)).accessibilityIdentifier("program-progress")
+                    Text(j.finished == true ? tr("Программа пройдена") : tf("Неделя %@ из %@ • День %@ из 7", j.currentWeek, d.durationWeeks, j.currentDay)).font(.system(size: 15, weight: .bold)).accessibilityIdentifier("program-progress")
                 }
                 Spacer()
                 Button(tr("Покинуть")) { askLeave = true }.font(.system(size: 14, weight: .bold)).foregroundStyle(.red).accessibilityIdentifier("program-leave")

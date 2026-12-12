@@ -107,6 +107,31 @@ enum Voices {
     static var names: [String: String] { ["soprano-coloratura": tr("Сопрано колоратурное"), "soprano-lyric": tr("Сопрано лирическое"), "soprano-dramatic": tr("Сопрано драматическое"), "mezzo": tr("Меццо-сопрано"), "contralto": tr("Контральто (альт)"), "countertenor": tr("Контртенор"), "tenor-lyric": tr("Тенор лирический"), "tenor-dramatic": tr("Тенор драматический"), "baritone": tr("Баритон"), "bass-baritone": tr("Бас-баритон"), "bass": tr("Бас"), "child-soprano": tr("Детское сопрано"), "treble": tr("Дискант (мальчики)"), "child-alto": tr("Детский альт"), "beginner": tr("Начинающим"), "speech": tr("Развитие речи и дикции"), "recovery": tr("Восстановление голоса"), "range-ext": tr("Расширение диапазона")] }
 }
 
+/// Избранные наборы — на телефоне, как в старом приложении (`turnik_routine_fav`): сердечко в списке и в наборе, избранные идут первыми.
+enum RoutineFavs {
+    static let key = "routineFav"
+    static func all(_ raw: String) -> Set<String> { Set(raw.split(separator: ",").map(String.init)) }
+    static func toggled(_ raw: String, _ id: String) -> String {
+        var s = all(raw); if s.contains(id) { s.remove(id) } else { s.insert(id) }
+        return s.sorted().joined(separator: ",")
+    }
+}
+
+private struct FavHeart: View {
+    let id: String
+    @AppStorage(RoutineFavs.key) private var favs = ""
+    var body: some View {
+        let on = RoutineFavs.all(favs).contains(id)
+        Button { favs = RoutineFavs.toggled(favs, id) } label: {
+            Image(systemName: on ? "heart.fill" : "heart").foregroundStyle(on ? Color(red: 1, green: 0.3, blue: 0.43) : T.textSecondary)
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(on ? tr("Убрать из избранного") : tr("В избранное"))
+        .accessibilityIdentifier("fav-routine-\(id)")
+    }
+}
+
 struct PracticeListView: View {
     @ObservedObject var m: Model
     let practice: Practice
@@ -115,6 +140,7 @@ struct PracticeListView: View {
     @State private var building = false
     @State private var loaded = false
     @State private var error = ""
+    @AppStorage(RoutineFavs.key) private var favs = ""
 
     /// Свои наборы бывают только у разминки и заминки (как в старом приложении).
     private var canBuild: Bool { practice == .warmup || practice == .cooldown }
@@ -129,12 +155,21 @@ struct PracticeListView: View {
     }
 
     private func link(_ r: RoutineRow) -> some View {
-        NavigationLink { RoutineDetailView(m: m, id: r.id, onDeleted: { Task { await load() } }) } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(r.name + (r.isDefault ? " ★" : "")).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
-                Text(tf("%@ упр. · %@ мин", r.items, max(1, (r.totalSec + 30) / 60))).font(.caption).foregroundStyle(T.textSecondary)
-            }
-        }.listRowBackground(T.surface).accessibilityIdentifier("routine-\(r.name)")
+        HStack(spacing: 4) {
+            NavigationLink { RoutineDetailView(m: m, id: r.id, onDeleted: { Task { await load() } }) } label: {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(r.name + (r.isDefault ? " ★" : "")).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
+                    Text(tf("%@ упр. · %@ мин", r.items, max(1, (r.totalSec + 30) / 60))).font(.caption).foregroundStyle(T.textSecondary)
+                }
+            }.accessibilityIdentifier("routine-\(r.name)")
+            FavHeart(id: r.id)
+        }.listRowBackground(T.surface)
+    }
+
+    /// Избранные — наверх, порядок внутри сохраняется.
+    private func favFirst(_ list: [RoutineRow]) -> [RoutineRow] {
+        let f = RoutineFavs.all(favs)
+        return list.filter { f.contains($0.id) } + list.filter { !f.contains($0.id) }
     }
 
     private var groups: [(String, [RoutineRow])] {
@@ -152,11 +187,11 @@ struct PracticeListView: View {
             if canBuild {
                 Button { building = true } label: { Label(tr("Свой набор"), systemImage: "plus.circle.fill").font(.system(size: 16, weight: .bold)) }
                     .listRowBackground(T.surface).accessibilityIdentifier("rb-open")
-                if !mine.isEmpty { Section(tr("Мои наборы")) { ForEach(mine) { link($0) } } }
+                if !mine.isEmpty { Section(tr("Мои наборы")) { ForEach(favFirst(mine)) { link($0) } } }
             }
             ForEach(groups, id: \.0) { g in
                 Section(g.0.isEmpty ? (canBuild && !mine.isEmpty ? tr("Готовые наборы") : "") : (Voices.names[g.0] ?? g.0)) {
-                    ForEach(g.1) { link($0) }
+                    ForEach(favFirst(g.1)) { link($0) }
                 }
             }
             if loaded && rows.isEmpty && error.isEmpty { Text("—").foregroundStyle(T.textSecondary).listRowBackground(Color.clear) }
@@ -205,6 +240,7 @@ struct RoutineDetailView: View {
             if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear).accessibilityIdentifier("routine-error") }
         }
         .scrollContentBackground(.hidden).background(T.bg).navigationTitle(d?.name ?? tr("Набор")).navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { FavHeart(id: id) } }
         .task { do { d = try await API.shared.routine(id) } catch { self.error = error.localizedDescription } }
         .confirmationDialog(tr("Удалить набор?"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(tr("Удалить"), role: .destructive) {

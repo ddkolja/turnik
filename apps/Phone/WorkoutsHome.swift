@@ -81,17 +81,19 @@ struct WorkoutsView: View {
     var body: some View {
         NavigationStack {
             List {
+                titleRow.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16)).listRowSeparator(.hidden)
                 if m.minimized { VStack(spacing: 8) { continueCard; if m.staleOnLaunch { staleActions } }.listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)).listRowBackground(Color.clear).listRowSeparator(.hidden) }
                 sectionsStrip.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
                 filterBar.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
+                countRow.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8)).listRowSeparator(.hidden)
                 Section {
                     ForEach(rows) { w in
                         Button { start(w) } label: { CatalogRow(w: w, fav: favs.contains(w.id)) { toggleFav(w.id) } }
                             .buttonStyle(.plain).accessibilityIdentifier("workout-\(w.slug)")
-                            .listRowBackground(T.surface).listRowSeparatorTint(T.border)
+                            .listRowBackground(T.bg).listRowSeparatorTint(T.border).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8))
                             .swipeActions(edge: .leading) {
                                 Button { toggleFav(w.id) } label: { Label(favs.contains(w.id) ? tr("Убрать из избранного") : tr("В избранное"), systemImage: favs.contains(w.id) ? "heart.slash" : "heart") }
-                                    .tint(Color(red: 1, green: 0.30, blue: 0.43))
+                                    .tint(T.heart)
                             }
                             .swipeActions(edge: .trailing) {
                                 if w.own {
@@ -109,15 +111,9 @@ struct WorkoutsView: View {
                                 }
                             }
                     }
-                } header: {
-                    HStack {
-                        Text(countText).accessibilityIdentifier("workouts-count")
-                        Spacer()
-                        if filtersActive { Button(tr("Сбросить"), action: resetAll).accessibilityIdentifier("workouts-reset-top") }
-                    }.font(.subheadline.weight(.semibold)).textCase(nil).foregroundStyle(T.textSecondary)
                 }
             }
-            .listStyle(.insetGrouped)
+            .listStyle(.plain)
             .confirmationDialog(tr("Удалить эту тренировку?"), isPresented: $askDiscardStale, titleVisibility: .visible) {
                 Button(tr("Удалить"), role: .destructive) { m.act(.discarded) }
                 Button(tr("Отмена"), role: .cancel) {}
@@ -140,16 +136,7 @@ struct WorkoutsView: View {
             .onChange(of: onlyMine) { _, _ in debounced(0) }
             .onChange(of: onlyFav) { _, v in filter.fav = v; filter.save(); debounced(0) }
             .onChange(of: filter) { _, f in f.save() }
-            .navigationTitle(tr("Тренировки"))
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { editing = EditTarget(id: nil) } label: { Label(tr("Своя тренировка"), systemImage: "plus") }.accessibilityIdentifier("workout-new")
-                        Button { showLog = true } label: { Label(tr("Внести результат"), systemImage: "square.and.pencil") }.accessibilityIdentifier("workout-log")
-                        Button { showVolume = true } label: { Label(tr("Сумма: цель на подходы"), systemImage: "sum") }.accessibilityIdentifier("workout-volume")
-                    } label: { Image(systemName: "plus") }.accessibilityLabel(tr("Добавить")).accessibilityIdentifier("workout-add")
-                }
-            }
+            .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $destination) { d in
                 switch d {
                 case .programs: ProgramsView(m: m)
@@ -193,23 +180,40 @@ struct WorkoutsView: View {
 
     private var filtersActiveBeyondMine: Bool { filter.count > 0 || onlyFav || !query.isEmpty }
 
+    /// Заголовок по макету: планка и название слева, оранжевая «+» справа (создать, внести, сумма).
+    private var titleRow: some View {
+        HStack(alignment: .bottom) {
+            PlankTitle(text: tr("Тренировки"), size: 36)
+            Spacer(minLength: 8)
+            Menu {
+                Button { editing = EditTarget(id: nil) } label: { Label(tr("Своя тренировка"), systemImage: "plus") }.accessibilityIdentifier("workout-new")
+                Button { showLog = true } label: { Label(tr("Внести результат"), systemImage: "square.and.pencil") }.accessibilityIdentifier("workout-log")
+                Button { showVolume = true } label: { Label(tr("Сумма: цель на подходы"), systemImage: "sum") }.accessibilityIdentifier("workout-volume")
+            } label: {
+                Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(T.onAccent)
+                    .frame(width: 48, height: 48).background(T.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }.accessibilityLabel(tr("Добавить")).accessibilityIdentifier("workout-add")
+        }.frame(minHeight: 56)
+    }
+
     // MARK: Продолжить свёрнутую тренировку
 
     private var continueCard: some View {
         let total = m.session.plan.count
         let pos = min(m.state.stepIndex + 1, max(total, 1))
         return Button { m.minimized = false } label: {
-            HStack(spacing: 12) {
-                Image(systemName: m.state.status == .paused ? "pause.circle.fill" : "play.circle.fill").font(.system(size: 30))
+            HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(m.planTitle.isEmpty ? tr("Тренировка идёт") : m.planTitle).font(.headline).lineLimit(1)
-                    Text(tf("Шаг %@ из %@ · %@", pos, total, m.state.status == .paused ? tr("пауза") : tr("идёт"))).font(.subheadline).opacity(0.9)
-                }
-                Spacer()
-                Text(tr("Продолжить")).font(.subheadline.weight(.bold))
+                    Text(tr("Идёт тренировка")).font(.system(size: 12, weight: .heavy)).tracking(1.4).textCase(.uppercase)
+                    Text(m.planTitle.isEmpty ? tr("Тренировка идёт") : m.planTitle).font(.display(22, .bold)).textCase(.uppercase).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(tf("Шаг %@ из %@ · %@", pos, total, m.state.status == .paused ? tr("пауза") : tr("идёт"))).font(.system(size: 13, weight: .semibold))
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: m.state.status == .paused ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(T.accent)
+                    .frame(width: 56, height: 56).background(T.onAccent, in: Circle())
+                    .accessibilityHidden(true)
             }
-            .foregroundStyle(.white).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 64)
-            .background(T.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .foregroundStyle(T.onAccent).padding(.horizontal, 16).padding(.vertical, 14).frame(maxWidth: .infinity)
+            .background(T.accent, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         }.buttonStyle(.plain).accessibilityIdentifier("continue-workout")
     }
 
@@ -226,24 +230,35 @@ struct WorkoutsView: View {
     // MARK: Разделы одной строкой
 
     private var sectionsStrip: some View {
-        HStack(spacing: 8) {
-            sectionButton(tr("Программы"), "calendar", .programs, id: "nav-programs")
-            sectionButton(tr("Комплексы"), "play.rectangle", .complexes, id: "nav-complexes")
-            sectionButton(tr("Сообщество"), "person.2", .community, id: "nav-users")
-            sectionButton(tr("Разминки"), "figure.flexibility", .routines, id: "nav-routines")
-        }.padding(.horizontal, 16).padding(.vertical, 2)
+        HStack(spacing: 6) {
+            sectionButton(tr("Программы"), .programs, id: "nav-programs")
+            sectionButton(tr("Комплексы"), .complexes, id: "nav-complexes")
+            sectionButton(tr("Сообщество"), .community, id: "nav-users")
+            sectionButton(tr("Разминки"), .routines, id: "nav-routines")
+        }.padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 2)
     }
 
-    private func sectionButton(_ title: String, _ icon: String, _ d: Destination, id: String) -> some View {
-        Button { destination = d } label: {
-            VStack(spacing: 2) {
-                Image(systemName: icon).font(.system(size: 17, weight: .semibold))
-                Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-            }
-            .foregroundStyle(T.text).frame(maxWidth: .infinity, minHeight: 48)
-            .background(T.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(T.border, lineWidth: 1))
-        }.buttonStyle(.plain).accessibilityLabel(title).accessibilityIdentifier(id)
+    private func sectionButton(_ title: String, _ d: Destination, id: String) -> some View {
+        Button { destination = d } label: { Text(title) }
+            .buttonStyle(PillStyle()).accessibilityLabel(title).accessibilityIdentifier(id)
+    }
+
+    private var countRow: some View {
+        HStack(spacing: 0) {
+            Text(countText).textCase(.uppercase).accessibilityIdentifier("workouts-count")
+            Spacer(minLength: 8)
+            if filtersActive { Button(tr("Сбросить"), action: resetAll).padding(.horizontal, 6).frame(minHeight: 44).accessibilityIdentifier("workouts-reset-top") }
+            toggleText(tr("Избранное"), onlyFav, id: "cat-fav") { onlyFav.toggle() }
+            toggleText(tr("Мои"), onlyMine, id: "filter-mine") { onlyMine.toggle() }
+        }.font(.system(size: 13, weight: .bold)).tracking(0.4).foregroundStyle(T.textSecondary).frame(minHeight: 44)
+    }
+
+    /// Текстовый переключатель в строке со счётом («Избранное», «Мои»): цель нажатия 44 pt.
+    private func toggleText(_ t: String, _ on: Bool, id: String, _ a: @escaping () -> Void) -> some View {
+        Button(action: a) {
+            Text(t).foregroundStyle(on ? T.accent : T.textSecondary).padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+                .overlay(alignment: .bottom) { if on { Rectangle().fill(T.accent).frame(height: 2).padding(.horizontal, 8) } }
+        }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     // MARK: Фильтры
@@ -253,21 +268,18 @@ struct WorkoutsView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     Button { showFilters = true } label: {
-                        Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
-                            .background(filter.count > 0 ? T.accent : T.surface, in: Circle()).foregroundStyle(filter.count > 0 ? .white : T.text)
+                        Image(systemName: "line.3.horizontal.decrease").font(.system(size: 16, weight: .semibold)).frame(width: 48, height: 48)
+                            .background(filter.count > 0 ? T.accent : T.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(filter.count > 0 ? T.accent : T.border, lineWidth: 1.5))
+                            .foregroundStyle(filter.count > 0 ? T.onAccent : T.text)
                             .overlay(alignment: .topTrailing) {
                                 if filter.count > 0 {
                                     Text("\(filter.count)").font(.system(size: 11, weight: .bold)).foregroundStyle(T.accent)
-                                        .frame(minWidth: 18, minHeight: 18).background(.white, in: Circle()).overlay(Circle().stroke(T.accent, lineWidth: 1.5)).offset(x: 4, y: -4)
+                                        .frame(minWidth: 18, minHeight: 18).background(T.onAccent, in: Circle()).overlay(Circle().stroke(T.accent, lineWidth: 1.5)).offset(x: 4, y: -4)
                                 }
                             }
                     }.buttonStyle(.plain).accessibilityLabel(filter.count > 0 ? "\(tr("Фильтры")) · \(filter.count)" : tr("Фильтры")).accessibilityIdentifier("filters-open")
-                    Button { onlyFav.toggle() } label: {
-                        Image(systemName: onlyFav ? "heart.fill" : "heart").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
-                            .background(onlyFav ? Color(red: 1, green: 0.30, blue: 0.43) : T.surface, in: Circle()).foregroundStyle(onlyFav ? .white : T.text)
-                    }.buttonStyle(.plain).accessibilityLabel(tr("Избранное")).accessibilityIdentifier("cat-fav")
                     catChip(tr("Все"), filter.categories.isEmpty, id: "cat-all") { filter.categories = []; onlyFav = false; onlyMine = false; debounced(0) }
-                    catChip(tr("Мои"), onlyMine, id: "filter-mine") { onlyMine.toggle() }
                     ForEach(cats) { c in
                         catChip(c.nameRu, filter.categories.contains(c.id), id: "cat-\(c.id)") {
                             if filter.categories.contains(c.id) { filter.categories.remove(c.id) } else { filter.categories.insert(c.id) }
@@ -285,7 +297,7 @@ struct WorkoutsView: View {
             Text(t).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
                 .background(on ? T.accent.opacity(0.22) : T.surface, in: Capsule())
                 .overlay(Capsule().stroke(on ? T.accent : T.border, lineWidth: 1)).foregroundStyle(on ? T.accent : T.text)
-        }.buttonStyle(.plain).accessibilityIdentifier(id)
+        }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(on ? .isSelected : [])
     }
 
     /// Выбранные в окне фильтров условия видны снаружи и снимаются одним тапом.
@@ -306,7 +318,7 @@ struct WorkoutsView: View {
         Button(action: remove) {
             HStack(spacing: 6) { Text(t); Image(systemName: "xmark").font(.system(size: 11, weight: .heavy)) }
                 .font(.footnote.weight(.semibold)).padding(.horizontal, 12).frame(minHeight: 36)
-                .background(T.accent, in: Capsule()).foregroundStyle(.white)
+                .background(T.accent, in: Capsule()).foregroundStyle(T.onAccent)
         }.buttonStyle(.plain).accessibilityLabel("\(tr("Убрать")): \(t)")
     }
 }

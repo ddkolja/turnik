@@ -15,6 +15,23 @@ struct ExerciseRow: Decodable, Identifiable, Hashable {
     let defaultDurationSec: Int?
     let nameEn: String?
     let perSide: Bool?
+    var equipment: [String]?
+}
+
+/// Активная площадка человека: прячет упражнения, для которых здесь нет снаряда (правило старого приложения).
+/// Упражнения без снаряда места остаются всегда.
+struct PlaceFilter {
+    static let key = "pickGym"   // переключатель запоминается
+    private static let placeEquipment: Set<String> = ["gym_machine", "outdoor_machine", "high_bar", "low_bar", "parallel_bars", "rings", "rotating-bar", "log", "box", "bench"]
+    let name: String, kind: String, ids: Set<String>
+    func allows(_ e: ExerciseRow) -> Bool {
+        !(e.equipment ?? []).contains(where: Self.placeEquipment.contains) || ids.contains(e.id)
+    }
+    var title: String { kind == "STREET" ? tf("Только то, что есть на площадке «%@»", name) : tf("Только то, что есть в зале «%@»", name) }
+    static func active() async -> PlaceFilter? {
+        guard let g = (try? await API.shared.gyms())?.first(where: \.isActive) else { return nil }
+        return PlaceFilter(name: g.name, kind: g.kind, ids: Set(g.exerciseIds))
+    }
 }
 
 struct WorkoutDetail: Decodable {
@@ -130,8 +147,13 @@ struct WorkoutEditor: View {
                         ForEach(["CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA"], id: \.self) { Text(ExLabels.formats[$0] ?? $0).tag($0) }
                     }.accessibilityIdentifier("editor-format")
                     Stepper(tf("Кругов: %@", e.cycles), value: $e.cycles, in: 1...20).accessibilityIdentifier("editor-cycles")
-                    Stepper(tf("Отдых между кругами: %@ с", e.cycleRest), value: $e.cycleRest, in: 0...600, step: 5)
-                    Stepper(tf("Отдых между упражнениями: %@ с", e.between), value: $e.between, in: 0...600, step: 5)
+                    SecondsField(title: tr("Отдых между кругами"), value: $e.cycleRest, step: 10, id: "editor-cycle-rest")
+                    SecondsField(title: tr("Отдых между упражнениями"), value: $e.between, id: "editor-between")
+                    RestPresets(values: [0, 15, 30, 45, 60, 90], current: nil, idPrefix: "editor-all") { v in
+                        e.between = v
+                        for i in e.items.indices where e.items[i].phase == "MAIN" { e.items[i].rest = v }
+                    }
+                    Text(tr("Кнопки выше ставят отдых между упражнениями и у всех упражнений сразу; у каждого его можно поменять отдельно.")).font(.caption).foregroundStyle(T.textSecondary)
                 }
                 ForEach(phases, id: \.0) { code, title in
                     Section(title) {
@@ -202,7 +224,7 @@ struct WorkoutEditor: View {
             }
             if it.wrappedValue.phase == "MAIN" {
                 Stepper(tf("Подходов: %@", it.wrappedValue.sets), value: it.sets, in: 1...20).font(.subheadline)
-                Stepper(tf("Отдых: %@ с", it.wrappedValue.rest), value: it.rest, in: 0...600, step: 5).font(.subheadline)
+                SecondsField(title: tr("Отдых после"), value: it.rest, id: "ex-rest")
             }
         }.padding(.vertical, 2)
     }
@@ -215,10 +237,12 @@ struct ExercisePicker: View {
     @State private var query = ""
     @State private var category = ""
     @State private var error = ""
+    @State private var place: PlaceFilter?
+    @AppStorage(PlaceFilter.key) private var onlyPlace = false
 
     private var categories: [String] { Array(Set(all.map(\.category))).sorted() }
     private var shown: [ExerciseRow] {
-        all.filter { (category.isEmpty || $0.category == category) && (query.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(query)) }
+        all.filter { (category.isEmpty || $0.category == category) && (query.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(query)) && (!onlyPlace || place?.allows($0) != false) }
     }
     static func categoryName(_ c: String) -> String {
         ["STRENGTH": tr("Сила"), "CARDIO": tr("Кардио"), "FLEXIBILITY": tr("Гибкость"), "BALANCE": tr("Баланс"), "WARMUP": tr("Разминка"),
@@ -234,6 +258,7 @@ struct ExercisePicker: View {
                         ForEach(categories, id: \.self) { c in chip(Self.categoryName(c), category == c) { category = c } }
                     }
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                if let place { Toggle(place.title, isOn: $onlyPlace).tint(T.accent).listRowBackground(T.surface).accessibilityIdentifier("pick-place") }
                 ForEach(shown) { x in
                     Button { onPick(x); dismiss() } label: {
                         HStack {
@@ -251,7 +276,7 @@ struct ExercisePicker: View {
             .navigationTitle(tr("Упражнение")).navigationBarTitleDisplayMode(.inline)
             .toolbar { Button(tr("Закрыть")) { dismiss() } }
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
-            .task { do { all = try await API.shared.exercises() } catch { self.error = error.localizedDescription } }
+            .task { do { all = try await API.shared.exercises() } catch { self.error = error.localizedDescription }; place = await PlaceFilter.active() }
         }
     }
 

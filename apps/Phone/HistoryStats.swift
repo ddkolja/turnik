@@ -94,60 +94,74 @@ struct HistoryView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                let favRows = workouts.filter { favIDs.contains($0.id) }
-                let mine = workouts.filter(\.own)
-                Section {
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
-                    DisclosureGroup {
-                        ForEach(r.exercises, id: \.self) { x in
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(x.name).foregroundStyle(T.text)
-                                Spacer()
-                                VStack(alignment: .trailing, spacing: 1) {
-                                    Text(line(x))
-                                    if let s = x.seconds, !s.isEmpty { Text(s.map(mmss).joined(separator: " · ")).font(.system(size: 11)) }
-                                }.foregroundStyle(T.textSecondary).monospacedDigit()
-                            }.font(.system(size: 13))
-                        }
-                        if r.exercises.isEmpty { Text(tr("Без упражнений основной части")).font(.caption).foregroundStyle(T.textSecondary) }
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 16, weight: .semibold))
+            let favRows = workouts.filter { favIDs.contains($0.id) }
+            let mine = workouts.filter(\.own)
+            ScrollView {
+                LazyVStack(spacing: 10) {
+                    TabHeader(title: tr("Дневник"))
+                    SectionLabel(text: tr("Законченные тренировки")).accessibilityIdentifier("diary-done").padding(.top, 8)
+                    if !error.isEmpty { Text(error).foregroundStyle(.red) }
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in historyCard(n, r) }
+                    if loaded && rows.isEmpty && error.isEmpty { empty(tr("Пока нет завершённых тренировок"), id: "history-empty") }
+
+                    SectionLabel(text: tr("Избранное")).accessibilityIdentifier("diary-favorites").padding(.top, 8)
+                    VStack(spacing: 0) {
+                        ForEach(favRows) { w in diaryRow(w, id: "diary-fav-\(w.slug)"); Divider().overlay(T.border) }
+                        NavigationLink { FavoritesView(m: m) } label: {
                             HStack(spacing: 10) {
-                                Text(Self.dateFmt.string(from: r.startedAt))
-                                Label(durationText(r.durationSec), systemImage: "clock")
-                                if let k = r.kcal { Label(tf("%@ ккал", k), systemImage: "flame.fill").foregroundStyle(T.accent) }
-                                if let h = r.hrAvg { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
-                            }.font(.caption).foregroundStyle(T.textSecondary)
-                            if !r.phasesLine.isEmpty { Text(r.phasesLine).font(.system(size: 11)).foregroundStyle(T.textSecondary) }
-                        }.accessibilityIdentifier("history-row-\(n)")
+                                Image(systemName: "heart.fill"); Text(tr("Всё избранное")); Spacer()
+                                Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
+                            }.font(.system(size: 15, weight: .heavy)).foregroundStyle(T.heart).padding(.horizontal, 14).frame(minHeight: 52).contentShape(Rectangle())
+                        }.buttonStyle(.plain).accessibilityIdentifier("diary-all-favorites")
+                    }.designCard(radius: 18)
+                    if loaded && favRows.isEmpty { empty(tr("Пока ничего не отмечено сердечком"), id: "diary-fav-empty") }
+
+                    SectionLabel(text: tr("Мои тренировки")).accessibilityIdentifier("diary-mine").padding(.top, 8)
+                    if !mine.isEmpty {
+                        VStack(spacing: 0) {
+                            ForEach(mine) { w in diaryRow(w, id: "diary-mine-\(w.slug)"); if w.id != mine.last?.id { Divider().overlay(T.border) } }
+                        }.designCard(radius: 18)
                     }
-                    .listRowBackground(T.surface).listRowSeparatorTint(T.border)
-                    }
-                    if loaded && rows.isEmpty && error.isEmpty {
-                        Text(tr("Пока нет завершённых тренировок")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("history-empty")
-                    }
-                } header: { Text(tr("Законченные тренировки")).accessibilityIdentifier("diary-done") }
-                Section {
-                    NavigationLink { FavoritesView(m: m) } label: { Label(tr("Всё избранное"), systemImage: "heart").foregroundStyle(Color(red: 1, green: 0.30, blue: 0.43)).font(.system(size: 15, weight: .bold)) }
-                        .listRowBackground(T.surface).accessibilityIdentifier("diary-all-favorites")
-                    ForEach(favRows) { w in diaryRow(w, id: "diary-fav-\(w.slug)") }
-                    if loaded && favRows.isEmpty { Text(tr("Пока ничего не отмечено сердечком")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-fav-empty") }
-                } header: { Text(tr("Избранное")).accessibilityIdentifier("diary-favorites") }
-                Section {
-                    ForEach(mine) { w in diaryRow(w, id: "diary-mine-\(w.slug)") }
-                    if loaded && mine.isEmpty { Text(tr("Своих тренировок пока нет")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("diary-mine-empty") }
-                } header: { Text(tr("Мои тренировки")).accessibilityIdentifier("diary-mine") }
+                    if loaded && mine.isEmpty { empty(tr("Своих тренировок пока нет"), id: "diary-mine-empty") }
+                }.padding(16)
             }
             .accessibilityIdentifier("history-list")
-            .scrollContentBackground(.hidden).background(T.bg)
-            .navigationTitle(tr("Дневник"))
-            .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
+            .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Дневник")).toolbar(.hidden, for: .navigationBar)
             .task { await load() }
             .refreshable { await load() }
             .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
         }
+    }
+
+    private func empty(_ text: String, id: String) -> some View {
+        Text(text).font(.system(size: 14)).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4).accessibilityIdentifier(id)
+    }
+
+    /// Запись целиком, без раскрытия: название, когда и сколько, что сделано.
+    private func historyCard(_ n: Int, _ r: HistoryRow) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(r.workoutName ?? tr("Тренировка")).font(.system(size: 17, weight: .bold)).accessibilityIdentifier("history-row-\(n)")
+            FlowLayout(spacing: 14) {
+                Text(Self.dateFmt.string(from: r.startedAt))
+                Label(durationText(r.durationSec), systemImage: "clock")
+                if let k = r.kcal { Label(tf("%@ ккал", k), systemImage: "flame.fill").foregroundStyle(T.accent) }
+                if let h = r.hrAvg { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
+            }.font(.system(size: 13)).foregroundStyle(T.textSecondary)
+            if !r.phasesLine.isEmpty { Text(r.phasesLine).font(.system(size: 12)).foregroundStyle(T.textSecondary) }
+            Divider().overlay(T.border)
+            ForEach(r.exercises, id: \.self) { x in
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    Text(x.name).fontWeight(.semibold)
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(line(x))
+                        if let s = x.seconds, !s.isEmpty { Text(s.map(mmss).joined(separator: " · ")).font(.system(size: 12)) }
+                    }.foregroundStyle(T.textSecondary).monospacedDigit()
+                }.font(.system(size: 14))
+            }
+            if r.exercises.isEmpty { Text(tr("Без упражнений основной части")).font(.caption).foregroundStyle(T.textSecondary) }
+        }.padding(14).frame(maxWidth: .infinity, alignment: .leading).designCard(radius: 18)
     }
 
     private func load() async {
@@ -165,8 +179,8 @@ struct HistoryView: View {
                     Text(tf("%@ мин • сложность %@", w.durationMinutes, w.difficulty)).font(.caption).foregroundStyle(T.textSecondary)
                 }
                 Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
-            }
-        }.accessibilityIdentifier(id).listRowBackground(T.surface).listRowSeparatorTint(T.border)
+            }.padding(.horizontal, 14).frame(minHeight: 56).contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
 
     private func line(_ x: HistoryExerciseRow) -> String {
@@ -179,6 +193,7 @@ struct HistoryView: View {
 
 struct StatsView: View {
     @State private var p: ProgressData?
+    @State private var stats: StatsData?
     @State private var rows: [HistoryRow] = []
     @State private var error = ""
 
@@ -186,24 +201,26 @@ struct StatsView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
+                    TabHeader(title: tr("Прогресс"))
                     if let p {
+                        StreakCard(s: p.streak)
+                        ProgressTiles(p: p, reps: stats?.reps)
+                        if let w = stats?.week, !w.isEmpty { WeekCard(days: w) }
                         TodayRing(p: p)
                         MonthProgressView(rows: rows)
-                        ProgressTiles(p: p)
                         WeightDiary(w: p.weight, onAdd: { kg in
                             do { try await API.shared.addWeight(kg); await load() } catch { self.error = errorText(error) }
                         }, onDelete: { id in
                             do { try await API.shared.deleteWeight(id); await load() } catch { self.error = errorText(error) }
                         })
                         HeatmapCard(weeks: p.heatmap)
-                        StreakCard(s: p.streak)
                         RecordsGrid(records: p.records)
                         LevelCard(l: p.level)
                     } else if error.isEmpty { ProgressView().padding(.top, 40) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 }.padding(16)
             }
-            .background(T.bg).navigationTitle(tr("Прогресс"))
+            .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Прогресс")).toolbar(.hidden, for: .navigationBar)
             .task { await load() }.refreshable { await load() }
             .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
         }
@@ -211,6 +228,7 @@ struct StatsView: View {
 
     private func load() async {
         do { p = try await API.shared.progress(); error = "" } catch { self.error = error.localizedDescription }
+        stats = (try? await API.shared.stats()) ?? stats
         rows = (try? await API.shared.history()) ?? rows
     }
 }

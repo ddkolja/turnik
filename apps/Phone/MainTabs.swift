@@ -71,17 +71,19 @@ struct MainTabs: View {
         HStack(spacing: 0) {
             ForEach(MainTab.allCases) { t in
                 Button { tab = t } label: {
-                    VStack(spacing: 3) {
-                        Image(systemName: t.icon).font(.system(size: 20, weight: .semibold))
-                        Text(t.title).font(.system(size: 10, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                    VStack(spacing: 4) {
+                        Image(systemName: t.icon).font(.system(size: 22, weight: .semibold)).frame(height: 24)
+                        Text(t.title).font(.system(size: 9.5, weight: .semibold)).tracking(-0.2).lineLimit(1).minimumScaleFactor(0.7)
                     }
-                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, minHeight: 62)
                     .foregroundStyle(tab == t ? T.accent : T.textSecondary)
+                    .overlay(alignment: .top) { if tab == t { Rectangle().fill(T.accent).frame(height: 3) } }   // планка-турник над активной вкладкой
+                    .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(t.title).accessibilityIdentifier("tab-\(t.rawValue)")
                     .accessibilityAddTraits(tab == t ? [.isButton, .isSelected] : .isButton)
             }
         }
-        .padding(.horizontal, 4).background(T.surface.ignoresSafeArea(edges: .bottom))
+        .background(T.surface.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(T.border).frame(height: 1) }
     }
 }

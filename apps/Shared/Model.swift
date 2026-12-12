@@ -10,6 +10,8 @@ class HealthFlag: NSObject, HealthControl {
     /// Запустить настоящий сеанс (часы — основной, телефон — зеркальный). Базовый — только флаг.
     func start() {}
     var lastEnd: String = "—"
+    /// Телефон: идёт ли сеанс тренировки на часах (зеркало); nil — часы ещё не сообщали.
+    var watchSession: Bool? { nil }
     var closedWorkout: UUID?
     /// Настоящее состояние HKWorkoutSession (для проверки в эмуляторе и на устройстве).
     var real = tr("нет")
@@ -116,6 +118,8 @@ final class Model: ObservableObject {
     @Published var kcal = 0
     /// Пульс сейчас; 0 — измерения нет.
     @Published var heartRate = 0
+    /// Три статуса часов (P-352); nil — часов нет или это сами часы.
+    var watchStatus: WatchStatus?
     private var lastVitalsSend = Date.distantPast
     /// Полная длина текущего отдыха или заставки — для дуги.
     private(set) var restTotal = 0
@@ -134,6 +138,9 @@ final class Model: ObservableObject {
         return (o?["warmupName"] as? String ?? "", o?["cooldownName"] as? String ?? "")
     }
     private var planData: Data?
+    /// Тип голоса набора распевок (из плана): от него стартовая нота рояля. У тренировок пусто.
+    private(set) var vocalVoice: String?
+    private static func vocalVoice(_ d: Data) -> String? { ((try? JSONSerialization.jsonObject(with: d)) as? [String: Any])?["vocalVoice"] as? String }
     let link = Link()
     let health: HealthFlag = PlatformHealth()
     private let journal: Journal
@@ -146,11 +153,12 @@ final class Model: ObservableObject {
     private var timer: Timer?
 
     init() {
-        journal = try! Journal(url: docs.appendingPathComponent("journal.jsonl"))
+        journal = Journal.open(url: docs.appendingPathComponent("journal.jsonl"))
         if let d = try? Data(contentsOf: docs.appendingPathComponent("plan.json")), let input = try? JSONDecoder().decode(PlanInput.self, from: d) {
             planInput = input
             planData = d
             phaseNames = Model.phaseNames(d)
+            vocalVoice = Model.vocalVoice(d)
             session = Session(plan: buildPlan(input), options: Model.options(for: input), journal: journal)
         } else {
             session = Session(plan: Model.samplePlan(), journal: journal)
@@ -367,6 +375,7 @@ final class Model: ObservableObject {
         try? planData.write(to: docs.appendingPathComponent("plan.json"), options: .atomic)
         planInput = input
         phaseNames = Model.phaseNames(planData)
+        vocalVoice = Model.vocalVoice(planData)
         session = Session(plan: buildPlan(input), options: Model.options(for: input), journal: journal)
         wire()
         if broadcast {
@@ -406,15 +415,20 @@ final class Model: ObservableObject {
     /// Вес записи, к которой вернулись «назад»: правка касается только её.
     private var revisitWeight = 0.0
     /// Как в старом: снаряд стартует с 10 кг, пока не выставлен свой вес; остальное — с нуля.
+    /// Приоритет: выставленный сейчас → вес из плана → прошлый по упражнению → 10 кг для снаряда.
     private func weight(at i: Int) -> Double {
-        if let v = exerciseWeights[weightKey(i)] { return v }
+        let k = weightKey(i)
+        if weightsSetNow.contains(k), let v = exerciseWeights[k] { return v }
+        if session.plan.indices.contains(i), session.plan[i].planWeightKg > 0 { return session.plan[i].planWeightKg }
+        if let v = exerciseWeights[k] { return v }
         return session.plan.indices.contains(i) && session.plan[i].weighted ? 10 : 0
     }
+    private var weightsSetNow = Set<String>()
     func bumpWeight(_ d: Double) {
         let k = weightKey(state.stepIndex); guard !k.isEmpty else { return }
-        let v = (max(0, weightKg + d) * 10).rounded() / 10
+        let v = (max(0, weightKg + d) * 2).rounded() / 2          // шаг 0,5 кг
         if state.revisit != nil { revisitWeight = v; objectWillChange.send(); return }
-        exerciseWeights[k] = v
+        exerciseWeights[k] = v; weightsSetNow.insert(k)
         UserDefaults.standard.set(exerciseWeights, forKey: "exerciseWeights")
         objectWillChange.send()
     }
@@ -466,6 +480,9 @@ final class Model: ObservableObject {
         // Калории считаем сами по формуле старого приложения (Keytel по пульсу, иначе MET Айнсворта),
         // а не берём сумму HealthKit: та включает всё, что часы накопили до старта.
         heartRate = session.vitals?.pulse(at: Date()) ?? 0
+        #if os(iOS)
+        watchStatus = link.watch.map { WatchStatus(appInstalled: $0.installed, reachable: $0.reachable, session: health.watchSession, lastSample: session.vitals?.at, now: Date()) }
+        #endif
         recordPulse()
         accumulateKcal()
         kcal = Int(kcalAcc.rounded())
@@ -507,6 +524,9 @@ final class Model: ObservableObject {
         if resultWeights != weightsBefore, let w = weightsWorkout { UserDefaults.standard.set(resultWeights, forKey: "weights.\(w)") }
         #if os(iOS)
         Cues.shared.update(state: state, plan: session.plan, workout: session.currentWorkout)
+        let vocalStep = state.stepIndex < session.plan.count ? session.plan[state.stepIndex].voiceId : ""
+        VocalPiano.shared.update(exercise: vocalStep, voice: vocalVoice, active: state.status == .running && state.phase == .exercise,
+                                 stepKey: "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)")
         StepNotes.update(state: state, plan: session.plan, workout: session.currentWorkout)
         Quiet.update(state: state, workout: session.currentWorkout)
         Reminders.update(state: state, workout: session.currentWorkout)
@@ -561,7 +581,7 @@ final class Model: ObservableObject {
     private func submitIfFinished() {
         if let w = session.currentWorkout, state.status == .finished || state.status == .closed,
            !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !Outbox.isPending(w),
-           let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames, kcal: kcal) {
+           let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames, kcal: kcal, title: planTitle) {
             Outbox.put(w, body)
             unsent = Outbox.pending.count
         }

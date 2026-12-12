@@ -27,12 +27,12 @@ struct CatalogRow: View {
 
     var body: some View {
         let f = formatStyle(w.workoutType)
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             thumb(f)
             VStack(alignment: .leading, spacing: 3) {
-                Text(w.nameRu).font(.headline).foregroundStyle(T.text).lineLimit(2)
+                Text(w.nameRu).font(.system(size: 17, weight: .bold)).foregroundStyle(T.text).lineLimit(2)
                 (Text(f.label).foregroundStyle(f.color).fontWeight(.semibold) + Text(" · \(facts)").foregroundStyle(T.textSecondary))
-                    .font(.subheadline).lineLimit(1)
+                    .font(.system(size: 13)).lineLimit(1)
                 HStack(spacing: 8) {
                     HStack(spacing: 3) {
                         ForEach(1...5, id: \.self) { d in Circle().fill(d <= w.difficulty ? T.accent : T.border).frame(width: 6, height: 6) }
@@ -43,9 +43,10 @@ struct CatalogRow: View {
             Spacer(minLength: 0)
             Button(action: onFav) {
                 Image(systemName: fav ? "heart.fill" : "heart").font(.system(size: 19))
-                    .foregroundStyle(fav ? Color(red: 1, green: 0.30, blue: 0.43) : T.textSecondary).frame(width: 44, height: 44)
+                    .foregroundStyle(fav ? T.heart : T.textSecondary).frame(width: 44, height: 44)
             }.buttonStyle(.plain).accessibilityLabel(fav ? tr("Убрать из избранного") : tr("В избранное")).accessibilityIdentifier("wfav-\(w.slug)")
         }
+        .padding(.vertical, 12).frame(minHeight: 64)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
@@ -60,11 +61,11 @@ struct CatalogRow: View {
 
     @ViewBuilder private func thumb(_ f: FormatStyle) -> some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 12).fill(f.color.opacity(0.18))
+            RoundedRectangle(cornerRadius: 14).fill(T.surface2)
             Image(systemName: f.symbol).font(.system(size: 22, weight: .semibold)).foregroundStyle(f.color)
             if !w.imageUrl.isEmpty, let u = API.shared.mediaURL(w.imageUrl) {
                 AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
             }
-        }.frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
+        }.frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 14)).accessibilityHidden(true)
     }
 }

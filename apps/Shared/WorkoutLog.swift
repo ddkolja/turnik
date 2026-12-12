@@ -52,8 +52,10 @@ struct WorkoutLog: View {
         case .addRound: return tr("План: круг добавлен")
         case .setRounds(let n): return tf("План: кругов %@", n)
         case .replace: return tr("План: упражнение заменено")
+        case .variant(_, _, let spec): return tf("План: вариант «%@»", spec.nameRu)
         case .add: return tr("План: упражнение добавлено")
         case .globalRest(let s): return s.map { tf("План: общий отдых %@ с", $0) } ?? tr("План: общий отдых снят")
+        case .setCycleRest(let s): return s.map { tf("План: отдых между кругами %@ с", $0) } ?? tr("План: отдых между кругами снят")
         case .restore: return tr("План: возвращён исходный")
         }
     }

@@ -7,7 +7,8 @@ import TurnikEngine
 /// Идущая и итоговая тренировка всегда тёмные: палитра фиксирована, не зависит от темы системы.
 private enum S {
     static let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
-    static let surface = Color(red: 0.078, green: 0.078, blue: 0.098)
+    static let surface = Color(red: 0.078, green: 0.078, blue: 0.106)
+    static let ink = bg
     static let border = Color(red: 0.165, green: 0.165, blue: 0.212)
     static let text = Color(red: 0.941, green: 0.941, blue: 0.961)
     static let dim = Color(red: 0.62, green: 0.62, blue: 0.67)
@@ -69,8 +70,8 @@ struct PhoneSummary: View {
             ScrollView {
                 VStack(spacing: 14) {
                     VStack(spacing: 4) {
-                        Text(tr("ГОТОВО")).font(.system(size: 12, weight: .heavy)).tracking(2).foregroundStyle(S.accent).accessibilityIdentifier("status")
-                        if !m.planTitle.isEmpty { Text(m.planTitle).font(.title3.weight(.bold)).multilineTextAlignment(.center) }
+                        Text(tr("ГОТОВО")).font(.system(size: 13, weight: .heavy)).tracking(3).foregroundStyle(S.accent).accessibilityIdentifier("status")
+                        if !m.planTitle.isEmpty { Text(m.planTitle).font(.display(32)).textCase(.uppercase).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7) }
                         Text(dateText).font(.footnote).foregroundStyle(S.dim)
                     }.padding(.top, 8)
 
@@ -85,7 +86,11 @@ struct PhoneSummary: View {
                         }
                     }
                     if !none {
-                        stat("\(done.reduce(0) { $0 + $1.reps })", tr("повторов всего"), "repeat", S.good, id: "summary-reps")
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(tr("повторов всего")).font(.system(size: 14, weight: .semibold)).foregroundStyle(S.dim)
+                            Spacer(minLength: 8)
+                            Text("\(done.reduce(0) { $0 + $1.reps })").font(.display(34)).foregroundStyle(S.good).accessibilityIdentifier("summary-reps")
+                        }.padding(.horizontal, 16).padding(.vertical, 12).background(S.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
                     if m.pulse.count > 1 {
                         VStack(alignment: .leading, spacing: 8) {
@@ -123,15 +128,15 @@ struct PhoneSummary: View {
                 HStack(spacing: 10) {
                     if m.planInput?.workoutId != nil {
                         Button { toggleFav() } label: {
-                            Label(fav ? tr("В избранном") : tr("В избранное"), systemImage: fav ? "heart.fill" : "heart").frame(maxWidth: .infinity, minHeight: 44)
+                            Label(fav ? tr("В избранном") : tr("В избранное"), systemImage: fav ? "heart.fill" : "heart").frame(maxWidth: .infinity, minHeight: 34)
                         }.buttonStyle(.bordered).tint(fav ? Color(red: 1, green: 0.30, blue: 0.43) : S.dim).accessibilityIdentifier("summary-fav")
                     }
-                    ShareLink(item: shareText) { Label(tr("Поделиться"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44) }
+                    ShareLink(item: shareText) { Label(tr("Поделиться"), systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 34) }
                         .buttonStyle(.bordered).tint(S.dim).accessibilityIdentifier("summary-share")
                 }
                 Button { haptic(.success); m.act(.summaryDismissed) } label: {
-                    Text(tr("Готово")).font(.headline.weight(.bold)).foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 54).background(S.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    Text(tr("Готово")).font(.system(size: 18, weight: .heavy)).foregroundStyle(S.ink)
+                        .frame(maxWidth: .infinity, minHeight: 56).background(S.accent, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }.buttonStyle(.plain).accessibilityIdentifier("done")
             }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 10)
         }
@@ -157,12 +162,12 @@ struct PhoneSummary: View {
     }
 
     private func stat(_ value: String, _ label: String, _ icon: String, _ color: Color, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(label.uppercased(), systemImage: icon).font(.system(size: 11, weight: .bold)).tracking(0.5).foregroundStyle(S.dim).labelStyle(.titleAndIcon)
-            Text(value).font(.system(size: 30, weight: .heavy, design: .rounded)).monospacedDigit().minimumScaleFactor(0.6).lineLimit(1)
-                .foregroundStyle(color).accessibilityIdentifier(id)
-        }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
-            .background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        VStack(alignment: .leading, spacing: 2) {
+            Image(systemName: icon).font(.system(size: 20, weight: .bold)).foregroundStyle(color).padding(.bottom, 4).accessibilityHidden(true)
+            Text(value).font(.display(34)).minimumScaleFactor(0.6).lineLimit(1).accessibilityIdentifier(id)
+            Text(label).font(.system(size: 12)).foregroundStyle(S.dim).lineLimit(2)
+        }.padding(14).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(S.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// Запись результата: идёт / на сервере / пока только на телефоне / сервер не принял / записывать нечего.

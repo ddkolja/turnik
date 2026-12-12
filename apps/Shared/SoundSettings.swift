@@ -4,6 +4,8 @@ import SwiftUI
 /// Экран «Звук» плеера: общий выключатель, голос и сигналы по отдельности, у каждого своя громкость.
 /// Открывается долгим нажатием на динамик в плеере и строкой «Звук» на паузе.
 struct SoundSettings: View {
+    /// Набор распевок: показать громкость и темп рояля (как панель «Фортепиано» старого плеера).
+    var piano = false
     @AppStorage("soundOn") private var sound = true
     @AppStorage("voiceOn") private var voice = true
     @AppStorage("signalsOn") private var signals = true
@@ -14,6 +16,8 @@ struct SoundSettings: View {
     @AppStorage("voiceVol") private var voiceVol = 1.0
     @AppStorage("signalVol") private var signalVol = 1.0
     @AppStorage("stepNotes") private var stepNotes = false
+    @AppStorage(VocalPiano.volumeKey) private var pianoVol = 0.8
+    @AppStorage(VocalPiano.tempoKey) private var pianoTempo = 1.0
     @State private var notesDenied = false
     @Environment(\.dismiss) private var dismiss
 
@@ -33,6 +37,14 @@ struct SoundSettings: View {
                     Toggle(tr("Сигналы таймера"), isOn: $signals).accessibilityIdentifier("snd-signals")
                     volume($signalVol, id: "snd-signal-vol").disabled(!signals)
                 }.disabled(!sound)
+                if piano {
+                    Section(tr("Фортепиано")) {
+                        HStack { Text(tr("Громкость")); Spacer(); Text("\(Int((pianoVol * 100).rounded()))%").monospacedDigit().foregroundStyle(.secondary) }
+                        Slider(value: $pianoVol, in: 0...1).accessibilityIdentifier("snd-piano-vol").accessibilityLabel(tr("Громкость"))
+                        HStack { Text(tr("Темп")); Spacer(); Text(String(format: "%.1f×", pianoTempo)).monospacedDigit().foregroundStyle(.secondary) }
+                        Slider(value: $pianoTempo, in: 0.6...1.6).accessibilityIdentifier("snd-piano-tempo").accessibilityLabel(tr("Темп"))
+                    }.disabled(!sound)
+                }
                 Section(tr("Таймеры")) {
                     Toggle(tr("Авто-отдых по таймеру"), isOn: $autoRest).accessibilityIdentifier("snd-autorest")
                     Toggle(tr("Адаптивное время"), isOn: $adaptive).accessibilityIdentifier("snd-adaptive")

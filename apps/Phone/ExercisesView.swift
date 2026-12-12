@@ -21,6 +21,9 @@ struct ExerciseItem: Decodable, Identifiable, Hashable {
     let descriptionRu: String
     let imageUrls: [String]
     let isWeighted: Bool?
+    let variantGroup: String?
+    let variantLabel: String?
+    let perSide: Bool?
 }
 
 struct EquipmentRef: Decodable, Hashable { let nameRu: String }
@@ -101,34 +104,29 @@ struct ExercisesView: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: 12, pinnedViews: []) {
-                    HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(tr("Упражнения")).font(.system(size: 32, weight: .heavy))
-                            Text(tf("%@ упражнений", sectionList.count)).font(.subheadline).foregroundStyle(T.textSecondary).accessibilityIdentifier("ex-count")
-                        }
-                        Spacer()
+                    TabHeader(title: tr("Упражнения"), sub: tf("%@ упражнений", sectionList.count), subID: "ex-count", size: 30) {
                         Button { adding = true } label: {
-                            Label(tr("Своё"), systemImage: "plus").font(.system(size: 14, weight: .bold)).padding(.horizontal, 14).padding(.vertical, 9)
-                                .background(T.accent, in: Capsule()).foregroundStyle(.white)
+                            Label(tr("Своё"), systemImage: "plus").font(.system(size: 14, weight: .heavy)).padding(.horizontal, 16).frame(minHeight: 44)
+                                .background(T.accent, in: Capsule()).foregroundStyle(T.onAccent)
                         }.buttonStyle(.plain).accessibilityIdentifier("ex-add")
                     }
                     Button { complexes = true } label: {
                         HStack(spacing: 12) {
-                            Image(systemName: "play.rectangle").foregroundStyle(.white).frame(width: 40, height: 40).background(T.accent, in: RoundedRectangle(cornerRadius: 12))
+                            Image(systemName: "play.fill").foregroundStyle(T.onAccent).frame(width: 40, height: 40).background(T.accent, in: RoundedRectangle(cornerRadius: 12))
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(tr("Комплексы упражнений")).font(.system(size: 15, weight: .heavy))
                                 Text(tr("Ролики, где показан целый комплекс")).font(.system(size: 12)).foregroundStyle(T.textSecondary)
                             }
                             Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
-                        }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
+                        }.padding(.horizontal, 14).padding(.vertical, 12).designCard()
                     }.buttonStyle(.plain).accessibilityIdentifier("ex-complexes")
 
                     sections
                     HStack(spacing: 8) {
                         Image(systemName: "magnifyingglass").foregroundStyle(T.textSecondary)
                         TextField(tr("Найти упражнение…"), text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ex-search")
-                        if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.textSecondary) }.buttonStyle(.plain) }
-                    }.padding(12).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
+                        if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(tr("Очистить")) }
+                    }.padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2).frame(minHeight: 48).designCard(radius: 14)
                     if section == "train" { muscleChips }
 
                     if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption).accessibilityIdentifier("ex-error") }
@@ -153,38 +151,23 @@ struct ExercisesView: View {
         loaded = true
     }
 
+    /// Разделы практик — только те, в которых есть упражнения.
     private var sections: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
-                ForEach([("train", tr("Упражнения"))] + ExLabels.practices, id: \.0) { k, l in
-                    let n = all.filter { inSection($0, k) }.count
-                    if n > 0 {
-                        Button { section = k; muscle = "ALL"; expanded = nil } label: {
-                            HStack(spacing: 5) { Text(l); Text("\(n)").opacity(0.7) }.font(.system(size: 14, weight: .bold)).padding(.horizontal, 14).padding(.vertical, 8)
-                                .background(section == k ? T.accent : T.surface, in: Capsule()).overlay(Capsule().stroke(section == k ? T.accent : T.border, lineWidth: 1))
-                                .foregroundStyle(section == k ? .white : .primary)
-                        }.buttonStyle(.plain).accessibilityIdentifier("ex-section-\(k)")
-                    }
-                }
-            }
-        }
+        let list = [("train", tr("Упражнения"))] + ExLabels.practices.filter { k, _ in all.contains { inSection($0, k) } }
+        return SegBar(options: list, selected: section, idPrefix: "ex-section") { section = $0; muscle = "ALL"; expanded = nil }
     }
 
     private var muscleChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
-                ForEach([("ALL", tr("Все"))] + ExLabels.muscles, id: \.0) { k, l in
-                    Button { muscle = k } label: {
-                        HStack(spacing: 5) {
-                            if k != "ALL" { Circle().fill(ExLabels.colors[k] ?? .white).frame(width: 8, height: 8) }
-                            Text(l)
-                        }.font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(muscle == k ? T.accent : Color.clear, in: Capsule()).overlay(Capsule().stroke(muscle == k ? T.accent : T.border, lineWidth: 1))
-                            .foregroundStyle(muscle == k ? .white : .primary)
-                    }.buttonStyle(.plain).accessibilityIdentifier("ex-mg-\(k)")
-                }
+        FlowLayout(spacing: 8) {
+            ForEach([("ALL", tr("Все"))] + ExLabels.muscles, id: \.0) { k, l in
+                let on = muscle == k
+                Button { muscle = k } label: {
+                    Text(l).font(.system(size: 13, weight: on ? .heavy : .semibold)).padding(.horizontal, 14).frame(minHeight: 44)
+                        .background(on ? T.accent : T.surface, in: Capsule()).overlay(Capsule().stroke(on ? T.accent : T.border, lineWidth: 1.5))
+                        .foregroundStyle(on ? T.onAccent : T.text)
+                }.buttonStyle(.plain).accessibilityIdentifier("ex-mg-\(k)").accessibilityAddTraits(on ? .isSelected : [])
             }
-        }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func card(_ ex: ExerciseItem) -> some View {
@@ -194,8 +177,8 @@ struct ExercisesView: View {
                 Group {
                     if let u = ex.imageUrls.first.flatMap({ API.shared.mediaURL($0) }) {
                         AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
-                    } else { Color.clear }
-                }.frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 12))
+                    } else { Image(systemName: "dumbbell").font(.system(size: 22, weight: .semibold)).foregroundStyle(T.textSecondary) }
+                }.frame(width: 56, height: 56).background(T.surface2).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(ex.nameRu).font(.system(size: 16, weight: .bold)).multilineTextAlignment(.leading)
@@ -208,7 +191,7 @@ struct ExercisesView: View {
                 }
                 Spacer(minLength: 4)
                 Button { Task { await toggleFav(ex.id) } } label: {
-                    Image(systemName: favs.contains(ex.id) ? "heart.fill" : "heart").font(.system(size: 19)).foregroundStyle(favs.contains(ex.id) ? Color(red: 1, green: 0.30, blue: 0.43) : T.textSecondary).frame(width: 36, height: 36)
+                    Image(systemName: favs.contains(ex.id) ? "heart.fill" : "heart").font(.system(size: 19)).foregroundStyle(favs.contains(ex.id) ? T.heart : T.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(tr("В избранное")).accessibilityIdentifier("fav-\(ex.id)")
                 Image(systemName: "chevron.down").rotationEffect(.degrees(open ? 180 : 0)).foregroundStyle(T.textSecondary)
             }
@@ -216,7 +199,7 @@ struct ExercisesView: View {
             .accessibilityElement(children: .contain)
             if open { ExerciseBody(ex: ex).padding(.horizontal, 12).padding(.bottom, 14) }
         }
-        .background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
+        .designCard()
     }
 
     private func toggleFav(_ id: String) async {
@@ -245,6 +228,8 @@ struct ExerciseBody: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1)).frame(maxWidth: .infinity)
                     .onReceive(timer) { _ in if ex.imageUrls.count > 1 { frame += 1 } }
             }
+            MuscleMap(groups: [ex.muscleGroupPrimary] + ex.muscleGroupsSecondary, height: 150, color: ExLabels.colors[ex.muscleGroupPrimary] ?? T.accent)
+                .padding(10).background(T.surface, in: RoundedRectangle(cornerRadius: 12))
             FlowLayout(spacing: 6) {
                 Text(ExLabels.muscle(ex.muscleGroupPrimary)).font(.system(size: 12, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 4)
                     .background(ExLabels.colors[ex.muscleGroupPrimary] ?? T.accent, in: Capsule())

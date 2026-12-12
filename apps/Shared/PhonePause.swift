@@ -22,7 +22,10 @@ struct PhonePause: View {
     @State private var editNote = ""
 
     private let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
-    private let card = Color(red: 0.078, green: 0.078, blue: 0.098)
+    private let card = Color(red: 0.078, green: 0.078, blue: 0.106)
+    private let chip = Color(red: 0.110, green: 0.110, blue: 0.149)
+    private let ink = Color(red: 0.039, green: 0.039, blue: 0.059)
+    private let green = Color(red: 0.18, green: 0.835, blue: 0.451)
     private let border = Color(red: 0.165, green: 0.165, blue: 0.212)
     private let accent = Color(red: 1.0, green: 0.42, blue: 0.208)
     private let secondary = Color(red: 0.596, green: 0.596, blue: 0.651)
@@ -36,15 +39,10 @@ struct PhonePause: View {
         ScrollView {
             VStack(spacing: 14) {
                 header(sm)
-                position(sm)
-                wholeWorkout
-                doneList
                 resume
-                minimizeButton
-                soundButton
-                logButton
-                editButton
-                routinesButton
+                doneList
+                actions
+                wholeWorkout
                 exits
             }
             .frame(maxWidth: 460).padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 24).frame(maxWidth: .infinity)
@@ -73,15 +71,25 @@ struct PhonePause: View {
         } message: { Text(tr("Он не попадёт в итог тренировки.")) }
     }
 
+    /// «ПАУЗА», где я и на чём стою — по центру (макет владельца); полоска и время — там же.
     private func header(_ sm: WorkoutScreenModel) -> some View {
-        HStack {
-            HStack(spacing: 7) {
-                Image(systemName: "pause.fill").font(.system(size: 12, weight: .heavy))
-                Text(tr("ПАУЗА")).font(.system(size: 11.2, weight: .heavy)).tracking(1.5).accessibilityIdentifier("status")
-            }.foregroundStyle(accent)
-            Spacer()
-            Text(mmss(sm.elapsed)).font(.system(size: 12.2, weight: .bold)).monospacedDigit().foregroundStyle(secondary)
-        }.padding(.top, 4)
+        let text = sm.totalRounds > 1 ? tf("КРУГ %@/%@ · %@ из %@", sm.round, sm.totalRounds, sm.stepNo, sm.totalSteps) : tf("%@ из %@", sm.stepNo, sm.totalSteps)
+        let current = sm.resting && !sm.nextName.isEmpty ? sm.nextName : sm.name
+        let share = sm.totalSteps > 0 ? min(1, Double(sm.stepNo) / Double(sm.totalSteps)) : 0
+        return VStack(spacing: 6) {
+            Text(tr("ПАУЗА")).font(.system(size: 13, weight: .heavy)).tracking(3).foregroundStyle(accent).accessibilityIdentifier("status")
+            HStack(spacing: 8) {
+                Text(text).accessibilityIdentifier("progress")
+                Text(mmss(sm.elapsed)).monospacedDigit()
+            }.font(.system(size: 14, weight: .semibold)).foregroundStyle(secondary)
+            Text(current).font(.display(34)).textCase(.uppercase).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7).accessibilityIdentifier("step")
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(border)
+                    Capsule().fill(accent).frame(width: g.size.width * share)
+                }
+            }.frame(height: 4).padding(.horizontal, 40)
+        }.padding(.top, 6)
     }
 
     private func panel<C: View>(_ pad: EdgeInsets = EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16), @ViewBuilder _ c: () -> C) -> some View {
@@ -91,24 +99,6 @@ struct PhonePause: View {
 
     private func caption(_ t: String) -> some View {
         Text(t.uppercased()).font(.system(size: 10.9, weight: .heavy)).tracking(0.9).foregroundStyle(secondary)
-    }
-
-    private func position(_ sm: WorkoutScreenModel) -> some View {
-        let text = sm.totalRounds > 1 ? tf("КРУГ %@/%@ · %@ из %@", sm.round, sm.totalRounds, sm.stepNo, sm.totalSteps) : tf("%@ из %@", sm.stepNo, sm.totalSteps)
-        let current = sm.resting && !sm.nextName.isEmpty ? sm.nextName : sm.name
-        let share = sm.totalSteps > 0 ? min(1, Double(sm.stepNo) / Double(sm.totalSteps)) : 0
-        return panel(EdgeInsets(top: 16, leading: 16, bottom: 14, trailing: 16)) {
-            VStack(alignment: .leading, spacing: 5) {
-                caption(text).accessibilityIdentifier("progress")
-                Text(current).font(.system(size: 20, weight: .black)).accessibilityIdentifier("step")
-                GeometryReader { g in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(border)
-                        Capsule().fill(accent).frame(width: g.size.width * share)
-                    }
-                }.frame(height: 6).padding(.top, 8)
-            }
-        }
     }
 
     private func count(_ s: PlanStep) -> String { s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.reps)" : tr("макс") }
@@ -145,20 +135,20 @@ struct PhonePause: View {
                         let sets = done.filter { $0.element.name == name }
                         HStack(alignment: .top, spacing: 8) {
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(name).font(.system(size: 13.1, weight: .semibold))
+                                Text(name).font(.system(size: 15, weight: .semibold))
                                 FlowLayout(spacing: 6) {
                                     ForEach(Array(sets.enumerated()), id: \.element.offset) { k, item in
                                         let r = item.element
                                         Button { if r.reps > 0 { editText = "\(r.reps)"; editIndex = item.offset } } label: {
                                             Text(r.reps > 0 ? "\(r.reps)" : tf("%@ с", r.seconds)).font(.system(size: 14, weight: .black)).monospacedDigit()
-                                                .foregroundStyle(accent).frame(minWidth: 36, minHeight: 32).padding(.horizontal, 4)
-                                                .overlay(RoundedRectangle(cornerRadius: 8).stroke(border, lineWidth: 1))
+                                                .frame(minWidth: 48, minHeight: 44).padding(.horizontal, 4)
+                                                .background(chip, in: Capsule()).overlay(Capsule().stroke(border, lineWidth: 1.5))
                                         }.accessibilityIdentifier(k == 0 ? "done-edit-\(n)" : "done-edit-\(n)-\(k)").accessibilityLabel(tr("Изменить повторы")).accessibilityValue(r.reps > 0 ? "\(r.reps)" : "\(r.seconds)")
                                     }
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)
                             Button { removeIndex = sets.last?.offset } label: {
-                                Image(systemName: "trash").font(.system(size: 13, weight: .bold)).foregroundStyle(secondary).frame(width: 36, height: 32)
+                                Image(systemName: "trash").font(.system(size: 15, weight: .bold)).foregroundStyle(secondary).frame(width: 44, height: 44)
                             }.accessibilityIdentifier("done-remove-\(n)").accessibilityLabel(tr("Удалить подход"))
                         }
                     }
@@ -172,85 +162,62 @@ struct PhonePause: View {
             HStack(spacing: 10) {
                 Image(systemName: "play.fill").font(.system(size: 20, weight: .heavy))
                 Text(tr("Продолжить тренировку")).font(.system(size: 17, weight: .heavy))
-            }.foregroundStyle(.white).frame(maxWidth: .infinity).padding(.vertical, 17).background(accent, in: RoundedRectangle(cornerRadius: 16))
+            }.foregroundStyle(ink).frame(maxWidth: .infinity, minHeight: 60).background(accent, in: RoundedRectangle(cornerRadius: 18))
         }.accessibilityIdentifier("resume")
     }
 
-    @ViewBuilder private var editButton: some View {
-        if let wid = m.planInput?.workoutId, UUID(uuidString: wid) != nil {
-            VStack(spacing: 6) {
-                Button {
-                    Task {
-                        do {
-                            let d = try await API.shared.workout(id: wid)
-                            if d.own { editWorkout = wid; editNote = "" } else { editNote = tr("Системную тренировку изменить нельзя — в списке тренировок удерживайте нажатой нужную и выберите «Сделать копию».") }
-                        } catch { editNote = error.localizedDescription }
+    /// Изменить тренировку, разминка, журнал, звук, свернуть — «пилюлями» в одну-две строки.
+    private var actions: some View {
+        VStack(spacing: 6) {
+            FlowLayout(spacing: 8) {
+                if let wid = m.planInput?.workoutId, UUID(uuidString: wid) != nil {
+                    pillButton(tr("Изменить тренировку"), icon: "pencil", id: "edit-workout") {
+                        Task {
+                            do {
+                                let d = try await API.shared.workout(id: wid)
+                                if d.own { editWorkout = wid; editNote = "" } else { editNote = tr("Системную тренировку изменить нельзя — в списке тренировок удерживайте нажатой нужную и выберите «Сделать копию».") }
+                            } catch { editNote = error.localizedDescription }
+                        }
                     }
-                } label: {
-                    HStack(spacing: 8) { Image(systemName: "pencil").font(.system(size: 14, weight: .bold)); Text(tr("Изменить тренировку")).font(.system(size: 14.4, weight: .bold)) }
-                        .frame(maxWidth: .infinity).padding(.vertical, 13).background(card, in: RoundedRectangle(cornerRadius: 14))
-                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
-                }.accessibilityIdentifier("edit-workout")
-                if !editNote.isEmpty { Text(editNote).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary).multilineTextAlignment(.center).accessibilityIdentifier("edit-note") }
+                    .sheet(item: Binding(get: { editWorkout.map(EditId.init) }, set: { editWorkout = $0?.id })) { t in
+                        WorkoutEditor(workoutId: t.id) { editNote = tr("Сохранено. Изменения вступят со следующего запуска.") }
+                    }
+                }
+                if m.planInput?.workoutId != nil {
+                    pillButton(tr("Разминка и заминка"), icon: "arrow.triangle.2.circlepath", id: "pause-routines") { swapSheet = true }
+                        .sheet(isPresented: $swapSheet) { RoutineSwapSheet(m: m).presentationDetents([.large]) }
+                }
+                pillButton(tr("Журнал тренировки"), icon: "list.bullet.rectangle", id: "workout-log-open") { logSheet = true }
+                    .sheet(isPresented: $logSheet) { WorkoutLog(m: m).presentationDetents([.medium, .large]) }
+                pillButton(tr("Звук"), icon: "speaker.wave.2", id: "sound-settings") { soundSheet = true }
+                    .sheet(isPresented: $soundSheet) { SoundSettings(piano: m.vocalVoice != nil).presentationDetents([.large]) }
+                // Свернуть: вернуться к каталогу, не теряя тренировку; вернуться можно карточкой «Продолжить» наверху списка.
+                pillButton(tr("Свернуть"), icon: "arrow.down.right.and.arrow.up.left", id: "minimize") { m.minimized = true }
             }
-            .sheet(item: Binding(get: { editWorkout.map(EditId.init) }, set: { editWorkout = $0?.id })) { t in
-                WorkoutEditor(workoutId: t.id) { editNote = tr("Сохранено. Изменения вступят со следующего запуска.") }
-            }
-        }
+            if !editNote.isEmpty { Text(editNote).font(.system(size: 12, weight: .medium)).foregroundStyle(secondary).multilineTextAlignment(.center).accessibilityIdentifier("edit-note") }
+        }.frame(maxWidth: .infinity)
     }
     private struct EditId: Identifiable { let id: String }
 
-    @ViewBuilder private var routinesButton: some View {
-        if m.planInput?.workoutId != nil {
-            Button { swapSheet = true } label: {
-                HStack(spacing: 8) { Image(systemName: "arrow.triangle.2.circlepath").font(.system(size: 13, weight: .bold)); Text(tr("Разминка и заминка")).font(.system(size: 14.4, weight: .bold)) }
-                    .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
-            }.accessibilityIdentifier("pause-routines")
-            .sheet(isPresented: $swapSheet) { RoutineSwapSheet(m: m).presentationDetents([.large]) }
-        }
-    }
-
-    /// Свернуть: вернуться к каталогу, не теряя тренировку; вернуться можно карточкой «Продолжить» наверху списка.
-    private var logButton: some View {
-        Button { logSheet = true } label: {
-            HStack(spacing: 8) { Image(systemName: "list.bullet.rectangle").font(.system(size: 13, weight: .bold)); Text(tr("Журнал тренировки")).font(.system(size: 14.4, weight: .bold)) }
-                .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
-        }.accessibilityIdentifier("workout-log-open")
-        .sheet(isPresented: $logSheet) { WorkoutLog(m: m).presentationDetents([.medium, .large]) }
-    }
-
-    private var soundButton: some View {
-        Button { soundSheet = true } label: {
-            HStack(spacing: 8) { Image(systemName: "speaker.wave.2").font(.system(size: 13, weight: .bold)); Text(tr("Звук")).font(.system(size: 14.4, weight: .bold)) }
-                .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
-        }.accessibilityIdentifier("sound-settings")
-        .sheet(isPresented: $soundSheet) { SoundSettings().presentationDetents([.large]) }
-    }
-
-    private var minimizeButton: some View {
-        Button { m.minimized = true } label: {
-            HStack(spacing: 8) { Image(systemName: "arrow.down.right.and.arrow.up.left").font(.system(size: 13, weight: .bold)); Text(tr("Свернуть")).font(.system(size: 14.4, weight: .bold)) }
-                .foregroundStyle(secondary).frame(maxWidth: .infinity, minHeight: 44)
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
-        }.accessibilityIdentifier("minimize")
+    private func pillButton(_ title: String, icon: String, id: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 8) { Image(systemName: icon).font(.system(size: 13, weight: .bold)); Text(title).font(.system(size: 13, weight: .bold)) }
+                .padding(.horizontal, 14).frame(minHeight: 44).background(card, in: Capsule()).overlay(Capsule().stroke(border, lineWidth: 1.5))
+        }.buttonStyle(.plain).accessibilityIdentifier(id)
     }
 
     private var exits: some View {
         VStack(spacing: 8) {
-            Rectangle().fill(border).frame(height: 1).padding(.bottom, 6)
             Button { askFinish = true } label: {
                 HStack(spacing: 8) { Image(systemName: "flag.checkered").font(.system(size: 14, weight: .bold)); Text(tr("Завершить тренировку досрочно")).font(.system(size: 14.4, weight: .bold)) }
-                    .frame(maxWidth: .infinity).padding(.vertical, 13).background(card, in: RoundedRectangle(cornerRadius: 14))
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
+                    .foregroundStyle(green).frame(maxWidth: .infinity, minHeight: 52)
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(green, lineWidth: 1.5))
             }.accessibilityIdentifier("finish")
             Text(tr("Засчитаем сделанное (калории по факту).")).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
             Button { askExit = true } label: {
                 HStack(spacing: 8) { Image(systemName: "xmark").font(.system(size: 13, weight: .bold)); Text(tr("Выйти без сохранения")).font(.system(size: 14.4, weight: .bold)) }
-                    .foregroundStyle(secondary).frame(maxWidth: .infinity).padding(.vertical, 13)
-                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1))
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .overlay(RoundedRectangle(cornerRadius: 16).stroke(border, lineWidth: 1.5))
             }.accessibilityIdentifier("discard")
             Text(tr("Ничего не запишется в историю и профиль.")).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
         }.foregroundStyle(Color(red: 0.941, green: 0.941, blue: 0.961))

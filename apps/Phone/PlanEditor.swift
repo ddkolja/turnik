@@ -12,6 +12,13 @@ extension ExerciseRow {
     }
 }
 
+extension ExerciseItem {
+    var spec: ExerciseSpec {
+        ExerciseSpec(id: id, nameRu: nameRu, nameEn: nameEn, exerciseType: exerciseType, defaultReps: defaultReps,
+                     defaultDurationSec: defaultDurationSec, perSide: perSide, sideMode: perSide == true ? "EACH" : nil, isWeighted: isWeighted)
+    }
+}
+
 struct PlanEditorSheet: View {
     @ObservedObject var m: Model
     @Environment(\.dismiss) private var dismiss
@@ -72,10 +79,15 @@ struct PlanEditorSheet: View {
                         Text(tr("«+» добавляет ещё один круг, «−» убирает лишние.")).font(.caption).foregroundStyle(T.textSecondary)
                     }
                     Section(tr("Отдых у всех")) {
-                        Stepper(value: Binding(get: { globalRest }, set: { globalRest = $0; go(.globalRest($0)) }), in: 0...300, step: 5) {
-                            Text(tf("%@ с", globalRest)).monospacedDigit()
-                        }.accessibilityIdentifier("pe-global-rest")
-                        Text(tr("Применяется ко всем следующим упражнениям сразу.")).font(.caption).foregroundStyle(T.textSecondary)
+                        SecondsField(title: tr("Отдых после каждого упражнения"), value: Binding(get: { globalRest }, set: { globalRest = $0; go(.globalRest($0)) }), id: "pe-global-rest")
+                        RestPresets(values: [0, 15, 30, 45, 60, 90, 120], current: m.state.restAll, idPrefix: "pe-global") { globalRest = $0; go(.globalRest($0)) }
+                        Text(tr("Одно значение всем упражнениям сразу. Любое число можно вбить; у отдельного упражнения ниже можно поставить своё.")).font(.caption).foregroundStyle(T.textSecondary)
+                    }
+                    if let cycleRest = m.state.cycleRestNow {
+                        Section(tr("Отдых между кругами")) {
+                            SecondsField(title: tr("Между кругами"), value: Binding(get: { cycleRest }, set: { go(.setCycleRest($0)) }), step: 10, id: "pe-cycle-rest")
+                            RestPresets(values: [0, 30, 60, 90, 120, 180], current: cycleRest, idPrefix: "pe-cycle") { go(.setCycleRest($0)) }
+                        }
                     }
                 }
                 if !remaining.isEmpty {
@@ -99,7 +111,7 @@ struct PlanEditorSheet: View {
                 Button(tr("Вернуть как была"), role: .destructive) { go(.restore); dismiss() }
                 Button(tr("Отмена"), role: .cancel) {}
             } message: { Text(tr("Все правки этого занятия пропадут; сделанное останется сделанным.")) }
-            .scrollContentBackground(.hidden).background(T.bg)
+            .scrollContentBackground(.hidden).background(T.bg).scrollDismissesKeyboard(.immediately)
             .navigationTitle(tr("Изменить тренировку")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("pe-done") } }
             .sheet(item: $picking) { p in
@@ -111,7 +123,7 @@ struct PlanEditorSheet: View {
                     dismiss()
                 }
             }
-            .onAppear { globalRest = plan.first(where: { $0.phase == .main && $0.restSec > 0 })?.restSec ?? 30 }
+            .onAppear { globalRest = m.state.restAll ?? plan.first(where: { $0.phase == .main && $0.restSec > 0 })?.restSec ?? 30 }
         }
         .accessibilityIdentifier("plan-editor")
     }
@@ -165,9 +177,7 @@ struct PlanEditorSheet: View {
                     Text(tf("секунды: %@", s.duration)).monospacedDigit()
                 }.accessibilityIdentifier("pe-sec-\(ex)")
             }
-            Stepper(value: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }), in: 0...300, step: 5) {
-                Text(tf("отдых после: %@ с", s.restSec)).monospacedDigit()
-            }.accessibilityIdentifier("pe-rest-\(ex)")
+            SecondsField(title: tr("Отдых после этого упражнения"), value: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }), id: "pe-rest-\(ex)")
             HStack(spacing: 8) {
                 ForEach([0, 15, 30, 60], id: \.self) { v in
                     Button(v == 0 ? tr("Без отдыха") : "\(v) " + tr("с")) { go(.setRest(exerciseId: ex, phase: .main, seconds: v)) }

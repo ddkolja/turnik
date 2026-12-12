@@ -3,11 +3,13 @@ import TurnikEngine
 
 /// Тело POST /v1/sync/sessions: итог из движка + журнал событий.
 enum SubmitBody {
-    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", ""), kcal: Int = 0) -> Data? {
+    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", ""), kcal: Int = 0, title: String = "") -> Data? {
         let events = session.events
         guard let w = session.currentWorkout,
               let start = events.first(where: { $0.kind == .started })?.at,
               let end = events.first(where: { $0.kind == .finished })?.at else { return nil }
+        // Ни одного упражнения основной части не сделано — не пишем (итог так и говорит: «в историю не записано»).
+        guard state.results.contains(where: { $0.phase == .main && !$0.skipped }) else { return nil }
         func name(_ k: EventKind) -> String {
             switch k {
             case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"; case .timeAdjusted: "timeAdjusted"
@@ -42,6 +44,11 @@ enum SubmitBody {
             "events": events.filter { !serverUnknown($0.kind) }.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
         ]
         if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
+        // Практика (набор разминки, дыхания, распевок…): в историю — с названием набора, опыт — как за практику.
+        if let workoutId, workoutId.hasPrefix("routine-") {
+            body["kind"] = "practice"
+            if !title.isEmpty { body["title"] = String(title.prefix(120)) }
+        }
         // Закончили досрочно — опыт дают за пройденную долю основной части.
         let mainTotal = session.plan.filter { $0.phase == .main }.count
         if mainTotal > 0 { body["completion"] = min(1, Double(state.results.filter { $0.phase == .main }.count) / Double(mainTotal)) }

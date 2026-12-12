@@ -42,12 +42,15 @@ struct WorkoutScreenModel {
     var targetSets = 0           // сколько подходов уже ушло в накопительную цель
     var recorded: Int?           // вернулись «назад»: сколько уже засчитано в этом подходе
     var doneCount = 0, leftCount = 0
+    var watch: WatchStatus?      // три статуса часов; nil — часов нет
     var sideLabel = ""           // «ЛЕВАЯ» / «ПРАВАЯ»
     var setLabel = ""            // «подход 2 из 3»
     var weight = 0.0
     var canWeigh = false         // основная часть и упражнение, не отдых
     var canGoBack = false        // есть записанный подход, к которому можно вернуться
     var nextRepsIndex: Int?      // на отдыхе: шаг плана, чьи повторы можно править
+    var vocal = false            // набор распевок: в настройках звука есть рояль
+    var vocalNote = ""           // распевка с роялем: «стартовая нота D3 · легато (плавно)»
     var nextReps = 0
     var upcoming: [(name: String, count: String)] = []   // что дальше (телефон: список справа от названия)
     // Правка ДО старта упражнения (экран «НАЧАЛО»): вес, подходы, повторы или время.
@@ -93,6 +96,11 @@ extension Model {
         m.elapsed = Int(state.activeElapsed)
         m.setElapsed = Int(state.phaseElapsed)
         m.format = planInput?.formatCode ?? ""
+        m.vocal = vocalVoice != nil
+        if let v = vocalVoice, VocalScore.plays(s.voiceId) {
+            m.vocalNote = tf("стартовая нота %@", VocalScore.noteName(VocalScore.baseMidi(voice: v))) + " · "
+                + (VocalScore.staccato(s.voiceId) ? tr("стаккато (отрывисто)") : tr("легато (плавно)"))
+        }
         m.windowSec = planInput?.windowSec ?? 0
         m.heartRate = heartRate; m.kcal = kcal
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
@@ -152,11 +160,9 @@ extension Model {
         }
         let from = m.resting ? i + 2 : i + 1
         if from < plan.count {
-            m.upcoming = (from..<min(plan.count, from + 3)).map { j in
-                let p = plan[j]
-                return (p.name, p.type == .time ? tf("%@ с", p.duration) : p.reps > 0 ? "\(state.repsOverrides[j] ?? p.reps)" : "")
-            }
+            m.upcoming = upcomingLabels(plan, from: from, overrides: state.repsOverrides)
         }
+        m.watch = watchStatus
         return m
     }
 }
@@ -172,6 +178,18 @@ struct WorkoutView: View {
     @State private var swapping = false
     @State private var resumeAfterSwap = false
     @State private var askSkipCooldown = false
+    /// Варианты на те же мышцы. Хваты (grip-*) тут не показываем: кнопки под названием легко задеть и подменить
+    /// упражнение посреди подхода — хват меняется осознанно, в окне правки.
+    private func variants(of id: String) -> [(id: String, label: String)] {
+        guard m.state.phase == .exercise, let g = art[id]?.variantGroup, !g.hasPrefix("grip-") else { return [] }
+        return art.values.filter { $0.variantGroup == g }.sorted { $0.nameRu < $1.nameRu }
+            .map { ($0.id, $0.variantLabel.flatMap { $0.isEmpty ? nil : $0 } ?? $0.nameRu) }
+    }
+    private func pickVariant(_ id: String) {
+        let cur = m.screenModel().exerciseId
+        guard let e = art[id], id != cur, m.session.plan.indices.contains(m.state.stepIndex) else { return }
+        m.act(.planEdited(.variant(exerciseId: cur, phase: m.state.plan[m.state.stepIndex].phase, with: e.spec)))
+    }
     private func showInfo() {
         let id = m.screenModel().exerciseId
         guard !id.isEmpty else { return }
@@ -201,7 +219,9 @@ struct WorkoutView: View {
                                 onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil,
                                 onInfo: { showInfo() },
                                 onSkipCooldown: { askSkipCooldown = true },
-                                onSwapRoutine: m.planInput?.workoutId == nil ? nil : { m.act(.paused); resumeAfterSwap = true; swapping = true })
+                                onSwapRoutine: m.planInput?.workoutId == nil ? nil : { m.act(.paused); resumeAfterSwap = true; swapping = true },
+                                variants: variants(of: m.screenModel().exerciseId),
+                                onVariant: { pickVariant($0) })
                     .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 } else { PhonePause(m: m) }
                 #else

@@ -9,7 +9,11 @@ import UIKit
 /// (ios/App/TurnikWatch/Theme.swift и src/app/globals.css) без изменений в палитре.
 /// Всё, что показывает число, набирается моноширинными цифрами — иначе счётчик «прыгает» на каждой секунде.
 enum T {
+    #if os(iOS)
+    static let accent = Color(red: 1.00, green: 0.42, blue: 0.21)     // #ff6b35 — макет телефона (11.12.2026); часы пока прежнего оттенка
+    #else
     static let accent = Color(red: 1.00, green: 0.48, blue: 0.24)
+    #endif
     static let good = Color(red: 0.18, green: 0.84, blue: 0.45)
     static let warn = Color(red: 1.00, green: 0.71, blue: 0.22)
     static let cooldown = Color(red: 0.21, green: 0.77, blue: 0.94)   // #36c5f0
@@ -26,17 +30,29 @@ enum T {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: dark.0, green: dark.1, blue: dark.2, alpha: 1) : UIColor(red: light.0, green: light.1, blue: light.2, alpha: 1) })
     }
     static let bg = pair((0.039, 0.039, 0.059), (1, 1, 1))                         // #0a0a0f / #ffffff
-    static let surface = pair((0.102, 0.102, 0.141), (0.961, 0.961, 0.969))        // #1a1a24 / #f5f5f7
+    static let surface = pair((0.078, 0.078, 0.106), (0.961, 0.961, 0.969))        // #14141b / #f5f5f7
+    static let surface2 = pair((0.110, 0.110, 0.149), (0.925, 0.925, 0.941))       // #1c1c26 / #ececf0 — плашки внутри карточек
+    /// Текст и значки на оранжевом: белый на #ff6b35 даёт ~2.9:1, тёмный — свыше 7:1.
+    static let onAccent = Color(red: 0.039, green: 0.039, blue: 0.059)
     static let border = pair((0.165, 0.165, 0.212), (0.898, 0.898, 0.918))         // #2a2a36 / #e5e5ea
     static let textSecondary = pair((0.596, 0.596, 0.651), (0.420, 0.420, 0.502))  // #9898a6 / #6b6b80
     static let text = pair((0.941, 0.941, 0.961), (0.102, 0.102, 0.180))           // #f0f0f5 / #1a1a2e
     #else
     static let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
     static let surface = Color(red: 0.102, green: 0.102, blue: 0.141)
+    static let surface2 = Color(red: 0.110, green: 0.110, blue: 0.149)
+    static let onAccent = Color(red: 0.039, green: 0.039, blue: 0.059)
     static let border = Color(red: 0.165, green: 0.165, blue: 0.212)
     static let textSecondary = Color(red: 0.596, green: 0.596, blue: 0.651)
     static let text = Color.white
     #endif
+}
+
+extension Font {
+    /// Заголовки, названия и крупные числа телефона: узкий жирный системный шрифт (кириллица есть), числа моноширинные.
+    static func display(_ size: CGFloat, _ weight: Font.Weight = .heavy) -> Font {
+        .system(size: size, weight: weight).width(.condensed).monospacedDigit()
+    }
 }
 
 #if os(watchOS)
@@ -47,7 +63,10 @@ let ui: CGFloat = 1
 let ui: CGFloat = 1.7
 #endif
 
-func mmss(_ s: Int) -> String { String(format: "%d:%02d", max(0, s) / 60, max(0, s) % 60) }
+func mmss(_ s: Int) -> String {
+    let t = max(0, s)
+    return t >= 3600 ? String(format: "%d:%02d:%02d", t / 3600, t % 3600 / 60, t % 60) : String(format: "%d:%02d", t / 60, t % 60)
+}
 
 /// Склонение: «1 секунда», «2 секунды», «5 секунд».
 func plural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String {

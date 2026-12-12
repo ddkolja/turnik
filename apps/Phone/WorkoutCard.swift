@@ -100,6 +100,8 @@ struct WorkoutCardView: View {
     @State private var note = ""
     @State private var tab = 0
     @State private var stats: CardStats?
+    /// Наборы, сделанные «по умолчанию» с этой карточки: warmup/cooldown → id набора.
+    @State private var madeDefault: [String: String] = [:]
 
     var body: some View {
         NavigationStack {
@@ -295,6 +297,7 @@ struct WorkoutCardView: View {
         if let st = stats {
             if !st.targetMuscles.isEmpty {
                 Section(tr("Целевые мышцы")) {
+                    MuscleMap(groups: st.targetMuscles, height: 200, color: Color(red: 1, green: 0.28, blue: 0.34)).frame(maxWidth: .infinity)
                     FlowLayout(spacing: 6) {
                         ForEach(st.targetMuscles, id: \.self) { m in
                             Text(ExLabels.muscle(m)).font(.system(size: 13, weight: .bold)).foregroundStyle(.white).padding(.horizontal, 10).padding(.vertical, 5)
@@ -403,9 +406,25 @@ struct WorkoutCardView: View {
                         ForEach(p.options) { o in Text("\(o.name) · \(o.totalSec / 60 > 0 ? "\(o.totalSec / 60) \(tr("мин"))" : "\(o.totalSec) \(tr("с"))")").tag(Optional(o.id)) }
                     }
                     .pickerStyle(.navigationLink).accessibilityIdentifier("card-\(id)-picker")
+                    // Как в старом приложении: выбранный набор становится набором по умолчанию для всех тренировок.
+                    if let sel = p.selected {
+                        if madeDefault[id] == sel {
+                            Label(tr("Набор по умолчанию"), systemImage: "checkmark").foregroundStyle(T.textSecondary).accessibilityIdentifier("card-\(id)-is-default")
+                        } else {
+                            Button { Task { await makeDefault(id, sel) } } label: { Label(tr("По умолчанию"), systemImage: "star") }
+                                .accessibilityIdentifier("card-\(id)-default")
+                        }
+                    }
                 }
             }
         }.listRowBackground(T.surface)
+    }
+
+    private func makeDefault(_ kind: String, _ routineId: String) async {
+        do {
+            _ = try await API.shared.send("PUT", "v1/routines/default", body: try JSONSerialization.data(withJSONObject: ["type": kind, "routineId": routineId]))
+            madeDefault[kind] = routineId
+        } catch { note = errorText(error) }
     }
 
     private func load() async {
@@ -485,7 +504,7 @@ private struct ItemEditor: View {
                 } else {
                     Stepper(value: Binding(get: { item.reps ?? 10 }, set: { item.reps = $0 }), in: 1...200) { LabeledContent(tr("Повторы"), value: "\(item.reps ?? 10)") }
                 }
-                Stepper(value: Binding(get: { item.restSec ?? 0 }, set: { item.restSec = $0 }), in: 0...300, step: 5) { LabeledContent(tr("Отдых"), value: "\(item.restSec ?? 0) \(tr("с"))") }
+                SecondsField(title: tr("Отдых"), value: Binding(get: { item.restSec ?? 0 }, set: { item.restSec = $0 }), id: "item-rest")
             }
             .navigationTitle(item.exercise.nameRu).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { onSave(item); dismiss() }.accessibilityIdentifier("item-done") } }
@@ -499,21 +518,26 @@ private struct CardExercisePicker: View {
     @Environment(\.dismiss) private var dismiss
     @State private var all: [ExerciseRow] = []
     @State private var q = ""
+    @State private var place: PlaceFilter?
+    @AppStorage(PlaceFilter.key) private var onlyPlace = false
 
     private var shown: [ExerciseRow] {
-        q.isEmpty ? all : all.filter { $0.nameRu.localizedCaseInsensitiveContains(q) }
+        all.filter { (q.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(q)) && (!onlyPlace || place?.allows($0) != false) }
     }
 
     var body: some View {
         NavigationStack {
-            List(shown) { ex in
-                Button { onPick(ex); dismiss() } label: {
-                    HStack { Text(ex.nameRu).foregroundStyle(T.text); Spacer(); Text(ex.category).font(.caption).foregroundStyle(T.textSecondary) }
+            List {
+                if let place { Toggle(place.title, isOn: $onlyPlace).tint(T.accent).accessibilityIdentifier("pick-place") }
+                ForEach(shown) { ex in
+                    Button { onPick(ex); dismiss() } label: {
+                        HStack { Text(ex.nameRu).foregroundStyle(T.text); Spacer(); Text(ex.category).font(.caption).foregroundStyle(T.textSecondary) }
+                    }
                 }
             }
             .searchable(text: $q).navigationTitle(tr("Добавить упражнение")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Закрыть")) { dismiss() } } }
-            .task { all = (try? await API.shared.exercises()) ?? [] }
+            .task { all = (try? await API.shared.exercises()) ?? []; place = await PlaceFilter.active() }
         }
     }
 }

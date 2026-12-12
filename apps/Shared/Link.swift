@@ -12,6 +12,13 @@ extension Notification.Name {
 final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
     var onMessage: (@Sendable (Message) -> Void)?
     var onActivated: (@Sendable () -> Void)?
+    #if os(iOS)
+    /// Сопряжённые часы: стоит ли на них приложение и на связи ли они; nil — часов нет.
+    var watch: (installed: Bool, reachable: Bool)? {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isPaired else { return nil }
+        return (WCSession.default.isWatchAppInstalled, WCSession.default.isReachable)
+    }
+    #endif
     /// Канал зеркальной тренировки (ADR-0004): основной путь во время занятия, WatchConnectivity — запасной.
     var mirror: (@Sendable (Data) -> Void)?
 

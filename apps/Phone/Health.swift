@@ -32,6 +32,10 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
     /// Старт с телефона: доступ к пульсу, запуск часового приложения (оно начнёт сеанс) и чтение пульса из «Здоровья»
     /// как запасной канал — часы пишут пульс в «Здоровье» во время тренировки.
     override func start() {
+        #if DEBUG
+        // Прогоны в симуляторе: системное окно доступа всплывает на каждой тренировке и закрывает экран целиком.
+        if ProcessInfo.processInfo.environment["TURNIK_NO_HEALTH"] != nil { real = "off (TURNIK_NO_HEALTH)"; return }
+        #endif
         guard HKHealthStore.isHealthDataAvailable() else { real = tr("HealthKit недоступен"); return }
         let hr = HKQuantityType(.heartRate), kc = HKQuantityType(.activeEnergyBurned)
         let began = Date()
@@ -101,6 +105,8 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
         }
         store.execute(q)
     }
+
+    override var watchSession: Bool? { mirrored != nil ? true : lastEnd == "—" ? nil : false }
 
     override var isAlive: Bool { alive && (mirrored != nil || true) }
 

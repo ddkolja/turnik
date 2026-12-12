@@ -130,7 +130,7 @@ private struct Row<Trailing: View>: View {
             Text(title).font(.system(size: 16, weight: .medium))
             Spacer(minLength: 8)
             trailing()
-        }.padding(.horizontal, 14).padding(.vertical, 13)
+        }.padding(.horizontal, 14).padding(.vertical, 10).frame(minHeight: 52).contentShape(Rectangle())
     }
 }
 
@@ -139,9 +139,9 @@ private struct Card<C: View>: View {
     @ViewBuilder var content: () -> C
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if !label.isEmpty { Text(label.uppercased()).font(.system(size: 12, weight: .bold)).tracking(0.8).foregroundStyle(T.textSecondary).padding(.horizontal, 6) }
+            if !label.isEmpty { SectionLabel(text: label).padding(.horizontal, 4) }
             VStack(spacing: 0) { content() }
-                .background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
+                .designCard(radius: 18)
         }
     }
 }
@@ -183,7 +183,7 @@ struct ProfileView: View {
                     if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption).accessibilityIdentifier("profile-error") }
                 }.padding(16)
             }
-            .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Профиль")).navigationBarTitleDisplayMode(.large)
+            .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Профиль")).toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $editing) { if let p { ProfileEditor(p: p) { self.p = $0 } } }
             .sheet(isPresented: $devicesOpen) { DevicesView() }
             .sheet(isPresented: $quiet) { NavigationStack { QuietSettingsView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { quiet = false }.accessibilityIdentifier("quiet-close") } } } }
@@ -250,12 +250,14 @@ struct ProfileView: View {
     // MARK: шапка
     private var header: some View {
         VStack(spacing: 6) {
-            AvatarView(url: p?.avatarUrl, name: p?.displayName ?? tr("Я"), size: 96)
-            Text(p?.displayName ?? " ").font(.system(size: 26, weight: .heavy)).accessibilityIdentifier("profile-name")
+            TabHeader(title: tr("Профиль")).padding(.bottom, 8)
+            AvatarView(url: p?.avatarUrl, name: p?.displayName ?? tr("Я"), size: 80)
+                .overlay(Circle().stroke(T.accent, lineWidth: 2))
+            Text(p?.displayName ?? " ").font(.display(30)).accessibilityIdentifier("profile-name")
             Text(subtitle).font(.subheadline).foregroundStyle(T.textSecondary).accessibilityIdentifier("profile-subtitle")
             Button { editing = true } label: {
-                Label(tr("Редактировать профиль"), systemImage: "pencil").font(.system(size: 14, weight: .bold)).padding(.horizontal, 18).padding(.vertical, 9)
-                    .background(T.surface, in: Capsule()).overlay(Capsule().stroke(T.border, lineWidth: 1))
+                Label(tr("Редактировать профиль"), systemImage: "pencil").font(.system(size: 14, weight: .bold)).padding(.horizontal, 18).frame(minHeight: 44)
+                    .background(T.surface, in: Capsule()).overlay(Capsule().stroke(T.border, lineWidth: 1.5))
             }.buttonStyle(.plain).padding(.top, 6).accessibilityIdentifier("profile-edit").disabled(p == nil)
             HStack(spacing: 0) {
                 stat("\(p?.workouts ?? 0)", tr("Тренировок"), "stat-workouts")
@@ -263,7 +265,7 @@ struct ProfileView: View {
                 stat("\(p?.currentStreak ?? 0)", tr("Дней подряд"), "stat-streak")
                 Divider().frame(height: 36)
                 stat("\(p?.level ?? 1)", tr("Уровень"), "stat-level")
-            }.padding(.vertical, 14).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1)).padding(.top, 10)
+            }.padding(.vertical, 12).designCard(radius: 18).padding(.top, 10)
         }
     }
 
@@ -276,7 +278,7 @@ struct ProfileView: View {
 
     private func stat(_ v: String, _ l: String, _ id: String) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.system(size: 22, weight: .heavy)).monospacedDigit().accessibilityIdentifier(id)
+            Text(v).font(.display(30)).accessibilityIdentifier(id)
             Text(l).font(.system(size: 12)).foregroundStyle(T.textSecondary)
         }.frame(maxWidth: .infinity)
     }
@@ -297,13 +299,13 @@ struct ProfileView: View {
                     Image(systemName: "calendar").foregroundStyle(T.textSecondary).frame(width: 24)
                     Text(tr("Тренировок в неделю")).font(.system(size: 16, weight: .medium))
                     Spacer()
-                    HStack(spacing: 6) {
+                    HStack(spacing: 4) {
                         ForEach([4, 5, 6, 7], id: \.self) { g in
                             Button { save(["weeklyGoal": g]) } label: {
-                                Text("\(g)").font(.system(size: 14, weight: .bold)).frame(width: 34, height: 32)
-                                    .background(p.weeklyGoal == g ? T.accent : Color.clear, in: RoundedRectangle(cornerRadius: 9))
-                                    .overlay(RoundedRectangle(cornerRadius: 9).stroke(p.weeklyGoal == g ? T.accent : T.border, lineWidth: 1))
-                                    .foregroundStyle(p.weeklyGoal == g ? .white : .primary)
+                                Text("\(g)").font(.system(size: 15, weight: .heavy)).frame(width: 40, height: 44)
+                                    .background(p.weeklyGoal == g ? T.accent : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                                    .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.weeklyGoal == g ? T.accent : T.border, lineWidth: 1.5))
+                                    .foregroundStyle(p.weeklyGoal == g ? T.onAccent : T.text)
                             }.buttonStyle(.plain).accessibilityIdentifier("weekly-\(g)")
                         }
                     }
@@ -376,6 +378,11 @@ struct ProfileView: View {
             SwiftUI.Link(destination: API.shared.base.appendingPathComponent("privacy")) { Row(icon: "lock.shield", title: tr("Конфиденциальность")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
             Divider().overlay(T.border)
             SwiftUI.Link(destination: API.shared.base.appendingPathComponent("terms")) { Row(icon: "doc.text", title: tr("Условия использования")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
+            Divider().overlay(T.border)
+            // Ноты рояля — Salamander Grand Piano V3 (Alexander Holm), CC BY 3.0: лицензия требует указать автора.
+            SwiftUI.Link(destination: URL(string: "https://creativecommons.org/licenses/by/3.0/")!) {
+                Row(icon: "pianokeys", title: tr("Рояль: Salamander Grand Piano")) { Text("Alexander Holm · CC BY 3.0").font(.footnote).foregroundStyle(T.textSecondary) }
+            }.buttonStyle(.plain).accessibilityIdentifier("about-piano-credit")
         }
         Card(label: "") {
             Button { askLogout = true } label: { Row(icon: "rectangle.portrait.and.arrow.right", title: tr("Выйти из аккаунта")) {} }.buttonStyle(.plain).accessibilityIdentifier("profile-logout")

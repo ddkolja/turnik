@@ -49,7 +49,7 @@ struct FeedWorkoutCard: View {
     }
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(value).font(.system(size: 20, weight: .heavy, design: .rounded)).monospacedDigit()
+            Text(value).font(.display(24))
             Text(label).font(.caption2).foregroundStyle(T.textSecondary)
         }
     }
@@ -157,15 +157,18 @@ struct FeedView: View {
     var body: some View {
         NavigationStack {
             List {
-                Picker("", selection: $tab) { Text(tr("Все")).tag("all"); Text(tr("Друзья")).tag("friends") }
-                    .pickerStyle(.segmented).listRowBackground(Color.clear).accessibilityIdentifier("feed-tabs")
+                VStack(spacing: 14) {
+                    TabHeader(title: tr("Сообщество"))
+                    SegBar(options: [("all", tr("Все")), ("friends", tr("Друзья"))], selected: tab, idPrefix: "feed-tabs") { tab = $0 }
+                }.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden)
                 composer
                 if !error.isEmpty { Text(error).foregroundStyle(.red).listRowBackground(Color.clear).accessibilityIdentifier("feed-error") }
                 ForEach(posts) { p in postRow(p) }
                 if loaded && posts.isEmpty && error.isEmpty { Text(tr("Пока здесь тихо. Будь первым!")).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity).listRowBackground(Color.clear).accessibilityIdentifier("feed-empty") }
             }
             .scrollContentBackground(.hidden).background(T.bg.ignoresSafeArea())
-            .navigationTitle(tr("Сообщество")).navigationBarTitleDisplayMode(.large)
+            .navigationTitle(tr("Сообщество")).toolbar(.hidden, for: .navigationBar)
+            .listSectionSpacing(10)
             .refreshable { await load() }
             .task(id: tab) { await load() }
             .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
@@ -188,7 +191,9 @@ struct FeedView: View {
             }
             HStack {
                 Toggle(tr("Только друзьям"), isOn: $friendsOnly).font(.footnote).accessibilityIdentifier("feed-friends")
-                Button(tr("Опубликовать")) { Task { await send() } }.buttonStyle(.borderedProminent).tint(T.accent)
+                Button { Task { await send() } } label: {
+                    Text(tr("Опубликовать")).font(.system(size: 14, weight: .heavy)).foregroundStyle(T.onAccent).padding(.horizontal, 18).frame(minHeight: 44).background(T.accent, in: Capsule())
+                }.buttonStyle(.borderless)
                     .disabled(connection.offline || sending || uploading || (text.trimmingCharacters(in: .whitespaces).isEmpty && video.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty)).accessibilityIdentifier("feed-send")
             }
         }.padding(.vertical, 4).listRowBackground(T.surface)
@@ -197,7 +202,7 @@ struct FeedView: View {
     private func postRow(_ p: FeedPost) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text(String(p.author.name.prefix(1)).uppercased()).font(.system(size: 15, weight: .heavy)).frame(width: 36, height: 36).background(T.border, in: Circle())
+                Text(String(p.author.name.prefix(1)).uppercased()).font(.system(size: 15, weight: .heavy)).frame(width: 40, height: 40).background(T.surface2, in: Circle())
                 VStack(alignment: .leading, spacing: 1) {
                     Text(p.author.name).font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
                     Text(ago(p.createdAt)).font(.caption).foregroundStyle(T.textSecondary)
@@ -209,10 +214,10 @@ struct FeedView: View {
                         Button(tr("Пожаловаться")) { Task { await run { try await API.shared.reportPost(p.id) } } }
                         Button(tr("Заблокировать автора"), role: .destructive) { Task { await run { try await API.shared.blockUser(p.author.id) } } }
                     }
-                } label: { Image(systemName: "ellipsis").frame(width: 36, height: 36).contentShape(Rectangle()) }.accessibilityIdentifier("post-menu-\(postTag(p))")
+                } label: { Image(systemName: "ellipsis").foregroundStyle(T.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityIdentifier("post-menu-\(postTag(p))")
             }
             if let c = p.content, !c.isEmpty { Text(c).font(.system(size: 15)).foregroundStyle(T.text).accessibilityIdentifier("post-text-\(postTag(p))") }
-            if let w = p.workout { FeedWorkoutCard(w: w) }
+            if let w = p.workout { FeedWorkoutCard(w: w).padding(12).frame(maxWidth: .infinity, alignment: .leading).designCard(radius: 14, fill: T.bg) }
             ForEach(p.media) { m in
                 if m.kind == "PHOTO", let u = URL(string: m.url, relativeTo: API.shared.base) {
                     AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Rectangle().fill(T.border) }

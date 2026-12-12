@@ -34,7 +34,7 @@ struct RootView: View {
             ZStack {
                 MainTabs(m: m) { TokenStore.token = nil; loggedIn = false }
                     .accessibilityHidden(playing).allowsHitTesting(!playing)
-                if playing { WorkoutView(m: m, title: "iPhone").preferredColorScheme(.dark).transition(.opacity).zIndex(1) }   // идущая тренировка всегда тёмная
+                if playing { WorkoutView(m: m, title: "iPhone").preferredColorScheme(.dark).transition(.opacity).zIndex(1).onAppear { hideKeyboard() } }   // идущая тренировка всегда тёмная; клавиатура поиска под ней не остаётся
             }
         }
     }
