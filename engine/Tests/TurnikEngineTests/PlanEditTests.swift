@@ -11,9 +11,10 @@ private func ev(_ seq: Int, _ k: EventKind, _ s: Double) -> Event { Event(id: UU
 private let start = [Event(id: UUID(), seq: 1, at: at(0), kind: .started)]
 
 private func item(_ id: String, reps: Int = 10, rest: Int = 20, sets: Int = 1, per: Bool = false) -> PlanItem {
-    PlanItem(id: id, reps: reps, restSec: rest, sets: sets, restFixed: true,
-             exercise: ExerciseSpec(id: id, nameRu: id.uppercased(), exerciseType: "REPS", defaultReps: reps,
-                                    perSide: per, sideMode: per ? "EACH" : nil))
+    // Парой «левая/правая» идут только упражнения на время.
+    PlanItem(id: id, reps: reps, durationSec: per ? 30 : nil, restSec: rest, sets: sets, restFixed: true,
+             exercise: ExerciseSpec(id: id, nameRu: id.uppercased(), exerciseType: per ? "TIME" : "REPS", defaultReps: reps,
+                                    perSide: per))
 }
 /// Три упражнения, три круга, заминка.
 private func plan3x3() -> [PlanStep] {
@@ -172,7 +173,7 @@ struct PlanEditTests {
 
     @Test("заменить на «на каждую сторону»: шаги левая/правая, не один шаг")
     func replaceWithSides() {
-        let spec = ExerciseSpec(id: "x", nameRu: "Выпады", exerciseType: "REPS", defaultReps: 12, perSide: true, sideMode: "EACH")
+        let spec = ExerciseSpec(id: "x", nameRu: "Выпады", exerciseType: "TIME", defaultDurationSec: 12, perSide: true)
         let s = edited(plan3x3(), .replace(exerciseId: "a", phase: .main, with: spec))
         let sides: [PlanStep.Side?] = [.left, .right, .left, .right, .left, .right]
         #expect(s.plan.filter { $0.exerciseId == "x" }.map(\.side) == sides)

@@ -37,12 +37,31 @@ public struct PlanStep: Sendable, Equatable {
     public var planSec: Int?
     /// Накопительная цель: подходы повторяются, пока сумма повторов не достигнет цели.
     public var targetReps: Int?
+    /// Отдых между сторонами этой тренировки, секунд: нужен, когда по ходу занятия шаги собираются заново.
+    public var sideRest: Int?
+    /// Сколько сторон делается за один шаг: 2 — повторы «на каждую сторону» одним упражнением.
+    public var sides: Int { perSide && side == nil && type == .reps ? 2 : 1 }
+    /// Повторов за шаг всего: `reps` — на одну сторону.
+    public var totalReps: Int { reps * sides }
+    /// «Какой круг (подход) из скольких» — только для основной части и только когда их больше одного.
+    public var roundMark: RoundMark? {
+        guard phase == .main else { return nil }
+        if totalSets > 1 { return RoundMark(kind: .round, number: setIndex, total: totalSets) }
+        if let n = setNo, let t = setsTotal, t > 1 { return RoundMark(kind: .set, number: n, total: t) }
+        return nil
+    }
 
     public init(id: String, name: String, type: StepType, duration: Int = 30, reps: Int = 10, restSec: Int = 0,
                 phase: Phase = .main, setIndex: Int = 1, totalSets: Int = 1) {
         self.id = id; self.name = name; self.type = type; self.duration = duration; self.reps = reps
         self.restSec = restSec; self.phase = phase; self.setIndex = setIndex; self.totalSets = totalSets
     }
+}
+
+public struct RoundMark: Sendable, Equatable {
+    public enum Kind: Sendable, Equatable { case round, set }
+    public let kind: Kind, number: Int, total: Int
+    public init(kind: Kind, number: Int, total: Int) { self.kind = kind; self.number = number; self.total = total }
 }
 
 public enum EventKind: Sendable, Equatable {
@@ -162,6 +181,9 @@ public struct StepResult: Sendable, Equatable {
     /// Номер круга (подхода плана) и момент окончания шага, секунд активного времени от старта.
     public let round: Int
     public let endedAt: Int
+    /// 2 — повторы на каждую сторону: `reps` на одну, в итог и историю идут обе.
+    public var sides: Int = 1
+    public var totalReps: Int { reps * sides }
     public init(id: String, name: String, phase: PlanStep.Phase, reps: Int, seconds: Int, skipped: Bool = false, round: Int = 1, endedAt: Int = 0) {
         self.id = id; self.name = name; self.phase = phase; self.reps = reps; self.seconds = seconds; self.skipped = skipped
         self.round = round; self.endedAt = endedAt
@@ -215,7 +237,8 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var cycleRestNow: Int?
     public var summary: Summary {
         var merged: [StepResult] = []
-        for r in results where r.phase == .main && !r.skipped {
+        for var r in results where r.phase == .main && !r.skipped {
+            r = StepResult(id: r.id, name: r.name, phase: r.phase, reps: r.totalReps, seconds: r.seconds, skipped: r.skipped, round: r.round, endedAt: r.endedAt)
             if let i = merged.firstIndex(where: { $0.id == r.id }) {
                 let o = merged[i]
                 merged[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: o.reps + r.reps, seconds: o.seconds + r.seconds)

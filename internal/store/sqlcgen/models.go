@@ -149,6 +149,7 @@ type Exercise struct {
 	IsActive              bool       `json:"isActive"`
 	VariantGroup          *string    `json:"variantGroup"`
 	VariantLabel          *string    `json:"variantLabel"`
+	WatchImageUrls        []string   `json:"watchImageUrls"`
 }
 
 type ExerciseEquipment struct {

@@ -108,7 +108,7 @@ struct VolumeView: View {
                         .minimumScaleFactor(0.5).accessibilityIdentifier("vol-left")
                     Text(left > 0 ? tf("осталось из %@", goal) : tf("цель взята: %@", goal)).font(.system(size: 12, weight: .heavy)).foregroundStyle(T.textSecondary)
                     ProgressView(value: Double(min(done, goal)), total: Double(max(1, goal))).tint(T.accent).padding(.vertical, 8)
-                    Text("\(tr("сделано")) \(done) · \(tr("подходов")) \(sets.count) · \(tr("отдых")) \(clock(Int(now.timeIntervalSince(lastAt))))")
+                    Text("\(tr("сделано")) \(done) · \(tr("подходов")) \(sets.count) · \(tf("отдых %@ с", Int(now.timeIntervalSince(lastAt))))")
                         .font(.footnote.weight(.semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("vol-stat")
                 }.padding(.horizontal, 16).padding(.top, 8)
                 HStack(spacing: 8) {
@@ -126,7 +126,7 @@ struct VolumeView: View {
                         HStack {
                             Text("\(tr("Подход")) \(i + 1) — \(s.reps)").font(.subheadline.weight(.bold))
                             Spacer()
-                            Text("\(tr("отдых")) \(clock(s.restSec))").font(.caption).foregroundStyle(T.textSecondary)
+                            Text(tf("отдых %@ с", s.restSec)).font(.caption).foregroundStyle(T.textSecondary)
                         }.listRowBackground(T.surface)
                             .swipeActions { Button(role: .destructive) { remove(i) } label: { Label(tr("Удалить подход"), systemImage: "trash") } }
                     }

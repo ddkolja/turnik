@@ -54,6 +54,8 @@ public struct PlanInput: Codable, Sendable, Equatable {
     /// Отдых между кругами играть ровно как задан (своя тренировка): без пола 120 с старого приложения, 0 — без отдыха.
     public var cycleRestExact: Bool?
     public var restBetweenExerciseSec: Int?
+    /// Отдых между левой и правой стороной у упражнений на время (только основная часть); nil — без отдыха.
+    public var sideRestSec: Int?
     public var warmupItems: [PlanItem] = []
     public var cooldownItems: [PlanItem] = []
     /// Формат тренировки с сервера: CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS.

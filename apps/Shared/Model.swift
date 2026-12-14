@@ -369,6 +369,9 @@ final class Model: ObservableObject {
     /// Поставить план тренировки (с сервера через телефон или присланный телефоном).
     @discardableResult
     func install(planData: Data, broadcast: Bool) -> Bool {
+        #if os(iOS)
+        let planData = withSideRest(planData, UserDefaults.standard.integer(forKey: "sideRestSec"))
+        #endif
         guard let input = try? JSONDecoder().decode(PlanInput.self, from: planData) else { return false }
         if planData == self.planData { return true }   // тот же план повторно — ничего не менять
         self.planData = planData

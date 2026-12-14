@@ -156,7 +156,7 @@ struct HistoryView: View {
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(line(x))
-                        if let s = x.seconds, !s.isEmpty { Text(s.map(mmss).joined(separator: " · ")).font(.system(size: 12)) }
+                        if let s = x.seconds, !s.isEmpty { Text(tf("%@ с", s.map(String.init).joined(separator: " · "))).font(.system(size: 12)) }
                     }.foregroundStyle(T.textSecondary).monospacedDigit()
                 }.font(.system(size: 14))
             }

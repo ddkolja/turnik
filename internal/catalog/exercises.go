@@ -46,6 +46,7 @@ type ExerciseDetail struct {
 	TipsRu                *string        `json:"tipsRu"`
 	TipsEn                *string        `json:"tipsEn"`
 	ImageURLs             []string       `json:"imageUrls"`
+	WatchImageURLs        []string       `json:"watchImageUrls"`
 	VideoURL              *string        `json:"videoUrl"`
 	VideoStartSec         *int32         `json:"videoStartSec"`
 	VideoEndSec           *int32         `json:"videoEndSec"`
@@ -81,7 +82,7 @@ func (s *Service) Exercise(ctx context.Context, userID, id uuid.UUID) (ExerciseD
 			Category: r.Category, MuscleGroupPrimary: r.MuscleGroupPrimary, MuscleGroupsSecondary: nonNil(r.MuscleGroupsSecondary),
 			Difficulty: r.Difficulty, ExerciseType: r.ExerciseType, DefaultReps: r.DefaultReps, DefaultSets: r.DefaultSets,
 			DefaultDurationSec: r.DefaultDurationSec, PerSide: r.PerSide, IsWeighted: r.IsWeighted, DescriptionRu: r.DescriptionRu,
-			DescriptionEn: r.DescriptionEn, TipsRu: r.TipsRu, TipsEn: r.TipsEn, ImageURLs: nonNil(r.ImageUrls), VideoURL: r.VideoUrl,
+			DescriptionEn: r.DescriptionEn, TipsRu: r.TipsRu, TipsEn: r.TipsEn, ImageURLs: nonNil(r.ImageUrls), WatchImageURLs: nonNil(r.WatchImageUrls), VideoURL: r.VideoUrl,
 			VideoStartSec: r.VideoStartSec, VideoEndSec: r.VideoEndSec, Own: r.OwnerUserID != nil, Favorite: r.Favorite,
 			Equipment: make([]EquipmentRef, len(eq))}
 		for i, e := range eq {

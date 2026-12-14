@@ -20,6 +20,9 @@ struct WorkoutScreenModel {
     var restTotal = 0
     /// Часы, отдых и заставка: что готовить — повторы или секунды следующего упражнения; ноль — править нечего.
     var prepValue = 0
+    var prepSides = 1
+    var roundText = ""           // «Круг 2/3» или «Подход 2/4» показанного шага (на отдыхе — следующего)
+    var roundIsSet = false
     var prepIsTime = false
     var onPrep: ((Int) -> Void)? = nil
     var nextName = ""
@@ -51,7 +54,8 @@ struct WorkoutScreenModel {
     var nextRepsIndex: Int?      // на отдыхе: шаг плана, чьи повторы можно править
     var vocal = false            // набор распевок: в настройках звука есть рояль
     var vocalNote = ""           // распевка с роялем: «стартовая нота D3 · легато (плавно)»
-    var nextReps = 0
+    var nextReps = 0             // на одну сторону
+    var nextSides = 1            // 2 — повторы следующего на обе стороны: показываем сумму
     var upcoming: [(name: String, count: String)] = []   // что дальше (телефон: список справа от названия)
     // Правка ДО старта упражнения (экран «НАЧАЛО»): вес, подходы, повторы или время.
     var canAdjust = false
@@ -106,6 +110,10 @@ extension Model {
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
         let shown = m.resting ? (next ?? s) : s
         m.shownExerciseId = shown.exerciseId
+        if let r = shown.roundMark {
+            m.roundIsSet = r.kind == .set
+            m.roundText = r.kind == .set ? tf("Подход %@/%@", r.number, r.total) : tf("Круг %@/%@", r.number, r.total)
+        }
         if let goal = s.targetReps, goal > 0, !m.resting, s.type == .reps {
             m.targetGoal = goal; m.targetDone = state.targetDone
             m.targetSets = state.results.prefix(state.revisitIndex ?? state.results.count).filter { $0.id == s.id && !$0.skipped }.count
@@ -115,11 +123,11 @@ extension Model {
             if s.phase == .main {
                 m.phaseSubtitle = s.totalSets > 1 ? "\(s.totalSets) " + plural(s.totalSets, tr("круг"), tr("круга"), tr("кругов")) : ""
             } else {
-                let sec = plan.filter { $0.phase == s.phase }.reduce(0) { $0 + ($1.type == .time ? $1.duration : $1.reps * 3) }
+                let sec = plan.filter { $0.phase == s.phase }.reduce(0) { $0 + ($1.type == .time ? $1.duration : $1.totalReps * 3) }
                 m.phaseSubtitle = tf("%@ мин", max(1, (sec + 30) / 60))
             }
         }
-        m.eachSide = s.perSide && s.side == nil && s.type == .reps && !m.resting
+        m.eachSide = s.sides == 2 && !m.resting
         m.segments = plan.map(\.phase)
         if phase == .exercise, let r = state.phaseRemaining {
             let total = s.type == .time ? Double(s.duration) : max(r, Double(restTotal))
@@ -145,6 +153,7 @@ extension Model {
             if plan.indices.contains(ni) {
                 let p = plan[ni]
                 m.prepIsTime = p.type == .time
+                m.prepSides = p.sides
                 if p.type == .time {
                     m.prepValue = p.duration
                     m.onPrep = { [weak self] v in self?.act(.planEdited(.setDuration(exerciseId: p.exerciseId, phase: p.phase, seconds: max(5, v)))) }
@@ -156,7 +165,7 @@ extension Model {
         }
         if phase == .rest {
             let ni = repeating ? i : i + 1
-            if plan.indices.contains(ni), plan[ni].type == .reps { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps }
+            if plan.indices.contains(ni), plan[ni].type == .reps { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps; m.nextSides = plan[ni].sides }
         }
         let from = m.resting ? i + 2 : i + 1
         if from < plan.count {
@@ -301,12 +310,12 @@ struct WorkoutScreen: View {
                     pauseStats
                     pauseScreen
                 }
-                .tabViewStyle(.verticalPage)
+                .tabViewStyle(.page)
                 .containerBackground(Color.black, for: .navigation)
                 .toolbar { ToolbarItem(placement: .topBarLeading) { WatchVitalsPill(heartRate: m.heartRate, kcal: m.kcal, label: tr("ПАУЗА")) } }
                 .foregroundStyle(.white)
             } else {
-                WatchPlayPages(m: m, play: WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRepsStep: onRepsStep, onRepsSet: onRepsSet, onAdjust: onAdjust))
+                WatchPlayPages(m: m) { art in WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRepsStep: onRepsStep, onRepsSet: onRepsSet, onAdjust: onAdjust, art: art) }
             }
         }
         .confirmationDialog(tr("Завершить тренировку?"), isPresented: $askFinish, titleVisibility: .visible) {
@@ -323,7 +332,7 @@ struct WorkoutScreen: View {
 
     private var pauseMain: some View {
         let current = m.resting && !m.nextName.isEmpty ? m.nextName : m.name
-        let caption = m.totalRounds > 1 && !m.stage ? tf("Круг %@/%@ · %@", m.round, m.totalRounds, current) : current
+        let caption = !m.roundText.isEmpty ? "\(m.roundText) · \(current)" : current
         let green = Color(red: 0.19, green: 0.82, blue: 0.35)
         let ember = Color(red: 1.0, green: 0.42, blue: 0.21)
         return VStack(spacing: 0) {

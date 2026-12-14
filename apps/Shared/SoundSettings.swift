@@ -12,6 +12,7 @@ struct SoundSettings: View {
     @AppStorage("namesOn") private var names = true
     @AppStorage("restVoiceOn") private var restVoice = true
     @AppStorage("autoRest") private var autoRest = false
+    @AppStorage("sideRestSec") private var sideRest = 0
     @AppStorage("adaptiveTime") private var adaptive = false
     @AppStorage("voiceVol") private var voiceVol = 1.0
     @AppStorage("signalVol") private var signalVol = 1.0
@@ -48,6 +49,14 @@ struct SoundSettings: View {
                 Section(tr("Таймеры")) {
                     Toggle(tr("Авто-отдых по таймеру"), isOn: $autoRest).accessibilityIdentifier("snd-autorest")
                     Toggle(tr("Адаптивное время"), isOn: $adaptive).accessibilityIdentifier("snd-adaptive")
+                    HStack {
+                        Text(tr("Отдых между сторонами, с"))
+                        Spacer()
+                        TextField("0", value: $sideRest, format: .number).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                            .frame(width: 70, height: 44).accessibilityIdentifier("snd-siderest")
+                            .onChange(of: sideRest) { _, v in if v > 3600 || v < 0 { sideRest = min(3600, max(0, v)) } }
+                    }
+                    Text(tr("Для упражнений на время на две стороны в основной части. В разминке и заминке отдыха нет. Действует со следующей тренировки.")).font(.footnote).foregroundStyle(.secondary)
                     Text(tr("«Авто-отдых»: по истечении заложенного времени упражнение само перейдёт на отдых. «Адаптивное время»: запоминает, сколько реально ушло на упражнение, и подстраивает следующие круги. Действует со следующей тренировки.")).font(.footnote).foregroundStyle(.secondary)
                 }
                 Section {

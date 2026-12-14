@@ -12,6 +12,7 @@
 		20084E13B8C06E7269B34F6B /* HealthDeny.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EEAAAE09C4F47AA77AA5F5B /* HealthDeny.swift */; };
 		26CF04E4C0C2DF73B658EFFC /* Login2.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFFB81CC7092B9B89FBAF13 /* Login2.swift */; };
 		2BA417FF0D1C83B6206C6598 /* WatchDump.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69BB6E6D41DE44149CD2D1CD /* WatchDump.swift */; };
+		3A535C193D22E59FB110B13E /* PlayBehaviour.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97590D5AF2EC2458D0CA216A /* PlayBehaviour.swift */; };
 		4251C9AF4E892AA424CDB160 /* Scenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33E78523BFE59598CB2D3AD1 /* Scenario.swift */; };
 		7793AF9735DDB3FA46B8362B /* WatchDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC88D66188AFFBFE2DEA920D /* WatchDesign.swift */; };
 		87ED6F40CE9D299D7E369F81 /* E2E.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFF513E16251470D90943545 /* E2E.swift */; };
@@ -38,6 +39,7 @@
 		6E2A9D850D313CEA84DEC34F /* TurnikWatchSimUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TurnikWatchSimUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		73501DA0765D31D544AB8048 /* T01.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01.swift; sourceTree = "<group>"; };
 		87E8BC00F74D58AD3F779BB1 /* T01Watch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01Watch.swift; sourceTree = "<group>"; };
+		97590D5AF2EC2458D0CA216A /* PlayBehaviour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayBehaviour.swift; sourceTree = "<group>"; };
 		AB397D6A7BBE5950A35EE32C /* PhoneHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneHealth.swift; sourceTree = "<group>"; };
 		BC88D66188AFFBFE2DEA920D /* WatchDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDesign.swift; sourceTree = "<group>"; };
 		C102264CFC6AB406563FCD23 /* T01Auth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01Auth.swift; sourceTree = "<group>"; };
@@ -87,6 +89,7 @@
 		D18644DB3F0581FF4050F70A /* WatchTests */ = {
 			isa = PBXGroup;
 			children = (
+				97590D5AF2EC2458D0CA216A /* PlayBehaviour.swift */,
 				E1F6C155A068943D020026D1 /* PlayLayout.swift */,
 				C102264CFC6AB406563FCD23 /* T01Auth.swift */,
 				87E8BC00F74D58AD3F779BB1 /* T01Watch.swift */,
@@ -192,6 +195,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				3A535C193D22E59FB110B13E /* PlayBehaviour.swift in Sources */,
 				0B6F05993CDE038F9B510633 /* PlayLayout.swift in Sources */,
 				A4CB34331FE7DBDCB5ED2BBB /* T01Auth.swift in Sources */,
 				9AE5572E040C8B8D591E1588 /* T01Watch.swift in Sources */,

@@ -306,13 +306,13 @@ struct PhonePlayer: View {
                 if m.timeLeft >= 0 {
                     HStack(spacing: 10) {
                         adjust(tr("−10с"), -10, id: "time-minus")
-                        Text(mmss(m.timeLeft)).font(.display(30, .semibold))
+                        Text(tf("%@ с", m.timeLeft)).font(.display(30, .semibold))
                             .foregroundStyle(m.timeLeft <= 0 ? P.gray : P.orange).frame(minWidth: 72)
                         adjust(tr("+10с"), 10, id: "time-plus")
                     }.padding(.bottom, 4)
                 } else if m.recorded == nil {
                     // Тот же отсчёт, что на часах: сколько идёт этот подход, без пауз.
-                    Text(tf("идёт %@", mmss(m.setElapsed))).font(.system(size: 16, weight: .heavy)).monospacedDigit()
+                    Text(tf("идёт %@ с", m.setElapsed)).font(.system(size: 16, weight: .heavy)).monospacedDigit()
                         .foregroundStyle(P.gray).accessibilityIdentifier("set-time")
                 }
                 HStack(spacing: 12) {
@@ -321,7 +321,7 @@ struct PhonePlayer: View {
                     if let step = onRepsStep { stepper("plus", id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
                 }
                 Text((m.format == "MAX_REPS" || m.targetGoal > 0) && !m.stage ? tr("ВПИШИ, СКОЛЬКО СДЕЛАЛ") : tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
-                if m.eachSide { Text(tf("%@ / %@ на каждую сторону", m.value, m.value)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(P.gray) }
+                if m.eachSide { Text(tf("%@ левая / %@ правая", m.value, m.value)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(P.gray) }
             }
         }
     }
@@ -464,8 +464,8 @@ struct PhonePlayer: View {
         HStack(spacing: 14) {
             nextRepsButton("minus", m.nextReps - 1, index, id: "next-reps-minus")
             VStack(spacing: 0) {
-                Text("\(m.nextReps)").font(.display(30)).accessibilityIdentifier("next-reps")
-                Text(tr("ПОВТОРОВ")).font(.system(size: 10, weight: .heavy)).tracking(1.5).foregroundStyle(P.gray)
+                Text("\(m.nextReps * m.nextSides)").font(.display(30)).accessibilityIdentifier("next-reps")
+                Text(m.nextSides == 2 ? tf("%@ левая / %@ правая", m.nextReps, m.nextReps) : tr("ПОВТОРОВ")).font(.system(size: 10, weight: .heavy)).tracking(1.5).foregroundStyle(P.gray)
             }.frame(minWidth: 70)
             nextRepsButton("plus", m.nextReps + 1, index, id: "next-reps-plus")
         }.padding(.top, 4)

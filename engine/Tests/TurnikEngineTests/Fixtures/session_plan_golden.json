@@ -415,7 +415,7 @@
   },
   "steps": [
    {
-    "id": "we-a-c1-L",
+    "id": "we-a-c1",
     "name": "Болгарские",
     "type": "REPS",
     "duration": 30,
@@ -424,26 +424,7 @@
     "phase": "MAIN",
     "setIndex": 1,
     "totalSets": 1,
-    "side": "L",
-    "setNo": 1,
-    "setsTotal": 1,
-    "countUp": false,
-    "amrap": false,
-    "noPlannedReps": false,
-    "perSide": true,
-    "exerciseId": "a"
-   },
-   {
-    "id": "we-a-c1-R",
-    "name": "Болгарские",
-    "type": "REPS",
-    "duration": 30,
-    "reps": 10,
-    "restSec": 0,
-    "phase": "MAIN",
-    "setIndex": 1,
-    "totalSets": 1,
-    "side": "R",
+    "side": null,
     "setNo": 1,
     "setsTotal": 1,
     "countUp": false,
@@ -454,23 +435,11 @@
    }
   ],
   "override30": [
-   30,
    0
   ],
   "watch": [
    {
-    "name": "Болгарские (левая)",
-    "phase": "MAIN",
-    "round": 1,
-    "totalRounds": 1,
-    "isTime": false,
-    "seconds": 0,
-    "reps": 10,
-    "restSec": 0,
-    "openEnded": false
-   },
-   {
-    "name": "Болгарские (правая)",
+    "name": "Болгарские",
     "phase": "MAIN",
     "round": 1,
     "totalRounds": 1,
@@ -482,10 +451,6 @@
    }
   ],
   "watchMax": [
-   {
-    "reps": 0,
-    "openEnded": true
-   },
    {
     "reps": 0,
     "openEnded": true
@@ -594,9 +559,9 @@
    }
   ],
   "override30": [
-   30,
+   0,
    120,
-   30,
+   0,
    0
   ],
   "watch": [

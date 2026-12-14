@@ -64,16 +64,13 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
     return s
 }
 
-/// Упражнение «на каждую сторону» → два шага: сначала одна сторона, потом другая.
-func pushSplit(_ out: inout [PlanStep], _ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase, rest: Int) {
+/// Упражнение «на каждую сторону» на время → два шага: сначала одна сторона, потом другая.
+func pushSplit(_ out: inout [PlanStep], _ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase, rest: Int, sideRest: Int = 0) {
     let d = ex.exercise
-    if d.perSide == true, d.exerciseType == "REPS", d.sideMode == "EACH" {
-        var a = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: 0); a.side = .left; a.id += "-L"
-        var b = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: rest); b.side = .right; b.id += "-R"
-        out += [a, b]
-    } else if d.perSide == true, d.exerciseType == "TIME" {
+    // На повторы — одно упражнение на обе стороны (`PlanStep.sides`); на время — два этапа.
+    if d.perSide == true, d.exerciseType == "TIME" {
         let dur = or(ex.durationSec, or(d.defaultDurationSec, 30))
-        var a = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: 0); a.duration = dur; a.side = .left; a.id += "-L"
+        var a = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: phase == .main ? sideRest : 0); a.duration = dur; a.side = .left; a.id += "-L"
         var b = mapStep(ex, cycle: c, totalSets: totalSets, phase: phase, restSec: rest); b.duration = dur; b.side = .right; b.id += "-R"
         out += [a, b]
     } else {
@@ -90,6 +87,7 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
     let warmIds = Set(input.warmupItems.map(\.exercise.id))
     let cooldown = input.cooldownItems.filter { !warmIds.contains($0.exercise.id) }
     var out: [PlanStep] = []
+    let sideRest = max(0, input.sideRestSec ?? 0)
 
     for it in input.warmupItems { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .warmup, rest: 0) }
 
@@ -101,7 +99,7 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
             let rest = idx == main.count - 1 ? 0 : (ex.restFixed == true ? orZero(ex.restSec) : or(ex.restSec, orZero(input.restBetweenExerciseSec)))
             for sIdx in 1...total {
                 let before = out.count
-                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: sIdx == total ? rest : max(orZero(ex.restSec), 30))
+                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: sIdx == total ? rest : max(orZero(ex.restSec), 30), sideRest: sideRest)
                 for k in before..<out.count { out[k].id += total > 1 && cycles > 1 ? "-s\(sIdx)" : ""; out[k].setNo = sIdx; out[k].setsTotal = total }
             }
         }
@@ -121,12 +119,13 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
                 let lastSet = sIdx == setsOf
                 let before = out.count
                 pushSplit(&out, ex, cycle: c, totalSets: cycles, phase: .main,
-                          rest: lastSet ? rest : max(orZero(ex.restSec), 30))
+                          rest: lastSet ? rest : max(orZero(ex.restSec), 30), sideRest: sideRest)
                 for k in before..<out.count { out[k].setNo = sIdx; out[k].setsTotal = setsOf }
             }
         }
     }
     for it in cooldown { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .cooldown, rest: 0) }
+    for i in out.indices { out[i].sideRest = sideRest }
     return out
 }
 
@@ -147,6 +146,14 @@ public func reformatPlan(_ data: Data, to format: String) -> Data {
     return (try? JSONSerialization.data(withJSONObject: d)) ?? data
 }
 
+/// Личная настройка «отдых между сторонами» перед стартом: пишется в запись плана, поэтому часы получают то же самое.
+public func withSideRest(_ data: Data, _ seconds: Int) -> Data {
+    guard var d = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+          (d["sideRestSec"] as? Int ?? 0) != max(0, seconds) else { return data }
+    d["sideRestSec"] = seconds > 0 ? seconds : nil
+    return (try? JSONSerialization.data(withJSONObject: d, options: .sortedKeys)) ?? data
+}
+
 /// Общий отдых, выставленный перед стартом. Межкруговые паузы и финиш не трогаем.
 public func applyRestOverride(_ steps: [PlanStep], _ override: Int?) -> [PlanStep] {
     guard let o = override else { return steps }
@@ -155,7 +162,7 @@ public func applyRestOverride(_ steps: [PlanStep], _ override: Int?) -> [PlanSte
         let next = i + 1 < steps.count ? steps[i + 1] : nil
         let isCycleRest = next.map { $0.phase == .main && $0.setIndex > s.setIndex } ?? false
         let isFinal = next.map { $0.phase != .main } ?? true
-        if isCycleRest || isFinal { return s }
+        if isCycleRest || isFinal || s.side == .left { return s }
         var t = s; t.restSec = o; return t
     }
 }
@@ -197,7 +204,8 @@ public func upcomingLabels(_ plan: [PlanStep], from: Int, overrides: [Int: Int] 
             out.append((p.name, "\(sum) · \(a)/\(b)")); j += 2; continue
         }
         let n = num(j)
-        out.append((p.name, p.type == .time ? "\(n) с" : (n > 0 ? "\(n)" : ""))); j += 1
+        let count = p.type == .time ? "\(n) с" : n <= 0 ? "" : p.sides == 2 ? "\(2 * n) · \(n)/\(n)" : "\(n)"
+        out.append((p.name, count)); j += 1
     }
     return out
 }

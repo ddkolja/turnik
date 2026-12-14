@@ -14,21 +14,91 @@ struct WatchPlayScreen: View {
     var onRepsStep: ((Int) -> Void)?
     var onRepsSet: ((Int) -> Void)?
     var onAdjust: ((Int) -> Void)?   // отдых: ±15 секунд к текущему отдыху
+    /// Картинки техники по бокам числа: исходное положение и вторая фаза. Пусто — их нет или выключены.
+    var art: [UIImage] = []
 
     @Environment(\.isLuminanceReduced) private var dimmed
     @State private var crown = 0.0
+    /// Правка повторов: число на одну сторону. nil — колёсико ничего не меняет (случайный поворот не портит запись).
+    @State private var draft: Int?
+    @FocusState private var crownFocused: Bool
 
+    private var editing: Bool { draft != nil }
+    private var showsArt: Bool { art.count == 2 && !editing }
 
+    private func artImage(_ i: Int, height: CGFloat) -> some View {
+        Image(uiImage: art[i]).resizable().scaledToFit().frame(width: 40, height: height)
+            .accessibilityIdentifier(i == 0 ? "art-start" : "art-end").accessibilityLabel(i == 0 ? tr("Исходное положение") : tr("Вторая фаза"))
+    }
     private var working: Bool { !m.resting }
     private var name: String { m.resting && !m.nextName.isEmpty ? m.nextName : m.name }
 
     var body: some View {
-        if working { workBody } else { restBody }
+        Group { if working { workBody } else { restBody } }
+            // Шаг сменился сам (таймер, телефон) — неподтверждённое число не записываем.
+            .onChange(of: "\(m.stepNo)-\(m.resting)-\(m.exerciseId)") { draft = nil }
+    }
+
+    private func startEdit(_ value: Int) { haptic(.click); crown = Double(value); draft = value }
+
+    private func commitEdit() {
+        guard let v = draft else { return }
+        haptic(.success)
+        if m.resting { m.onPrep?(v) } else { onRepsSet?(v) }
+        draft = nil
+    }
+
+    private func nudge(_ d: Int) { let v = min(999, max(1, (draft ?? 0) + d)); draft = v; crown = Double(v) }
+
+    /// Число повторов: нажали — правим колёсиком, подтверждает большая кнопка внизу. `sides` 2 — показываем сумму сторон.
+    @ViewBuilder private func repsNumber(_ value: Int, sides: Int, step: Int, font: Font, color: Color, id: String) -> some View {
+        if let d = draft {
+            Text("\(d * sides)").font(font).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(.white)
+                .padding(.horizontal, 6).overlay(Capsule().strokeBorder(Self.go, lineWidth: 1.5))
+                .accessibilityIdentifier(id).accessibilityValue(tr("правка"))
+                .focusable().focused($crownFocused)
+                .digitalCrownRotation($crown, from: 1, through: 999, by: Double(step), sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                .onChange(of: crown) { _, v in if draft != nil { draft = max(1, Int(v.rounded())) } }
+                .onAppear { crownFocused = true }
+        } else {
+            Button { startEdit(value) } label: {
+                Text("\(value * sides)").font(font).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(color)
+                    .frame(minWidth: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityIdentifier(id).accessibilityHint(tr("Изменить повторы"))
+        }
+    }
+
+    /// Круг или подход — слева под пульсом и калориями.
+    private var roundMarkView: some View {
+        Text(m.roundText).font(.system(size: 11, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+            .foregroundStyle(Color(white: 0.8)).accessibilityIdentifier("round")
+    }
+
+    private var roundRow: some View {
+        HStack { if !m.roundText.isEmpty { roundMarkView }; Spacer(minLength: 0) }
+            .padding(.leading, 10).frame(height: 14)
+    }
+
+    /// Большая кнопка в режиме правки: записать новое число.
+    private var confirmButton: some View {
+        Button { commitEdit() } label: {
+            Text(tr("Готово")).font(.system(size: 15, weight: .bold)).foregroundStyle(Color(red: 0.01, green: 0.125, blue: 0.05))
+                .frame(maxWidth: .infinity).frame(height: 36)
+                .background(LinearGradient(colors: [Self.goTop, Self.go, Self.goBottom], startPoint: .top, endPoint: .bottom), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain).accessibilityIdentifier("reps-done")
+        .modifier(PrimaryActionGesture())
     }
 
     // MARK: Упражнение — по макету «Экран упражнения» (Exercise.dc.html)
 
     private static let ember = Color(red: 1.0, green: 0.42, blue: 0.21)       // #FF6B35, акцент макета
+    /// Низ экрана занят указателем страниц — кнопки заканчиваются выше него.
+    private static let dotsInset: CGFloat = 15
+    /// Маленькие часы (40–41 мм): высоты меньше, шрифт названия тот же.
+    private static func tight(_ height: CGFloat) -> Bool { height - dotsInset < 145 }
     private static let go = Color(red: 0.19, green: 0.82, blue: 0.35)          // #30D158
     private static let goTop = Color(red: 0.55, green: 0.96, blue: 0.68)
     private static let goBottom = Color(red: 0.12, green: 0.68, blue: 0.27)
@@ -97,29 +167,37 @@ struct WatchPlayScreen: View {
     private var timeBody: some View {
         GeometryReader { g in
             let k = min(1.25, g.size.width / 198 * 1.14)
+            let tight = Self.tight(g.size.height)
             VStack(spacing: 0) {
-                if m.stage { stageBar.padding(.top, 2) }
+                if m.stage { stageBar.padding(.top, tight ? 0 : 2) }
                 Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
                     .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity).padding(.horizontal, 14 * k).padding(.top, m.stage ? 8 : 4)
+                    .frame(maxWidth: .infinity).padding(.horizontal, 14 * k).padding(.top, m.stage ? (tight ? 2 : 8) : (tight ? 0 : 4))
                     .accessibilityIdentifier("step")
                     #if DEBUG
                     .accessibilityValue("\(Int(17 * k))")
                     #endif
-                if !m.sideLabel.isEmpty { sidePills.padding(.top, 6) }
-                else if !m.setLabel.isEmpty { workInfoLine.padding(.top, 4) }
-                Spacer(minLength: 2)
-                Text(m.value >= 60 ? mmss(m.value) : "\(m.value)")
-                    .font(.system(size: 50 * k, weight: .semibold)).tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                    .foregroundStyle(dimmed ? Color.white : Self.go).shadow(color: dimmed ? .clear : Self.go.opacity(0.5), radius: 7)
-                    .accessibilityIdentifier("reps")
-                Spacer(minLength: 2)
-                workButtons(k: k)
+                if !m.stage && !m.roundText.isEmpty { roundRow.padding(.top, 2) }
+                if !m.sideLabel.isEmpty { sidePills.padding(.top, tight ? 2 : 6) }
+                else if !m.setLabel.isEmpty && !m.roundIsSet { workInfoLine.padding(.top, 4) }
+                Spacer(minLength: tight ? 0 : 2)
+                HStack(spacing: 4) {
+                    if showsArt { artImage(0, height: 44) }
+                    Text("\(m.value)")
+                        .font(.system(size: (tight ? 40 : 50) * k, weight: .semibold)).tracking(-2).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
+                        .foregroundStyle(dimmed ? Color.white : Self.go).shadow(color: dimmed ? .clear : Self.go.opacity(0.5), radius: 7)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("reps")
+                    if showsArt { artImage(1, height: 44) }
+                }.padding(.horizontal, 10)
+                Spacer(minLength: tight ? 0 : 2)
+                workButtons(k: k, height: tight ? 32 : 36)
             }
-            .padding(.bottom, 9)
+            .padding(.bottom, Self.dotsInset)
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
             .overlay(alignment: .bottom) { if !m.stage { progress.opacity(0) } }
         }
+        .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(.white)
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { if m.stage { stageLabel } else { vitalsPill } } }
@@ -130,25 +208,26 @@ struct WatchPlayScreen: View {
             // Макет нарисован на экране 198×242. Настоящий экран ниже: под плашку и часы уходит ~50 pt, остаётся ~170.
             // Поэтому высоты здесь свои (рассчитаны под 223 pt), а ширины и шрифты — по макету, пропорционально ширине.
             let k = min(1.25, g.size.width / 198 * 1.14)
+            let tight = Self.tight(g.size.height)
             VStack(spacing: 0) {
-                Color.clear.frame(height: 22).padding(.top, -6)   // место под картинку упражнения
-                    .accessibilityElement().accessibilityIdentifier("art").accessibilityLabel(tr("Упражнение"))
+                roundRow.padding(.top, -8)
                 Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
                     .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity).padding(.horizontal, 6 * k).padding(.top, 3)
+                    .frame(maxWidth: .infinity).padding(.horizontal, 6 * k)
                     .accessibilityIdentifier("step")
                     #if DEBUG
                     .accessibilityValue("\(Int(17 * k))")
                     #endif
-                workInfoLine.padding(.top, 4)
-                workCapsule(k: k).padding(.top, 5).padding(.horizontal, 14 * k)
-                Spacer(minLength: 3)
-                workButtons(k: k)
+                workInfoLine.padding(.top, 2)
+                workCapsule(k: k, tight: tight).padding(.top, tight ? 0 : 2).padding(.horizontal, 14 * k)
+                Spacer(minLength: tight ? 0 : 3)
+                workButtons(k: k, height: tight ? 32 : 36)
             }
-            .padding(.bottom, 9)
+            .padding(.bottom, Self.dotsInset)
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
             .overlay(alignment: .bottom) { progress.padding(.bottom, 0).opacity(0) }   // метка «progress» для проверок, на экране её нет
         }
+        .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(.white)
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { vitalsPill } }
@@ -162,10 +241,9 @@ struct WatchPlayScreen: View {
     /// «2/3 · 12:40» серым, рядом оранжевый обратный отсчёт.
     private var workInfoLine: some View {
         var parts: [String] = []
-        if !m.setLabel.isEmpty { parts.append(m.setLabel) }
-        else if m.totalRounds > 1 && !m.stage { parts.append("\(m.round)/\(m.totalRounds)") }
+        if !m.setLabel.isEmpty && !m.roundIsSet { parts.append(m.setLabel) }
         if m.targetGoal > 0 { parts.append(tf("%@ из %@", m.targetDone, m.targetGoal)) }
-        if m.eachSide { parts.append("×2") }
+        if m.eachSide { parts.append(tf("%@ лев. · %@ прав.", draft ?? m.value, draft ?? m.value)) }
         parts.append(mmss(m.elapsed))
         let counting = m.timeLeft >= 0 && !m.isTime
         return HStack(spacing: 6) {
@@ -173,12 +251,12 @@ struct WatchPlayScreen: View {
             Text(parts.joined(separator: " · ")).font(.system(size: 13, weight: .medium)).monospacedDigit()
                 .foregroundStyle(Color(white: 0.56)).accessibilityIdentifier("set")
             if let n = m.recorded {
-                Text(tf("уже засчитано: %@", n)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Self.ember).accessibilityIdentifier("recorded")
+                Text(tf("уже засчитано: %@", m.eachSide ? n * 2 : n)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Self.ember).accessibilityIdentifier("recorded")
             } else if counting || (!m.isTime && m.timeLeft < 0) {
                 Circle().fill(Color(white: 0.28)).frame(width: 3, height: 3)
                 HStack(spacing: 4) {
                     if counting { timerRing }
-                    Text(mmss(counting ? m.timeLeft : m.setElapsed)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
+                    Text(tf("%@ с", counting ? m.timeLeft : m.setElapsed)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(Self.ember).accessibilityIdentifier("set-time")
                 }
             }
@@ -195,30 +273,33 @@ struct WatchPlayScreen: View {
         }.frame(width: 12, height: 12)
     }
 
-    /// Повторы в одной капсуле «− N +»; колёсико тоже меняет число. У упражнения на время — только число.
-    private func workCapsule(k: CGFloat) -> some View {
-        let height: CGFloat = 44, knob: CGFloat = 36
+    /// Повторы в одной капсуле «− N +»; нажатие на число открывает правку колёсиком. У упражнения на время — только число.
+    private func workCapsule(k: CGFloat, tight: Bool) -> some View {
+        let height: CGFloat = tight ? 36 : 44, knob: CGFloat = tight ? 30 : 36
         return HStack(spacing: 0) {
             if m.isTime {
-                Text(m.value >= 60 ? mmss(m.value) : "\(m.value)")
+                if showsArt { artImage(0, height: height - 4) }
+                Text("\(m.value)")
                     .font(.system(size: 42 * k, weight: .semibold)).tracking(-1.1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
                     .foregroundStyle(dimmed ? Color.white : Self.ember).accessibilityIdentifier("reps")
                     .frame(maxWidth: .infinity)
+                if showsArt { artImage(1, height: height - 4) }
+            } else if showsArt {
+                // С картинками «− +» уступают им место: число правится нажатием и колёсиком.
+                artImage(0, height: height - 4)
+                Spacer(minLength: 0)
+                repsNumber(m.value, sides: m.eachSide ? 2 : 1, step: 1, font: .system(size: (tight ? 34 : 42) * k, weight: .semibold),
+                           color: dimmed ? Color.white : Self.ember, id: "reps")
+                Spacer(minLength: 0)
+                artImage(1, height: height - 4)
             } else {
-                if let step = onRepsStep { knobButton("minus", size: knob, id: "reps-minus", label: tr("Меньше повторений")) { step(-1) } }
+                if let step = onRepsStep { knobButton("minus", size: knob, id: "reps-minus", label: tr("Меньше повторений")) { editing ? nudge(-1) : step(-1) } }
                 else { Color.clear.frame(width: knob, height: knob) }
                 Spacer(minLength: 0)
-                Text("\(m.value)").font(.system(size: 42 * k, weight: .semibold)).tracking(-1.1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
-                    .foregroundStyle(dimmed ? Color.white : Self.ember)
-                    .shadow(color: dimmed ? .clear : Self.ember.opacity(0.5), radius: 7)
-                    .accessibilityIdentifier("reps")
-                    .focusable()
-                    .digitalCrownRotation($crown, from: 0, through: 999, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-                    .onChange(of: crown) { _, v in let n = Int(v.rounded()); if n != m.value { onRepsSet?(max(0, n)) } }
-                    .onChange(of: m.value) { _, v in if Int(crown.rounded()) != v { crown = Double(v) } }
-                    .onAppear { crown = Double(m.value) }
+                repsNumber(m.value, sides: m.eachSide ? 2 : 1, step: 1, font: .system(size: (tight ? 34 : 42) * k, weight: .semibold),
+                           color: dimmed ? Color.white : Self.ember, id: "reps")
                 Spacer(minLength: 0)
-                if let step = onRepsStep { knobButton("plus", size: knob, id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
+                if let step = onRepsStep { knobButton("plus", size: knob, id: "reps-plus", label: tr("Больше повторений")) { editing ? nudge(1) : step(1) } }
                 else { Color.clear.frame(width: knob, height: knob) }
             }
         }
@@ -238,16 +319,17 @@ struct WatchPlayScreen: View {
     }
 
     /// Назад · круглая зелёная «сделал» строго по центру · пауза.
-    private func workButtons(k: CGFloat) -> some View {
+    private func workButtons(k: CGFloat, height: CGFloat = 36) -> some View {
         let side: CGFloat = 30
-        return HStack(spacing: 8 * k) {
+        if editing { return AnyView(confirmButton.padding(.horizontal, 22 * k)) }
+        return AnyView(HStack(spacing: 8 * k) {
             if let onBack, m.canGoBack {
                 workChip("arrow.uturn.backward", side: side, id: "back", label: tr("Назад к сделанному"), onBack)
             } else { Color.clear.frame(width: side, height: side) }
             Button { onNext() } label: {
                 Image(systemName: m.isTime ? "forward.end.fill" : "checkmark").font(.system(size: m.isTime ? 18 : 22, weight: .black))
                     .foregroundStyle(m.isTime ? Color(red: 0.165, green: 0.047, blue: 0) : Color(red: 0.01, green: 0.125, blue: 0.05))
-                    .frame(maxWidth: .infinity).frame(height: 36)
+                    .frame(maxWidth: .infinity).frame(height: height)
                     .background(dimmed ? AnyShapeStyle((m.isTime ? Self.ember : Self.go).opacity(0.55)) : AnyShapeStyle(LinearGradient(colors: m.isTime ? [Self.skipTop, Self.ember, Self.skipBottom] : [Self.goTop, Self.go, Self.goBottom], startPoint: .top, endPoint: .bottom)), in: Capsule())
                     .shadow(color: dimmed ? .clear : (m.isTime ? Self.ember : Self.go).opacity(0.4), radius: 8)
                     .contentShape(Capsule())
@@ -256,7 +338,7 @@ struct WatchPlayScreen: View {
             .modifier(PrimaryActionGesture())
             workChip("pause.fill", side: side, id: "pause", label: tr("Пауза"), onPause)
         }
-        .padding(.horizontal, 22 * k)
+        .padding(.horizontal, 22 * k))
     }
 
     private func workChip(_ icon: String, side: CGFloat, id: String, label: String, _ action: @escaping () -> Void) -> some View {
@@ -278,25 +360,30 @@ struct WatchPlayScreen: View {
     private var restBody: some View {
         GeometryReader { g in
             let k = min(1.25, g.size.width / 198 * 1.14)
+            let tight = Self.tight(g.size.height)
+            // Кольцо занимает то, что остаётся от подписи, капсулы и кнопок.
+            let ring = min(66, max(44, g.size.height - Self.dotsInset - (tight ? 84 : 97)))
             VStack(spacing: 0) {
-                restRing(size: 66).padding(.top, 2)
+                restRing(size: ring).padding(.top, tight ? 0 : 2)
                 VStack(spacing: 1) {
-                    Text(m.totalRounds > 1 && !m.stage ? tf("Дальше · %@/%@", m.round, m.totalRounds) : tr("Дальше"))
-                        .font(.system(size: 9, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit().accessibilityIdentifier("set")
+                    Text(tr("Дальше"))
+                        .font(.system(size: 9, weight: .medium)).foregroundStyle(Color(white: 0.56)).accessibilityIdentifier("set")
                     Text(name).font(.system(size: 14 * k, weight: .semibold)).tracking(-0.12)
                         .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("step")
                         #if DEBUG
                         .accessibilityValue("\(Int(14 * k))")
                         #endif
-                }.padding(.top, 3).padding(.horizontal, 8)
-                restPrepCapsule.padding(.top, 3)
-                Spacer(minLength: 3)
-                restButtons(k: k)
+                }.padding(.top, tight ? 1 : 3).padding(.horizontal, 8)
+                restPrepCapsule.padding(.top, tight ? 1 : 3)
+                Spacer(minLength: tight ? 0 : 3)
+                if editing { confirmButton.padding(.horizontal, 22 * k) } else { restButtons(k: k, height: tight ? 32 : 36) }
             }
-            .padding(.bottom, 9)
+            .padding(.bottom, Self.dotsInset)
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
+            .overlay(alignment: .topLeading) { if !m.roundText.isEmpty { roundMarkView.padding(.leading, 6) } }
             .overlay(alignment: .bottom) { progress.opacity(0) }
         }
+        .ignoresSafeArea(edges: .bottom)
         .foregroundStyle(.white)
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { vitalsPill } }
@@ -314,33 +401,33 @@ struct WatchPlayScreen: View {
                 .shadow(color: dimmed ? .clear : Self.go.opacity(0.5), radius: 3)
             VStack(spacing: 1) {
                 Text(m.restTitle).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
-                Text(mmss(m.value)).font(.system(size: 22, weight: .semibold)).tracking(-0.6).monospacedDigit()
+                Text("\(m.value)").font(.system(size: size < 56 ? 18 : 22, weight: .semibold)).tracking(-0.6).monospacedDigit()
                     .foregroundStyle(Self.restGreen).shadow(color: dimmed ? .clear : Self.restGreen.opacity(0.5), radius: 6)
                     .lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier("rest-value")
                 if m.restTotal > 0 {
-                    Text(tf("из %@", mmss(m.restTotal))).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
+                    Text(tf("из %@", m.restTotal)).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
                 }
             }
         }
         .frame(width: size, height: size)
     }
 
-    /// Что приготовить к следующему упражнению: повторы (или секунды), колёсико тоже меняет.
+    /// Что приготовить к следующему упражнению: повторы (или секунды). Колёсико — только после нажатия на число.
     @ViewBuilder private var restPrepCapsule: some View {
         if let edit = m.onPrep {
             let step = m.prepIsTime ? 5 : 1
+            let sides = m.prepSides
             HStack(spacing: 0) {
-                miniKnob("minus", id: "prep-minus", label: m.prepIsTime ? tr("Меньше времени") : tr("Меньше повторений")) { edit(m.prepValue - step) }
+                miniKnob("minus", id: "prep-minus", label: m.prepIsTime ? tr("Меньше времени") : tr("Меньше повторений")) { editing ? nudge(-step) : edit(m.prepValue - step) }
                 Spacer(minLength: 0)
-                Text("\(m.prepValue)").font(.system(size: 17, weight: .semibold)).tracking(-0.3).monospacedDigit()
-                    .foregroundStyle(dimmed ? Color.white : Self.ember).accessibilityIdentifier("prep-value")
-                    .focusable()
-                    .digitalCrownRotation($crown, from: 0, through: 999, by: Double(step), sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
-                    .onChange(of: crown) { _, v in let n = Int(v.rounded()); if n != m.prepValue, n > 0 { edit(n) } }
-                    .onChange(of: m.prepValue) { _, v in if Int(crown.rounded()) != v { crown = Double(v) } }
-                    .onAppear { crown = Double(m.prepValue) }
+                repsNumber(m.prepValue, sides: sides, step: step, font: .system(size: 17, weight: .semibold),
+                           color: dimmed ? Color.white : Self.ember, id: "prep-value")
+                if sides == 2 {
+                    Text("\(draft ?? m.prepValue)/\(draft ?? m.prepValue)").font(.system(size: 9, weight: .medium)).monospacedDigit()
+                        .foregroundStyle(Color(white: 0.56)).accessibilityIdentifier("prep-sides")
+                }
                 Spacer(minLength: 0)
-                miniKnob("plus", id: "prep-plus", label: m.prepIsTime ? tr("Больше времени") : tr("Больше повторений")) { edit(m.prepValue + step) }
+                miniKnob("plus", id: "prep-plus", label: m.prepIsTime ? tr("Больше времени") : tr("Больше повторений")) { editing ? nudge(step) : edit(m.prepValue + step) }
             }
             .padding(.horizontal, 3).frame(width: 118, height: 26)
             .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.055)], startPoint: .top, endPoint: .bottom), in: Capsule())
@@ -359,14 +446,14 @@ struct WatchPlayScreen: View {
     }
 
     /// −15 · оранжевая «пропустить отдых» · +15.
-    private func restButtons(k: CGFloat) -> some View {
+    private func restButtons(k: CGFloat, height: CGFloat) -> some View {
         HStack(spacing: 8 * k) {
             if let onAdjust {
                 timeChip("−15", id: "rest-minus", label: tr("Минус 15 секунд")) { onAdjust(-15) }
             } else { Color.clear.frame(width: 32, height: 32) }
             Button { haptic(.click); onNext() } label: {
                 Image(systemName: "forward.end.fill").font(.system(size: 16, weight: .black)).foregroundStyle(Color(red: 0.165, green: 0.047, blue: 0))
-                    .frame(maxWidth: .infinity).frame(height: 36)
+                    .frame(maxWidth: .infinity).frame(height: height)
                     .background(dimmed ? AnyShapeStyle(Self.ember.opacity(0.55)) : AnyShapeStyle(LinearGradient(colors: [Self.skipTop, Self.ember, Self.skipBottom], startPoint: .top, endPoint: .bottom)), in: Capsule())
                     .shadow(color: dimmed ? .clear : Self.ember.opacity(0.4), radius: 8)
                     .contentShape(Capsule())
@@ -442,6 +529,8 @@ struct WatchExInfo: Decodable, Equatable {
     var difficulty = 0
     var descriptionRu = ""
     var tipsRu = ""
+    /// Картинки для часов: [исходное положение, вторая фаза]. Не фото с телефона.
+    var watchImageUrls: [String] = []
 
     @MainActor private static var cache: [String: WatchExInfo] = [:]
     #if DEBUG
@@ -458,7 +547,7 @@ struct WatchExInfo: Decodable, Equatable {
         if let d = try? Data(contentsOf: file), let e = try? JSONDecoder().decode(WatchExInfo.self, from: d) { cache[id] = e; return e }
         return nil
     }
-    private enum CodingKeys: String, CodingKey { case id, nameRu, muscleGroupPrimary, muscleGroupsSecondary, difficulty, descriptionRu, tipsRu, exercise }
+    private enum CodingKeys: String, CodingKey { case id, nameRu, muscleGroupPrimary, muscleGroupsSecondary, difficulty, descriptionRu, tipsRu, watchImageUrls, exercise }
     init() {}
     init(from decoder: Decoder) throws {
         // Сервер отдаёт либо плоский объект, либо {exercise: {...}, tipsRu}: берём то, что есть.
@@ -470,7 +559,21 @@ struct WatchExInfo: Decodable, Equatable {
         muscleGroupsSecondary = (try? base.decode([String].self, forKey: .muscleGroupsSecondary)) ?? []
         difficulty = (try? base.decode(Int.self, forKey: .difficulty)) ?? 0
         descriptionRu = (try? base.decode(String.self, forKey: .descriptionRu)) ?? ""
+        watchImageUrls = (try? base.decode([String].self, forKey: .watchImageUrls)) ?? []
         tipsRu = (try? c.decode(String.self, forKey: .tipsRu)) ?? (try? base.decode(String.self, forKey: .tipsRu)) ?? ""
+    }
+
+    /// Обе картинки или ни одной: половина пары не показывается. Скачанное остаётся на часах.
+    @MainActor static func art(_ urls: [String]) async -> [UIImage] {
+        guard urls.count == 2 else { return [] }
+        var out: [UIImage] = []
+        for s in urls {
+            guard let url = URL(string: s, relativeTo: Net.base)?.absoluteURL,
+                  let (d, _) = try? await URLSession.shared.data(for: URLRequest(url: url, cachePolicy: .returnCacheDataElseLoad)),
+                  let img = UIImage(data: d) else { return [] }
+            out.append(img)
+        }
+        return out
     }
 
     static func muscleName(_ k: String) -> String {
@@ -487,10 +590,12 @@ struct WatchExInfo: Decodable, Equatable {
     }
 }
 
-/// Играющий экран и под ним (свайп вверх) страницы про упражнение.
+/// Играющий экран и рядом (свайп в сторону) страницы про показанное упражнение. Колёсиком страницы не листаются.
 struct WatchPlayPages<Play: View>: View {
     let m: WorkoutScreenModel
-    let play: Play
+    @ViewBuilder let play: ([UIImage]) -> Play
+    @AppStorage("watchArt") private var artOn = true
+    @State private var art: [UIImage] = []
     @State private var info: WatchExInfo?
     @State private var page = WatchPlayPages.firstPage
     static var firstPage: Int {
@@ -505,14 +610,25 @@ struct WatchPlayPages<Play: View>: View {
 
     var body: some View {
         TabView(selection: $page) {
-            play.tag(0)
-            if !m.resting, let e = info {
+            play(artOn ? art : []).tag(0)
+            if let e = info {
                 if !m.stage { musclesPage(e).tag(1) }
                 if !e.steps.isEmpty { techPage(e).tag(2) }
             }
         }
-        .tabViewStyle(.verticalPage)
-        .task(id: m.exerciseId) { info = m.exerciseId.isEmpty ? nil : await WatchExInfo.load(m.exerciseId) }
+        .tabViewStyle(.page)
+        .task(id: m.shownExerciseId) {
+            art = []
+            info = m.shownExerciseId.isEmpty ? nil : await WatchExInfo.load(m.shownExerciseId)
+            #if DEBUG
+            // Образец вёрстки: настоящих картинок ещё нет.
+            if ProcessInfo.processInfo.environment["TURNIK_DEMO"] == "art" {
+                art = ["figure.strengthtraining.traditional", "figure.core.training"].compactMap { UIImage(systemName: $0)?.withTintColor(.white, renderingMode: .alwaysOriginal) }
+                return
+            }
+            #endif
+            art = await WatchExInfo.art(info?.watchImageUrls ?? [])
+        }
     }
 
     private func label(_ text: String, color: Color = Color(white: 0.56)) -> some ToolbarContent {
@@ -528,7 +644,6 @@ struct WatchPlayPages<Play: View>: View {
         let ember = Color(red: 1, green: 0.42, blue: 0.21), amber = Color(red: 1, green: 0.72, blue: 0)
         return VStack(alignment: .leading, spacing: 0) {
             Text(e.nameRu).font(.system(size: 15, weight: .semibold)).tracking(-0.26).lineLimit(2).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).padding(.top, 2)
-            Color.clear.frame(height: 44).frame(maxWidth: .infinity).padding(.top, 6)   // место под картинку мышц
             HStack(spacing: 5) {
                 chip(WatchExInfo.muscleName(e.muscleGroupPrimary), ember)
                 ForEach(e.muscleGroupsSecondary.prefix(2), id: \.self) { chip(WatchExInfo.muscleName($0), amber) }

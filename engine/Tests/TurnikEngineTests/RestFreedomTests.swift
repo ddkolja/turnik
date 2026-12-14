@@ -162,6 +162,6 @@ struct UpcomingTests {
         #expect(u.map(\.name) == ["a", "b", "c"]); #expect(u.map(\.count) == ["8", "30 · 15/15", "60 с · 30/30"])
         #expect(upcomingLabels(p, from: 0, limit: 4).last?.name == "d")
         // руками выставленные повторы стороны
-        #expect(upcomingLabels(p, from: 1, overrides: [1: 10]).first?.count == "25 · 10/15")
+        #expect(upcomingLabels(p, from: 1, overrides: [1: 10]).first?.count == "20 · 10/10")
     }
 }

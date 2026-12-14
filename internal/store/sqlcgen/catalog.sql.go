@@ -338,7 +338,7 @@ func (q *Queries) GetActiveUserProgram(ctx context.Context, arg GetActiveUserPro
 const getExerciseVisible = `-- name: GetExerciseVisible :one
 SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
-       e.description_ru, e.description_en, e.tips_ru, e.tips_en, e.image_urls, e.video_url, e.video_start_sec, e.video_end_sec,
+       e.description_ru, e.description_en, e.tips_ru, e.tips_en, e.image_urls, e.watch_image_urls, e.video_url, e.video_start_sec, e.video_end_sec,
        EXISTS (SELECT 1 FROM user_favorite_exercises f WHERE f.exercise_id = e.id AND f.user_id = $1)::boolean AS favorite
 FROM exercises e
 WHERE e.id = $2 AND e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = $1)
@@ -372,6 +372,7 @@ type GetExerciseVisibleRow struct {
 	TipsRu                *string    `json:"tipsRu"`
 	TipsEn                *string    `json:"tipsEn"`
 	ImageUrls             []string   `json:"imageUrls"`
+	WatchImageUrls        []string   `json:"watchImageUrls"`
 	VideoUrl              *string    `json:"videoUrl"`
 	VideoStartSec         *int32     `json:"videoStartSec"`
 	VideoEndSec           *int32     `json:"videoEndSec"`
@@ -404,6 +405,7 @@ func (q *Queries) GetExerciseVisible(ctx context.Context, arg GetExerciseVisible
 		&i.TipsRu,
 		&i.TipsEn,
 		&i.ImageUrls,
+		&i.WatchImageUrls,
 		&i.VideoUrl,
 		&i.VideoStartSec,
 		&i.VideoEndSec,

@@ -62,7 +62,10 @@ struct PhonePause: View {
         }
         .alert(tr("Повторы"), isPresented: Binding(get: { editIndex != nil }, set: { if !$0 { editIndex = nil } })) {
             TextField(tr("Сколько сделано"), text: $editText).keyboardType(.numberPad)
-            Button(tr("Сохранить")) { if let i = editIndex, let v = Int(editText), v > 0 { m.act(.resultEdited(index: i, reps: v)) }; editIndex = nil }
+            Button(tr("Сохранить")) { if let i = editIndex, let v = Int(editText), v > 0, m.state.results.indices.contains(i) {
+                    let n = m.state.results[i].sides   // вписывают всего, храним на сторону
+                    m.act(.resultEdited(index: i, reps: (v + n - 1) / n))
+                }; editIndex = nil }
             Button(tr("Отмена"), role: .cancel) { editIndex = nil }
         }
         .confirmationDialog(tr("Удалить подход?"), isPresented: Binding(get: { removeIndex != nil }, set: { if !$0 { removeIndex = nil } }), titleVisibility: .visible) {
@@ -101,7 +104,7 @@ struct PhonePause: View {
         Text(t.uppercased()).font(.system(size: 10.9, weight: .heavy)).tracking(0.9).foregroundStyle(secondary)
     }
 
-    private func count(_ s: PlanStep) -> String { s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.reps)" : tr("макс") }
+    private func count(_ s: PlanStep) -> String { s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.totalReps)" : tr("макс") }
 
     private var wholeWorkout: some View {
         let main = plan.enumerated().filter { $0.element.phase == .main }
@@ -139,11 +142,11 @@ struct PhonePause: View {
                                 FlowLayout(spacing: 6) {
                                     ForEach(Array(sets.enumerated()), id: \.element.offset) { k, item in
                                         let r = item.element
-                                        Button { if r.reps > 0 { editText = "\(r.reps)"; editIndex = item.offset } } label: {
-                                            Text(r.reps > 0 ? "\(r.reps)" : tf("%@ с", r.seconds)).font(.system(size: 14, weight: .black)).monospacedDigit()
+                                        Button { if r.reps > 0 { editText = "\(r.totalReps)"; editIndex = item.offset } } label: {
+                                            Text(r.reps > 0 ? "\(r.totalReps)" : tf("%@ с", r.seconds)).font(.system(size: 14, weight: .black)).monospacedDigit()
                                                 .frame(minWidth: 48, minHeight: 44).padding(.horizontal, 4)
                                                 .background(chip, in: Capsule()).overlay(Capsule().stroke(border, lineWidth: 1.5))
-                                        }.accessibilityIdentifier(k == 0 ? "done-edit-\(n)" : "done-edit-\(n)-\(k)").accessibilityLabel(tr("Изменить повторы")).accessibilityValue(r.reps > 0 ? "\(r.reps)" : "\(r.seconds)")
+                                        }.accessibilityIdentifier(k == 0 ? "done-edit-\(n)" : "done-edit-\(n)-\(k)").accessibilityLabel(tr("Изменить повторы")).accessibilityValue(r.reps > 0 ? "\(r.totalReps)" : "\(r.seconds)")
                                     }
                                 }
                             }.frame(maxWidth: .infinity, alignment: .leading)

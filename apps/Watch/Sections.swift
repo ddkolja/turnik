@@ -416,6 +416,7 @@ private struct WMe: Decodable { let weeklyGoal: Int }
 struct WatchProfile: View {
     @State private var p: WProfile?
     @State private var error = ""
+    @AppStorage("watchArt") private var art = true
     var body: some View {
         List {
             if let p {
@@ -436,6 +437,7 @@ struct WatchProfile: View {
                     HStack { Text(tr("Звук")); Spacer(); Text(watchSoundSummary).font(.caption2).foregroundStyle(T.dim) }
                 }
                 NavigationLink(tr("Тишина на тренировке")) { WatchQuiet() }
+                Toggle(tr("Картинки техники"), isOn: $art).tint(T.accent).accessibilityIdentifier("watch-art")
                 Text(tr("Остальные настройки профиля — на телефоне")).font(.caption2).foregroundStyle(T.dim)
             } else if !error.isEmpty { Text(error).font(.caption2).foregroundStyle(.red) }
             else { ProgressView().frame(maxWidth: .infinity) }

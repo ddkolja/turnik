@@ -83,6 +83,9 @@ struct WatchRoot: View {
 /// Вёрстка экранов тренировки без тренировки: `SIMCTL_CHILD_TURNIK_DEMO=work|rest|long|time simctl launch …`.
 private struct PlayDemo: View {
     let kind: String
+    /// Правки из образца остаются на экране — по ним проверяется режим правки повторов.
+    @State private var value: Int?
+    @State private var prep: Int?
     var body: some View {
         var m = WorkoutScreenModel()
         m.name = "Подтягивания широким хватом"; m.nextName = "Отжимания на брусьях"; m.value = 12
@@ -94,9 +97,14 @@ private struct PlayDemo: View {
         if kind == "cool" { m.name = "Растяжка трицепса"; m.isTime = true; m.value = 9; m.timeLeft = -1; m.stage = true; m.inCooldown = true; m.phaseLabel = "ЗАМИНКА"; m.sideLabel = "ЛЕВАЯ"; m.segments = [.main] + Array(repeating: .cooldown, count: 10); m.stepNo = 3; m.totalSteps = 11; m.segmentFill = 0.45 }
         var ex = WatchExInfo(); ex.id = "demo"; ex.nameRu = "Отжимания на кулаках"; ex.muscleGroupPrimary = "CHEST"; ex.muscleGroupsSecondary = ["ARMS", "SHOULDERS"]; ex.difficulty = 3
         ex.descriptionRu = "Кулаки под плечами, корпус прямой. Локти около 45 градусов, вниз до груди. Выдох — вверх, поясница ровно"; ex.tipsRu = "Не сгибайте запястья"
-        WatchExInfo.seed(ex); m.exerciseId = "demo"
+        WatchExInfo.seed(ex); m.exerciseId = "demo"; m.shownExerciseId = "demo"
+        if !["stage", "cool"].contains(kind) { m.roundText = "Круг 1/3" }
+        if kind == "long" { m.roundText = "Подход 2/4"; m.roundIsSet = true }
+        if kind == "sides" { m.name = "Болгарские выпады"; m.value = 10; m.eachSide = true }
+        if kind == "restsides" { m.resting = true; m.value = 84; m.restTotal = 90; m.prepValue = 10; m.prepSides = 2 }
+        if m.resting { m.onPrep = { prep = $0 }; m.prepValue = prep ?? m.prepValue } else if let v = value { m.value = v }
         if kind == "pause" { m.paused = true; m.elapsed = 760; m.round = 2; m.totalRounds = 3; m.name = "Тяга на турнике" }
-        return NavigationStack { WorkoutScreen(m: m, onNext: {}, onPause: {}, onBack: {}, onRepsStep: { _ in }, onRepsSet: { _ in }, onAdjust: { _ in }, onFinish: {}, onExit: {}) }
+        return NavigationStack { WorkoutScreen(m: m, onNext: {}, onPause: {}, onBack: {}, onRepsStep: { value = (value ?? m.value) + $0 }, onRepsSet: { value = $0 }, onAdjust: { _ in }, onFinish: {}, onExit: {}) }
     }
 }
 #endif

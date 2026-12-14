@@ -52,7 +52,7 @@ struct Timeline {
 
     func calculatedSeconds(_ s: PlanStep) -> Int {
         let spr = (s.secPerRep ?? 0) > 0 ? s.secPerRep! : 3
-        return max(floorSeconds(s), Int((Double(s.reps) * spr * options.difficultyFactor).rounded()))
+        return max(floorSeconds(s), Int((Double(s.totalReps) * spr * options.difficultyFactor).rounded()))
     }
 
     func planSeconds(_ s: PlanStep) -> Int {
@@ -71,6 +71,9 @@ struct Timeline {
 
     func restAfter(_ i: Int, spent: TimeInterval? = nil) -> Int {
         let cur = plan[i]
+        // В разминке и заминке отдыха нет никакого; между сторонами — только заданный для сторон.
+        if cur.phase != .main { return 0 }
+        if cur.side == .left { return cur.restSec }
         let next = i + 1 < plan.count ? plan[i + 1] : nil
         let isCycleRest = next.map { cur.phase == .main && $0.phase == .main && $0.setIndex > cur.setIndex } ?? false
         var rest: Int
@@ -143,6 +146,7 @@ struct Timeline {
         let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : old?.reps ?? cur.reps) : 0
         if cur.type == .reps, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: old?.seconds ?? Int(spent.rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
+        results[results.count - 1].sides = cur.sides
         var added = 0
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
             added = repsDone
@@ -169,7 +173,7 @@ struct Timeline {
         guard options.adaptiveTime, s.type == .reps, !s.exerciseId.isEmpty else { return }
         let took = Int(spent.rounded(.up)) + 2
         let plan = calculatedSeconds(s)
-        guard took >= Int((Double(s.reps) * 0.7).rounded()) else { return }
+        guard took >= Int((Double(s.totalReps) * 0.7).rounded()) else { return }
         adaptive[s.exerciseId] = max(floorSeconds(s), min(Int((Double(plan) * 2.5).rounded()), took))
     }
 
@@ -245,12 +249,14 @@ struct Timeline {
         if i >= results.count, ahead.indices.contains(h), reps > 0, plan[ahead[h].index].type == .reps {
             let o = ahead[h].result
             ahead[h].result = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds, skipped: o.skipped, round: o.round, endedAt: o.endedAt)
+            ahead[h].result.sides = o.sides
             if ahead[h].accum > 0 { ahead[h].accum = reps }
             return
         }
         guard results.indices.contains(i), reps > 0, plan[log[i].index].type == .reps else { return }
         let o = results[i]
         results[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds, skipped: o.skipped, round: o.round, endedAt: o.endedAt)
+        results[i].sides = o.sides
         // Поправили последний подход упражнения — следующий круг берёт исправленное число.
         let k = repsKey(plan[log[i].index])
         if !log.dropFirst(i + 1).contains(where: { repsKey(plan[$0.index]) == k }) { remember(reps, at: log[i].index) }

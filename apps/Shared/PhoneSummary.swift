@@ -38,8 +38,8 @@ struct PhoneSummary: View {
         for (i, r) in m.state.results.enumerated() where r.phase == .main && !r.skipped {
             let w = m.resultWeights.indices.contains(i) ? m.resultWeights[i] : 0
             if let k = out.firstIndex(where: { $0.name == r.name }) {
-                out[k].sets += 1; out[k].reps += r.reps; out[k].sec += r.seconds; if w > 0 { out[k].weight = w }
-            } else { out.append(Done(name: r.name, sets: 1, reps: r.reps, sec: r.seconds, weight: w)) }
+                out[k].sets += 1; out[k].reps += r.totalReps; out[k].sec += r.seconds; if w > 0 { out[k].weight = w }
+            } else { out.append(Done(name: r.name, sets: 1, reps: r.totalReps, sec: r.seconds, weight: w)) }
         }
         return out
     }

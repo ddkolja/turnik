@@ -1062,7 +1062,8 @@ final class E2EPhone: XCTestCase {
         let field = a.alerts.textFields.firstMatch; XCTAssertTrue(field.waitForExistence(timeout: 3), "нет окна правки")
         field.tap(); field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4)); field.typeText("17")
         out("PHONE alert field=\(String(describing: field.value)) kb=\(a.keyboards.firstMatch.exists) alerts=\(a.alerts.count) save=\(a.alerts.buttons["Сохранить"].isHittable)")
-        a.alerts.buttons["Сохранить"].tap(); sleep(1)
+        // Нажатие по координате: обычное XCTest иногда предваряет «обработкой помехи» и сам закрывает это окно.
+        a.alerts.buttons["Сохранить"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1)
         out("PHONE after save alerts=\(a.alerts.count) value=\(String(describing: a.buttons["done-edit-0"].value))")
         XCTAssertEqual(a.buttons["done-edit-0"].value as? String, "17", "правка не применилась")
         out("PHONE edit ok")
@@ -1090,16 +1091,17 @@ final class E2EPhone: XCTestCase {
         let name = "QA-тренировка \(Int.random(in: 100...999))"
         let n = a.textFields["editor-name"]
         for _ in 0..<3 where !n.exists { addMenu(a, "workout-new"); _ = n.waitForExistence(timeout: 4) }
-        XCTAssertTrue(n.exists, "редактор не открылся"); n.tap(); n.typeText(name)
+        XCTAssertTrue(n.exists, "редактор не открылся"); n.tap(); n.typeText(name + "\n")   // ввод убирает клавиатуру: она закрывает «Добавить упражнение»
         XCTAssertFalse(a.buttons["editor-save"].isEnabled, "сохранить можно без упражнений")
         a.buttons["editor-add-MAIN"].tap()
         let first = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 8), "каталог упражнений пуст"); first.tap()
         XCTAssertTrue(a.buttons["editor-save"].waitForExistence(timeout: 3)); XCTAssertTrue(a.buttons["editor-save"].isEnabled, "после упражнения сохранить нельзя")
         // второе упражнение и перестановка стрелками
+        a.swipeUp(); sleep(1)   // внизу строку перекрывает кнопка «Изменить»: поднимаем её выше
         a.buttons["editor-add-MAIN"].tap()
         let picks = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pick-'"))
-        XCTAssertTrue(picks.firstMatch.waitForExistence(timeout: 8))
+        XCTAssertTrue(picks.firstMatch.waitForExistence(timeout: 8), "выбор упражнения не открылся")
         let secondName = String(picks.element(boundBy: 1).label.split(separator: ",").first ?? ""); picks.element(boundBy: 1).tap()
         if !a.buttons["ex-down"].firstMatch.waitForExistence(timeout: 4) { try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8) }
         XCTAssertTrue(a.buttons["ex-down"].firstMatch.exists, "нет стрелок перестановки")
@@ -1131,7 +1133,8 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.buttons.matching(NSPredicate(format: "label CONTAINS %@", renamed)).firstMatch.waitForExistence(timeout: 8), "правка не сохранилась")
         out("PHONE renamed \(renamed)")
         a.buttons.matching(NSPredicate(format: "label CONTAINS %@", renamed)).firstMatch.swipeLeft(); sleep(1)
-        a.buttons["Удалить"].firstMatch.tap(); sleep(1)
+        // «Удалить» есть и на карточке незакрытой тренировки (stale-discard) — берём кнопку из свайпа строки.
+        a.buttons.matching(NSPredicate(format: "label == 'Удалить' AND identifier != 'stale-discard'")).firstMatch.tap(); sleep(1)
         for q in [a.sheets.buttons["Удалить"], a.alerts.buttons["Удалить"]] where q.exists { q.tap(); break }
         sleep(2)
         XCTAssertFalse(a.buttons.matching(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.exists, "тренировка не удалилась")
@@ -1255,6 +1258,7 @@ final class E2EPhone: XCTestCase {
         for n in ["30", "30", "40"] { draft.tap(); draft.typeText(n); a.buttons["vol-add"].tap(); sleep(1) }
         let left = a.staticTexts["vol-left"]; XCTAssertEqual(left.label, "0", "остаток после 30+30+40 из 100")
         out("PHONE volume stat=\(a.staticTexts["vol-stat"].label)")
+        XCTAssertNotNil(a.staticTexts["vol-stat"].label.range(of: #"отдых \d+ с$"#, options: .regularExpression), "отдых — в секундах")
         a.buttons["vol-save"].tap()
         XCTAssertTrue(a.buttons["vol-saved"].waitForExistence(timeout: 8), "запись не подтвердилась")
         a.buttons["vol-close"].tap(); sleep(1)

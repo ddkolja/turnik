@@ -26,7 +26,7 @@ enum SubmitBody {
         for (n, r) in state.results.enumerated() where r.phase == .main {
             if reps[r.id] == nil { order.append(r.id); names[r.id] = r.name }
             if r.skipped { skippedIds.insert(r.id); continue }   // пропущенный подход в повторы не идёт
-            reps[r.id, default: []].append(r.reps)
+            reps[r.id, default: []].append(r.totalReps)   // обе стороны вместе
             secs[r.id, default: []].append(r.seconds)   // фактическое время подхода без пауз
             kg[r.id, default: []].append(n < weights.count ? weights[n] : 0)
         }

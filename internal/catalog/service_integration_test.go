@@ -4,6 +4,7 @@ package catalog_test
 
 import (
 	"context"
+	"slices"
 	"errors"
 	"os"
 	"testing"
@@ -205,4 +206,35 @@ func hasItem(items []catalog.ItemView, name string) bool {
 		}
 	}
 	return false
+}
+
+// Картинки техники для часов (T-48): отдельное поле, пока их нет — пустой список, а не фото для телефона.
+func TestExercise_WatchImages(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	var id uuid.UUID
+	if err := f.pool.QueryRow(ctx, "UPDATE exercises SET image_urls = '{/a.jpg,/b.jpg}' WHERE slug = 'pull' RETURNING id").Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name string
+		set  string
+		want []string
+	}{
+		{"картинок нет", "{}", []string{}},
+		{"старт и нижняя точка", "{/w/start.png,/w/bottom.png}", []string{"/w/start.png", "/w/bottom.png"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := f.pool.Exec(ctx, "UPDATE exercises SET watch_image_urls = $1 WHERE id = $2", tt.set, id); err != nil {
+				t.Fatal(err)
+			}
+			d, err := f.svc.Exercise(ctx, f.owner, id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d.WatchImageURLs == nil || !slices.Equal(d.WatchImageURLs, tt.want) {
+				t.Errorf("watchImageUrls = %v, нужно %v", d.WatchImageURLs, tt.want)
+			}
+		})
+	}
 }

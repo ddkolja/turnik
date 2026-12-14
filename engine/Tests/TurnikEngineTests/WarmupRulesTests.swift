@@ -60,26 +60,15 @@ struct SkinTheCatTests {
     }
 }
 
-@Suite("T-06: стороны во всех фазах")
+@Suite("T-52: стороны во всех фазах")
 struct SidesEverywhereTests {
     private let curl = spec("lunge", ru: "Выпады", perSide: true, reps: 15)
-    @Test("разминка: два шага — левая и правая")
-    func warmupSplits() {
+    @Test("разминка, основная и заминка: на повторы — одно упражнение, 15 на каждую сторону")
+    func oneStepEverywhere() {
         let s = plan(warm: [item(curl)])
-        #expect(s[0].side == .left && s[1].side == .right)
-        #expect(s[0].phase == .warmup && s[1].phase == .warmup)
-        #expect(s[0].reps == 15 && s[1].reps == 15)
-    }
-    @Test("заминка: два шага — левая и правая")
-    func cooldownSplits() {
-        let s = plan(cool: [item(curl)])
-        let tail = s.suffix(2)
-        #expect(tail.map(\.side) == [.left, .right])
-        #expect(tail.allSatisfy { $0.phase == .cooldown })
-    }
-    @Test("основная часть по-прежнему делится")
-    func mainSplits() {
-        let s = buildPlan(PlanInput(main: [item(curl)], cycles: 1, cycleRestSec: 90))
-        #expect(s.map(\.side) == [.left, .right])
+        #expect(s[0].phase == .warmup && s[0].side == nil && s[0].totalReps == 30)
+        let tail = plan(cool: [item(curl)]).last!
+        #expect(tail.phase == .cooldown && tail.side == nil && tail.totalReps == 30)
+        #expect(buildPlan(PlanInput(main: [item(curl)], cycles: 1, cycleRestSec: 90)).map(\.side) == [nil])
     }
 }

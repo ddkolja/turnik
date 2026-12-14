@@ -895,5 +895,18 @@
   "План: вариант «%@»": "Plan: variant “%@”",
   "Повторений": "Reps",
   "Эта неделя": "This week",
-  "Очистить": "Clear"
+  "Очистить": "Clear",
+  "%@ левая / %@ правая": "%@ left / %@ right",
+  "Отдых между сторонами, с": "Rest between sides, s",
+  "Для упражнений на время на две стороны в основной части. В разминке и заминке отдыха нет. Действует со следующей тренировки.": "For timed two-sided exercises in the main part. No rest in warm-up and cool-down. Takes effect from the next workout.",
+  "повторов на каждую сторону: %@": "reps per side: %@",
+  "Круг %@/%@": "Round %@/%@",
+  "Подход %@/%@": "Set %@/%@",
+  "%@ лев. · %@ прав.": "%@ L · %@ R",
+  "правка": "editing",
+  "идёт %@ с": "%@ s elapsed",
+  "отдых %@ с": "rest %@ s",
+  "Картинки техники": "Technique pictures",
+  "Исходное положение": "Starting position",
+  "Вторая фаза": "Second phase"
 }

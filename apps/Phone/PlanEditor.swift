@@ -170,7 +170,7 @@ struct PlanEditorSheet: View {
             }.accessibilityIdentifier("pe-sets-\(ex)")
             if s.type == .reps {
                 Stepper(value: Binding(get: { s.reps }, set: { go(.setReps(exerciseId: ex, phase: .main, reps: $0)) }), in: 1...999) {
-                    Text(tf("повторов: %@", s.reps)).monospacedDigit()
+                    Text(s.sides == 2 ? tf("повторов на каждую сторону: %@", s.reps) : tf("повторов: %@", s.reps)).monospacedDigit()
                 }.accessibilityIdentifier("pe-reps-\(ex)")
             } else {
                 Stepper(value: Binding(get: { s.duration }, set: { go(.setDuration(exerciseId: ex, phase: .main, seconds: $0)) }), in: 5...1800, step: 5) {

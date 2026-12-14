@@ -268,6 +268,8 @@ extension Timeline {
 
     // MARK: замена и добавление
 
+    private var sideRest: Int { plan.compactMap(\.sideRest).first ?? 0 }
+
     private func item(_ spec: ExerciseSpec, id: String) -> PlanItem {
         PlanItem(id: id, reps: spec.defaultReps, durationSec: spec.defaultDurationSec, exercise: spec)
     }
@@ -297,8 +299,8 @@ extension Timeline {
                 let pair = i + 1 < old.count && old[i].side == .left && old[i + 1].side == .right
                 let unit = Array(old[i..<(i + (pair ? 2 : 1))])
                 let before = out.count
-                pushSplit(&out, item(spec, id: spec.id), cycle: unit[0].setIndex, totalSets: unit[0].totalSets, phase: ph, rest: unit.last!.restSec)
-                for k in before..<out.count { out[k].setNo = unit[0].setNo; out[k].setsTotal = unit[0].setsTotal; out[k].id += "-s\(unit[0].setNo ?? 1)" }
+                pushSplit(&out, item(spec, id: spec.id), cycle: unit[0].setIndex, totalSets: unit[0].totalSets, phase: ph, rest: unit.last!.restSec, sideRest: sideRest)
+                for k in before..<out.count { out[k].sideRest = sideRest; out[k].setNo = unit[0].setNo; out[k].setsTotal = unit[0].setsTotal; out[k].id += "-s\(unit[0].setNo ?? 1)" }
                 i += unit.count
             }
             plan.replaceSubrange(r, with: out)
@@ -315,8 +317,8 @@ extension Timeline {
             // у односторонних повторы чётные — иначе на две стороны не делится поровну
             var s = spec
             if s.perSide == true, s.exerciseType == "REPS", let d = s.defaultReps, d % 2 == 1 { s.defaultReps = d + 1 }
-            pushSplit(&out, item(s, id: "added-\(spec.id)"), cycle: last.setIndex, totalSets: last.totalSets, phase: ph, rest: last.restSec)
-            for k in out.indices { out[k].id += "-\(r.upperBound)"; out[k].setNo = 1; out[k].setsTotal = 1 }
+            pushSplit(&out, item(s, id: "added-\(spec.id)"), cycle: last.setIndex, totalSets: last.totalSets, phase: ph, rest: last.restSec, sideRest: sideRest)
+            for k in out.indices { out[k].sideRest = sideRest; out[k].id += "-\(r.upperBound)"; out[k].setNo = 1; out[k].setsTotal = 1 }
             plan.insert(contentsOf: out, at: r.upperBound)
         }
         dropOverridesAhead()
