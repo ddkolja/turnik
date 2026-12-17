@@ -102,8 +102,8 @@ struct TimelineTests {
     @Test("повторы в разминке уходят сами, отметки не ждут")
     func warmupRepsAuto() {
         let p = [repsStep("w", reps: 5, phase: .warmup), timeStep("m", sec: 30)]
-        // вступление 5 с, расчётные 5×3 = 15 с, нижняя граница 10 → 15
-        let s = run(p, start, now: 5 + 16)
+        // вступление 5 с, расчётные 5×3 + 5 на подход = 20 с, нижняя граница 10 → 20
+        let s = run(p, start, now: 5 + 21)
         #expect(s.stepIndex == 1)
     }
 
@@ -170,9 +170,33 @@ struct TimelineTests {
         }
         #expect(tl(5, 2) == 40)    // 2×3 = 6 → граница 40
         #expect(tl(4, 2) == 25)
-        #expect(tl(3, 2) == 10)
-        #expect(tl(nil, 2) == 10)
-        #expect(tl(3, 20) == 60)   // выше границы — расчёт 20×3
+        #expect(tl(3, 1) == 10)    // 3 + 5 подход = 8 → граница 10
+        #expect(tl(nil, 1) == 10)
+        #expect(tl(3, 20) == 65)   // выше границы — расчёт 20×3 + 5 на подход к снаряду
+    }
+
+    @Test("тяжёлые упражнения считаются по сложности, а не «повтор = 3 секунды»: 8 выходов силой — не меньше минуты")
+    func heavyByDifficulty() {
+        let tl = { (d: Int?, reps: Int, spr: Double?) -> Int in
+            var s = PlanStep(id: "x", name: "x", type: .reps, reps: reps); s.difficulty = d; s.secPerRep = spr
+            return Timeline(plan: [s], options: RunOptions()).planSeconds(s)
+        }
+        #expect(tl(5, 8, nil) == 65)      // 8 × 7,5 + 5
+        #expect(tl(4, 10, nil) == 50)     // 10 × 4,5 + 5
+        #expect(tl(3, 10, nil) == 35)     // 10 × 3 + 5
+        #expect(tl(2, 10, nil) == 35)
+        #expect(tl(5, 8, 3) == 40)        // свои секунды на повтор у упражнения главнее сложности: 24 + 5 = 29 → граница 40
+    }
+
+    @Test("подход к снаряду: несколько секунд добавляются к каждому подходу на повторы всегда")
+    func leadInAlways() {
+        let tl = { (reps: Int) -> Int in
+            var s = PlanStep(id: "x", name: "x", type: .reps, reps: reps); s.difficulty = 3
+            return Timeline(plan: [s], options: RunOptions()).planSeconds(s)
+        }
+        #expect(tl(10) - tl(9) == 3)
+        #expect(tl(10) == 10 * 3 + Timeline.leadInSeconds)
+        #expect(Timeline.leadInSeconds == 5)
     }
 
     @Test("время на подход, выставленное руками, главнее расчёта; секунды на повтор и коэффициент сложности")
@@ -180,7 +204,7 @@ struct TimelineTests {
         var a = PlanStep(id: "a", name: "a", type: .reps, reps: 10); a.planSec = 77
         #expect(Timeline(plan: [a], options: RunOptions()).planSeconds(a) == 77)
         var b = PlanStep(id: "b", name: "b", type: .reps, reps: 10); b.secPerRep = 4
-        #expect(Timeline(plan: [b], options: RunOptions(difficultyFactor: 0.85)).planSeconds(b) == 34)   // 10×4×0.85
+        #expect(Timeline(plan: [b], options: RunOptions(difficultyFactor: 0.85)).planSeconds(b) == 39)   // 10×4×0.85 + 5
     }
 }
 

@@ -105,7 +105,8 @@ public enum Calories {
         let moved = body * share + max(0, extraKg)
         guard moved > 0 else { return nil }
         let joules = moved * 9.81 * rom
-        let metabolic = (joules / 0.22) * 1.3
+        // КПД 0.22: механическая эффективность 22–26% (PubMed 8923647), данные по изолированной четырёхглавой мышце
+        let metabolic = joules / 0.22
         return metabolic / 4184
     }
 }

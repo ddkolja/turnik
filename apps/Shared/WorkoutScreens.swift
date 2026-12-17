@@ -93,7 +93,11 @@ extension Model {
         m.nextName = m.resting ? (next?.name ?? tr("Финиш")) : (i + 1 < plan.count ? plan[i + 1].name : "")
         if m.resting { m.value = remaining }
         else if s.type == .time { m.value = Int((state.phaseRemaining ?? Double(s.duration)).rounded(.up)) }
-        else { m.value = reps; if let r = state.phaseRemaining { m.timeLeft = Int(r.rounded(.up)) } }
+        else {
+            m.value = reps
+            if let r = state.phaseRemaining { m.timeLeft = Int(r.rounded(.up)) }
+            else if let a = state.phaseAllowance, phase == .exercise { m.timeLeft = max(0, a - Int(state.phaseElapsed)) }   // отсчёт есть всегда; переход по нему — только с авто-отдыхом
+        }
         m.restTotal = restTotal
         m.stepNo = min(i + 1, plan.count); m.totalSteps = plan.count
         m.progress = Double(i) / Double(max(1, plan.count))
@@ -112,7 +116,11 @@ extension Model {
         m.shownExerciseId = shown.exerciseId
         if let r = shown.roundMark {
             m.roundIsSet = r.kind == .set
+            #if os(watchOS)
+            m.roundText = "\(r.number)/\(r.total)"   // на часах только дробь, без слова
+            #else
             m.roundText = r.kind == .set ? tf("Подход %@/%@", r.number, r.total) : tf("Круг %@/%@", r.number, r.total)
+            #endif
         }
         if let goal = s.targetReps, goal > 0, !m.resting, s.type == .reps {
             m.targetGoal = goal; m.targetDone = state.targetDone

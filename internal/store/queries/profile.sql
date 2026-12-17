@@ -98,3 +98,11 @@ DELETE FROM user_devices WHERE id = $1 AND user_id = $2;
 -- name: RenameUserDevice :one
 UPDATE user_devices SET name = $3 WHERE id = $1 AND user_id = $2
 RETURNING id, kind, name, source, last_seen_at;
+
+-- name: ListUserPace :many
+SELECT exercise_id, sec_per_rep, samples FROM user_exercise_pace WHERE user_id = $1;
+
+-- name: UpsertUserPace :exec
+INSERT INTO user_exercise_pace (user_id, exercise_id, sec_per_rep, samples, updated_at)
+SELECT $1, e.id, $3, $4, now() FROM exercises e WHERE e.id = $2
+ON CONFLICT (user_id, exercise_id) DO UPDATE SET sec_per_rep = EXCLUDED.sec_per_rep, samples = EXCLUDED.samples, updated_at = now();

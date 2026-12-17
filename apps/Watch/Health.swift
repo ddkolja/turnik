@@ -109,6 +109,7 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
         let hrStat = workoutBuilder.statistics(for: HKQuantityType(.heartRate))
         let kcalStat = workoutBuilder.statistics(for: HKQuantityType(.activeEnergyBurned))
         func v(_ q: HKQuantity?, _ u: HKUnit) -> Int { Int((q?.doubleValue(for: u) ?? 0).rounded()) }
+        Diag.log("pulse arrived \(Date().timeIntervalSince1970) bpm \(Int((hrStat?.mostRecentQuantity()?.doubleValue(for: bpm) ?? 0).rounded())) measured \(hrStat?.mostRecentQuantityDateInterval()?.end.timeIntervalSince1970 ?? 0)")
         // Расход обновляется и без нового пульса, поэтому пульс идёт вместе со временем замера: свежесть решает экран.
         onVitals?(v(hrStat?.mostRecentQuantity(), bpm), v(hrStat?.averageQuantity(), bpm), v(hrStat?.maximumQuantity(), bpm),
                   v(hrStat?.minimumQuantity(), bpm), v(kcalStat?.sumQuantity(), .kilocalorie()),

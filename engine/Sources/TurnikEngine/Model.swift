@@ -160,12 +160,47 @@ public struct RunOptions: Sendable, Equatable {
     public var format: Format = .standard
     /// Запоминать, сколько реально ушло на упражнение, и подстраивать следующий круг.
     public var adaptiveTime = false
+    /// Темп человека: уровень, вес, частота занятий, запомненное время по упражнениям.
+    public var pace = PaceProfile()
     public init(autoRest: Bool = false, restOverride: Int? = nil, cycleRestOverride: Int? = nil, difficultyFactor: Double = 1.0,
                 format: Format = .standard, adaptiveTime: Bool = false) {
         self.autoRest = autoRest; self.restOverride = restOverride
         self.cycleRestOverride = cycleRestOverride; self.difficultyFactor = difficultyFactor
         self.format = format; self.adaptiveTime = adaptiveTime
     }
+}
+
+/// Темп, выученный по упражнению: секунд на повтор, усреднённо по последним подходам.
+public struct LearnedPace: Sendable, Equatable, Codable {
+    public var secPerRep: Double
+    public var samples: Int
+    public init(secPerRep: Double, samples: Int) { self.secPerRep = secPerRep; self.samples = samples }
+    /// Окно усреднения: 6–7 подходов выравнивают оценку; один замер накопленное не перебивает.
+    static let window = 7
+    public mutating func add(_ sample: Double) {
+        if samples == 0 { secPerRep = sample; samples = 1; return }
+        let n = Double(min(samples, Self.window - 1))
+        secPerRep = (secPerRep * n + sample) / (n + 1)
+        samples = min(samples + 1, Self.window)
+    }
+}
+
+/// Кто занимается: от этого зависит время подхода. Без данных все множители равны единице.
+public struct PaceProfile: Sendable, Equatable {
+    public enum Level: Sendable, Equatable { case beginner, intermediate, advanced }
+    public var level: Level = .intermediate
+    /// Индекс массы тела (из роста и веса профиля или умных весов); nil — неизвестен.
+    public var bmi: Double?
+    /// Сколько тренировок за последние 30 дней; nil — неизвестно.
+    public var sessionsLast30Days: Int?
+    public var learned: [String: LearnedPace] = [:]
+    public init() {}
+
+    var levelFactor: Double { switch level { case .beginner: return 1.25; case .intermediate: return 1.0; case .advanced: return 0.9 } }
+    /// До индекса 25 влияния нет; дальше +2% на единицу, не больше +30%.
+    var bodyFactor: Double { guard let b = bmi, b > 25 else { return 1 }; return 1 + min(0.3, (b - 25) * 0.02) }
+    var frequencyFactor: Double { guard let n = sessionsLast30Days else { return 1 }; return n < 4 ? 1.1 : n >= 12 ? 0.95 : 1 }
+    public var factor: Double { levelFactor * bodyFactor * frequencyFactor }
 }
 
 /// Итог одного выполненного шага.
@@ -216,6 +251,12 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var phase: StepPhase = .none
     /// Остаток фазы, секунд. nil — таймера нет (ждём отметки или бег).
     public internal(set) var phaseRemaining: TimeInterval?
+    /// Время подхода на повторах, секунд (расчётное). Есть всегда, даже без авто-перехода: по нему идёт отсчёт.
+    public internal(set) var phaseAllowance: Int?
+    /// Темп по упражнениям после этого занятия (с тем, что было до него): сохранять по человеку.
+    public internal(set) var learnedPace: [String: LearnedPace] = [:]
+    /// Слишком долго на упражнении, которое ждёт отметки: вероятно, не начал и отвлёкся — пора на паузу.
+    public internal(set) var idleSuspected = false
     /// Сколько идёт текущая фаза, без пауз: фактическое время подхода.
     public internal(set) var phaseElapsed: TimeInterval = 0
     /// Сумма повторов по накопительной цели текущего шага.

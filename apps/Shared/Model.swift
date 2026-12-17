@@ -213,7 +213,7 @@ final class Model: ObservableObject {
     static func options(for input: PlanInput) -> RunOptions {
         var o = input.runOptions
         o.autoRest = UserDefaults.standard.bool(forKey: "autoRest")
-        o.adaptiveTime = UserDefaults.standard.bool(forKey: "adaptiveTime")
+        o.adaptiveTime = UserDefaults.standard.object(forKey: "adaptiveTime") as? Bool ?? true
         return o
     }
 
@@ -482,7 +482,7 @@ final class Model: ObservableObject {
         if minimized, state.status == .idle || state.status == .closed || state.status == .discarded { minimized = false; staleOnLaunch = false }
         // Калории считаем сами по формуле старого приложения (Keytel по пульсу, иначе MET Айнсворта),
         // а не берём сумму HealthKit: та включает всё, что часы накопили до старта.
-        heartRate = session.vitals?.pulse(at: Date()) ?? 0
+        heartRate = session.vitals?.shownPulse ?? 0
         #if os(iOS)
         watchStatus = link.watch.map { WatchStatus(appInstalled: $0.installed, reachable: $0.reachable, session: health.watchSession, lastSample: session.vitals?.at, now: Date()) }
         #endif

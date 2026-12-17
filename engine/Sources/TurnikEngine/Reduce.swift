@@ -31,6 +31,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             startedAt = e.at
             tl.enterStep(0, at: 0)
         case (.paused, .running):
+            if tl.idleSuspected(elapsed: active(e.at) - tl.phaseStart) { tl.idleCleared = true }
             state.status = .paused
             pausedAt = e.at
         case (.resumed, .paused):
@@ -87,6 +88,8 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         state.phase = tl.phase; state.stepIndex = tl.step
         state.phaseRemaining = tl.remaining(at: active(now))
         state.phaseElapsed = tl.phase == .done ? 0 : max(0, active(now) - tl.phaseStart)
+        state.phaseAllowance = tl.allowance
+        state.idleSuspected = tl.idleSuspected(elapsed: state.phaseElapsed)
         // План кончился: время стоит на конце последнего шага, а не бежит, пока приложение спало.
         if tl.phase == .done, let s = startedAt {
             state.activeElapsed = tl.phaseStart
@@ -97,12 +100,15 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         state.phase = tl.phase; state.stepIndex = tl.step
         state.phaseRemaining = tl.remaining(at: t)
         state.phaseElapsed = max(0, t - tl.phaseStart)
+        state.phaseAllowance = tl.allowance
+        state.idleSuspected = tl.idleSuspected(elapsed: state.phaseElapsed)
     default:
         state.phase = .none; state.phaseRemaining = nil
         state.stepIndex = tl.step
     }
     // Всё, что зависит от прошедших шагов, берём после перехода по таймерам.
     state.results = tl.recorded
+    state.learnedPace = tl.learned
     // План отдаём с учётом повторов, выставленных руками и сделанных в прошлых кругах:
     // во втором круге упражнение уже стоит с тем числом, которое человек реально сделал.
     state.plan = tl.plan.indices.map { tl.effective($0) }

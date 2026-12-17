@@ -356,6 +356,36 @@ func (q *Queries) ListUserDevices(ctx context.Context, userID uuid.UUID) ([]List
 	return items, nil
 }
 
+const listUserPace = `-- name: ListUserPace :many
+SELECT exercise_id, sec_per_rep, samples FROM user_exercise_pace WHERE user_id = $1
+`
+
+type ListUserPaceRow struct {
+	ExerciseID uuid.UUID `json:"exerciseId"`
+	SecPerRep  float64   `json:"secPerRep"`
+	Samples    int32     `json:"samples"`
+}
+
+func (q *Queries) ListUserPace(ctx context.Context, userID uuid.UUID) ([]ListUserPaceRow, error) {
+	rows, err := q.db.Query(ctx, listUserPace, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserPaceRow
+	for rows.Next() {
+		var i ListUserPaceRow
+		if err := rows.Scan(&i.ExerciseID, &i.SecPerRep, &i.Samples); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWeightEntries = `-- name: ListWeightEntries :many
 SELECT id, measured_at, weight_kg FROM body_measurements
 WHERE user_id = $1 AND weight_kg IS NOT NULL ORDER BY measured_at DESC LIMIT $2
@@ -584,6 +614,29 @@ func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) er
 		arg.TargetWeightKg,
 		arg.ExperienceLevel,
 		arg.PreferredLocation,
+	)
+	return err
+}
+
+const upsertUserPace = `-- name: UpsertUserPace :exec
+INSERT INTO user_exercise_pace (user_id, exercise_id, sec_per_rep, samples, updated_at)
+SELECT $1, e.id, $3, $4, now() FROM exercises e WHERE e.id = $2
+ON CONFLICT (user_id, exercise_id) DO UPDATE SET sec_per_rep = EXCLUDED.sec_per_rep, samples = EXCLUDED.samples, updated_at = now()
+`
+
+type UpsertUserPaceParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ID        uuid.UUID `json:"id"`
+	SecPerRep float64   `json:"secPerRep"`
+	Samples   int32     `json:"samples"`
+}
+
+func (q *Queries) UpsertUserPace(ctx context.Context, arg UpsertUserPaceParams) error {
+	_, err := q.db.Exec(ctx, upsertUserPace,
+		arg.UserID,
+		arg.ID,
+		arg.SecPerRep,
+		arg.Samples,
 	)
 	return err
 }

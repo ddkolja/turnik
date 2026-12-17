@@ -98,8 +98,8 @@ private struct PlayDemo: View {
         var ex = WatchExInfo(); ex.id = "demo"; ex.nameRu = "Отжимания на кулаках"; ex.muscleGroupPrimary = "CHEST"; ex.muscleGroupsSecondary = ["ARMS", "SHOULDERS"]; ex.difficulty = 3
         ex.descriptionRu = "Кулаки под плечами, корпус прямой. Локти около 45 градусов, вниз до груди. Выдох — вверх, поясница ровно"; ex.tipsRu = "Не сгибайте запястья"
         WatchExInfo.seed(ex); m.exerciseId = "demo"; m.shownExerciseId = "demo"
-        if !["stage", "cool"].contains(kind) { m.roundText = "Круг 1/3" }
-        if kind == "long" { m.roundText = "Подход 2/4"; m.roundIsSet = true }
+        if !["stage", "cool"].contains(kind) { m.roundText = "1/3" }
+        if kind == "long" { m.roundText = "2/4"; m.roundIsSet = true }
         if kind == "sides" { m.name = "Болгарские выпады"; m.value = 10; m.eachSide = true }
         if kind == "restsides" { m.resting = true; m.value = 84; m.restTotal = 90; m.prepValue = 10; m.prepSides = 2 }
         if m.resting { m.onPrep = { prep = $0 }; m.prepValue = prep ?? m.prepValue } else if let v = value { m.value = v }

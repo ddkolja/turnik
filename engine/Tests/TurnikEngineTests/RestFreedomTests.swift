@@ -84,6 +84,21 @@ struct RestFreedomTests {
         #expect(s.phase == .rest); #expect(restTotal(s) == 77)
     }
 
+    @Test("правка отдыха на «+15» во время отдыха запоминается для следующего отдыха того же упражнения")
+    func adjustedRestRemembered() {
+        let ex = PlanItem(id: "a", reps: 10, restSec: 30, sets: 3, restFixed: false,
+                          exercise: ExerciseSpec(id: "a", nameRu: "A", exerciseType: "REPS", defaultReps: 10))
+        let p = buildPlan(PlanInput(main: [ex], cycles: 1, cycleRestSec: 120))
+        // первый подход сделан в t=20 → отдых 30 с; +15 во время отдыха
+        let first = start + [ev(2, .stepCompleted(reps: 10), 20), ev(3, .timeAdjusted(seconds: 15), 21)]
+        #expect(restTotal(reduce(plan: p, events: first, now: at(22))) == 45)
+        // отдых кончился, второй подход сделан — следующий отдыха ещё после него
+        let second = first + [ev(4, .stepCompleted(reps: 10), 80)]
+        let s = reduce(plan: p, events: second, now: at(81))
+        #expect(s.phase == .rest)
+        #expect(restTotal(s) == 45)
+    }
+
     @Test("«вернуть как была» снимает общий отдых и отдых между кругами")
     func restoreClearsOverrides() {
         let p = twoRounds(cycleRest: 120, exact: true)

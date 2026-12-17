@@ -171,7 +171,7 @@ struct WatchPlayScreen: View {
             VStack(spacing: 0) {
                 if m.stage { stageBar.padding(.top, tight ? 0 : 2) }
                 Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
-                    .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity).padding(.horizontal, 14 * k).padding(.top, m.stage ? (tight ? 2 : 8) : (tight ? 0 : 4))
                     .accessibilityIdentifier("step")
                     #if DEBUG
@@ -212,7 +212,7 @@ struct WatchPlayScreen: View {
             VStack(spacing: 0) {
                 roundRow.padding(.top, -8)
                 Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
-                    .multilineTextAlignment(.center).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity).padding(.horizontal, 6 * k)
                     .accessibilityIdentifier("step")
                     #if DEBUG

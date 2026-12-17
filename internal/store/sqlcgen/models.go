@@ -393,6 +393,14 @@ type UserEquipment struct {
 	CreatedAt   pgtype.Timestamptz `json:"createdAt"`
 }
 
+type UserExercisePace struct {
+	UserID     uuid.UUID          `json:"userId"`
+	ExerciseID uuid.UUID          `json:"exerciseId"`
+	SecPerRep  float64            `json:"secPerRep"`
+	Samples    int32              `json:"samples"`
+	UpdatedAt  pgtype.Timestamptz `json:"updatedAt"`
+}
+
 type UserFavoriteExercise struct {
 	UserID     uuid.UUID          `json:"userId"`
 	ExerciseID uuid.UUID          `json:"exerciseId"`

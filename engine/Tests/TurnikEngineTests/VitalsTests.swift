@@ -47,15 +47,14 @@ struct VitalsTests {
         #expect(s.vitals?.heartRate == 120)   // текущий пульс — последний пришедший
     }
 
-    @Test("пульс «сейчас» — только свежий замер: возраст считается от измерения, а не от получения")
-    func freshByMeasurement() {
+    @Test("пульс на экране не пропадает: последний замер показывается, пока он есть")
+    func shownPulseStays() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         func v(_ age: TimeInterval) -> Vitals { Vitals(workout: UUID(), heartRate: 140, hrAvg: 130, hrMax: 160, hrMin: 90, kcal: 1, at: now.addingTimeInterval(-age)) }
-        #expect(v(0).pulse(at: now) == 140)
-        #expect(v(9).pulse(at: now) == 140)
-        #expect(v(10).pulse(at: now) == 0)
-        #expect(v(300).pulse(at: now) == 0)   // пачка после сна экрана
-        #expect(Vitals(workout: UUID(), heartRate: 140, hrAvg: 0, hrMax: 0, hrMin: 0, kcal: 0).pulse(at: now) == 0)   // без времени замера не показываем
+        #expect(v(0).shownPulse == 140)
+        #expect(v(10).shownPulse == 140)
+        #expect(v(300).shownPulse == 140)   // пачка после сна экрана — значение остаётся
+        #expect(Vitals(workout: UUID(), heartRate: 140, hrAvg: 0, hrMax: 0, hrMin: 0, kcal: 0).shownPulse == 0)   // замера не было — 0
     }
 
     @Test("расчёт калорий не теряет пульс из-за короткой паузы между замерами")

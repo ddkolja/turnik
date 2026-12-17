@@ -74,26 +74,26 @@ struct AdaptiveTests {
     private let plan = [rstep("a1", reps: 10, rest: 0, set: 1, ex: "e"), rstep("a2", reps: 10, rest: 0, set: 2, ex: "e")]
     private let o = RunOptions(adaptiveTime: true)
     private let o2 = RunOptions(autoRest: true, adaptiveTime: true)
-    @Test("следующий круг: фактическое время + 2 с")
+    @Test("следующий круг: фактический темп на повтор")
     func learns() {
-        // расчёт: 10×3 = 30 с; сделал за 20 → took 22; на втором круге 22 (не ниже границы 10)
+        // сделал за 20 с: (20 − 5 на подход) / 10 = 1,5 с на повтор; на втором круге 10×1,5 + 5 = 20 с
         let evs = [go, ev(2, .stepCompleted(reps: 10), 10 + 20)]
         let s = run(plan, evs, now: 10 + 20 + 1 + 0, o2)
         #expect(s.stepIndex == 1 && s.phase == .exercise)
-        #expect(s.phaseRemaining == 21)
+        #expect(s.phaseRemaining == 19)
     }
     @Test("без включённого режима — расчётное время")
     func off() {
         let evs = [go, ev(2, .stepCompleted(reps: 10), 10 + 20)]
         let s = run(plan, evs, now: 10 + 20 + 1, RunOptions(autoRest: true))
-        #expect(s.phaseRemaining == 29)
+        #expect(s.phaseRemaining == 34)                      // расчёт 10×3 + 5 на подход = 35 с, прошла 1 с
     }
     @Test("нереальный замер игнорируется")
     func impossible() {
         let p = [rstep("a1", reps: 20, rest: 0, ex: "e"), rstep("a2", reps: 20, rest: 0, set: 2, ex: "e")]
         // 20 повторов за 5 с: 5+2 = 7 < 14 → не верим
         let s = run(p, [go, ev(2, .stepCompleted(reps: 20), 15 + 5)], now: 15 + 5 + 1, o2)
-        #expect(s.phaseRemaining == 59)                      // расчёт 60 с
+        #expect(s.phaseRemaining == 64)                      // расчёт 20×3 + 5 = 65 с
     }
     @Test("потолок 2,5× расчётного")
     func cap() {
@@ -101,7 +101,7 @@ struct AdaptiveTests {
         let p = [first, plan[1]]
         let evs = [go, ev(2, .stepCompleted(reps: 10), 15 + 200)]
         let s = run(p, evs, now: 15 + 200 + 1, o2)
-        #expect(s.phaseRemaining == 74)                      // min(75, 202) = 75, прошла 1 с
+        #expect(s.phaseRemaining == 79)                      // темп обрезан до 2,5×3 = 7,5 с на повтор: 75 + 5 = 80, прошла 1 с
     }
     @Test("граница берётся у шага, к которому применяем подстроенное время")
     func floorOfTargetStep() {

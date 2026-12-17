@@ -51,7 +51,8 @@ struct TwoSidesRepsTests {
     func timeCoversBothSides() {
         let one = buildPlan(input([item("a")])), two = buildPlan(input([item("a", per: true, mode: "EACH")]))
         let tl1 = Timeline(plan: one, options: RunOptions()), tl2 = Timeline(plan: two, options: RunOptions())
-        #expect(tl2.calculatedSeconds(two[0]) == 2 * tl1.calculatedSeconds(one[0]))
+        let lead = Timeline.leadInSeconds   // подход к снаряду один на оба захода
+        #expect(tl2.calculatedSeconds(two[0]) - lead == 2 * (tl1.calculatedSeconds(one[0]) - lead))
     }
 
     @Test("«Дальше»: всего и по сторонам")

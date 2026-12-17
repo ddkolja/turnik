@@ -61,6 +61,12 @@ type Devices interface {
 	DeleteDevice(ctx context.Context, userID, id uuid.UUID) error
 }
 
+// Pace — темп человека по упражнениям: копится по ходу тренировок и подставляется в расчёт времени подхода.
+type Pace interface {
+	Pace(ctx context.Context, userID uuid.UUID) (map[string]profile.Pace, error)
+	SavePace(ctx context.Context, userID uuid.UUID, in map[string]profile.Pace) error
+}
+
 type Sessions interface {
 	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
 	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
@@ -151,6 +157,7 @@ type Deps struct {
 	Admin    Admin // nil — служебных страниц нет
 	Profiles Profiles
 	Devices  Devices
+	Pace     Pace
 	Live     Live // ход идущей тренировки; nil — не храним
 	Signer   *auth.Signer
 	Secure   bool // cookie только по HTTPS (в проде true)
@@ -238,6 +245,10 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Post("/devices", a.addDevice)
 		r.With(a.authenticated).Patch("/devices/{id}", a.renameDevice)
 		r.With(a.authenticated).Delete("/devices/{id}", a.deleteDevice)
+		if a.Pace != nil {
+			r.With(a.authenticated).Get("/me/pace", a.readPace)
+			r.With(a.authenticated).Put("/me/pace", a.savePace)
+		}
 		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
 		r.With(a.authenticated).Get("/workouts/community", a.communityWorkouts)
 		r.With(a.authenticated).Patch("/workouts/{id}/visibility", a.setWorkoutVisibility)

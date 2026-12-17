@@ -13,7 +13,7 @@ struct SoundSettings: View {
     @AppStorage("restVoiceOn") private var restVoice = true
     @AppStorage("autoRest") private var autoRest = false
     @AppStorage("sideRestSec") private var sideRest = 0
-    @AppStorage("adaptiveTime") private var adaptive = false
+    @AppStorage("adaptiveTime") private var adaptive = true
     @AppStorage("voiceVol") private var voiceVol = 1.0
     @AppStorage("signalVol") private var signalVol = 1.0
     @AppStorage("stepNotes") private var stepNotes = false

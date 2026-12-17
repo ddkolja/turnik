@@ -15,8 +15,10 @@ struct Timeline {
     var step = 0
     var phaseStart: TimeInterval = 0
     var duration: TimeInterval?
-    /// Подстроенное время по упражнению (адаптивный режим).
-    var adaptive: [String: Int] = [:]
+    /// Выученный темп по упражнениям (адаптивный режим): начинается с того, что запомнили прошлые занятия.
+    var learned: [String: LearnedPace] = [:]
+    /// На этом упражнении уже ставили паузу после долгого ожидания: подозрение не повторяем, темп не учим.
+    var idleCleared = false
     /// Накопленные повторы по шагам с целью.
     var accum: [String: Int] = [:]
     /// Сколько повторов сделано или выставлено в последний раз (часть + упражнение + сторона): в следующем круге столько же.
@@ -33,10 +35,12 @@ struct Timeline {
     /// Подход, который сейчас перепроверяют.
     var revisit: StepResult? { phase == .exercise && ahead.last?.index == step ? ahead.last?.result : nil }
     var overrides: [Int: Int] = [:]
+    /// Длина отдыха, которую поправили во время отдыха: действует на следующие отдыхи того же упражнения.
+    var restMemory: [String: Int] = [:]
     var skippedCount = 0
     var byHand = false
 
-    init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options; self.original = plan; self.originalOptions = options }
+    init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options; self.original = plan; self.originalOptions = options; self.learned = options.pace.learned }
 
     // MARK: правила
 
@@ -50,16 +54,36 @@ struct Timeline {
         return d >= 5 ? 40 : d >= 4 ? 25 : 10
     }
 
-    func calculatedSeconds(_ s: PlanStep) -> Int {
-        let spr = (s.secPerRep ?? 0) > 0 ? s.secPerRep! : 3
-        return max(floorSeconds(s), Int((Double(s.totalReps) * spr * options.difficultyFactor).rounded()))
+    /// Подход к снаряду или вставание в упор: добавляется к каждому подходу на повторы всегда (слова владельца 17.12.2026).
+    static let leadInSeconds = 5
+
+    /// Секунд на один повтор: своё значение упражнения главнее; иначе по сложности упражнения.
+    /// Опора — владелец: 8 выходов силой (сложность 5) занимают около минуты; до сложности 3 прежние 3 секунды.
+    static func secondsPerRep(difficulty: Int?) -> Double {
+        switch difficulty ?? 3 { case ...3: return 3; case 4: return 4.5; default: return 7.5 }
     }
+
+    func calculatedSeconds(_ s: PlanStep) -> Int {
+        let work = Int((Double(s.totalReps) * baseRate(s) * options.difficultyFactor * options.pace.factor).rounded())
+        return max(floorSeconds(s), work + Self.leadInSeconds)
+    }
+
+    /// Расчётный темп без запомненного: своё значение упражнения или по сложности.
+    func baseRate(_ s: PlanStep) -> Double { (s.secPerRep ?? 0) > 0 ? s.secPerRep! : Self.secondsPerRep(difficulty: s.difficulty) }
 
     func planSeconds(_ s: PlanStep) -> Int {
         if s.type == .time { return s.duration }
         if let p = s.planSec, p > 0 { return p }
-        if options.adaptiveTime, !s.exerciseId.isEmpty, let a = adaptive[s.exerciseId] { return max(floorSeconds(s), a) }
+        if options.adaptiveTime, !s.exerciseId.isEmpty, let l = learned[s.exerciseId] {
+            return max(floorSeconds(s), Int((Double(s.totalReps) * l.secPerRep).rounded()) + Self.leadInSeconds)
+        }
         return calculatedSeconds(s)
+    }
+
+    /// Время текущего упражнения в секундах, если оно известно (даже когда переход по таймеру выключен).
+    var allowance: Int? {
+        guard phase == .exercise, plan.indices.contains(step), !plan[step].countUp else { return nil }
+        return planSeconds(effective(step))
     }
 
     /// Уходит ли упражнение само по истечении времени.
@@ -79,6 +103,7 @@ struct Timeline {
         var rest: Int
         if isCycleRest { rest = options.cycleRestOverride ?? cur.restSec }
         else if cur.restUser { rest = cur.restSec }
+        else if cur.phase == .main, let m = restMemory[cur.exerciseId] { rest = m }
         else if cur.phase == .main, let o = options.restOverride { rest = o }
         else { rest = cur.restSec }
         if cur.phase == .main {
@@ -133,7 +158,7 @@ struct Timeline {
     }
 
     mutating func enterExercise(_ i: Int, at t: TimeInterval) {
-        step = i; phase = .exercise; phaseStart = t; repeating = false
+        step = i; phase = .exercise; phaseStart = t; repeating = false; idleCleared = false
         duration = movesByItself(plan[i]) ? TimeInterval(planSeconds(effective(i))) : nil
     }
 
@@ -168,13 +193,28 @@ struct Timeline {
         }
     }
 
-    /// Адаптивное время: фактические секунды + 2, не выше 2,5× расчётного. Невозможным замерам не верим.
+    /// Запомнить темп: секунды на повтор без подхода к снаряду. Замер быстрее 0,7 с на повтор — невозможный, не берём;
+    /// медленнее 2,5× расчётного — обрезаем (человек отвлёкся).
     mutating func learn(_ s: PlanStep, spent: TimeInterval) {
-        guard options.adaptiveTime, s.type == .reps, !s.exerciseId.isEmpty else { return }
-        let took = Int(spent.rounded(.up)) + 2
-        let plan = calculatedSeconds(s)
-        guard took >= Int((Double(s.totalReps) * 0.7).rounded()) else { return }
-        adaptive[s.exerciseId] = max(floorSeconds(s), min(Int((Double(plan) * 2.5).rounded()), took))
+        guard options.adaptiveTime, s.type == .reps, !s.exerciseId.isEmpty, s.totalReps > 0, !idleCleared else { return }
+        let sample = (spent - Double(Self.leadInSeconds)) / Double(s.totalReps)
+        guard sample >= 0.7 else { return }
+        let cap = baseRate(s) * options.difficultyFactor * options.pace.factor * 2.5
+        var l = learned[s.exerciseId] ?? LearnedPace(secPerRep: 0, samples: 0)
+        l.add(min(sample, cap))
+        learned[s.exerciseId] = l
+    }
+
+    /// Сколько можно стоять на упражнении, которое ждёт отметки, прежде чем считать, что человек отвлёкся.
+    var idleLimit: TimeInterval? {
+        guard let a = allowance else { return nil }
+        return max(Double(a) * 2.5, Double(a) + 60)
+    }
+
+    func idleSuspected(elapsed: TimeInterval) -> Bool {
+        guard phase == .exercise, !idleCleared, plan.indices.contains(step), !movesByItself(plan[step]), plan[step].type == .reps,
+              let limit = idleLimit else { return false }
+        return elapsed > limit
     }
 
     /// Применить все переходы по дедлайнам, наступившие к моменту `t`.
@@ -214,6 +254,7 @@ struct Timeline {
         guard phase == .rest || phase == .exercise, let d = duration else { return }
         let elapsed = t - phaseStart
         duration = max(elapsed + 1, d + TimeInterval(delta))
+        if phase == .rest, plan.indices.contains(step), !plan[step].exerciseId.isEmpty { restMemory[plan[step].exerciseId] = Int((duration ?? 0).rounded()) }
     }
 
     /// «Назад»: вернуться в записанный подход, чтобы поправить число. Запись остаётся, отсчёт стоит.

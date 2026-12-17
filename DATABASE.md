@@ -10,7 +10,7 @@ PostgreSQL. Схема — только в `migrations/` (источник пр�
 ## Таблицы
 | Область | Таблицы |
 |---|---|
-| Учётки | `users`, `user_identities`, `user_profiles`, `user_devices`, `account_merges`* |
+| Учётки | `users`, `user_identities`, `user_profiles`, `user_devices`, `user_exercise_pace` (темп человека по упражнению: секунд на повтор и число подходов, по которым усреднён; ключ user_id + exercise_id), `account_merges`* |
 | Каталог | `exercises`, `equipment`, `exercise_equipment`, `exercise_progressions`, `workout_categories`, `workouts`, `workout_exercises`, `routines`, `routine_items`, `video_complexes`, `programs`, `program_weeks`, `program_days` |
 | Своё у человека | `user_favorite_*`, `user_equipment`, `user_gyms`, `user_gym_items`, `user_workout_versions`, `user_programs`, `workout_progress`*, `workout_starts` |
 | Тренировки | `workout_sessions`, `session_exercises`, `session_events`, `session_diagnostics`, `live_workouts` |

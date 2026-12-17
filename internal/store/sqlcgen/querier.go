@@ -143,6 +143,7 @@ type Querier interface {
 	ListUserDevices(ctx context.Context, userID uuid.UUID) ([]ListUserDevicesRow, error)
 	ListUserGymItems(ctx context.Context, dollar_1 []uuid.UUID) ([]UserGymItem, error)
 	ListUserGyms(ctx context.Context, userID uuid.UUID) ([]ListUserGymsRow, error)
+	ListUserPace(ctx context.Context, userID uuid.UUID) ([]ListUserPaceRow, error)
 	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)
 	ListWorkoutItems(ctx context.Context, arg ListWorkoutItemsParams) ([]ListWorkoutItemsRow, error)
 	ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRowsParams) ([]ListWorkoutPlanRowsRow, error)
@@ -190,6 +191,7 @@ type Querier interface {
 	UpsertDailyActivity(ctx context.Context, arg UpsertDailyActivityParams) error
 	UpsertProfile(ctx context.Context, arg UpsertProfileParams) error
 	UpsertReport(ctx context.Context, arg UpsertReportParams) error
+	UpsertUserPace(ctx context.Context, arg UpsertUserPaceParams) error
 	VisibleExerciseName(ctx context.Context, arg VisibleExerciseNameParams) (string, error)
 	WeightEntryOnOrAfter(ctx context.Context, arg WeightEntryOnOrAfterParams) (uuid.UUID, error)
 	WorkoutDoneStats(ctx context.Context, arg WorkoutDoneStatsParams) (WorkoutDoneStatsRow, error)

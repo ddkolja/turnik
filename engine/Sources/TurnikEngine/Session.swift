@@ -23,8 +23,8 @@ public struct Vitals: Sendable, Equatable {
     public init(workout: UUID, heartRate: Int, hrAvg: Int, hrMax: Int, hrMin: Int, kcal: Int, at: Date = .distantPast) {
         self.workout = workout; self.heartRate = heartRate; self.hrAvg = hrAvg; self.hrMax = hrMax; self.hrMin = hrMin; self.kcal = kcal; self.at = at
     }
-    /// Пульс «сейчас» для экрана: замер моложе 10 секунд, иначе 0 — старое число не выдаётся за текущее.
-    public func pulse(at now: Date) -> Int { now.timeIntervalSince(at) < 10 ? heartRate : 0 }
+    /// Пульс для экрана: последний известный замер, не пропадает. 0 — только если замера с временем не было.
+    public var shownPulse: Int { at == .distantPast ? 0 : heartRate }
     /// Пульс для расчёта калорий: пауза между замерами не должна переключать расчёт на оценку по упражнению.
     public func energyPulse(at now: Date) -> Int { now.timeIntervalSince(at) < 60 ? heartRate : 0 }
 }

@@ -5,7 +5,7 @@ import TurnikEngine
 // Экран паузы на телефоне — перенос из PlayerClient.tsx (блок `isPaused && !showExit && !showInfo`):
 // шапка «ПАУЗА + время», карточка «где я», «вся тренировка», «сделано», «продолжить», выходы вторым планом.
 // Не перенесено: «Свернуть — открыть профиль» (профиля в новом приложении ещё нет).
-// «Изменить тренировку» открывает редактор: правка своей тренировки действует со следующего запуска.
+// «Изменить тренировку» открывает редактор текущего занятия (отдых, подходы), как на экране тренировки.
 
 struct PhonePause: View {
     @ObservedObject var m: Model
@@ -18,8 +18,7 @@ struct PhonePause: View {
     @State private var editIndex: Int?
     @State private var editText = ""
     @State private var removeIndex: Int?
-    @State private var editWorkout: String?
-    @State private var editNote = ""
+    @State private var planEdit = false
 
     private let bg = Color(red: 0.039, green: 0.039, blue: 0.059)
     private let card = Color(red: 0.078, green: 0.078, blue: 0.106)
@@ -173,18 +172,9 @@ struct PhonePause: View {
     private var actions: some View {
         VStack(spacing: 6) {
             FlowLayout(spacing: 8) {
-                if let wid = m.planInput?.workoutId, UUID(uuidString: wid) != nil {
-                    pillButton(tr("Изменить тренировку"), icon: "pencil", id: "edit-workout") {
-                        Task {
-                            do {
-                                let d = try await API.shared.workout(id: wid)
-                                if d.own { editWorkout = wid; editNote = "" } else { editNote = tr("Системную тренировку изменить нельзя — в списке тренировок удерживайте нажатой нужную и выберите «Сделать копию».") }
-                            } catch { editNote = error.localizedDescription }
-                        }
-                    }
-                    .sheet(item: Binding(get: { editWorkout.map(EditId.init) }, set: { editWorkout = $0?.id })) { t in
-                        WorkoutEditor(workoutId: t.id) { editNote = tr("Сохранено. Изменения вступят со следующего запуска.") }
-                    }
+                if !plan.isEmpty {
+                    pillButton(tr("Изменить тренировку"), icon: "pencil", id: "edit-workout") { planEdit = true }
+                        .sheet(isPresented: $planEdit) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 }
                 if m.planInput?.workoutId != nil {
                     pillButton(tr("Разминка и заминка"), icon: "arrow.triangle.2.circlepath", id: "pause-routines") { swapSheet = true }
@@ -197,10 +187,8 @@ struct PhonePause: View {
                 // Свернуть: вернуться к каталогу, не теряя тренировку; вернуться можно карточкой «Продолжить» наверху списка.
                 pillButton(tr("Свернуть"), icon: "arrow.down.right.and.arrow.up.left", id: "minimize") { m.minimized = true }
             }
-            if !editNote.isEmpty { Text(editNote).font(.system(size: 12, weight: .medium)).foregroundStyle(secondary).multilineTextAlignment(.center).accessibilityIdentifier("edit-note") }
         }.frame(maxWidth: .infinity)
     }
-    private struct EditId: Identifiable { let id: String }
 
     private func pillButton(_ title: String, icon: String, id: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
