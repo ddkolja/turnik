@@ -546,6 +546,7 @@ final class Model: ObservableObject {
         #endif
         // Часы — основное устройство: сеанс Health стартует у них при любом running/paused (в т.ч. по команде с телефона).
         #if os(watchOS)
+        StepsModel.shared.workout(active: state.status == .running || state.status == .paused)
         if awaitingPhone, state.status == .running || state.status == .paused { awaitingPhone = false }
         if state.needsHealthSession { health.setPaused(state.status == .paused) }
         if state.needsHealthSession && !health.alive && health.closedWorkout != session.currentWorkout { health.alive = true; health.start() }

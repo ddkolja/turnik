@@ -615,6 +615,7 @@ struct WatchPlayPages<Play: View>: View {
                 if !m.stage { musclesPage(e).tag(1) }
                 if !e.steps.isEmpty { techPage(e).tag(2) }
             }
+            WatchWorkoutSteps().tag(3)
         }
         .tabViewStyle(.page)
         .task(id: m.shownExerciseId) {

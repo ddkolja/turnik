@@ -11,6 +11,13 @@ final class StepsModel: ObservableObject {
     @Published private(set) var days: [Day] = []
     @Published private(set) var goal = UserDefaults.standard.object(forKey: "stepGoal") as? Int ?? 10000
     var today: Int { days.last?.steps ?? 0 }
+    /// Шаги за сегодня на начало тренировки; пока тренировки нет — nil.
+    @Published private(set) var workoutBase: Int?
+    var workoutSteps: Int { max(0, today - (workoutBase ?? today)) }
+    func workout(active: Bool) {
+        if active, workoutBase == nil { workoutBase = today; Task { await start() } }
+        else if !active, workoutBase != nil { workoutBase = nil }
+    }
 
     private let store = HKHealthStore()
     private var queries: [HKStatisticsCollectionQuery] = []
@@ -113,5 +120,18 @@ struct WatchSteps: View {
         .navigationTitle(tr("Шаги"))
         .containerBackground(Color.black, for: .navigation)
         .task { await s.start() }
+    }
+}
+
+/// Доп. экран тренировки: шаги, сделанные с начала тренировки, и шаги за день.
+struct WatchWorkoutSteps: View {
+    @ObservedObject private var s = StepsModel.shared
+    var body: some View {
+        VStack(spacing: 4) {
+            Image(systemName: "figure.walk").font(.system(size: 16)).foregroundStyle(Color(red: 0.19, green: 0.82, blue: 0.35))
+            Text("\(s.workoutSteps)").font(.system(size: 40, weight: .semibold)).monospacedDigit().accessibilityIdentifier("workout-steps")
+            Text(tr("шагов на тренировке")).font(.system(size: 11)).foregroundStyle(Color(white: 0.56))
+            Text(tf("за день: %@ из %@", "\(s.today)", "\(s.goal)")).font(.system(size: 11)).foregroundStyle(Color(white: 0.56)).padding(.top, 4)
+        }
     }
 }
