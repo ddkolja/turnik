@@ -36,7 +36,7 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
     var body: some Scene {
         WindowGroup {
             WatchRoot(m: model).tint(T.accent).environment(\.locale, AppLang.locale).id(lang)
-                .onChange(of: phase, initial: true) { _, p in Diag.log("watch scene \(p)") }
+                .onChange(of: phase, initial: true) { _, p in Diag.log("watch scene \(p)"); if p == .active { Task { await Reminders.sync() }; Task { await StepsModel.shared.start() } } }
         }
     }
 }

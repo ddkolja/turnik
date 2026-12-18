@@ -50,6 +50,8 @@ type Profile struct {
 	LongestStreak       int      `json:"longestStreak"`
 	StreakFreezeCount   int      `json:"streakFreezeCount"`
 	Workouts            int      `json:"workouts"`
+	// Тренировок за последние 8 недель: от этого зависит время подхода (перерыв не прощается).
+	WorkoutsLast8Weeks int `json:"workoutsLast8Weeks"`
 }
 
 // Update — частичная правка: nil — не менять. Пустая строка в AvatarURL и BirthDate — очистить.

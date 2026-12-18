@@ -41,6 +41,8 @@ struct CardTarget: Identifiable, Equatable {
 @MainActor
 final class Model: ObservableObject {
     @Published var state = WorkoutState()
+    /// Пауза поставлена сама: долго не было нажатия. Экран паузы объясняет это; со снятием паузы пропадает.
+    @Published var idlePaused = false
     @Published var healthText = tr("нет")
     @Published var planTitle = ""
     /// Идущая тренировка свёрнута: человек в каталоге, плеер ждёт (карточка «Продолжить»). Журнал и таймеры не трогаются.
@@ -214,6 +216,7 @@ final class Model: ObservableObject {
         var o = input.runOptions
         o.autoRest = UserDefaults.standard.bool(forKey: "autoRest")
         o.adaptiveTime = UserDefaults.standard.object(forKey: "adaptiveTime") as? Bool ?? true
+        PaceStore.options(into: &o)   // уровень, вес, частота занятий и темп прошлых занятий — с устройства, без сети
         return o
     }
 
@@ -486,6 +489,10 @@ final class Model: ObservableObject {
         #if os(iOS)
         watchStatus = link.watch.map { WatchStatus(appInstalled: $0.installed, reachable: $0.reachable, session: health.watchSession, lastSample: session.vitals?.at, now: Date()) }
         #endif
+        if !state.learnedPace.isEmpty, state.learnedPace != lastLearned { lastLearned = state.learnedPace; PaceStore.record(state.learnedPace) }
+        if state.status != .paused, idlePaused { idlePaused = false }
+        autoPauseIfIdle()
+        PauseNudge.update(paused: state.status == .paused)
         recordPulse()
         accumulateKcal()
         kcal = Int(kcalAcc.rounded())
@@ -532,7 +539,6 @@ final class Model: ObservableObject {
                                  stepKey: "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)")
         StepNotes.update(state: state, plan: session.plan, workout: session.currentWorkout)
         Quiet.update(state: state, workout: session.currentWorkout)
-        Reminders.update(state: state, workout: session.currentWorkout)
         LiveSync.update(state: state, workout: session.currentWorkout, events: session.events, plan: planData, title: planTitle, waiting: minimized && staleOnLaunch)
         #endif
         #if os(watchOS)
@@ -549,6 +555,7 @@ final class Model: ObservableObject {
         let playing = !minimized && state.status != .idle && state.status != .closed && state.status != .discarded
         if UIApplication.shared.isIdleTimerDisabled != playing { UIApplication.shared.isIdleTimerDisabled = playing }
         #endif
+        Reminders.update(state: state, workout: session.currentWorkout)
         healthText = (health.alive ? tr("жив") : health.lastEnd) + " · HK: " + health.real
         submitIfFinished()
     }
@@ -581,7 +588,24 @@ final class Model: ObservableObject {
     private var submitting = Set<UUID>()
     private var lastSubmitTry = Date.distantPast
     func retrySubmit() { lastSubmitTry = .distantPast; submitIfFinished() }
+    private var lastLearned: [String: LearnedPace] = [:]
+    private var idleHandled = ""
+    /// Слишком долго на упражнении, которое ждёт отметки: вероятно, не начал и отвлёкся. Сигнал и пауза сами, один раз на подход.
+    private func autoPauseIfIdle() {
+        guard state.status == .running, state.idleSuspected else { return }
+        let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.plan.count)"
+        guard idleHandled != key else { return }
+        idleHandled = key
+        #if os(iOS)
+        Cues.shared.play("end")
+        #else
+        WKInterfaceDevice.current().play(.notification)
+        #endif
+        idlePaused = true
+        act(.paused)
+    }
     private func submitIfFinished() {
+        PaceStore.sync()
         if let w = session.currentWorkout, state.status == .finished || state.status == .closed,
            !UserDefaults.standard.bool(forKey: "submitted.\(w)"), !Outbox.isPending(w),
            let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames, kcal: kcal, title: planTitle) {

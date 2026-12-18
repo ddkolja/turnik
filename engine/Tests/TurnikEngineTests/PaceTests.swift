@@ -43,13 +43,34 @@ struct PaceProfileTests {
         #expect(abs(f(60) - 1.3) < 1e-9)
     }
 
-    @Test("частота занятий: редко — медленнее, часто — быстрее")
+    @Test("частота занятий за 8 недель: меньше раза в неделю — медленнее, от трёх — быстрее; отпуск не прощается")
     func frequency() {
-        func f(_ n: Int?) -> Double { var p = PaceProfile(); p.sessionsLast30Days = n; return p.factor }
+        func f(_ n: Int?) -> Double { var p = PaceProfile(); p.sessionsLast8Weeks = n; return p.factor }
         #expect(f(nil) == 1.0)
-        #expect(f(2) == 1.1)
+        #expect(f(0) == 1.1)
+        #expect(f(7) == 1.1)      // меньше 8 за 8 недель — реже раза в неделю
         #expect(f(8) == 1.0)
-        #expect(f(15) == 0.95)
+        #expect(f(23) == 1.0)
+        #expect(f(24) == 0.95)    // три раза в неделю
+    }
+
+    @Test("профиль из данных человека: уровень, индекс массы тела по росту и весу, частота")
+    func fromBody() {
+        let b = BodyProfile(kg: 90, birthDate: nil, age: 30, gender: "MALE", heightCm: 180, experience: "ADVANCED")
+        let p = b.paceProfile(sessionsLast8Weeks: 30)
+        #expect(p.level == .advanced)
+        #expect(abs((p.bmi ?? 0) - 27.78) < 0.01)
+        #expect(p.sessionsLast8Weeks == 30)
+        #expect(BodyProfile(kg: 90, birthDate: nil, age: nil, gender: nil, heightCm: nil, experience: "BEGINNER").paceProfile(sessionsLast8Weeks: nil).bmi == nil)   // без роста индекса нет
+        #expect(BodyProfile().paceProfile(sessionsLast8Weeks: nil).level == .intermediate)                                                   // без данных — средний
+        #expect(BodyProfile(kg: 90, birthDate: nil, age: nil, gender: nil, heightCm: 180, experience: "GOD").paceProfile(sessionsLast8Weeks: nil).level == .intermediate)
+    }
+
+    @Test("старые сохранённые данные тела без роста и уровня читаются")
+    func oldBodyDecodes() throws {
+        let old = Data(#"{"kg":80,"age":30,"female":false}"#.utf8)
+        let b = try JSONDecoder().decode(BodyProfile.self, from: old)
+        #expect(b.kg == 80 && b.heightCm == nil && b.experience == nil)
     }
 
     @Test("запомненный темп главнее факторов и считается на повтор: другое число повторов — пересчёт")

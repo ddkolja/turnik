@@ -908,5 +908,13 @@
   "отдых %@ с": "rest %@ s",
   "Картинки техники": "Technique pictures",
   "Исходное положение": "Starting position",
-  "Вторая фаза": "Second phase"
+  "Вторая фаза": "Second phase",
+  "Пауза: долго не было нажатия": "Paused: no tap for a long time",
+  "Тренировка на паузе": "Workout paused",
+  "Вернитесь к тренировке: отдохнули — продолжаем.": "Back to your workout: rested, let's continue.",
+  "Если не тренировались два дня подряд, в то время, когда вы обычно занимаетесь (пока истории мало — в выбранное).": "If you haven't trained for two days, at the time you usually train (until there is enough history, at the time you chose).",
+  "Шаги": "Steps",
+  "шагов сегодня": "steps today",
+  "Цель на день": "Daily goal",
+  "По дням": "By day"
 }

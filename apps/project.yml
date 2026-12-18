@@ -8,7 +8,7 @@ targets:
   Turnik:
     type: application
     platform: iOS
-    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/WorkoutCard.swift, Phone/WorkoutFilters.swift, Phone/CatalogCard.swift, Phone/WorkoutsHome.swift, Phone/DevicesView.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/Publisher.swift, Phone/RoutineSwap.swift, Phone/StepNotes.swift, Phone/QuietMode.swift, Phone/Reminders.swift, Phone/OfflinePrefetch.swift, Phone/LiveSync.swift, Phone/ActivitySync.swift, Phone/VocalPiano.swift, Phone/MuscleMap.swift, Phone/DesignKit.swift, Phone/MuscleMapData.swift, Phone/Sounds, {path: Phone/Piano, type: folder}, Phone/Assets.xcassets, {path: Phone/Voice, type: folder}, Shared]
+    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/WorkoutCard.swift, Phone/WorkoutFilters.swift, Phone/CatalogCard.swift, Phone/WorkoutsHome.swift, Phone/DevicesView.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/Publisher.swift, Phone/RoutineSwap.swift, Phone/StepNotes.swift, Phone/QuietMode.swift, Phone/ReminderSettings.swift, Phone/StepsView.swift, Phone/OfflinePrefetch.swift, Phone/LiveSync.swift, Phone/ActivitySync.swift, Phone/VocalPiano.swift, Phone/MuscleMap.swift, Phone/DesignKit.swift, Phone/MuscleMapData.swift, Phone/Sounds, {path: Phone/Piano, type: folder}, Phone/Assets.xcassets, {path: Phone/Voice, type: folder}, Shared]
     entitlements:
       path: Phone/Turnik.entitlements
       properties: {com.apple.developer.healthkit: true, com.apple.developer.applesignin: [Default]}
@@ -40,7 +40,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: 35
+        CURRENT_PROJECT_VERSION: 36
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
@@ -54,17 +54,17 @@ targets:
           CODE_SIGN_STYLE: Automatic
           CODE_SIGN_IDENTITY: Apple Development
           MARKETING_VERSION: "2.0.0"
-          CURRENT_PROJECT_VERSION: 35
+          CURRENT_PROJECT_VERSION: 36
           PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik
           TURNIK_PHONE_BUNDLE_ID: net.dieza.turnik
           TURNIK_SERVER_URL: https://turnik.dieza.net
   TurnikWatch:
     type: application
     platform: watchOS
-    sources: [Watch/App.swift, Watch/Library.swift, Watch/PlayScreen.swift, Watch/Sections.swift, Watch/Catalog.swift, Watch/Health.swift, Watch/WatchCues.swift, Phone/Sounds/tick.wav, Watch/Assets.xcassets, Shared]
+    sources: [Watch/App.swift, Watch/Library.swift, Watch/PlayScreen.swift, Watch/Sections.swift, Watch/Catalog.swift, Watch/Steps.swift, Watch/Health.swift, Watch/WatchCues.swift, Phone/Sounds/tick.wav, Watch/Assets.xcassets, Shared]
     entitlements:
       path: Watch/TurnikWatch.entitlements
-      properties: {com.apple.developer.healthkit: true}
+      properties: {com.apple.developer.healthkit: true, com.apple.security.application-groups: [group.net.dieza.turnik]}
     info:
       path: Watch/Info.plist
       properties:
@@ -80,6 +80,7 @@ targets:
         NSHealthUpdateUsageDescription: Запись тренировки в Здоровье
     dependencies:
       - package: TurnikEngine
+      - target: TurnikWatchWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik2.watchkitapp
@@ -87,7 +88,7 @@ targets:
         TURNIK_SERVER_URL: http://127.0.0.1:18080
         GENERATE_INFOPLIST_FILE: NO
         MARKETING_VERSION: "2.0.0"
-        CURRENT_PROJECT_VERSION: 35
+        CURRENT_PROJECT_VERSION: 36
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: minimal
@@ -101,10 +102,41 @@ targets:
           CODE_SIGN_STYLE: Automatic
           CODE_SIGN_IDENTITY: Apple Development
           MARKETING_VERSION: "2.0.0"
-          CURRENT_PROJECT_VERSION: 35
+          CURRENT_PROJECT_VERSION: 36
           PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik.watchkitapp
           TURNIK_PHONE_BUNDLE_ID: net.dieza.turnik
           TURNIK_SERVER_URL: https://turnik.dieza.net
+  TurnikWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources: [Widget/StepsWidget.swift]
+    entitlements:
+      path: Widget/Widget.entitlements
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Turnik
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSHealthShareUsageDescription: Шаги за день
+        NSExtension: {NSExtensionPointIdentifier: com.apple.widgetkit-extension}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik2.watchkitapp.widgets
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "2.0.0"
+        CURRENT_PROJECT_VERSION: 36
+        SWIFT_VERSION: "5.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        CODE_SIGN_IDENTITY: "-"
+      configs:
+        Release:
+          DEVELOPMENT_TEAM: 3849YNV3QZ
+          CODE_SIGN_STYLE: Automatic
+          CODE_SIGN_IDENTITY: Apple Development
+          MARKETING_VERSION: "2.0.0"
+          CURRENT_PROJECT_VERSION: 36
+          PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik.watchkitapp.widgets
 schemes:
   Turnik:
     build: {targets: {Turnik: all}}

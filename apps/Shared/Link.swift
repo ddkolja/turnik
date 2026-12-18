@@ -44,6 +44,7 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
         var ctx: [String: Any] = ["lang": AppLang.code, "base": Net.base.absoluteString]
         ctx["token"] = TokenStore.token ?? ""
         if let b = UserDefaults.standard.data(forKey: "body") { ctx["body"] = b }
+        if let n = UserDefaults.standard.object(forKey: "sessions8w") as? Int { ctx["sessions8w"] = n }
         // План тренировки кладём в контекст приложения: это единственный канал, который доезжает,
         // даже если часы были закрыты в момент старта (сообщения в такой момент теряются).
         if let p = planProvider?() { ctx["plan"] = p }
@@ -66,6 +67,7 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
             NotificationCenter.default.post(name: .turnikAuthChanged, object: nil)
         }
         if let b = c["body"] as? Data { UserDefaults.standard.set(b, forKey: "body") }
+        if let n = c["sessions8w"] as? Int { UserDefaults.standard.set(n, forKey: "sessions8w") }
         if let p = c["plan"] as? Data {
             NotificationCenter.default.post(name: .turnikPlanFromPhone, object: p)
         }

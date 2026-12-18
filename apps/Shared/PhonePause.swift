@@ -160,6 +160,15 @@ struct PhonePause: View {
     }
 
     private var resume: some View {
+        VStack(spacing: 8) {
+            if m.idlePaused {
+                Text(tr("Пауза: долго не было нажатия")).font(.system(size: 14, weight: .medium)).foregroundStyle(secondary).accessibilityIdentifier("idle-note")
+            }
+            resumeButton
+        }
+    }
+
+    private var resumeButton: some View {
         Button { haptic(.start); m.act(.resumed) } label: {
             HStack(spacing: 10) {
                 Image(systemName: "play.fill").font(.system(size: 20, weight: .heavy))

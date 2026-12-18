@@ -23,6 +23,17 @@ func (q *Queries) CountFinishedSessions(ctx context.Context, userID uuid.UUID) (
 	return column_1, err
 }
 
+const countFinishedSessionsSince = `-- name: CountFinishedSessionsSince :one
+SELECT count(*)::int FROM workout_sessions WHERE user_id = $1 AND status = 'finished' AND started_at >= now() - interval '56 days'
+`
+
+func (q *Queries) CountFinishedSessionsSince(ctx context.Context, userID uuid.UUID) (int32, error) {
+	row := q.db.QueryRow(ctx, countFinishedSessionsSince, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const countUserDevices = `-- name: CountUserDevices :one
 SELECT count(*)::int FROM user_devices WHERE user_id = $1
 `

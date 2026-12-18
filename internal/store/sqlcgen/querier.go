@@ -31,6 +31,7 @@ type Querier interface {
 	BlockUser(ctx context.Context, arg BlockUserParams) error
 	ClearUserGymItems(ctx context.Context, gymID uuid.UUID) error
 	CountFinishedSessions(ctx context.Context, userID uuid.UUID) (int32, error)
+	CountFinishedSessionsSince(ctx context.Context, userID uuid.UUID) (int32, error)
 	CountReports(ctx context.Context, postID uuid.UUID) (int32, error)
 	CountUserDevices(ctx context.Context, userID uuid.UUID) (int32, error)
 	CreateComment(ctx context.Context, arg CreateCommentParams) (CreateCommentRow, error)

@@ -22,6 +22,7 @@ struct WatchLibrary: View {
                 List {
                     Text(m.state.status == .idle ? tr("Тренировка не начата") : tr("Тренировка закрыта")).font(.caption2).foregroundStyle(T.dim)
                         .accessibilityIdentifier("status").listRowBackground(Color.clear)
+                    NavigationLink { WatchSteps() } label: { Label(tr("Шаги"), systemImage: "figure.walk") }.accessibilityIdentifier("watch-nav-steps")
                     Picker(tr("Раздел"), selection: $section) {
                         Text(tr("Все")).tag("all"); Text(tr("Избранное")).tag("fav"); Text(tr("Мои")).tag("mine")
                     }.accessibilityIdentifier("watch-section")

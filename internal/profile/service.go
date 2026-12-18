@@ -80,6 +80,11 @@ func load(ctx context.Context, q *sqlcgen.Queries, id uuid.UUID) (Profile, error
 		return Profile{}, err
 	}
 	p.Workouts = int(n)
+	recent, err := q.CountFinishedSessionsSince(ctx, id)
+	if err != nil {
+		return Profile{}, err
+	}
+	p.WorkoutsLast8Weeks = int(recent)
 	return p, nil
 }
 

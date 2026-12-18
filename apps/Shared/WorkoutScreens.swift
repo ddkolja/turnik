@@ -14,6 +14,7 @@ struct WorkoutScreenModel {
     var resting = false          // отдых или заставка этапа
     var restTitle = tr("ОТДЫХ")
     var paused = false
+    var idlePaused = false       // пауза поставлена сама после долгого простоя
     var name = ""
     var value = 0                // секунды или повторы
     var isTime = false
@@ -79,6 +80,7 @@ extension Model {
         let phase = state.phase
         let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         m.paused = state.status == .paused
+        m.idlePaused = idlePaused && m.paused
         m.stage = s.phase != .main
         m.exerciseId = s.exerciseId; m.inCooldown = s.phase == .cooldown
         m.phaseLabel = s.phase == .warmup ? tr("РАЗМИНКА") : s.phase == .cooldown ? tr("ЗАМИНКА") : tr("ОСНОВНАЯ")
@@ -361,6 +363,10 @@ struct WorkoutScreen: View {
             }
             Spacer(minLength: 3)
             VStack(spacing: 5) {
+                if m.idlePaused {
+                    Text(tr("Пауза: долго не было нажатия")).font(.system(size: 11, weight: .medium)).foregroundStyle(Color(white: 0.7))
+                        .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center).accessibilityIdentifier("idle-note")
+                }
                 Button { haptic(.start); onPause() } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "play.fill").font(.system(size: 12))

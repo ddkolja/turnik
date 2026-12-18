@@ -34,6 +34,7 @@ struct ProfileData: Decodable, Equatable {
     var currentStreak: Int
     var longestStreak: Int
     var workouts: Int
+    var workoutsLast8Weeks: Int?
 }
 
 struct WeightEntry: Decodable, Identifiable, Hashable {
@@ -58,8 +59,9 @@ extension API {
 
     /// Данные тела для расчёта калорий — плееру и часам.
     private func remember(_ p: ProfileData) -> ProfileData {
-        let b = BodyProfile(kg: p.currentWeightKg, birthDate: p.birthDate, age: p.age, gender: p.gender)
+        let b = BodyProfile(kg: p.currentWeightKg, birthDate: p.birthDate, age: p.age, gender: p.gender, heightCm: p.heightCm, experience: p.experienceLevel)
         UserDefaults.standard.set(try? JSONEncoder().encode(b), forKey: "body")
+        if let n = p.workoutsLast8Weeks { UserDefaults.standard.set(n, forKey: "sessions8w") }
         return p
     }
 
@@ -353,6 +355,9 @@ struct ProfileView: View {
             }.accessibilityIdentifier("integration-telegram")
             Divider().overlay(T.border)
             Row(icon: "apple.logo", title: "Apple") { Badge(text: p.appleLinked ? tr("Подключено") : tr("Не подключён"), on: p.appleLinked) }.accessibilityIdentifier("integration-apple")
+            Divider().overlay(T.border)
+            NavigationLink { StepsView() } label: { Row(icon: "figure.walk", title: tr("Шаги"), tint: .green) { Image(systemName: "chevron.right").font(.footnote).foregroundStyle(T.textSecondary) } }
+                .buttonStyle(.plain).accessibilityIdentifier("profile-steps")
             Divider().overlay(T.border)
             Button { Task { await ActivitySync.shared.connect(); await load() } } label: {
                 Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Подключить"), on: p.healthLinked) }

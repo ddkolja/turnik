@@ -66,3 +66,26 @@ func TestPace_Validation(t *testing.T) {
 		t.Fatalf("сохранилось только известное упражнение: %v", p)
 	}
 }
+
+func TestProfile_WorkoutsLast8Weeks(t *testing.T) {
+	svc, pool, uid := setup(t)
+	ctx := context.Background()
+	for _, ago := range []string{"1 day", "20 days", "55 days", "57 days", "200 days"} {
+		if _, err := pool.Exec(ctx, `INSERT INTO workout_sessions (user_id, status, started_at, finished_at, duration_sec)
+			VALUES ($1, 'finished', now() - $2::interval, now() - $2::interval + interval '30 minutes', 1800)`, uid, ago); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// брошенная тренировка не считается занятием
+	if _, err := pool.Exec(ctx, `INSERT INTO workout_sessions (user_id, status, started_at, finished_at, duration_sec)
+		VALUES ($1, 'discarded', now() - interval '2 days', now() - interval '2 days', 0)`, uid); err != nil {
+		t.Fatal(err)
+	}
+	p, err := svc.Get(ctx, uid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.WorkoutsLast8Weeks != 3 || p.Workouts != 5 {
+		t.Fatalf("за 8 недель 3 занятия (всего 5): %+v", p)
+	}
+}

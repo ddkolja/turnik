@@ -5,19 +5,32 @@ public struct BodyProfile: Sendable, Equatable, Codable {
     public var kg: Double?
     public var age: Int?
     public var female: Bool
+    /// Рост, см, и уровень из профиля (BEGINNER / INTERMEDIATE / ADVANCED): нужны для времени подхода.
+    public var heightCm: Double?
+    public var experience: String?
 
     public init(kg: Double? = nil, age: Int? = nil, female: Bool = false) {
         self.kg = kg; self.age = age; self.female = female
     }
 
     /// Из ответа /v1/me: дата рождения важнее записанного числом возраста.
-    public init(kg: Double?, birthDate: String?, age: Int?, gender: String?, now: Date = Date()) {
+    public init(kg: Double?, birthDate: String?, age: Int?, gender: String?, heightCm: Double? = nil, experience: String? = nil, now: Date = Date()) {
         var years = age
         let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC")
         if let b = birthDate.flatMap({ f.date(from: String($0.prefix(10))) }) {
             years = Calendar(identifier: .gregorian).dateComponents([.year], from: b, to: now).year
         }
         self.init(kg: kg, age: years, female: gender?.uppercased() == "FEMALE")
+        self.heightCm = heightCm; self.experience = experience
+    }
+
+    /// Темп человека для расчёта времени подхода (без выученного: его добавляет книга темпа).
+    public func paceProfile(sessionsLast8Weeks: Int?) -> PaceProfile {
+        var p = PaceProfile()
+        switch experience?.uppercased() { case "BEGINNER": p.level = .beginner; case "ADVANCED": p.level = .advanced; default: p.level = .intermediate }
+        if let kg, kg > 0, let h = heightCm, h > 0 { p.bmi = kg / ((h / 100) * (h / 100)) }
+        p.sessionsLast8Weeks = sessionsLast8Weeks
+        return p
     }
 
     /// Ккал за секунду: по пульсу, если он есть, иначе по MET шага.

@@ -191,15 +191,15 @@ public struct PaceProfile: Sendable, Equatable {
     public var level: Level = .intermediate
     /// Индекс массы тела (из роста и веса профиля или умных весов); nil — неизвестен.
     public var bmi: Double?
-    /// Сколько тренировок за последние 30 дней; nil — неизвестно.
-    public var sessionsLast30Days: Int?
+    /// Сколько тренировок за последние 8 недель; nil — неизвестно. Перерыв (в том числе отпуск) не прощается.
+    public var sessionsLast8Weeks: Int?
     public var learned: [String: LearnedPace] = [:]
     public init() {}
 
     var levelFactor: Double { switch level { case .beginner: return 1.25; case .intermediate: return 1.0; case .advanced: return 0.9 } }
     /// До индекса 25 влияния нет; дальше +2% на единицу, не больше +30%.
     var bodyFactor: Double { guard let b = bmi, b > 25 else { return 1 }; return 1 + min(0.3, (b - 25) * 0.02) }
-    var frequencyFactor: Double { guard let n = sessionsLast30Days else { return 1 }; return n < 4 ? 1.1 : n >= 12 ? 0.95 : 1 }
+    var frequencyFactor: Double { guard let n = sessionsLast8Weeks else { return 1 }; return n < 8 ? 1.1 : n >= 24 ? 0.95 : 1 }
     public var factor: Double { levelFactor * bodyFactor * frequencyFactor }
 }
 

@@ -20,6 +20,9 @@ SELECT provider, subject, email_normalized, username FROM user_identities WHERE 
 -- name: CountFinishedSessions :one
 SELECT count(*)::int FROM workout_sessions WHERE user_id = $1 AND status = 'finished';
 
+-- name: CountFinishedSessionsSince :one
+SELECT count(*)::int FROM workout_sessions WHERE user_id = $1 AND status = 'finished' AND started_at >= now() - interval '56 days';
+
 -- name: UpdateUserBasics :exec
 UPDATE users SET display_name = $2, avatar_url = sqlc.narg('avatar_url'), locale = $3, theme = $4 WHERE id = $1;
 

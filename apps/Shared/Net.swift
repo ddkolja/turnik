@@ -13,7 +13,7 @@ enum TokenStore {
         }
         set {
             SecItemDelete(q as CFDictionary)
-            if newValue == nil { OfflineStore.clear(); UserDefaults.standard.removeObject(forKey: "offline.prefetched") }
+            if newValue == nil { OfflineStore.clear(); Task { @MainActor in PaceStore.clear() }; UserDefaults.standard.removeObject(forKey: "offline.prefetched") }
             if let v = newValue, let d = v.data(using: .utf8) {
                 var add = q; add[kSecValueData as String] = d
                 SecItemAdd(add as CFDictionary, nil)

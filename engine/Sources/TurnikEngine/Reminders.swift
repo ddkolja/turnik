@@ -12,3 +12,14 @@ public func reminderDates(now: Date, lastTrained: Date?, hour: Int, minute: Int,
         return fire
     }
 }
+
+/// Когда человек обычно тренируется: медиана времени начала последних 10 тренировок. Меньше трёх тренировок — nil
+/// (остаётся время, выбранное человеком).
+public func usualTrainingTime(starts: [Date], calendar: Calendar) -> (hour: Int, minute: Int)? {
+    let last = starts.sorted().suffix(10)
+    guard last.count >= 3 else { return nil }
+    let minutes = last.map { d -> Int in let c = calendar.dateComponents([.hour, .minute], from: d); return (c.hour ?? 0) * 60 + (c.minute ?? 0) }.sorted()
+    let mid = minutes.count / 2
+    let m = minutes.count % 2 == 1 ? minutes[mid] : (minutes[mid - 1] + minutes[mid]) / 2
+    return (m / 60, m % 60)
+}

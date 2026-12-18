@@ -1,4 +1,4 @@
-import SwiftUI
+import Foundation
 import UserNotifications
 import TurnikEngine
 
@@ -7,9 +7,16 @@ import TurnikEngine
 enum Reminders {
     private static let prefix = "turnik-day-"
     private static let d = UserDefaults.standard
-    static var enabled: Bool { d.bool(forKey: "reminder.enabled") }
-    static var hour: Int { d.object(forKey: "reminder.hour") as? Int ?? 19 }
-    static var minute: Int { d.object(forKey: "reminder.minute") as? Int ?? 0 }
+    /// По умолчанию включено (владелец, 18.12): человек может выключить в настройках телефона.
+    static var enabled: Bool { d.object(forKey: "reminder.enabled") as? Bool ?? true }
+    /// Время напоминания: когда человек обычно тренируется (медиана последних тренировок), иначе выбранное им.
+    static var hour: Int { usualTrainingTime(starts: starts, calendar: .current)?.hour ?? chosenHour }
+    static var minute: Int { usualTrainingTime(starts: starts, calendar: .current)?.minute ?? chosenMinute }
+    static var chosenHour: Int { d.object(forKey: "reminder.hour") as? Int ?? 19 }
+    static var chosenMinute: Int { d.object(forKey: "reminder.minute") as? Int ?? 0 }
+    /// Начала прошлых тренировок (последние 10): по ним считается обычное время.
+    private static var starts: [Date] { (d.array(forKey: "reminder.starts") as? [Date]) ?? [] }
+    private static func remember(starts new: [Date]) { d.set(Array(Set(starts + new).sorted().suffix(10)), forKey: "reminder.starts") }
     private static var lastTrained: Date? { d.object(forKey: "reminder.lastTrained") as? Date }
 
     static func askPermission() async -> Bool {
@@ -20,6 +27,7 @@ enum Reminders {
     static func trained(at date: Date) {
         guard date > (lastTrained ?? .distantPast) else { return }
         d.set(date, forKey: "reminder.lastTrained")
+        remember(starts: [date])
         Task { await refill() }
     }
 
@@ -49,6 +57,16 @@ enum Reminders {
         center.removeDeliveredNotifications(withIdentifiers: shown)
     }
 
+    /// Начала тренировок с сервера (телефон и часы читают одинаково).
+    private static func history() async -> [Date]? {
+        struct Row: Decodable { let startedAt: String }
+        guard Net.signedIn, let d = try? await Net.call("GET", "v1/history?limit=200"),
+              let rows = try? JSONDecoder().decode([Row].self, from: d) else { return nil }
+        let a = ISO8601DateFormatter(); a.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let b = ISO8601DateFormatter(); b.formatOptions = [.withInternetDateTime]
+        return rows.compactMap { a.date(from: $0.startedAt) ?? b.date(from: $0.startedAt) }
+    }
+
     private static var inWorkout: UUID?
 
     /// Пока идёт тренировка, наши напоминания молчат; после неё расписание возвращается.
@@ -67,35 +85,12 @@ enum Reminders {
 
     /// При открытии приложения: учесть тренировки с часов и других устройств и дополнить расписание.
     static func sync() async {
-        guard enabled, inWorkout == nil else { return }
-        if let last = (try? await API.shared.history())?.map(\.startedAt).max() { d.set(max(last, lastTrained ?? .distantPast), forKey: "reminder.lastTrained") }
-        await refill()
-    }
-}
-
-struct ReminderSettings: View {
-    @AppStorage("reminder.enabled") private var on = false
-    @AppStorage("reminder.hour") private var hour = 19
-    @AppStorage("reminder.minute") private var minute = 0
-    @State private var denied = false
-
-    private var time: Binding<Date> {
-        Binding(get: { Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()) ?? Date() },
-                set: { let c = Calendar.current.dateComponents([.hour, .minute], from: $0); hour = c.hour ?? 19; minute = c.minute ?? 0; Task { await Reminders.refill() } })
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle(tr("Напоминать о тренировке"), isOn: $on).accessibilityIdentifier("reminder-on")
-                .onChange(of: on) { _, v in
-                    Task {
-                        if v, !(await Reminders.askPermission()) { on = false; denied = true; return }
-                        if v { denied = false; await Reminders.sync() } else { await Reminders.clear() }
-                    }
-                }
-            if on { DatePicker(tr("Время"), selection: time, displayedComponents: .hourAndMinute).accessibilityIdentifier("reminder-time") }
-            Text(denied ? tr("Уведомления запрещены в настройках телефона.") : tr("Только если вы не тренировались два дня подряд."))
-                .font(.footnote).foregroundStyle(T.textSecondary)
+        guard enabled, inWorkout == nil, Net.signedIn || lastTrained != nil else { return }
+        _ = await askPermission()   // спросит только один раз, пока человек не решил
+        if let all = await history(), let last = all.max() {
+            d.set(max(last, lastTrained ?? .distantPast), forKey: "reminder.lastTrained")
+            remember(starts: all)
         }
+        await refill()
     }
 }
