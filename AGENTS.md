@@ -27,7 +27,7 @@
 ## Выкладка
 - **Прод не трогать без разрешения владельца.** Вручную на сервер не выкладывать.
 - Сервер — пуш в `main`: `.github/workflows/deploy.yml` (vet + интеграционные тесты → сборка linux/amd64 → SSH → `deploy/remote-deploy.sh`: дамп БД, недостающие миграции с учётом в `deploy_migrations`, замена бинаря, проверка `/healthz`, откат на `turnik-server.prev`). Секреты репозитория: `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`.
-- Приложение — TestFlight: поднять `CURRENT_PROJECT_VERSION` в `apps/project.yml` (4 места), `xcodebuild archive` и `-exportArchive`. Сервер с новыми полями выкладывать раньше приложения.
+- Приложение — TestFlight: поднять `CURRENT_PROJECT_VERSION` в `apps/project.yml` (6 мест), `xcodebuild archive` и `-exportArchive`. Сервер с новыми полями выкладывать раньше приложения.
 
 ## Имена
 - Этот проект — `turnik`: на сервере `sniper` каталог `/home/ubuntu/turnik`, контейнер `turnik-server`, база `turnik`, адрес `turnik.dieza.net`. `origin` = `ddkolja/turnik`.
