@@ -918,5 +918,12 @@
   "Цель на день": "Daily goal",
   "По дням": "By day",
   "шагов на тренировке": "steps this workout",
-  "за день: %@ из %@": "today: %@ of %@"
+  "за день: %@ из %@": "today: %@ of %@",
+  "Повторы на сторону": "Reps per side",
+  "Заменить это упражнение": "Replace this exercise",
+  "Что это за упражнение": "About this exercise",
+  "Отменить правки?": "Discard changes?",
+  "Отменить правки": "Discard changes",
+  "Продолжить правку": "Keep editing",
+  "Всё, что вы поменяли в этом окне, вернётся как было.": "Everything you changed in this window will go back as it was."
 }

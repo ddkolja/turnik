@@ -83,6 +83,7 @@
 		A2FC2CA4A823B629EBC90806 /* Piano in Resources */ = {isa = PBXBuildFile; fileRef = C00DBC66581D175AB919467A /* Piano */; };
 		A4BAC0F500D30CDEE3BCACEC /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A9ED6641E9CE720DC17826 /* Library.swift */; };
 		A965A162DDD7A0C9DEA4C253 /* LiveSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EDF6903E40403858D90EA96 /* LiveSync.swift */; };
+		A9A05F29AE07D4D3B2C15DF6 /* ExerciseEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F31466E399AD4BA5674E5F5 /* ExerciseEditSheet.swift */; };
 		AB25DAAB04CB4DE72848DD19 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90BD4093B11F0E6CE469F04 /* API.swift */; };
 		AB73A265446E7CF440E6FECC /* OfflineStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE966BEEAA3318372EF6101D /* OfflineStore.swift */; };
 		ABF4A6C3DBC65ADF3A22F6B6 /* SessionEditView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99E51280258BC2940D5FA740 /* SessionEditView.swift */; };
@@ -183,6 +184,7 @@
 		28D19F295306271438CB0FAC /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		2EA741A273C2996285F32F36 /* resumed.m4a */ = {isa = PBXFileReference; path = resumed.m4a; sourceTree = "<group>"; };
 		2EDF6903E40403858D90EA96 /* LiveSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveSync.swift; sourceTree = "<group>"; };
+		2F31466E399AD4BA5674E5F5 /* ExerciseEditSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExerciseEditSheet.swift; sourceTree = "<group>"; };
 		2F5185CF88749621446632C0 /* Net.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Net.swift; sourceTree = "<group>"; };
 		30D82F8D9ED6FF01015A708C /* RoutineSwap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineSwap.swift; sourceTree = "<group>"; };
 		3389DCCA70B49EFC675B38F3 /* VolumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeView.swift; sourceTree = "<group>"; };
@@ -381,6 +383,7 @@
 				E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */,
 				D33E583FED38A5B735C926DA /* DesignKit.swift */,
 				8FFF54F7D795F16C9F7A3807 /* DevicesView.swift */,
+				2F31466E399AD4BA5674E5F5 /* ExerciseEditSheet.swift */,
 				6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */,
 				3891252BC791973B12A57C0D /* FavoritesView.swift */,
 				F8F01AD5184FAEAD9729C1BD /* FeedView.swift */,
@@ -610,6 +613,7 @@
 				3BFDFB5F983E8FC268ACEAE3 /* DesignKit.swift in Sources */,
 				579C3469D92215D107105213 /* DevicesView.swift in Sources */,
 				0B25BBE6122BF5404003324C /* Diag.swift in Sources */,
+				A9A05F29AE07D4D3B2C15DF6 /* ExerciseEditSheet.swift in Sources */,
 				9CA0B9B607F95F0907D69B52 /* ExercisesView.swift in Sources */,
 				E0FCDF7DD103140F1C40CB35 /* FavoritesView.swift in Sources */,
 				D3D8290422E0CEA88C2598CE /* FeedView.swift in Sources */,

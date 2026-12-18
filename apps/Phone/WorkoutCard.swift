@@ -92,6 +92,7 @@ struct WorkoutCardView: View {
     @State private var format = ""
     @State private var dirty = false
     @State private var editing: CardItem?
+    @State private var replacing: CardItem?
     @State private var adding = false
     @State private var reorder = false
     @State private var visError = ""
@@ -130,9 +131,20 @@ struct WorkoutCardView: View {
                 }
             }
             .sheet(item: $editing) { it in
-                ItemEditor(item: it) { upd in
+                ItemEditor(item: it, onSave: { upd in
                     if let i = card?.main.firstIndex(where: { $0.id == upd.id }) { card?.main[i] = upd; dirty = true }
-                }.presentationDetents([.medium])
+                }, onReplace: { replacing = it }, onRemove: { card?.main.removeAll { $0.id == it.id }; dirty = true })
+                .presentationDetents([.large])
+            }
+            .sheet(item: $replacing) { old in
+                CardExercisePicker { ex in
+                    let t = ex.exerciseType == "TIME"
+                    if let i = card?.main.firstIndex(where: { $0.id == old.id }) {
+                        card?.main[i].exercise = .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType)
+                        card?.main[i].reps = t ? nil : (ex.defaultReps ?? 10); card?.main[i].durationSec = t ? (ex.defaultDurationSec ?? 30) : nil
+                        dirty = true
+                    }
+                }
             }
             .sheet(isPresented: $adding) {
                 CardExercisePicker { ex in
@@ -493,22 +505,16 @@ extension CardData {
 private struct ItemEditor: View {
     @State var item: CardItem
     let onSave: (CardItem) -> Void
-    @Environment(\.dismiss) private var dismiss
+    var onReplace: (() -> Void)?
+    var onRemove: (() -> Void)?
 
     var body: some View {
-        NavigationStack {
-            Form {
-                Stepper(value: Binding(get: { item.sets ?? 1 }, set: { item.sets = $0 }), in: 1...20) { LabeledContent(tr("Подходы"), value: "\(item.sets ?? 1)") }
-                if item.isTime {
-                    Stepper(value: Binding(get: { item.durationSec ?? 30 }, set: { item.durationSec = $0 }), in: 5...600, step: 5) { LabeledContent(tr("Время"), value: "\(item.durationSec ?? 30) \(tr("с"))") }
-                } else {
-                    Stepper(value: Binding(get: { item.reps ?? 10 }, set: { item.reps = $0 }), in: 1...200) { LabeledContent(tr("Повторы"), value: "\(item.reps ?? 10)") }
-                }
-                SecondsField(title: tr("Отдых"), value: Binding(get: { item.restSec ?? 0 }, set: { item.restSec = $0 }), id: "item-rest")
-            }
-            .navigationTitle(item.exercise.nameRu).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { onSave(item); dismiss() }.accessibilityIdentifier("item-done") } }
-        }
+        ExerciseEditSheet(
+            exerciseId: item.exercise.id, name: item.exercise.nameRu, isTime: item.isTime,
+            sets: Binding(get: { item.sets ?? 1 }, set: { item.sets = $0 }),
+            value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : (item.reps ?? 10) }, set: { if item.isTime { item.durationSec = $0 } else { item.reps = $0 } }),
+            rest: Binding(get: { item.restSec ?? 0 }, set: { item.restSec = $0 }),
+            onReplace: onReplace, onRemove: onRemove, onDone: { onSave(item) })
     }
 }
 

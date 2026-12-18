@@ -26,7 +26,11 @@ struct PlanEditorSheet: View {
     @State private var globalRest = 30
     @State private var askRestore = false
     @State private var saveState = ""   // "", "saving", "saved", текст ошибки
+    @State private var detail: String?   // упражнение, открытое для правки
+    @State private var editsAtOpen: [PlanEdit] = []   // правки, бывшие до открытия окна: к ним возвращает «Отменить»
+    @State private var askCancel = false
 
+    private struct Detail: Identifiable { let id: String }
     private enum Pick: Identifiable {
         case replace(String), add(String)
         var id: String { switch self { case .replace(let x): return "r\(x)"; case .add(let x): return "a\(x)" } }
@@ -113,7 +117,15 @@ struct PlanEditorSheet: View {
             } message: { Text(tr("Все правки этого занятия пропадут; сделанное останется сделанным.")) }
             .scrollContentBackground(.hidden).background(T.bg).scrollDismissesKeyboard(.immediately)
             .navigationTitle(tr("Изменить тренировку")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("pe-done") } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button { askCancel = true } label: { Image(systemName: "xmark") }.accessibilityIdentifier("pe-cancel") }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("pe-done") }
+            }
+            .confirmationDialog(tr("Отменить правки?"), isPresented: $askCancel, titleVisibility: .visible) {
+                Button(tr("Отменить правки"), role: .destructive) { cancelEdits() }.accessibilityIdentifier("pe-cancel-ok")
+                Button(tr("Продолжить правку"), role: .cancel) {}
+            } message: { Text(tr("Всё, что вы поменяли в этом окне, вернётся как было.")) }
+            .sheet(item: Binding(get: { detail.map { Detail(id: $0) } }, set: { detail = $0?.id })) { d in detailSheet(d.id) }
             .sheet(item: $picking) { p in
                 ExercisePicker { e in
                     switch p {
@@ -123,7 +135,9 @@ struct PlanEditorSheet: View {
                     dismiss()
                 }
             }
-            .onAppear { globalRest = m.state.restAll ?? plan.first(where: { $0.phase == .main && $0.restSec > 0 })?.restSec ?? 30 }
+            .onAppear {
+                editsAtOpen = m.session.events.compactMap { if case .planEdited(let e) = $0.kind { return e } else { return nil } }
+                globalRest = m.state.restAll ?? plan.first(where: { $0.phase == .main && $0.restSec > 0 })?.restSec ?? 30 }
         }
         .accessibilityIdentifier("plan-editor")
     }
@@ -156,39 +170,44 @@ struct PlanEditorSheet: View {
     @ViewBuilder private func row(_ s: PlanStep, _ i: Int) -> some View {
         let ex = s.exerciseId
         let sets = ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(s.name).fontWeight(.semibold)
-                Spacer()
-                Button { if i > 0 { go(.move(from: ex, to: remaining[i - 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.up") }
-                    .disabled(i == 0).accessibilityIdentifier("pe-up-\(ex)").buttonStyle(.borderless)
-                Button { if i + 1 < remaining.count { go(.move(from: ex, to: remaining[i + 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.down") }
-                    .disabled(i + 1 >= remaining.count).accessibilityIdentifier("pe-down-\(ex)").buttonStyle(.borderless)
-            }
-            Stepper(value: Binding(get: { sets }, set: { go(.setSets(exerciseId: ex, phase: .main, total: $0)) }), in: 1...30) {
-                Text(tf("подходов: %@", sets)).monospacedDigit()
-            }.accessibilityIdentifier("pe-sets-\(ex)")
-            if s.type == .reps {
-                Stepper(value: Binding(get: { s.reps }, set: { go(.setReps(exerciseId: ex, phase: .main, reps: $0)) }), in: 1...999) {
-                    Text(s.sides == 2 ? tf("повторов на каждую сторону: %@", s.reps) : tf("повторов: %@", s.reps)).monospacedDigit()
-                }.accessibilityIdentifier("pe-reps-\(ex)")
-            } else {
-                Stepper(value: Binding(get: { s.duration }, set: { go(.setDuration(exerciseId: ex, phase: .main, seconds: $0)) }), in: 5...1800, step: 5) {
-                    Text(tf("секунды: %@", s.duration)).monospacedDigit()
-                }.accessibilityIdentifier("pe-sec-\(ex)")
-            }
-            SecondsField(title: tr("Отдых после этого упражнения"), value: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }), id: "pe-rest-\(ex)")
-            HStack(spacing: 8) {
-                ForEach([0, 15, 30, 60], id: \.self) { v in
-                    Button(v == 0 ? tr("Без отдыха") : "\(v) " + tr("с")) { go(.setRest(exerciseId: ex, phase: .main, seconds: v)) }
-                        .buttonStyle(.bordered).tint(s.restSec == v ? T.accent : T.textSecondary).font(.footnote.weight(.semibold))
-                        .accessibilityIdentifier("pe-rest-\(v)-\(ex)")
+        HStack(spacing: 8) {
+            Button { detail = ex } label: {
+                HStack {
+                    Text(s.name).foregroundStyle(T.text).fontWeight(.semibold).lineLimit(2)
+                    Spacer()
+                    Text((sets > 1 ? "\(sets) × " : "× ") + (s.type == .reps ? "\(s.reps)" : "\(s.duration) " + tr("с")))
+                        .foregroundStyle(T.textSecondary).monospacedDigit()
+                    Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit()
                 }
-            }
-            HStack(spacing: 16) {
-                Button(tr("Заменить")) { picking = .replace(ex) }.accessibilityIdentifier("pe-replace-\(ex)")
-                Button(tr("Убрать"), role: .destructive) { go(.removeExercise(exerciseId: ex, phase: .main)) }.accessibilityIdentifier("pe-remove-\(ex)")
-            }.buttonStyle(.borderless)
-        }.padding(.vertical, 4)
+            }.buttonStyle(.plain).accessibilityIdentifier("pe-item-\(ex)")
+            Button { if i > 0 { go(.move(from: ex, to: remaining[i - 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.up") }
+                .disabled(i == 0).accessibilityIdentifier("pe-up-\(ex)").buttonStyle(.borderless)
+            Button { if i + 1 < remaining.count { go(.move(from: ex, to: remaining[i + 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.down") }
+                .disabled(i + 1 >= remaining.count).accessibilityIdentifier("pe-down-\(ex)").buttonStyle(.borderless)
+        }
+        .swipeActions { Button(tr("Убрать"), role: .destructive) { go(.removeExercise(exerciseId: ex, phase: .main)) } }
+    }
+
+    /// Окно правки одного упражнения: те же поля, что в списке тренировки до старта.
+    @ViewBuilder private func detailSheet(_ ex: String) -> some View {
+        if let s = remaining.first(where: { $0.exerciseId == ex }) {
+            let sets = ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
+            ExerciseEditSheet(
+                exerciseId: ex, name: s.name, isTime: s.type == .time, perSide: s.sides == 2,
+                sets: Binding(get: { sets }, set: { go(.setSets(exerciseId: ex, phase: .main, total: $0)) }),
+                value: Binding(get: { s.type == .reps ? s.reps : s.duration },
+                               set: { s.type == .reps ? go(.setReps(exerciseId: ex, phase: .main, reps: $0)) : go(.setDuration(exerciseId: ex, phase: .main, seconds: $0)) }),
+                rest: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }),
+                onReplace: { picking = .replace(ex) },
+                onRemove: { go(.removeExercise(exerciseId: ex, phase: .main)) })
+            .presentationDetents([.large])
+        }
+    }
+
+    /// «Отменить»: вернуть тренировку к виду на момент открытия окна (восстановить исходную и повторить прежние правки).
+    private func cancelEdits() {
+        go(.restore)
+        for e in editsAtOpen { go(e) }
+        dismiss()
     }
 }

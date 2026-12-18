@@ -271,4 +271,23 @@ struct PlanRestoreTests {
         #expect(r.results.count == 1)
         #expect(r.plan.count == p.count)
     }
+
+    @Test("отмена правок окна: «вернуть как была» и повтор прежних правок даёт план до открытия окна")
+    func cancelWindowEdits() {
+        let p = plan3x3()
+        let before: [PlanEdit] = [.removeExercise(exerciseId: "c", phase: .main), .setReps(exerciseId: "b", phase: .main, reps: 7)]
+        var e = start
+        for (i, x) in before.enumerated() { e.append(ev(2 + i, .planEdited(x), inA)) }
+        let opened = run(p, e, now: inA)
+        // В окне: заменили, убрали, поменяли подходы.
+        let spec = ExerciseSpec(id: "q", nameRu: "Q", exerciseType: "REPS", defaultReps: 5)
+        let inWindow: [PlanEdit] = [.replace(exerciseId: "b", phase: .main, with: spec), .removeExercise(exerciseId: "a", phase: .main), .setSets(exerciseId: "q", phase: .main, total: 4)]
+        for x in inWindow { e.append(ev(e.count + 1, .planEdited(x), inA + 1)) }
+        // Отмена: восстановить и повторить правки, бывшие до окна.
+        e.append(ev(e.count + 1, .planEdited(.restore), inA + 2))
+        for x in before { e.append(ev(e.count + 1, .planEdited(x), inA + 2)) }
+        let cancelled = run(p, e, now: inA + 2)
+        #expect(cancelled.plan == opened.plan)
+        #expect(cancelled.stepIndex == opened.stepIndex)
+    }
 }
