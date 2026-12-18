@@ -31,6 +31,7 @@ type ExerciseDetail struct {
 	NameEn                string         `json:"nameEn"`
 	NameRuAlt             *string        `json:"nameRuAlt"`
 	NameEnAlt             *string        `json:"nameEnAlt"`
+	Aliases               string         `json:"aliases"`
 	Category              string         `json:"category"`
 	MuscleGroupPrimary    string         `json:"muscleGroupPrimary"`
 	MuscleGroupsSecondary []string       `json:"muscleGroupsSecondary"`
@@ -78,7 +79,7 @@ func (s *Service) Exercise(ctx context.Context, userID, id uuid.UUID) (ExerciseD
 		if err != nil {
 			return err
 		}
-		d = ExerciseDetail{ID: r.ID, Slug: r.Slug, NameRu: r.NameRu, NameEn: r.NameEn, NameRuAlt: r.NameRuAlt, NameEnAlt: r.NameEnAlt,
+		d = ExerciseDetail{ID: r.ID, Slug: r.Slug, NameRu: r.NameRu, NameEn: r.NameEn, NameRuAlt: r.NameRuAlt, NameEnAlt: r.NameEnAlt, Aliases: r.Aliases,
 			Category: r.Category, MuscleGroupPrimary: r.MuscleGroupPrimary, MuscleGroupsSecondary: nonNil(r.MuscleGroupsSecondary),
 			Difficulty: r.Difficulty, ExerciseType: r.ExerciseType, DefaultReps: r.DefaultReps, DefaultSets: r.DefaultSets,
 			DefaultDurationSec: r.DefaultDurationSec, PerSide: r.PerSide, IsWeighted: r.IsWeighted, DescriptionRu: r.DescriptionRu,

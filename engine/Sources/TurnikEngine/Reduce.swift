@@ -47,6 +47,8 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             tl.adjustTime(by: d, at: active(e.at))
         case (.stepBack, .running), (.stepBack, .paused):
             _ = tl.goBack(at: clock(e.at))
+        case (.restarted, .running), (.restarted, .paused):
+            if tl.restartRevisit(at: clock(e.at)) { state.completedSteps = max(0, state.completedSteps - 1) }
         case (.resultEdited(let i, let reps), .running), (.resultEdited(let i, let reps), .paused):
             tl.editResult(i, reps: reps)
         case (.resultRemoved(let i), .running), (.resultRemoved(let i), .paused):

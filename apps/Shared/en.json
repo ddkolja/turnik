@@ -925,5 +925,14 @@
   "Отменить правки?": "Discard changes?",
   "Отменить правки": "Discard changes",
   "Продолжить правку": "Keep editing",
-  "Всё, что вы поменяли в этом окне, вернётся как было.": "Everything you changed in this window will go back as it was."
+  "Всё, что вы поменяли в этом окне, вернётся как было.": "Everything you changed in this window will go back as it was.",
+  "«%@» уже записано: %@": "“%@” is already recorded: %@",
+  "Убрать и записанное": "Remove with recorded sets",
+  "Оставить записанное": "Keep recorded sets",
+  "Убрать из тренировки и уже записанные подходы этого упражнения?": "Remove the sets already recorded for this exercise too?",
+  "Сделать заново": "Do it again",
+  "Сделано заново": "Done again",
+  "Похожие": "Similar",
+  "Все упражнения": "All exercises",
+  "Шаги сегодня": "Steps today"
 }

@@ -287,6 +287,9 @@ struct ProfileView: View {
 
     // MARK: группы
     @ViewBuilder private func content(_ p: ProfileData) -> some View {
+        Card(label: tr("Шаги")) {
+            NavigationLink { StepsView() } label: { StepsRow() }.buttonStyle(.plain).accessibilityIdentifier("profile-steps")
+        }
         Card(label: tr("Аккаунт")) {
             Button { editing = true } label: { Row(icon: "person", title: tr("Редактировать профиль")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) } }.buttonStyle(.plain)
             Divider().overlay(T.border)
@@ -355,9 +358,6 @@ struct ProfileView: View {
             }.accessibilityIdentifier("integration-telegram")
             Divider().overlay(T.border)
             Row(icon: "apple.logo", title: "Apple") { Badge(text: p.appleLinked ? tr("Подключено") : tr("Не подключён"), on: p.appleLinked) }.accessibilityIdentifier("integration-apple")
-            Divider().overlay(T.border)
-            NavigationLink { StepsView() } label: { Row(icon: "figure.walk", title: tr("Шаги"), tint: .green) { Image(systemName: "chevron.right").font(.footnote).foregroundStyle(T.textSecondary) } }
-                .buttonStyle(.plain).accessibilityIdentifier("profile-steps")
             Divider().overlay(T.border)
             Button { Task { await ActivitySync.shared.connect(); await load() } } label: {
                 Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Подключить"), on: p.healthLinked) }
@@ -662,5 +662,21 @@ struct BodyDataView: View {
 
     private func remove(_ e: WeightEntry) async {
         do { try await API.shared.deleteWeight(e.id); await reload(); onChange() } catch { self.error = errorText(error) }
+    }
+}
+
+/// Строка «Шаги» в профиле: сколько сегодня и от цели.
+struct StepsRow: View {
+    @ObservedObject private var activity = ActivitySync.shared
+    var body: some View {
+        let today = activity.days[ActivitySync.key(Date())]?.steps ?? 0
+        Row(icon: "figure.walk", title: tr("Шаги сегодня"), tint: .green) {
+            HStack(spacing: 6) {
+                Text("\(today) / \(activity.stepGoal)").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary).monospacedDigit()
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(T.textSecondary)
+            }
+        }
+        .contentShape(Rectangle())
+        .task { await activity.refresh() }
     }
 }

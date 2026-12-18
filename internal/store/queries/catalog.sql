@@ -20,7 +20,7 @@ WHERE we.workout_id = $1
 ORDER BY we.order_index, we.id;
 
 -- name: ListExercisesForUser :many
-SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
+SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.aliases, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
        e.description_ru, e.image_urls, e.variant_group, e.variant_label,
        ARRAY(SELECT q.slug FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id WHERE ee.exercise_id = e.id ORDER BY q.slug)::text[] AS equipment
@@ -29,7 +29,7 @@ WHERE e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(ter
 ORDER BY e.name_ru, e.id;
 
 -- name: GetExerciseVisible :one
-SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
+SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.aliases, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
        e.description_ru, e.description_en, e.tips_ru, e.tips_en, e.image_urls, e.watch_image_urls, e.video_url, e.video_start_sec, e.video_end_sec,
        EXISTS (SELECT 1 FROM user_favorite_exercises f WHERE f.exercise_id = e.id AND f.user_id = sqlc.arg(term_user))::boolean AS favorite

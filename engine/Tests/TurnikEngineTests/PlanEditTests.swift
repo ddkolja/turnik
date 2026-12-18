@@ -290,4 +290,29 @@ struct PlanRestoreTests {
         #expect(cancelled.plan == opened.plan)
         #expect(cancelled.stepIndex == opened.stepIndex)
     }
+
+    @Test("убрали текущее упражнение на паузе: оно не засчитывается и дальше идёт следующее")
+    func removeCurrentWhilePaused() {
+        let p = plan3x3()
+        let e = start + [ev(2, .stepCompleted(reps: 10), inA + 5),            // a сделано
+                         ev(3, .phaseSkipped, inA + 10),                          // отдых пропущен: стоим на b
+                         ev(4, .paused, inA + 12),
+                         ev(5, .planEdited(.removeExercise(exerciseId: "b", phase: .main)), inA + 14),
+                         ev(6, .resumed, inA + 15)]
+        let s = run(p, e, now: inA + 20)
+        #expect(!s.results.contains { $0.name == "B" })
+        #expect(!s.plan.contains { $0.exerciseId == "b" })
+    }
+
+    @Test("заменили текущее упражнение на паузе: засчитывается новое, а не старое")
+    func replaceCurrentWhilePaused() {
+        let p = plan3x3()
+        let spec = ExerciseSpec(id: "q", nameRu: "Q", exerciseType: "REPS", defaultReps: 5)
+        let e = start + [ev(2, .stepCompleted(reps: 10), inA + 5), ev(3, .phaseSkipped, inA + 10), ev(4, .paused, inA + 12),
+                         ev(5, .planEdited(.replace(exerciseId: "b", phase: .main, with: spec)), inA + 14), ev(6, .resumed, inA + 15),
+                         ev(7, .stepCompleted(reps: 5), inA + 30)]
+        let s = run(p, e, now: inA + 31)
+        #expect(s.results.map(\.name).contains("Q"))
+        #expect(!s.results.map(\.name).contains("B"))
+    }
 }

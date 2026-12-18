@@ -268,6 +268,15 @@ struct Timeline {
         return true
     }
 
+    /// «Заново»: записанный подход, к которому вернулись, снимается, и упражнение идёт с начала (отсчёт — с полного времени).
+    mutating func restartRevisit(at t: TimeInterval) -> Bool {
+        guard revisit != nil else { return false }
+        ahead.removeLast()
+        byHand = true
+        enterExercise(step, at: t)
+        return true
+    }
+
     mutating func revisitStep(_ i: Int, at t: TimeInterval) {
         enterExercise(i, at: t)
         duration = nil

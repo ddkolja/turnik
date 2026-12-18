@@ -101,7 +101,9 @@ struct HistoryView: View {
                     TabHeader(title: tr("Дневник"))
                     SectionLabel(text: tr("Законченные тренировки")).accessibilityIdentifier("diary-done").padding(.top, 8)
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                    ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in historyCard(n, r) }
+                    ForEach(Array(rows.enumerated()), id: \.element.id) { n, r in
+                        NavigationLink { SessionResultView(row: r) } label: { historyCard(n, r) }.buttonStyle(.plain).accessibilityIdentifier("history-open-\(n)")
+                    }
                     if loaded && rows.isEmpty && error.isEmpty { empty(tr("Пока нет завершённых тренировок"), id: "history-empty") }
 
                     SectionLabel(text: tr("Избранное")).accessibilityIdentifier("diary-favorites").padding(.top, 8)

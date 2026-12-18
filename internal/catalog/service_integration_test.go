@@ -238,3 +238,28 @@ func TestExercise_WatchImages(t *testing.T) {
 		})
 	}
 }
+
+// Другие названия для поиска отдаются каталогом и карточкой, а показанное название от них не меняется.
+func TestExerciseAliases(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `UPDATE exercises SET aliases = 'Французские отжимания; Отжимания Ганнибала' WHERE slug = 'pull'`); err != nil {
+		t.Fatal(err)
+	}
+	list, err := f.svc.ListExercises(ctx, f.owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, e := range list {
+		if e.Slug == "pull" {
+			found = true
+			if e.Aliases != "Французские отжимания; Отжимания Ганнибала" || e.NameRu != "Подтягивания" {
+				t.Fatalf("каталог: %q / %q", e.Aliases, e.NameRu)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("нет упражнения pull")
+	}
+}

@@ -72,6 +72,7 @@ public final class Journal: @unchecked Sendable {
         case .phaseSkipped: k = "phaseSkipped"
         case .timeAdjusted(let s): k = "timeAdjusted"; reps = s
         case .stepBack: k = "stepBack"
+        case .restarted: k = "restarted"
         case .resultEdited(let i, let r): k = "resultEdited"; idx = i; reps = r
         case .resultRemoved(let i): k = "resultRemoved"; idx = i
         case .plannedRepsSet(let s, let r): k = "plannedRepsSet"; idx = s; reps = r
@@ -94,6 +95,7 @@ public final class Journal: @unchecked Sendable {
         case "phaseSkipped": kind = .phaseSkipped
         case "timeAdjusted": kind = .timeAdjusted(seconds: r.reps ?? 0)
         case "stepBack": kind = .stepBack
+        case "restarted": kind = .restarted
         case "resultEdited": kind = .resultEdited(index: r.i ?? -1, reps: r.reps ?? 0)
         case "resultRemoved": kind = .resultRemoved(index: r.i ?? -1)
         case "plannedRepsSet": kind = .plannedRepsSet(step: r.i ?? -1, reps: r.reps ?? 0)

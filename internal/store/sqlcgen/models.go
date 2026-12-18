@@ -150,6 +150,7 @@ type Exercise struct {
 	VariantGroup          *string    `json:"variantGroup"`
 	VariantLabel          *string    `json:"variantLabel"`
 	WatchImageUrls        []string   `json:"watchImageUrls"`
+	Aliases               string     `json:"aliases"`
 }
 
 type ExerciseEquipment struct {

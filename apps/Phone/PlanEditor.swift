@@ -29,6 +29,7 @@ struct PlanEditorSheet: View {
     @State private var detail: String?   // упражнение, открытое для правки
     @State private var editsAtOpen: [PlanEdit] = []   // правки, бывшие до открытия окна: к ним возвращает «Отменить»
     @State private var askCancel = false
+    @State private var recorded: (name: String, indices: [Int])?   // уже записанные подходы убранного упражнения
 
     private struct Detail: Identifiable { let id: String }
     private enum Pick: Identifiable {
@@ -48,6 +49,15 @@ struct PlanEditorSheet: View {
         return out
     }
     private func go(_ e: PlanEdit) { m.act(.planEdited(e)) }
+
+    /// Убрать упражнение из тренировки. Если его подходы уже записаны, спросить, убирать ли и их
+    /// (владелец, 18.12: убранное упражнение оставалось засчитанным).
+    private func remove(_ ex: String, dismissAfter: Bool = false) {
+        let name = plan.first { $0.exerciseId == ex && $0.phase == .main }?.name ?? ""
+        let done = m.state.results.enumerated().filter { $0.element.phase == .main && !$0.element.skipped && $0.element.name == name }.map(\.offset)
+        go(.removeExercise(exerciseId: ex, phase: .main))
+        if done.isEmpty { if dismissAfter { dismiss() } } else { recorded = (name, done) }
+    }
 
     var body: some View {
         NavigationStack {
@@ -71,7 +81,7 @@ struct PlanEditorSheet: View {
                         if m.state.phase == .exercise {
                             Button(tr("Пропустить упражнение")) { m.act(.skipped(reps: m.reps)); dismiss() }.accessibilityIdentifier("pe-skip")
                         }
-                        Button(tr("Убрать из тренировки"), role: .destructive) { go(.removeExercise(exerciseId: cur.exerciseId, phase: .main)); dismiss() }
+                        Button(tr("Убрать из тренировки"), role: .destructive) { remove(cur.exerciseId, dismissAfter: true) }
                             .accessibilityIdentifier("pe-remove-current")
                     }
                 }
@@ -121,13 +131,20 @@ struct PlanEditorSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button { askCancel = true } label: { Image(systemName: "xmark") }.accessibilityIdentifier("pe-cancel") }
                 ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("pe-done") }
             }
+            .confirmationDialog(recorded.map { tf("«%@» уже записано: %@", $0.name, $0.indices.count) } ?? "", isPresented: Binding(get: { recorded != nil }, set: { if !$0 { recorded = nil } }), titleVisibility: .visible) {
+                Button(tr("Убрать и записанное"), role: .destructive) {
+                    for i in (recorded?.indices ?? []).sorted(by: >) { m.act(.resultRemoved(index: i)) }
+                    recorded = nil; dismiss()
+                }.accessibilityIdentifier("pe-remove-recorded")
+                Button(tr("Оставить записанное"), role: .cancel) { recorded = nil; dismiss() }
+            } message: { Text(tr("Убрать из тренировки и уже записанные подходы этого упражнения?")) }
             .confirmationDialog(tr("Отменить правки?"), isPresented: $askCancel, titleVisibility: .visible) {
                 Button(tr("Отменить правки"), role: .destructive) { cancelEdits() }.accessibilityIdentifier("pe-cancel-ok")
                 Button(tr("Продолжить правку"), role: .cancel) {}
             } message: { Text(tr("Всё, что вы поменяли в этом окне, вернётся как было.")) }
             .sheet(item: Binding(get: { detail.map { Detail(id: $0) } }, set: { detail = $0?.id })) { d in detailSheet(d.id) }
             .sheet(item: $picking) { p in
-                ExercisePicker { e in
+                ExercisePicker(similarTo: { if case .replace(let x) = p { return x } else { return nil } }()) { e in
                     switch p {
                     case .replace(let x): go(.replace(exerciseId: x, phase: .main, with: e.spec))
                     case .add(let x): go(.add(after: x, phase: .main, exercise: e.spec))
@@ -185,7 +202,7 @@ struct PlanEditorSheet: View {
             Button { if i + 1 < remaining.count { go(.move(from: ex, to: remaining[i + 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.down") }
                 .disabled(i + 1 >= remaining.count).accessibilityIdentifier("pe-down-\(ex)").buttonStyle(.borderless)
         }
-        .swipeActions { Button(tr("Убрать"), role: .destructive) { go(.removeExercise(exerciseId: ex, phase: .main)) } }
+        .swipeActions { Button(tr("Убрать"), role: .destructive) { remove(ex) } }
     }
 
     /// Окно правки одного упражнения: те же поля, что в списке тренировки до старта.
@@ -199,7 +216,7 @@ struct PlanEditorSheet: View {
                                set: { s.type == .reps ? go(.setReps(exerciseId: ex, phase: .main, reps: $0)) : go(.setDuration(exerciseId: ex, phase: .main, seconds: $0)) }),
                 rest: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }),
                 onReplace: { picking = .replace(ex) },
-                onRemove: { go(.removeExercise(exerciseId: ex, phase: .main)) })
+                onRemove: { remove(ex) })
             .presentationDetents([.large])
         }
     }

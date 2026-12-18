@@ -10,6 +10,7 @@ struct ExerciseItem: Decodable, Identifiable, Hashable {
     let nameEn: String
     let nameRuAlt: String?
     let nameEnAlt: String?
+    let aliases: String?
     let category: String
     let muscleGroupPrimary: String
     let muscleGroupsSecondary: [String]
@@ -97,7 +98,7 @@ struct ExercisesView: View {
     private var sectionList: [ExerciseItem] { all.filter { inSection($0, section) } }
     private var shown: [ExerciseItem] {
         let base = sectionList.filter { section != "train" || muscle == "ALL" || $0.muscleGroupPrimary == muscle }
-        return ExerciseSearch.filter(base, query: query) { (name: $0.nameRu, alt: [$0.nameRuAlt, $0.nameEn, $0.nameEnAlt].compactMap { $0 }.joined(separator: " "), desc: $0.descriptionRu) }
+        return ExerciseSearch.filter(base, query: query) { (name: $0.nameRu, alt: [$0.nameRuAlt, $0.nameEn, $0.nameEnAlt, $0.aliases].compactMap { $0 }.joined(separator: " "), desc: $0.descriptionRu) }
     }
 
     var body: some View {

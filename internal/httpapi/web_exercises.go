@@ -136,7 +136,7 @@ func (a *api) webExercises(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	shown := catalog.SearchFilter(base, q, func(e exerciseListRow) (string, string, string) {
-		alt := strings.Join([]string{str(e.NameRuAlt), e.NameEn, str(e.NameEnAlt)}, " ")
+		alt := strings.Join([]string{str(e.NameRuAlt), e.NameEn, str(e.NameEnAlt), e.Aliases}, " ")
 		return e.NameRu, alt, e.DescriptionRu
 	})
 	rows := make([]exRow, len(shown))

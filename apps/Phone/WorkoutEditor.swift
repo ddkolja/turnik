@@ -1,4 +1,5 @@
 import SwiftUI
+import TurnikEngine
 
 // Создание и правка своей тренировки: название, круги и отдых, строки по частям (разминка / основная / заминка),
 // выбор упражнения из каталога. Правила проверки — на сервере (internal/catalog/workouts.go), здесь только удобство.
@@ -16,6 +17,9 @@ struct ExerciseRow: Decodable, Identifiable, Hashable {
     let nameEn: String?
     let perSide: Bool?
     var equipment: [String]?
+    var aliases: String?
+    var variantGroup: String?
+    var similar: SimilarExercise { SimilarExercise(id: id, muscle: muscleGroupPrimary, type: exerciseType, difficulty: difficulty, variantGroup: variantGroup, equipment: equipment ?? []) }
 }
 
 /// Активная площадка человека: прячет упражнения, для которых здесь нет снаряда (правило старого приложения).
@@ -231,6 +235,8 @@ struct WorkoutEditor: View {
 }
 
 struct ExercisePicker: View {
+    /// При замене — упражнение, которое меняют: похожие на него идут первыми.
+    var similarTo: String? = nil
     var onPick: (ExerciseRow) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var all: [ExerciseRow] = []
@@ -241,9 +247,17 @@ struct ExercisePicker: View {
     @AppStorage(PlaceFilter.key) private var onlyPlace = false
 
     private var categories: [String] { Array(Set(all.map(\.category))).sorted() }
-    private var shown: [ExerciseRow] {
-        all.filter { (category.isEmpty || $0.category == category) && (query.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(query)) && (!onlyPlace || place?.allows($0) != false) }
+    private var filtered: [ExerciseRow] {
+        let base = all.filter { (category.isEmpty || $0.category == category) && (!onlyPlace || place?.allows($0) != false) }
+        return ExerciseSearch.filter(base, query: query) { (name: $0.nameRu, alt: [$0.nameEn, $0.aliases].compactMap { $0 }.joined(separator: " "), desc: nil) }
     }
+    /// Похожие на заменяемое упражнение (пока ничего не искали).
+    private var similar: [ExerciseRow] {
+        guard query.isEmpty, let id = similarTo, let ref = all.first(where: { $0.id == id }) else { return [] }
+        let ids = SimilarExercise.rank(filtered.map(\.similar), like: ref.similar).prefix(8).map(\.id)
+        return ids.compactMap { i in filtered.first { $0.id == i } }
+    }
+    private var shown: [ExerciseRow] { let s = Set(similar.map(\.id)); return filtered.filter { !s.contains($0.id) } }
     static func categoryName(_ c: String) -> String {
         ["STRENGTH": tr("Сила"), "CARDIO": tr("Кардио"), "FLEXIBILITY": tr("Гибкость"), "BALANCE": tr("Баланс"), "WARMUP": tr("Разминка"),
          "COOLDOWN": tr("Заминка"), "BREATHING": tr("Дыхание"), "VOCAL": tr("Голос"), "EYES": tr("Глаза")][c] ?? c
@@ -259,15 +273,11 @@ struct ExercisePicker: View {
                     }
                 }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 if let place { Toggle(place.title, isOn: $onlyPlace).tint(T.accent).listRowBackground(T.surface).accessibilityIdentifier("pick-place") }
-                ForEach(shown) { x in
-                    Button { onPick(x); dismiss() } label: {
-                        HStack {
-                            Text(x.nameRu).foregroundStyle(T.text)
-                            Spacer()
-                            Text(x.exerciseType == "TIME" ? tr("на время") : tr("повторы")).font(.caption).foregroundStyle(T.textSecondary)
-                        }
-                    }.accessibilityIdentifier("pick-\(x.id)")
-                    .listRowBackground(T.surface)
+                if !similar.isEmpty {
+                    Section(tr("Похожие")) { ForEach(similar) { pickRow($0) } }
+                    Section(tr("Все упражнения")) { ForEach(shown) { pickRow($0) } }
+                } else {
+                    ForEach(shown) { pickRow($0) }
                 }
             }
             .accessibilityIdentifier("exercise-list")
@@ -278,6 +288,17 @@ struct ExercisePicker: View {
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
             .task { do { all = try await API.shared.exercises() } catch { self.error = error.localizedDescription }; place = await PlaceFilter.active() }
         }
+    }
+
+    private func pickRow(_ x: ExerciseRow) -> some View {
+        Button { onPick(x); dismiss() } label: {
+            HStack {
+                Text(x.nameRu).foregroundStyle(T.text)
+                Spacer()
+                Text(x.exerciseType == "TIME" ? tr("на время") : tr("повторы")).font(.caption).foregroundStyle(T.textSecondary)
+            }
+        }.accessibilityIdentifier("pick-\(x.id)")
+        .listRowBackground(T.surface)
     }
 
     private func chip(_ t: String, _ on: Bool, _ a: @escaping () -> Void) -> some View {

@@ -29,6 +29,7 @@ struct PhonePlayer: View {
     var onAdjust: ((Int) -> Void)?
     var onWeight: ((Double) -> Void)?
     var onBack: (() -> Void)?
+    var onRestart: (() -> Void)?     // вернулись к записанному: сделать этот подход заново
     var onNextReps: ((Int, Int) -> Void)?
     var onEdit: (() -> Void)?
     var onSkip: (() -> Void)?
@@ -296,6 +297,10 @@ struct PhonePlayer: View {
         VStack(spacing: 6) {
             if let n = m.recorded {
                 Text(tf("уже засчитано: %@ — поправь и нажми ✓", n)).font(.subheadline.weight(.heavy)).foregroundStyle(.green).accessibilityIdentifier("recorded")
+                if let onRestart {
+                    Button { haptic(.click); onRestart() } label: { Label(tr("Сделать заново"), systemImage: "arrow.counterclockwise").font(.subheadline.weight(.heavy)) }
+                        .buttonStyle(.bordered).accessibilityIdentifier("restart")
+                }
             }
             if m.targetGoal > 0 { target }
             if m.isTime {

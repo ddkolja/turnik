@@ -114,6 +114,7 @@ enum Wire {
             case .phaseSkipped: d["k"] = "skip"
             case .timeAdjusted(let s): d["k"] = "adj"; d["reps"] = s
             case .stepBack: d["k"] = "back"
+            case .restarted: d["k"] = "restart"
             case .resultEdited(let i, let r): d["k"] = "redit"; d["i"] = i; d["reps"] = r
             case .resultRemoved(let i): d["k"] = "rdel"; d["i"] = i
             case .plannedRepsSet(let s, let r): d["k"] = "nreps"; d["i"] = s; d["reps"] = r
@@ -146,6 +147,7 @@ enum Wire {
             case "skip": kind = .phaseSkipped
             case "adj": kind = .timeAdjusted(seconds: d["reps"] as? Int ?? 0)
             case "back": kind = .stepBack
+            case "restart": kind = .restarted
             case "redit": kind = .resultEdited(index: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)
             case "rdel": kind = .resultRemoved(index: d["i"] as? Int ?? -1)
             case "nreps": kind = .plannedRepsSet(step: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)

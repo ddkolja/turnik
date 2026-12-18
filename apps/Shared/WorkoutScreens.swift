@@ -233,6 +233,7 @@ struct WorkoutView: View {
                                 onAdjust: { m.act(.timeAdjusted(seconds: $0)) },
                                 onWeight: { m.bumpWeight($0) },
                                 onBack: { m.act(.stepBack) },
+                                onRestart: m.state.revisit != nil ? { m.act(.restarted) } : nil,
                                 onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
                                 onEdit: { editing = true },
                                 onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil,
@@ -287,6 +288,7 @@ struct WorkoutView: View {
                               onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
                               onPause: { m.act(m.state.status == .paused ? .resumed : .paused) },
                               onBack: { m.act(.stepBack) },
+                              onRestart: m.state.revisit != nil ? { m.act(.restarted) } : nil,
                               onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
                               onRepsSet: { m.setReps($0) },
                               onAdjust: m.state.phase == .rest ? { m.act(.timeAdjusted(seconds: $0)) } : nil,
@@ -303,6 +305,7 @@ struct WorkoutScreen: View {
     var onNext: () -> Void
     var onPause: () -> Void
     var onBack: (() -> Void)? = nil
+    var onRestart: (() -> Void)? = nil
     var onRepsStep: ((Int) -> Void)? = nil
     var onRepsSet: ((Int) -> Void)? = nil
     var onAdjust: ((Int) -> Void)? = nil
@@ -325,7 +328,7 @@ struct WorkoutScreen: View {
                 .toolbar { ToolbarItem(placement: .topBarLeading) { WatchVitalsPill(heartRate: m.heartRate, kcal: m.kcal, label: tr("ПАУЗА")) } }
                 .foregroundStyle(.white)
             } else {
-                WatchPlayPages(m: m) { art in WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRepsStep: onRepsStep, onRepsSet: onRepsSet, onAdjust: onAdjust, art: art) }
+                WatchPlayPages(m: m) { art in WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRestart: onRestart, onRepsStep: onRepsStep, onRepsSet: onRepsSet, onAdjust: onAdjust, art: art) }
             }
         }
         .confirmationDialog(tr("Завершить тренировку?"), isPresented: $askFinish, titleVisibility: .visible) {

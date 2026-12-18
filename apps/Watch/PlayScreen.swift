@@ -11,6 +11,7 @@ struct WatchPlayScreen: View {
     var onNext: () -> Void
     var onPause: () -> Void
     var onBack: (() -> Void)?
+    var onRestart: (() -> Void)?
     var onRepsStep: ((Int) -> Void)?
     var onRepsSet: ((Int) -> Void)?
     var onAdjust: ((Int) -> Void)?   // отдых: ±15 секунд к текущему отдыху
@@ -170,6 +171,7 @@ struct WatchPlayScreen: View {
             let tight = Self.tight(g.size.height)
             VStack(spacing: 0) {
                 if m.stage { stageBar.padding(.top, tight ? 0 : 2) }
+                else if !m.roundText.isEmpty { roundRow.padding(.top, -8) }   // круг — выше названия, как на повторах (внизу место под картинки)
                 Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
                     .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity).padding(.horizontal, 14 * k).padding(.top, m.stage ? (tight ? 2 : 8) : (tight ? 0 : 4))
@@ -177,7 +179,6 @@ struct WatchPlayScreen: View {
                     #if DEBUG
                     .accessibilityValue("\(Int(17 * k))")
                     #endif
-                if !m.stage && !m.roundText.isEmpty { roundRow.padding(.top, 2) }
                 if !m.sideLabel.isEmpty { sidePills.padding(.top, tight ? 2 : 6) }
                 else if !m.setLabel.isEmpty && !m.roundIsSet { workInfoLine.padding(.top, 4) }
                 Spacer(minLength: tight ? 0 : 2)
@@ -323,7 +324,9 @@ struct WatchPlayScreen: View {
         let side: CGFloat = 30
         if editing { return AnyView(confirmButton.padding(.horizontal, 22 * k)) }
         return AnyView(HStack(spacing: 8 * k) {
-            if let onBack, m.canGoBack {
+            if let onRestart, m.recorded != nil {
+                workChip("arrow.counterclockwise", side: side, id: "restart", label: tr("Сделать заново"), onRestart)
+            } else if let onBack, m.canGoBack {
                 workChip("arrow.uturn.backward", side: side, id: "back", label: tr("Назад к сделанному"), onBack)
             } else { Color.clear.frame(width: side, height: side) }
             Button { onNext() } label: {

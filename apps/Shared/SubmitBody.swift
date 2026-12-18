@@ -13,12 +13,12 @@ enum SubmitBody {
         func name(_ k: EventKind) -> String {
             switch k {
             case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"; case .timeAdjusted: "timeAdjusted"
-            case .stepBack: "stepBack"; case .resultEdited: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"; case .planEdited: "planEdited"; case .skipped: "skipped"
+            case .stepBack: "stepBack"; case .restarted: "restarted"; case .resultEdited: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"; case .planEdited: "planEdited"; case .skipped: "skipped"
             case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
             }
         }
         /// Правки плана и «пропустить» живут в журнале устройства; на сервер их шлём, когда он их принимает (миграция 20261204000003).
-        func serverUnknown(_ k: EventKind) -> Bool { if case .planEdited = k { return true }; if case .skipped = k { return true }; return false }
+        func serverUnknown(_ k: EventKind) -> Bool { if case .planEdited = k { return true }; if case .skipped = k { return true }; if case .restarted = k { return true }; return false }
         let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         // Упражнения: только основные, подходы одного упражнения — в одну строку.
         var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:], secs: [String: [Int]] = [:]

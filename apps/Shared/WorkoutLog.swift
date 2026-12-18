@@ -28,6 +28,7 @@ struct WorkoutLog: View {
         case .phaseSkipped: return tr("Пропущено ожидание")
         case .timeAdjusted(let s): return tf("Время %@ с", s > 0 ? "+\(s)" : "\(s)")
         case .stepBack: return tr("Назад к сделанному")
+        case .restarted: return tr("Сделано заново")
         case .resultEdited(let i, let r): return tf("Запись %@ исправлена: %@", i + 1, r)
         case .resultRemoved(let i): return tf("Запись %@ убрана", i + 1)
         case .plannedRepsSet(_, let r): return tf("Повторы впереди: %@", r)

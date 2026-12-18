@@ -137,7 +137,7 @@ struct WorkoutCardView: View {
                 .presentationDetents([.large])
             }
             .sheet(item: $replacing) { old in
-                CardExercisePicker { ex in
+                ExercisePicker { ex in
                     let t = ex.exerciseType == "TIME"
                     if let i = card?.main.firstIndex(where: { $0.id == old.id }) {
                         card?.main[i].exercise = .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType)
@@ -147,7 +147,7 @@ struct WorkoutCardView: View {
                 }
             }
             .sheet(isPresented: $adding) {
-                CardExercisePicker { ex in
+                ExercisePicker { ex in
                     let t = ex.exerciseType == "TIME"
                     let it = CardItem(id: "n-\(UUID().uuidString)", exercise: .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType),
                                       sets: ex.defaultSets ?? 1, reps: t ? nil : (ex.defaultReps ?? 10), durationSec: t ? (ex.defaultDurationSec ?? 30) : nil, restSec: 60)
@@ -515,35 +515,5 @@ private struct ItemEditor: View {
             value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : (item.reps ?? 10) }, set: { if item.isTime { item.durationSec = $0 } else { item.reps = $0 } }),
             rest: Binding(get: { item.restSec ?? 0 }, set: { item.restSec = $0 }),
             onReplace: onReplace, onRemove: onRemove, onDone: { onSave(item) })
-    }
-}
-
-/// Выбор упражнения для добавления в тренировку (с поиском).
-private struct CardExercisePicker: View {
-    let onPick: (ExerciseRow) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var all: [ExerciseRow] = []
-    @State private var q = ""
-    @State private var place: PlaceFilter?
-    @AppStorage(PlaceFilter.key) private var onlyPlace = false
-
-    private var shown: [ExerciseRow] {
-        all.filter { (q.isEmpty || $0.nameRu.localizedCaseInsensitiveContains(q)) && (!onlyPlace || place?.allows($0) != false) }
-    }
-
-    var body: some View {
-        NavigationStack {
-            List {
-                if let place { Toggle(place.title, isOn: $onlyPlace).tint(T.accent).accessibilityIdentifier("pick-place") }
-                ForEach(shown) { ex in
-                    Button { onPick(ex); dismiss() } label: {
-                        HStack { Text(ex.nameRu).foregroundStyle(T.text); Spacer(); Text(ex.category).font(.caption).foregroundStyle(T.textSecondary) }
-                    }
-                }
-            }
-            .searchable(text: $q).navigationTitle(tr("Добавить упражнение")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Закрыть")) { dismiss() } } }
-            .task { all = (try? await API.shared.exercises()) ?? []; place = await PlaceFilter.active() }
-        }
     }
 }

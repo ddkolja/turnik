@@ -336,7 +336,7 @@ func (q *Queries) GetActiveUserProgram(ctx context.Context, arg GetActiveUserPro
 }
 
 const getExerciseVisible = `-- name: GetExerciseVisible :one
-SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
+SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.aliases, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
        e.description_ru, e.description_en, e.tips_ru, e.tips_en, e.image_urls, e.watch_image_urls, e.video_url, e.video_start_sec, e.video_end_sec,
        EXISTS (SELECT 1 FROM user_favorite_exercises f WHERE f.exercise_id = e.id AND f.user_id = $1)::boolean AS favorite
@@ -356,6 +356,7 @@ type GetExerciseVisibleRow struct {
 	NameEn                string     `json:"nameEn"`
 	NameRuAlt             *string    `json:"nameRuAlt"`
 	NameEnAlt             *string    `json:"nameEnAlt"`
+	Aliases               string     `json:"aliases"`
 	Category              string     `json:"category"`
 	MuscleGroupPrimary    string     `json:"muscleGroupPrimary"`
 	MuscleGroupsSecondary []string   `json:"muscleGroupsSecondary"`
@@ -389,6 +390,7 @@ func (q *Queries) GetExerciseVisible(ctx context.Context, arg GetExerciseVisible
 		&i.NameEn,
 		&i.NameRuAlt,
 		&i.NameEnAlt,
+		&i.Aliases,
 		&i.Category,
 		&i.MuscleGroupPrimary,
 		&i.MuscleGroupsSecondary,
@@ -1007,7 +1009,7 @@ func (q *Queries) ListExerciseSpecsByRef(ctx context.Context, arg ListExerciseSp
 }
 
 const listExercisesForUser = `-- name: ListExercisesForUser :many
-SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
+SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.aliases, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
        e.description_ru, e.image_urls, e.variant_group, e.variant_label,
        ARRAY(SELECT q.slug FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id WHERE ee.exercise_id = e.id ORDER BY q.slug)::text[] AS equipment
@@ -1023,6 +1025,7 @@ type ListExercisesForUserRow struct {
 	NameEn                string     `json:"nameEn"`
 	NameRuAlt             *string    `json:"nameRuAlt"`
 	NameEnAlt             *string    `json:"nameEnAlt"`
+	Aliases               string     `json:"aliases"`
 	Category              string     `json:"category"`
 	MuscleGroupPrimary    string     `json:"muscleGroupPrimary"`
 	MuscleGroupsSecondary []string   `json:"muscleGroupsSecondary"`
@@ -1057,6 +1060,7 @@ func (q *Queries) ListExercisesForUser(ctx context.Context, termUser uuid.UUID) 
 			&i.NameEn,
 			&i.NameRuAlt,
 			&i.NameEnAlt,
+			&i.Aliases,
 			&i.Category,
 			&i.MuscleGroupPrimary,
 			&i.MuscleGroupsSecondary,

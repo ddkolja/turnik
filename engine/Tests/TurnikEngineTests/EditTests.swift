@@ -186,3 +186,30 @@ struct EditJournalTests {
         #expect(back.events.map(\.kind) == kinds)
     }
 }
+
+@Suite("Сделать заново")
+struct RedoTests {
+    private let hang = [PlanStep(id: "h", name: "Передний вис", type: .time, duration: 20, restSec: 10), repsStep("b")]
+    private let begin = [ev(1, .started, 0), ev(2, .phaseSkipped, 1)]
+
+    @Test("упражнение на время: вернулись к сделанному и «заново» — запись снята, отсчёт идёт с начала")
+    func timedRedo() {
+        // Передний вис шёл 20 с сам и записался; потом отдых и «Назад».
+        let s = run(hang, begin + [ev(3, .stepBack, 30)] , now: 30)
+        // К этому моменту запись есть, отсчёта нет (стоим на записанном).
+        #expect(s.revisit != nil && s.phaseRemaining == nil)
+        let r = run(hang, begin + [ev(3, .stepBack, 30), ev(4, .restarted, 31)], now: 33)
+        #expect(r.revisit == nil)
+        #expect(r.phase == .exercise && r.stepIndex == 0)
+        #expect(r.phaseRemaining.map { Int($0.rounded()) } == 18)   // 20 с, прошло 2
+        #expect(r.results.isEmpty)
+        #expect(r.completedSteps == 0)
+    }
+
+    @Test("после «заново» упражнение записывается один раз и счётчик не удваивается")
+    func recordedOnce() {
+        let r = run(hang, begin + [ev(3, .stepBack, 30), ev(4, .restarted, 31), ev(5, .stepCompleted(reps: 0), 45)], now: 45)
+        #expect(r.results.count == 1)
+        #expect(r.completedSteps == 1)
+    }
+}
