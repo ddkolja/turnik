@@ -140,41 +140,41 @@ struct LearningTests {
 @Suite("Не начал — отвлёкся")
 struct IdleTests {
     private func opts(auto: Bool = false) -> RunOptions { var o = RunOptions(autoRest: auto, adaptiveTime: true); o.pace = PaceProfile(); return o }
-    // подход на 10 повторов: расчёт 35 с; предел — не меньше 2,5× и не меньше расчёта + 60: 95 с
+    // предел — 3 минуты без нажатия, длина подхода не важна (владелец, 23.12.2026)
 
     @Test("в пределах времени подозрения нет")
     func quiet() {
-        let s = reduce(plan: [rstep("a", reps: 10)], events: [go], now: at(10 + 90), options: opts())
+        let s = reduce(plan: [rstep("a", reps: 10)], events: [go], now: at(10 + 179), options: opts())
         #expect(s.idleSuspected == false)
     }
 
     @Test("слишком долго на упражнении, которое ждёт отметки, — подозрение")
     func suspected() {
-        let s = reduce(plan: [rstep("a", reps: 10)], events: [go], now: at(10 + 96), options: opts())
+        let s = reduce(plan: [rstep("a", reps: 10)], events: [go], now: at(10 + 181), options: opts())
         #expect(s.idleSuspected)
     }
 
     @Test("с авто-отдыхом упражнение уходит само — подозрения нет")
     func autoRest() {
         let p = [rstep("a", reps: 10, set: 1), rstep("a", reps: 10, set: 2)]
-        let s = reduce(plan: p, events: [go], now: at(10 + 96), options: opts(auto: true))
+        let s = reduce(plan: p, events: [go], now: at(10 + 181), options: opts(auto: true))
         #expect(s.idleSuspected == false)
     }
 
     @Test("после паузы в этом подходе подозрение не возвращается, а время не запоминается")
     func clearedByPause() {
         let p = [rstep("a", reps: 10, set: 1), rstep("a", reps: 10, set: 2)]
-        let evs = [go, ev(2, .paused, 10 + 100), ev(3, .resumed, 10 + 160)]
-        let s = reduce(plan: p, events: evs, now: at(10 + 300), options: opts())
+        let evs = [go, ev(2, .paused, 10 + 200), ev(3, .resumed, 10 + 260)]
+        let s = reduce(plan: p, events: evs, now: at(10 + 500), options: opts())
         #expect(s.idleSuspected == false)
-        let done = reduce(plan: p, events: evs + [ev(4, .stepCompleted(reps: 10), 10 + 310)], now: at(10 + 311), options: opts())
+        let done = reduce(plan: p, events: evs + [ev(4, .stepCompleted(reps: 10), 10 + 510)], now: at(10 + 511), options: opts())
         #expect(done.learnedPace["a"] == nil)
     }
 
     @Test("пауза до предела подозрение не снимает: оно ещё может наступить")
     func earlyPauseKeeps() {
         let evs = [go, ev(2, .paused, 10 + 20), ev(3, .resumed, 10 + 30)]
-        let s = reduce(plan: [rstep("a", reps: 10)], events: evs, now: at(10 + 30 + 100), options: opts())
+        let s = reduce(plan: [rstep("a", reps: 10)], events: evs, now: at(10 + 30 + 181), options: opts())
         #expect(s.idleSuspected)
     }
 

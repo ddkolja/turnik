@@ -121,8 +121,10 @@ struct WatchCard: View {
                 Text(workout.nameRu).font(.system(size: 17, weight: .semibold)).tracking(-0.15).multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.8).padding(.top, 2).padding(.horizontal, 8)
                 HStack(spacing: 0) {
-                    stat("\(rounds)", plural(rounds, tr("круг"), tr("круга"), tr("кругов")))
-                    Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
+                    if c.format != "SETS_REPS" {
+                        stat("\(rounds)", plural(rounds, tr("круг"), tr("круга"), tr("кругов")))
+                        Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
+                    }
                     stat("\(c.main.count)", tr("упр."))
                     Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
                     stat("\(c.durationMinutes ?? workout.durationMinutes)", tr("мин"))
@@ -165,7 +167,7 @@ struct WatchCard: View {
                                 Text("\(i + 1)").font(.system(size: 12, weight: .semibold)).frame(width: 24, height: 24).background(Color(white: 0.15), in: Circle())
                                 Text(it.exercise.nameRu).font(.system(size: 13, weight: .semibold)).tracking(-0.26).lineLimit(1)
                                 Spacer(minLength: 2)
-                                Text(line(it)).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
+                                Text(line(it, c)).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
                             }
                             .padding(.leading, 6).padding(.trailing, 8).frame(height: 40)
                             .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.063)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -175,7 +177,7 @@ struct WatchCard: View {
                 }
                 HStack(alignment: .firstTextBaseline) {
                     let rounds = max(c.cycles, 1)
-                    Text("\(rounds) \(plural(rounds, tr("круг"), tr("круга"), tr("кругов")))".uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
+                    Text(c.format == "SETS_REPS" ? tr("по подходам").uppercased() : "\(rounds) \(plural(rounds, tr("круг"), tr("круга"), tr("кругов")))".uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
                     Spacer()
                     Text("~\(c.durationMinutes ?? workout.durationMinutes) \(tr("мин"))").font(.system(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(Self.green)
                 }.padding(.horizontal, 6).padding(.bottom, 8)
@@ -203,8 +205,9 @@ struct WatchCard: View {
         }
     }
 
-    private func line(_ it: Card.Item) -> String {
+    private func line(_ it: Card.Item, _ c: Card) -> String {
         let s = max(it.sets ?? 1, 1)
+        if c.format == "SETS_REPS", let r = it.reps, r > 0 { return tf("всего %@", s * max(c.cycles, 1) * r) }
         let v = (it.durationSec ?? 0) > 0 && (it.reps ?? 0) == 0 ? "\(it.durationSec ?? 0) \(tr("с"))" : "\(it.reps ?? 0)"
         return s > 1 ? "\(s)×\(v)" : v
     }

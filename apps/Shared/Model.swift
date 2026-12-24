@@ -71,6 +71,13 @@ final class Model: ObservableObject {
     /// Начать тренировку по плану. Нет связи — сначала предупредить; `retry` запускает старт заново, с сервера.
     @MainActor
     func launch(_ plan: Data, title: String, retry: @escaping @MainActor () async -> Void) throws {
+        // Одна тренировка за раз (владелец, 24.12.2026): свёрнутую можно оставить, начать другую — нельзя.
+        if state0Active {
+            #if os(iOS)
+            askFinishFirst()
+            #endif
+            return
+        }
         guard Connection.shared.offline else { return try begin(plan, title: title) }
         offlineStart = OfflineStart(plan: plan, title: title, retry: retry)
         #if os(iOS)
@@ -81,6 +88,7 @@ final class Model: ObservableObject {
     @MainActor
     func begin(_ plan: Data, title: String) throws {
         offlineStart = nil
+        guard !state0Active else { return }
         planTitle = title
         guard install(planData: plan, broadcast: true) else {
             throw NSError(domain: "turnik", code: 1, userInfo: [NSLocalizedDescriptionKey: tr("план не разобран")])
@@ -90,12 +98,26 @@ final class Model: ObservableObject {
     }
 
     #if os(iOS)
+    private var topController: UIViewController? {
+        var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController
+        while let next = top?.presentedViewController, !next.isBeingDismissed { top = next }
+        return top
+    }
+
+    @MainActor
+    private func askFinishFirst() {
+        let alert = UIAlertController(title: tr("Тренировка уже идёт"), message: tr("Сначала закончите её, потом начинайте другую."), preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: tr("Вернуться к ней"), style: .default) { [weak self] _ in
+            Task { @MainActor in self?.cardTarget = nil; self?.minimized = false }
+        })
+        alert.addAction(UIAlertAction(title: tr("Отмена"), style: .cancel))
+        topController?.present(alert, animated: true)
+    }
+
     /// Системное окно поверх всего, что открыто: стартуют и из карточки, и из списков в листах.
     @MainActor
     private func askOffline() {
-        guard let ask = offlineStart,
-              var top = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.keyWindow }).first?.rootViewController else { return }
-        while let next = top.presentedViewController, !next.isBeingDismissed { top = next }
+        guard let ask = offlineStart, let top = topController else { return }
         let alert = UIAlertController(
             title: tr("Нет связи с сервером"),
             message: tr("Тренироваться можно, но пока связи нет, тренировка хранится только на этом телефоне. Если с ним что-то случится или вы удалите приложение, она пропадёт.\nКогда сеть появится, откройте Turnik, и всё отправится."),
@@ -207,6 +229,14 @@ final class Model: ObservableObject {
             }
         }
         #endif
+        // Настройку переключили по ходу — идущая тренировка узнаёт об этом из журнала (и часы тоже).
+        NotificationCenter.default.addObserver(forName: .turnikPrefChanged, object: nil, queue: .main) { [weak self] n in
+            guard let key = n.object as? String else { return }
+            Task { @MainActor in
+                guard let s = self else { return }
+                if s.state.status == .running || s.state.status == .paused, let e = WorkoutPrefs.edit(key) { s.act(.planEdited(e)) } else { s.refresh() }
+            }
+        }
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in Task { @MainActor in self?.refresh() } }
     }
@@ -280,6 +310,9 @@ final class Model: ObservableObject {
     private var kcalAcc: Double = 0
     private var kcalTick = Date.distantPast
     private var kcalWorkout: UUID?
+    /// Расход за повторы без пульса: пересчитывается по записям, поэтому правки его меняют.
+    private var repEnergy = RepEnergy()
+    private var repKcal: Double = 0
 
     /// Одна секунда расхода: по пульсу, если он есть, иначе по MET текущего шага.
     private func accumulateKcal() {
@@ -287,7 +320,15 @@ final class Model: ObservableObject {
         if kcalWorkout != session.currentWorkout {
             kcalWorkout = session.currentWorkout; kcalTick = now
             kcalAcc = kcalWorkout.map { UserDefaults.standard.double(forKey: "kcal.\($0)") } ?? 0   // перезапуск приложения не обнуляет расход
+            repEnergy = kcalWorkout.flatMap { UserDefaults.standard.data(forKey: "repkcal.\($0)") }.flatMap { try? JSONDecoder().decode(RepEnergy.self, from: $0) } ?? RepEnergy()
         }
+        // Без пульса повторы оцениваются по самим повторам, а не по времени на упражнении.
+        let pulseNow = session.vitals?.energyPulse(at: now) ?? 0
+        let before = repEnergy
+        repKcal = repEnergy.update(state.results, byPulse: pulseNow > 30) { r in
+            state.plan.first { $0.id == r.id }.map { body.kcalForReps(step: $0, reps: 1, extraKg: weightKg) } ?? 0
+        }
+        if repEnergy != before, let w = kcalWorkout { UserDefaults.standard.set(try? JSONEncoder().encode(repEnergy), forKey: "repkcal.\(w)") }
         // Заставка перед стартом в расход не идёт.
         guard state.status == .running, state.phase != .intro else { kcalTick = now; return }
         // До 5 минут за раз: в кармане приложение засыпает, а человек работает — после пробуждения расход догоняет.
@@ -456,7 +497,8 @@ final class Model: ObservableObject {
     func setReps(_ v: Int) {
         guard v != reps else { return }
         reps = max(0, v)
-        guard state.phase == .exercise else { return }
+        // В «подходах» это порция, а не правка плана: в журнал идёт только отметкой «сделал».
+        guard state.phase == .exercise, step?.bySets != true else { return }
         editReps(step: state.stepIndex, reps)
     }
     /// Повторы упражнения впереди (экран отдыха и заставки) и идущего.
@@ -492,10 +534,10 @@ final class Model: ObservableObject {
         if !state.learnedPace.isEmpty, state.learnedPace != lastLearned { lastLearned = state.learnedPace; PaceStore.record(state.learnedPace) }
         if state.status != .paused, idlePaused { idlePaused = false }
         autoPauseIfIdle()
-        PauseNudge.update(paused: state.status == .paused)
+        PauseNudge.update(paused: state.status == .paused && WorkoutPrefs.bool(WorkoutPrefs.nudge))
         recordPulse()
         accumulateKcal()
-        kcal = Int(kcalAcc.rounded())
+        kcal = Int((kcalAcc + repKcal).rounded())
         #if os(iOS)
         // Запасной канал пульса на телефоне: последний сэмпл из «Здоровья» раз в 5 секунд.
         if state.status == .running || state.status == .paused { (health as? PlatformHealth)?.pollHR() }
@@ -509,8 +551,9 @@ final class Model: ObservableObject {
             #if os(iOS)
             if st.targetReps != nil, st.type == .reps { fromZero = true }   // в накопительном вписывают сделанное
             #endif
+            let volume = st.bySets && st.type == .reps   // «По подходам»: порцию вписывают с нуля, на обоих устройствах
             // Вернулись «назад» — на экране засчитанное число и тот вес, что был записан.
-            let planned = state.revisit.map(\.reps) ?? state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps)
+            let planned = state.revisit.map(\.reps) ?? (volume ? 0 : state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps))
             if key != phaseKey, let i = state.revisitIndex { revisitWeight = resultWeights.indices.contains(i) ? resultWeights[i] : weight(at: state.stepIndex) }
             // Новое число из журнала (в том числе с другого устройства) сразу на экране.
             if key != phaseKey || planned != lastPlanned { reps = planned; lastPlanned = planned }
@@ -572,6 +615,7 @@ final class Model: ObservableObject {
         if case .plannedRepsSet = k {} else { flushReps() }   // несохранённая правка уходит раньше действия
         if case .stepCompleted = k, let i = state.revisitIndex, resultWeights.indices.contains(i) { resultWeights[i] = revisitWeight }
         try? session.perform(k)
+        if k == .started { for e in WorkoutPrefs.startEdits { try? session.perform(.planEdited(e)) } }
         #if os(iOS)
         Link.pushLang()   // контекстом приложения: доедет и до закрытых часов
         #endif
@@ -591,10 +635,12 @@ final class Model: ObservableObject {
     func retrySubmit() { lastSubmitTry = .distantPast; submitIfFinished() }
     private var lastLearned: [String: LearnedPace] = [:]
     private var idleHandled = ""
-    /// Слишком долго на упражнении, которое ждёт отметки: вероятно, не начал и отвлёкся. Сигнал и пауза сами, один раз на подход.
+    /// 3 минуты без нажатия: сигнал и пауза сами, один раз на подход. Выключается в настройках (`AutoPause`).
     private func autoPauseIfIdle() {
         guard state.status == .running, state.idleSuspected else { return }
-        let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.plan.count)"
+        let bySets = state.plan.indices.contains(state.stepIndex) && state.plan[state.stepIndex].bySets && state.plan[state.stepIndex].phase == .main
+        guard WorkoutPrefs.autoPauseOn(bySets: bySets) else { return }
+        let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.plan.count)-\(state.results.count)-\(state.phase)"
         guard idleHandled != key else { return }
         idleHandled = key
         #if os(iOS)

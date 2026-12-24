@@ -195,6 +195,7 @@ struct WorkoutCardView: View {
             if tab == 1 { statsSections } else {
             heroSection(c)
             Section {
+                if !bySets(c) {   // в «подходах» кругов и отдыха по таймеру нет
                 Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { card?.cycles = $0; dirty = true }), in: 1...20) {
                     LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
                 }.accessibilityIdentifier("card-cycles")
@@ -205,6 +206,7 @@ struct WorkoutCardView: View {
                     Text(commonRest(c).map { "\($0) \(tr("с"))" } ?? tr("разный"))
                         .monospacedDigit().frame(minWidth: 58).foregroundStyle(T.accent).accessibilityIdentifier("card-rest-value")
                     Button { setAllRest(5) } label: { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.plain).accessibilityIdentifier("card-rest-plus")
+                }
                 }
                 if c.hasVersion {
                     HStack {
@@ -222,8 +224,12 @@ struct WorkoutCardView: View {
                         HStack {
                             Text(it.exercise.nameRu).foregroundStyle(T.text)
                             Spacer()
-                            Text(it.line).foregroundStyle(T.textSecondary).monospacedDigit()
-                            Text("· \(it.restSec ?? 0) \(tr("с"))").font(.caption).foregroundStyle(T.textSecondary).monospacedDigit()
+                            if bySets(c), !it.isTime {
+                                Text(tf("всего %@", (it.sets ?? 1) * c.cycles * (it.reps ?? 10))).foregroundStyle(T.textSecondary).monospacedDigit()
+                            } else {
+                                Text(it.line).foregroundStyle(T.textSecondary).monospacedDigit()
+                                if !bySets(c) { Text("· \(it.restSec ?? 0) \(tr("с"))").font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
+                            }
                         }
                     }.accessibilityIdentifier("card-item-\(it.exercise.id)")
                 }
@@ -277,21 +283,25 @@ struct WorkoutCardView: View {
         }
     }
 
+    private func bySets(_ c: CardData) -> Bool { (format.isEmpty ? (c.format ?? "CIRCUIT") : format) == "SETS_REPS" }
+
     /// Формат — можно поменять под себя; выбор помнится для этой тренировки.
     private func formatSection(_ c: CardData) -> some View {
         Section {
             Picker(tr("Формат"), selection: Binding(
                 get: { format.isEmpty ? (c.format ?? "CIRCUIT") : format },
                 set: { v in
-                    format = v == (c.format ?? "CIRCUIT") ? "" : v
+                    format = v
                     UserDefaults.standard.set(format, forKey: "format.\(target.id)")
+                    card?.format = v
+                    Task { try? await API.shared.saveFormat(id: target.id, format: v) }   // без сети действует выбор на телефоне
                 })) {
                 ForEach(["CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA"], id: \.self) { Text(ExLabels.formats[$0] ?? $0).tag($0) }
             }.accessibilityIdentifier("card-format")
         } footer: {
             switch format.isEmpty ? (c.format ?? "CIRCUIT") : format {
             case "CIRCUIT": Text(tr("Все упражнения по очереди, затем следующий круг."))
-            case "SETS_REPS": Text(tr("Все подходы одного упражнения, затем следующее."))
+            case "SETS_REPS": Text(tr("Общий объём каждого упражнения любыми порциями. Без кругов и таймеров."))
             default: EmptyView()
             }
         }.listRowBackground(T.surface)

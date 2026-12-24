@@ -35,7 +35,7 @@ extension Timeline {
 
     /// Идущий отдых пересчитывается по новым правилам, прошедшее время остаётся прошедшим.
     private mutating func applyRestNow(at t: TimeInterval) {
-        guard phase == .rest, plan.indices.contains(step) else { return }
+        guard phase == .rest, duration != nil, plan.indices.contains(step) else { return }
         duration = TimeInterval(restAfter(step))
     }
 
@@ -70,20 +70,37 @@ extension Timeline {
             }
         case .setReps(let ex, let ph, let reps):
             let v = max(1, min(999, reps))
-            for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .reps { plan[i].reps = v; overrides[i] = nil }
+            for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .reps {
+                plan[i].reps = v; overrides[i] = nil
+                if plan[i].bySets { plan[i].targetReps = v * plan[i].volumeSets }
+            }
+            syncSetsVolume(at: t)
         case .setDuration(let ex, let ph, let sec):
             let v = max(5, min(1800, sec))
             for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .time { plan[i].duration = v }
             if phase == .exercise, plan.indices.contains(step), plan[step].exerciseId == ex, plan[step].phase == ph, plan[step].type == .time {
                 enterExercise(step, at: t)
             }
-        case .setSets(let ex, let ph, let total): setSets(ex, ph, total: total)
+        case .setSets(let ex, let ph, let total):
+            let volume = plan.indices.filter { ahead($0, ex, ph) && plan[$0].bySets && plan[$0].type == .reps && plan[$0].targetReps != nil }
+            if volume.isEmpty { setSets(ex, ph, total: total) }
+            for i in volume {
+                plan[i].volumeSets = max(1, min(30, total)); plan[i].targetReps = plan[i].reps * plan[i].volumeSets
+            }
+            syncSetsVolume(at: t)
+        case .setBySets(let on): setBySets(on, at: t)
+        case .setAutoRest(let on): setAutoRest(on, at: t)
+        case .setAdaptive(let on): options.adaptiveTime = on
+        case .setSideRest(let sec):
+            sideRestNow = max(0, min(Self.maxRest, sec))
+            applySideRest()
+            applyRestNow(at: t)
         case .swap(let a, let b, let ph):
             swapBlocks(a, b, ph)
             if phase == .exercise { enterExercise(step, at: t) }
         case .move(let f, let to, let ph): moveBlock(f, to, ph)
-        case .addRound: addRound()
-        case .setRounds(let n): setRounds(n)
+        case .addRound: if !plan.contains(where: \.bySets) { addRound() }
+        case .setRounds(let n): if !plan.contains(where: \.bySets) { setRounds(n) }
         case .replace(let ex, let ph, let spec): replace(ex, ph, spec, at: t)
         case .variant(let ex, let ph, let spec):
             for i in plan.indices where ahead(i, ex, ph) {
@@ -109,8 +126,26 @@ extension Timeline {
             plan = Array(plan[..<from]) + rest
             options.restOverride = originalOptions.restOverride
             options.cycleRestOverride = originalOptions.cycleRestOverride
+            applySideRest()
             dropOverridesAhead()
             if hitCurrent { step = min(step, max(0, plan.count - 1)); reenter(at: t, exercise: phase == .exercise) }
+        }
+    }
+
+    /// Идущему упражнению на повторы отсчёт даётся с момента нажатия: задним числом оно не уходит.
+    private mutating func setAutoRest(_ on: Bool, at t: TimeInterval) {
+        options.autoRest = on
+        guard phase == .exercise, plan.indices.contains(step) else { return }
+        if !movesByItself(plan[step]) { duration = nil }
+        else if duration == nil { duration = t - phaseStart + TimeInterval(planSeconds(effective(step))) }
+    }
+
+    /// Отдых между левой и правой стороной — с текущего шага и дальше; пройденные не трогаем.
+    private mutating func applySideRest() {
+        guard let v = sideRestNow else { return }
+        for i in plan.indices {
+            plan[i].sideRest = v
+            if i >= step, plan[i].phase == .main, plan[i].side == .left { plan[i].restSec = v }
         }
     }
 
@@ -202,7 +237,7 @@ extension Timeline {
             let frozen = unitStart.filter { $0 <= protectTo }.count
             let keep = max(want, max(1, frozen))                       // ниже уже сделанного не опускаем
             let tailRest = units.last!.last!.restSec
-            let midRest = units.count > 1 ? max(units[0].last!.restSec, 0) : max(tailRest, 30)
+            let midRest = st.bySets ? 0 : units.count > 1 ? max(units[0].last!.restSec, 0) : max(tailRest, 30)
             func baseId(_ s: PlanStep) -> String { s.id.replacingOccurrences(of: "(-s\\d+)+$", with: "", options: .regularExpression) }
             var next = Array(units.prefix(keep))
             while next.count < keep {
@@ -301,6 +336,10 @@ extension Timeline {
                 let before = out.count
                 pushSplit(&out, item(spec, id: spec.id), cycle: unit[0].setIndex, totalSets: unit[0].totalSets, phase: ph, rest: unit.last!.restSec, sideRest: sideRest)
                 for k in before..<out.count { out[k].sideRest = sideRest; out[k].setNo = unit[0].setNo; out[k].setsTotal = unit[0].setsTotal; out[k].id += "-s\(unit[0].setNo ?? 1)" }
+                for k in before..<out.count {
+                    keepSetsMode(&out[k], like: unit[0])
+                    keepVolumeLeft(&out[k], of: unit[0])
+                }
                 i += unit.count
             }
             plan.replaceSubrange(r, with: out)
@@ -319,9 +358,107 @@ extension Timeline {
             if s.perSide == true, s.exerciseType == "REPS", let d = s.defaultReps, d % 2 == 1 { s.defaultReps = d + 1 }
             pushSplit(&out, item(s, id: "added-\(spec.id)"), cycle: last.setIndex, totalSets: last.totalSets, phase: ph, rest: last.restSec, sideRest: sideRest)
             for k in out.indices { out[k].sideRest = sideRest; out[k].id += "-\(r.upperBound)"; out[k].setNo = 1; out[k].setsTotal = 1 }
+            for k in out.indices { keepSetsMode(&out[k], like: last) }
             plan.insert(contentsOf: out, at: r.upperBound)
         }
         dropOverridesAhead()
+    }
+
+    // MARK: режим «По подходам»
+
+    /// Замена и добавление не должны молча возвращать круговые правила.
+    private func keepSetsMode(_ s: inout PlanStep, like old: PlanStep) {
+        guard old.bySets, s.phase == .main else { return }
+        s.bySets = true; s.restSec = 0; s.volumeSets = old.volumeSets
+        if s.type == .reps && !s.noPlannedReps { s.targetReps = s.reps * s.volumeSets }
+    }
+
+    /// Замена в «подходах»: сделанная доля объёма остаётся сделанной, новому упражнению достаётся остаток.
+    private func keepVolumeLeft(_ s: inout PlanStep, of old: PlanStep) {
+        guard s.bySets, s.type == .reps, old.type == .reps, let goal = old.targetReps, goal > 0 else { return }
+        if s.noPlannedReps { s.noPlannedReps = false; s.reps = old.reps }   // своих повторов нет — берём прежние
+        let left = max(0, goal - (accum[old.id] ?? 0))
+        s.targetReps = max(1, (s.reps * s.volumeSets * left + goal - 1) / goal)
+    }
+
+    /// Смена формата по ходу: меняется только оставшаяся основная часть, сделанное идёт в зачёт.
+    private mutating func setBySets(_ on: Bool, at t: TimeInterval) {
+        let from = editFrom
+        guard from < plan.count else { return }
+        let range = (from..<plan.count).filter { plan[$0].phase == .main }
+        guard let first = range.first, let last = range.last, range.contains(where: { plan[$0].bySets != on }) else { return }
+        // Порядок упражнений — как в тренировке, а не с того места, где застала смена.
+        var order: [String] = []
+        for s in plan where s.phase == .main && !order.contains(s.exerciseId) { order.append(s.exerciseId) }
+        order = order.filter { ex in range.contains { plan[$0].exerciseId == ex } }
+        let cur = range.map { plan[$0] }
+        var fresh: [PlanStep] = []
+        if on {
+            for ex in order {
+                let mine = cur.filter { $0.exerciseId == ex }
+                guard var st = mine.first else { continue }
+                if st.type == .time {
+                    fresh += mine.enumerated().map { k, x in var y = x; y.bySets = true; if y.side != .left { y.restSec = 0 }; y.totalSets = 1; y.setIndex = 1; y.setNo = k + 1; y.setsTotal = mine.count; return y }
+                    continue
+                }
+                let done = results.filter { !$0.skipped && $0.phase == .main && $0.name == st.name }
+                let doneReps = done.reduce(0) { $0 + $1.reps }
+                st.bySets = true; st.restSec = 0; st.totalSets = 1; st.setIndex = 1; st.setNo = nil; st.setsTotal = nil
+                st.volumeSets = mine.count + done.count
+                st.targetReps = mine.reduce(0) { $0 + $1.reps } + doneReps
+                st.id += "-sets"
+                accum[st.id] = doneReps
+                fresh.append(st)
+            }
+        } else {
+            // Очередь упражнения — подходы; подход на две стороны — пара «левая/правая», её не разрывают.
+            let queues: [[[PlanStep]]] = order.map { ex in
+                let mine = cur.filter { $0.exerciseId == ex }
+                guard let st = mine.first else { return [] }
+                if st.type == .time || st.targetReps == nil {
+                    var units: [[PlanStep]] = []
+                    for x in mine {
+                        var y = x; y.bySets = false
+                        if y.side != .left { y.restSec = 60 }
+                        if y.side == .right, units.last?.last?.side == .left { units[units.count - 1].append(y) } else { units.append([y]) }
+                    }
+                    return units
+                }
+                var left = max(0, st.targetReps! - (accum[st.id] ?? 0))
+                var out: [[PlanStep]] = []
+                while left > 0 {
+                    var y = st
+                    y.bySets = false; y.targetReps = nil; y.restSec = 60; y.reps = min(left, max(1, st.reps)); y.id = "\(st.id)-c\(out.count + 1)"
+                    left -= y.reps
+                    out.append([y])
+                }
+                return out
+            }
+            // Тренировка была круговой — кругов столько же, сколько в ней, подходы внутри круга.
+            let most = queues.map(\.count).max() ?? 0
+            let planned = original.filter { $0.phase == .main && !$0.bySets }.map(\.setIndex).max()
+            let rounds = min(most, planned ?? most)
+            for r in 0..<rounds {
+                for units in queues {
+                    // Поровну по кругам, лишнее — в первые.
+                    let base = units.count / rounds, extra = units.count % rounds
+                    let count = base + (r < extra ? 1 : 0)
+                    let from = r * base + min(r, extra)
+                    for k in 0..<count {
+                        for var y in units[from + k] {
+                            y.setIndex = r + 1; y.totalSets = rounds; y.setNo = k + 1; y.setsTotal = count
+                            fresh.append(y)
+                        }
+                    }
+                }
+            }
+        }
+        plan.replaceSubrange(first...last, with: fresh)
+        dropOverridesAhead()
+        repeating = false
+        step = min(first, plan.count)
+        if step >= plan.count { phase = .done; duration = nil; return }
+        enterExercise(step, at: t)
     }
 
     // MARK: пропуск
@@ -330,7 +467,18 @@ extension Timeline {
     mutating func skip(at t: TimeInterval, reps: Int) {
         guard phase == .exercise, plan.indices.contains(step) else { return }
         let cur = effective(step)
-        if cur.phase == .main, cur.type == .reps, reps > 0 { finishExercise(at: t, reps: reps); return }
+        if cur.phase == .main, cur.type == .reps, reps > 0 {
+            if cur.bySets {   // «пропустить» в подходах: порция засчитана, объём дальше не добирается
+                results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: reps, seconds: Int((t - phaseStart).rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
+                results[results.count - 1].sides = cur.sides
+                accum[cur.id, default: 0] += reps
+                log.append((step, reps))
+                repeating = false
+                enterSetsRest(at: t)
+                return
+            }
+            finishExercise(at: t, reps: reps); return
+        }
         if revisit != nil { ahead.removeLast() }   // вернулись и говорят «пропустил» — прежняя запись заменяется пропуском
         skippedCount += 1
         // Шаг уходит без результата в итоге: переход как после выполненного, запись помечена пропуском.
@@ -339,6 +487,7 @@ extension Timeline {
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: 0, seconds: Int(spent.rounded()), skipped: true, round: cur.setIndex, endedAt: Int(t.rounded())))
         repeating = false
         if let next = ahead.last { revisitStep(next.index, at: t); return }
+        if cur.bySets && cur.phase == .main { enterSetsRest(at: t); return }
         let rest = restAfter(step, spent: spent)
         if rest > 0 && step + 1 < plan.count { phase = .rest; phaseStart = t; duration = TimeInterval(rest) }
         else { enterStep(step + 1, at: t) }

@@ -1,9 +1,9 @@
 #if os(iOS)
 import SwiftUI
 
-/// Экран «Звук» плеера: общий выключатель, голос и сигналы по отдельности, у каждого своя громкость.
-/// Открывается долгим нажатием на динамик в плеере и строкой «Звук» на паузе.
-struct SoundSettings: View {
+/// Настройки тренировки на телефоне: автопауза, таймеры, напоминания и звук. Всё действует сразу.
+/// Открывается шестерёнкой в плеере, долгим нажатием на динамик и строкой «Настройки» на паузе.
+struct WorkoutSettings: View {
     /// Набор распевок: показать громкость и темп рояля (как панель «Фортепиано» старого плеера).
     var piano = false
     @AppStorage("soundOn") private var sound = true
@@ -11,9 +11,8 @@ struct SoundSettings: View {
     @AppStorage("signalsOn") private var signals = true
     @AppStorage("namesOn") private var names = true
     @AppStorage("restVoiceOn") private var restVoice = true
-    @AppStorage("autoRest") private var autoRest = false
-    @AppStorage("sideRestSec") private var sideRest = 0
-    @AppStorage("adaptiveTime") private var adaptive = true
+    @AppStorage(WorkoutPrefs.sideRest) private var sideRest = 0
+    @State private var sideRestWas = 0
     @AppStorage("voiceVol") private var voiceVol = 1.0
     @AppStorage("signalVol") private var signalVol = 1.0
     @AppStorage("stepNotes") private var stepNotes = false
@@ -25,6 +24,26 @@ struct SoundSettings: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section(tr("Автопауза через 3 минуты")) {
+                    PrefToggle(title: tr("В круговой и других форматах"), key: WorkoutPrefs.autoPause, id: "snd-autopause")
+                    PrefToggle(title: tr("«По подходам»"), key: WorkoutPrefs.autoPauseSets, id: "snd-autopause-sets")
+                }
+                Section {
+                    PrefToggle(title: tr("Авто-отдых по таймеру"), key: WorkoutPrefs.autoRest, id: "snd-autorest")
+                    PrefToggle(title: tr("Адаптивное время"), key: WorkoutPrefs.adaptive, id: "snd-adaptive")
+                    HStack {
+                        Text(tr("Отдых между сторонами, с"))
+                        Spacer()
+                        TextField("0", value: $sideRest, format: .number).keyboardType(.numberPad).multilineTextAlignment(.trailing)
+                            .frame(width: 70, height: 44).accessibilityIdentifier("snd-siderest")
+                            .onChange(of: sideRest) { _, v in if v > 3600 || v < 0 { sideRest = min(3600, max(0, v)) } }
+                    }
+                } header: { Text(tr("Таймеры")) } footer: {
+                    Text(tr("«Авто-отдых»: по истечении расчётного времени упражнение само перейдёт на отдых. «Адаптивное время»: подстраивает следующие круги под ваш темп. Отдых между сторонами — для упражнений на время. В «подходах» таймеров нет."))
+                }
+                Section {
+                    PrefToggle(title: tr("Напоминать о паузе"), key: WorkoutPrefs.nudge, id: "snd-nudge")
+                } footer: { Text(tr("Уведомление каждые 5 минут, пока тренировка на паузе.")) }
                 Section {
                     Toggle(tr("Звук в тренировке"), isOn: $sound).accessibilityIdentifier("snd-master")
                 }
@@ -46,19 +65,6 @@ struct SoundSettings: View {
                         Slider(value: $pianoTempo, in: 0.6...1.6).accessibilityIdentifier("snd-piano-tempo").accessibilityLabel(tr("Темп"))
                     }.disabled(!sound)
                 }
-                Section(tr("Таймеры")) {
-                    Toggle(tr("Авто-отдых по таймеру"), isOn: $autoRest).accessibilityIdentifier("snd-autorest")
-                    Toggle(tr("Адаптивное время"), isOn: $adaptive).accessibilityIdentifier("snd-adaptive")
-                    HStack {
-                        Text(tr("Отдых между сторонами, с"))
-                        Spacer()
-                        TextField("0", value: $sideRest, format: .number).keyboardType(.numberPad).multilineTextAlignment(.trailing)
-                            .frame(width: 70, height: 44).accessibilityIdentifier("snd-siderest")
-                            .onChange(of: sideRest) { _, v in if v > 3600 || v < 0 { sideRest = min(3600, max(0, v)) } }
-                    }
-                    Text(tr("Для упражнений на время на две стороны в основной части. В разминке и заминке отдыха нет. Действует со следующей тренировки.")).font(.footnote).foregroundStyle(.secondary)
-                    Text(tr("«Авто-отдых»: по истечении заложенного времени упражнение само перейдёт на отдых. «Адаптивное время»: запоминает, сколько реально ушло на упражнение, и подстраивает следующие круги. Действует со следующей тренировки.")).font(.footnote).foregroundStyle(.secondary)
-                }
                 Section {
                     Toggle(tr("Упражнение в уведомлениях"), isOn: $stepNotes).accessibilityIdentifier("snd-notes")
                         .onChange(of: stepNotes) { _, on in
@@ -73,11 +79,14 @@ struct SoundSettings: View {
                 }
                 Section { Text(tr("Звук идёт и при выключенном экране; музыка других приложений приглушается на время фразы.")).font(.footnote).foregroundStyle(.secondary) }
             }
-            .navigationTitle(tr("Звук"))
+            .navigationTitle(tr("Настройки тренировки"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("snd-done") } }
         }
         .preferredColorScheme(.dark)
+        // Число вводят по цифрам: в тренировку уходит итог, а не каждая цифра.
+        .onAppear { sideRestWas = sideRest }
+        .onDisappear { if sideRest != sideRestWas { WorkoutPrefs.changed(WorkoutPrefs.sideRest) } }
     }
 
     private func volume(_ v: Binding<Double>, id: String) -> some View {

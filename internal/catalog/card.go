@@ -62,6 +62,7 @@ type BasedOn struct {
 type versionData struct {
 	Kind            string        `json:"kind"`
 	Cycles          int32         `json:"cycles"`
+	Format          string        `json:"format"`
 	WarmupID        string        `json:"warmupId"`
 	CooldownID      string        `json:"cooldownId"`
 	IncludeWarmup   *bool         `json:"includeWarmup"`
@@ -158,6 +159,10 @@ func (s *Service) Card(ctx context.Context, userID, workoutID uuid.UUID) (Card, 
 			if ver.Cycles > 0 {
 				out.Cycles, out.HasVersion = ver.Cycles, true
 			}
+		}
+
+		if ver != nil && knownFormat(ver.Format) {
+			out.Format = ver.Format
 		}
 
 		var prof sqlcgen.GetUserRoutineDefaultsRow
@@ -356,10 +361,21 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 	return s.withLegacy(ctx, p)
 }
 
+// knownFormat — форматы тренировки, которые умеет плеер.
+func knownFormat(f string) bool {
+	switch f {
+	case "CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA":
+		return true
+	}
+	return false
+}
+
 // VersionInput — то, что человек поправил на карточке: круги и список основной части.
 type VersionInput struct {
 	Cycles int32              `json:"cycles"`
 	Items  []VersionItemInput `json:"items"`
+	// Format — выбранный под себя; пусто — как у тренировки.
+	Format string `json:"format"`
 }
 
 type VersionItemInput struct {
@@ -372,7 +388,12 @@ type VersionItemInput struct {
 
 // SaveVersion сохраняет свою версию тренировки (как «Твоя версия» в старом приложении). Отдых в ней фиксирован.
 func (s *Service) SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, in VersionInput) error {
-	if len(in.Items) == 0 || len(in.Items) > 60 || in.Cycles < 1 || in.Cycles > 20 {
+	// formatOnly: меняется только формат, свои круги и упражнения (или оригинальные) остаются как есть.
+	formatOnly := len(in.Items) == 0 && in.Cycles == 0 && in.Format != ""
+	if in.Format != "" && !knownFormat(in.Format) {
+		return ErrInvalid
+	}
+	if !formatOnly && (len(in.Items) == 0 || len(in.Items) > 60 || in.Cycles < 1 || in.Cycles > 20) {
 		return ErrInvalid
 	}
 	rows := make([]map[string]any, 0, len(in.Items))
@@ -387,7 +408,14 @@ func (s *Service) SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, 
 			"durationSec": it.DurationSec, "restSec": it.RestSec, "restFixed": true, "exercise": map[string]any{"id": it.ExerciseID.String()},
 		})
 	}
-	data, err := json.Marshal(map[string]any{"kind": "my", "at": time.Now().UnixMilli(), "cycles": in.Cycles, "exercises": rows})
+	version := map[string]any{"kind": "my", "at": time.Now().UnixMilli(), "cycles": in.Cycles, "exercises": rows}
+	if in.Format != "" {
+		version["format"] = in.Format
+	}
+	if formatOnly {
+		version = map[string]any{"format": in.Format}
+	}
+	data, err := json.Marshal(version)
 	if err != nil {
 		return err
 	}

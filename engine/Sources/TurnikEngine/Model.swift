@@ -37,6 +37,10 @@ public struct PlanStep: Sendable, Equatable {
     public var planSec: Int?
     /// Накопительная цель: подходы повторяются, пока сумма повторов не достигнет цели.
     public var targetReps: Int?
+    /// Шаг режима «По подходам»: отдых без таймера, объём набирается порциями.
+    public var bySets = false
+    /// Из скольких подходов складывается объём (цель = повторы × это число).
+    public var volumeSets = 1
     /// Отдых между сторонами этой тренировки, секунд: нужен, когда по ходу занятия шаги собираются заново.
     public var sideRest: Int?
     /// Сколько сторон делается за один шаг: 2 — повторы «на каждую сторону» одним упражнением.
@@ -114,6 +118,13 @@ public enum PlanEdit: Sendable, Equatable, Codable {
     case setCycleRest(Int?)
     /// «Вернуть как была»: оставшаяся часть — снова по исходному плану; сделанное остаётся сделанным.
     case restore
+    /// Сменить формат оставшейся основной части: «По подходам» (true) или по кругам (false).
+    case setBySets(Bool)
+    /// Настройки тренировки, переключённые по ходу: действуют с этого момента, пройденное не пересчитывается.
+    case setAutoRest(Bool)
+    case setAdaptive(Bool)
+    /// Отдых между сторонами у упражнений на время, секунд.
+    case setSideRest(Int)
 }
 
 /// Отпечаток плана: устройство с другим планом не вправе решать, что тренировка пройдена.
@@ -261,6 +272,8 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var idleSuspected = false
     /// Сколько идёт текущая фаза, без пауз: фактическое время подхода.
     public internal(set) var phaseElapsed: TimeInterval = 0
+    /// После отдыха снова тот же шаг (объём ещё не набран).
+    public internal(set) var repeatsStep = false
     /// Сумма повторов по накопительной цели текущего шага.
     public internal(set) var targetDone = 0
     /// Повторы шагов впереди, выставленные руками: номер шага плана → повторы.

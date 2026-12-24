@@ -94,13 +94,21 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
     // По подходам: все подходы упражнения подряд, потом следующее; круги, если они заданы, превращаются в подходы.
     let bySets = input.formatCode == "SETS_REPS"
     if bySets {
-        for (idx, ex) in main.enumerated() {
+        for ex in main {
             let total = max(1, orZero(ex.sets)) * cycles
-            let rest = idx == main.count - 1 ? 0 : (ex.restFixed == true ? orZero(ex.restSec) : or(ex.restSec, orZero(input.restBetweenExerciseSec)))
+            let probe = mapStep(ex, cycle: 1, totalSets: 1, phase: .main, restSec: 0)
+            // На повторы — один шаг с общим объёмом; на время (и без планового числа) — подходы по очереди.
+            if probe.type == .reps && !probe.noPlannedReps && !probe.amrap {
+                var st = probe
+                st.bySets = true; st.volumeSets = total
+                st.targetReps = probe.targetReps ?? probe.reps * total
+                out.append(st)
+                continue
+            }
             for sIdx in 1...total {
                 let before = out.count
-                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: sIdx == total ? rest : max(orZero(ex.restSec), 30), sideRest: sideRest)
-                for k in before..<out.count { out[k].id += total > 1 && cycles > 1 ? "-s\(sIdx)" : ""; out[k].setNo = sIdx; out[k].setsTotal = total }
+                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: 0, sideRest: sideRest)
+                for k in before..<out.count { out[k].id += total > 1 ? "-s\(sIdx)" : ""; out[k].setNo = sIdx; out[k].setsTotal = total; out[k].bySets = true }
             }
         }
     }

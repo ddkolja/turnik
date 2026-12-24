@@ -153,7 +153,11 @@ struct RoundMarkTests {
     func sets() {
         var a = item("a"); a.sets = 4
         var p = input([a]); p.format = "SETS_REPS"
-        #expect(buildPlan(p).last?.roundMark == RoundMark(kind: .set, number: 4, total: 4))
+        // На повторы отметки нет: там общий объём и «осталось».
+        #expect(buildPlan(p).last?.roundMark == nil)
+        var t = item("t", type: "TIME"); t.sets = 4
+        var q = input([t]); q.format = "SETS_REPS"
+        #expect(buildPlan(q).last?.roundMark == RoundMark(kind: .set, number: 4, total: 4))
     }
 
     @Test("один круг и один подход, разминка — отметки нет")

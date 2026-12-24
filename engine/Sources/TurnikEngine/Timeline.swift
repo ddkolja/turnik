@@ -39,6 +39,8 @@ struct Timeline {
     var restMemory: [String: Int] = [:]
     var skippedCount = 0
     var byHand = false
+    /// Отдых между сторонами, переключённый по ходу: переживает «вернуть как была».
+    var sideRestNow: Int?
 
     init(plan: [PlanStep], options: RunOptions) { self.plan = plan; self.options = options; self.original = plan; self.originalOptions = options; self.learned = options.pace.learned }
 
@@ -82,13 +84,15 @@ struct Timeline {
 
     /// Время текущего упражнения в секундах, если оно известно (даже когда переход по таймеру выключен).
     var allowance: Int? {
-        guard phase == .exercise, plan.indices.contains(step), !plan[step].countUp else { return nil }
+        guard phase == .exercise, plan.indices.contains(step), !plan[step].countUp,
+              !(plan[step].bySets && plan[step].type == .reps) else { return nil }
         return planSeconds(effective(step))
     }
 
     /// Уходит ли упражнение само по истечении времени.
     func movesByItself(_ s: PlanStep) -> Bool {
         if s.countUp { return false }                         // бег ждёт нажатия
+        if s.bySets && s.type == .reps { return false }        // объём набирают сколько угодно
         if s.type == .time { return true }                    // «на время» — всегда
         return s.phase != .main || options.autoRest           // повторы: разминка/заминка сами, основная — по настройке
     }
@@ -169,7 +173,7 @@ struct Timeline {
         let old = revisit
         if old != nil { ahead.removeLast() } else { learn(cur, spent: spent) }
         let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : old?.reps ?? cur.reps) : 0
-        if cur.type == .reps, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
+        if cur.type == .reps, !cur.bySets, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: old?.seconds ?? Int(spent.rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
         results[results.count - 1].sides = cur.sides
         var added = 0
@@ -183,6 +187,8 @@ struct Timeline {
         log.append((step, added))
         // Дальше ещё есть записанное — сразу к нему, без отдыха.
         if let next = ahead.last { revisitStep(next.index, at: t); return }
+        // Между сторонами отдыха по нажатию нет: только заданный для сторон, как в круговой.
+        if cur.bySets && cur.phase == .main && cur.side != .left { enterSetsRest(at: t); return }
         let rest = restAfter(step, spent: spent)
         if rest > 0 && (step + 1 < plan.count || repeating) {
             phase = .rest; phaseStart = t; duration = TimeInterval(rest)
@@ -193,10 +199,35 @@ struct Timeline {
         }
     }
 
+    /// «По подходам»: после порции всегда отдых без таймера; дальше — только нажатием. После всей основной части его нет.
+    mutating func enterSetsRest(at t: TimeInterval) {
+        if repeating || (step + 1 < plan.count && plan[step + 1].phase == .main) {
+            phase = .rest; phaseStart = t; duration = nil; idleCleared = false
+        } else {
+            enterStep(step + 1, at: t)
+        }
+    }
+
+    /// «По подходам»: объём или записи поправили — решить заново, закончено ли текущее упражнение.
+    mutating func syncSetsVolume(at t: TimeInterval) {
+        guard ahead.isEmpty, plan.indices.contains(step) else { return }
+        let s = plan[step]
+        guard s.bySets, s.phase == .main, s.type == .reps, let goal = s.targetReps else { return }
+        let reached = (accum[s.id] ?? 0) >= goal
+        switch phase {
+        case .rest:
+            repeating = !reached
+            // После всей основной части отдыха нет.
+            if reached && !(step + 1 < plan.count && plan[step + 1].phase == .main) { enterStep(step + 1, at: t) }
+        case .exercise where reached: enterStep(step + 1, at: t)
+        default: break
+        }
+    }
+
     /// Запомнить темп: секунды на повтор без подхода к снаряду. Замер быстрее 0,7 с на повтор — невозможный, не берём;
     /// медленнее 2,5× расчётного — обрезаем (человек отвлёкся).
     mutating func learn(_ s: PlanStep, spent: TimeInterval) {
-        guard options.adaptiveTime, s.type == .reps, !s.exerciseId.isEmpty, s.totalReps > 0, !idleCleared else { return }
+        guard options.adaptiveTime, !s.bySets, s.type == .reps, !s.exerciseId.isEmpty, s.totalReps > 0, !idleCleared else { return }
         let sample = (spent - Double(Self.leadInSeconds)) / Double(s.totalReps)
         guard sample >= 0.7 else { return }
         let cap = baseRate(s) * options.difficultyFactor * options.pace.factor * 2.5
@@ -205,16 +236,16 @@ struct Timeline {
         learned[s.exerciseId] = l
     }
 
-    /// Сколько можно стоять на упражнении, которое ждёт отметки, прежде чем считать, что человек отвлёкся.
-    var idleLimit: TimeInterval? {
-        guard let a = allowance else { return nil }
-        return max(Double(a) * 2.5, Double(a) + 60)
-    }
+    /// Сколько можно не нажимать, прежде чем считать, что человек отвлёкся (владелец, 23.12.2026: 3 минуты).
+    /// Включена ли сама автопауза — настройка приложения.
+    static let idleLimit: TimeInterval = 180
 
     func idleSuspected(elapsed: TimeInterval) -> Bool {
-        guard phase == .exercise, !idleCleared, plan.indices.contains(step), !movesByItself(plan[step]), plan[step].type == .reps,
-              let limit = idleLimit else { return false }
-        return elapsed > limit
+        guard !idleCleared, plan.indices.contains(step), !plan[step].countUp, elapsed > Self.idleLimit else { return false }
+        let s = plan[step]
+        // По подходам — от последнего нажатия: и на подходе, и на отдыхе без таймера.
+        if s.bySets && s.phase == .main { return (phase == .exercise && !movesByItself(s)) || (phase == .rest && duration == nil) }
+        return phase == .exercise && !movesByItself(s) && s.type == .reps
     }
 
     /// Применить все переходы по дедлайнам, наступившие к моменту `t`.

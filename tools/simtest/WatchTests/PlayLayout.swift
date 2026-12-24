@@ -6,7 +6,7 @@ import XCTest
 final class PlayLayout: XCTestCase {
     func testLayout() {
         var report = ""
-        for kind in ["work", "rest", "long", "time", "sides", "restsides", "stage", "cool"] {
+        for kind in ["work", "rest", "long", "time", "sides", "restsides", "stage", "cool", "sets", "setsrest"] {
             let app = XCUIApplication(bundleIdentifier: "net.dieza.turnik2.watchkitapp")
             app.launchEnvironment["TURNIK_DEMO"] = kind
             app.launch()
@@ -15,7 +15,7 @@ final class PlayLayout: XCTestCase {
             let screen = app.windows.firstMatch.frame
             report += "== \(kind) экран \(Int(screen.width))x\(Int(screen.height))\n"
             var seen: [(String, CGRect)] = []
-            for id in ["status", "rest-value", "step", "side", "set", "reps", "reps-minus", "reps-plus", "prep-value", "prep-minus", "prep-plus", "rest-minus", "rest-plus", "set-time", "round", "back", "next", "pause", "progress"] {
+            for id in ["status", "rest-value", "step", "side", "set", "reps", "reps-minus", "reps-plus", "prep-value", "prep-minus", "prep-plus", "rest-minus", "rest-plus", "set-time", "round", "back", "next", "pause", "progress", "target-left", "portions", "rest-elapsed"] {
                 let e = app.descendants(matching: .any)[id].firstMatch
                 guard e.exists else { continue }
                 let f = e.frame
@@ -41,5 +41,34 @@ final class PlayLayout: XCTestCase {
             app.terminate()
         }
         print("LAYOUT\n\(report)LAYOUTEND")
+    }
+
+    /// Настройки тренировки с паузы: по ширине помещаются и переключаются.
+    func testSettings() {
+        let app = XCUIApplication(bundleIdentifier: "net.dieza.turnik2.watchkitapp")
+        app.launchEnvironment["TURNIK_DEMO"] = "pause"
+        app.launch()
+        let link = app.buttons["settings-link"]
+        // На чистом симуляторе сверху висит системный запрос «Здоровья» — закрыть, иначе он ест смахивания.
+        let health = XCUIApplication(bundleIdentifier: "com.apple.Carousel").buttons["Закрыть"]
+        if health.waitForExistence(timeout: 4) { health.tap(); sleep(1) }
+        for _ in 0..<2 { app.swipeLeft(); usleep(500_000) }   // третья страница паузы
+        for _ in 0..<6 where !(link.exists && link.isHittable) { app.swipeUp() }
+        XCTAssertTrue(link.exists && link.isHittable, "на паузе нет «Настройки»")
+        link.tap()
+        let screen = app.windows.firstMatch.frame
+        var report = ""
+        for id in ["autopause", "set-autorest", "set-adaptive", "set-nudge"] {
+            let t = app.switches[id].firstMatch
+            for _ in 0..<6 where !(t.exists && t.isHittable) { app.swipeUp() }
+            XCTAssertTrue(t.exists && t.isHittable, "нет \(id)")
+            XCTAssertTrue(t.frame.minX >= -1 && t.frame.maxX <= screen.width + 1, "\(id) шире экрана \(t.frame)")   // список прокручивается, по высоте строка может выглядывать
+            let before = t.value as? String
+            t.tap(); usleep(700_000)
+            XCTAssertNotEqual(t.value as? String, before, "\(id) не переключается")
+            report += "\(id) \(before ?? "?") -> \(t.value as? String ?? "?") h=\(Int(t.frame.height))\n"
+            t.tap(); usleep(700_000)   // вернуть как было
+        }
+        print("SETTINGS\n\(report)SETTINGSEND")
     }
 }

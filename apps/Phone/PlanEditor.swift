@@ -49,6 +49,8 @@ struct PlanEditorSheet: View {
         return out
     }
     private func go(_ e: PlanEdit) { m.act(.planEdited(e)) }
+    /// Оставшаяся основная часть идёт «по подходам».
+    private var bySets: Bool { ahead.contains { $0.phase == .main && $0.bySets } }
 
     /// Убрать упражнение из тренировки. Если его подходы уже записаны, спросить, убирать ли и их
     /// (владелец, 18.12: убранное упражнение оставалось засчитанным).
@@ -85,7 +87,15 @@ struct PlanEditorSheet: View {
                             .accessibilityIdentifier("pe-remove-current")
                     }
                 }
-                if plan.contains(where: { $0.phase == .main }) {
+                if ahead.contains(where: { $0.phase == .main }) {
+                    Section(tr("Формат")) {
+                        Picker(tr("Формат"), selection: Binding(get: { bySets }, set: { go(.setBySets($0)) })) {
+                            Text(tr("По кругам")).tag(false); Text(tr("По подходам")).tag(true)
+                        }.pickerStyle(.segmented).accessibilityIdentifier("pe-format")
+                        Text(tr("Сделанное остаётся в зачёте.")).font(.caption).foregroundStyle(T.textSecondary)
+                    }
+                }
+                if !bySets, plan.contains(where: { $0.phase == .main }) {
                     Section(tr("Кругов в тренировке")) {
                         Stepper(value: Binding(get: { mainRounds }, set: { go(.setRounds($0)) }), in: 1...30) {
                             Text("\(mainRounds)").monospacedDigit()
@@ -168,7 +178,8 @@ struct PlanEditorSheet: View {
             guard d.own else { saveState = tr("Это не ваша тренировка: сначала сделайте копию в списке тренировок."); return }
             var seen = Set<String>(); var rows: [[String: Any]] = []
             for st in plan where st.phase == .main && !st.exerciseId.isEmpty && seen.insert(st.exerciseId).inserted {
-                var r: [String: Any] = ["exerciseId": st.exerciseId, "phase": "MAIN", "sets": st.setsTotal ?? 1, "restSec": st.restSec]
+                let sets = st.bySets && st.type == .reps ? st.volumeSets : st.setsTotal ?? 1
+                var r: [String: Any] = ["exerciseId": st.exerciseId, "phase": "MAIN", "sets": sets, "restSec": st.restSec]
                 if st.type == .time { r["durationSec"] = st.duration } else { r["reps"] = st.reps }
                 rows.append(r)
             }
@@ -177,7 +188,7 @@ struct PlanEditorSheet: View {
                 if let v = it.reps { r["reps"] = v }; if let v = it.durationSec { r["durationSec"] = v }; if let v = it.restSec { r["restSec"] = v }
                 rows.append(r)
             }
-            let body = try JSONSerialization.data(withJSONObject: ["name": d.name, "cycles": mainRounds, "cycleRestSec": d.cycleRestSec,
+            let body = try JSONSerialization.data(withJSONObject: ["name": d.name, "cycles": mainRounds, "cycleRestSec": d.cycleRestSec, "format": bySets ? "SETS_REPS" : "CIRCUIT",
                                                                     "restBetweenExerciseSec": d.restBetweenExerciseSec, "items": rows])
             try await API.shared.updateWorkout(id: wid, body: body)
             saveState = "saved"
@@ -186,7 +197,7 @@ struct PlanEditorSheet: View {
 
     @ViewBuilder private func row(_ s: PlanStep, _ i: Int) -> some View {
         let ex = s.exerciseId
-        let sets = ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
+        let sets = s.bySets && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
         HStack(spacing: 8) {
             Button { detail = ex } label: {
                 HStack {
@@ -194,7 +205,7 @@ struct PlanEditorSheet: View {
                     Spacer()
                     Text((sets > 1 ? "\(sets) × " : "× ") + (s.type == .reps ? "\(s.reps)" : "\(s.duration) " + tr("с")))
                         .foregroundStyle(T.textSecondary).monospacedDigit()
-                    Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit()
+                    if !s.bySets { Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
                 }
             }.buttonStyle(.plain).accessibilityIdentifier("pe-item-\(ex)")
             Button { if i > 0 { go(.move(from: ex, to: remaining[i - 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.up") }
@@ -208,7 +219,7 @@ struct PlanEditorSheet: View {
     /// Окно правки одного упражнения: те же поля, что в списке тренировки до старта.
     @ViewBuilder private func detailSheet(_ ex: String) -> some View {
         if let s = remaining.first(where: { $0.exerciseId == ex }) {
-            let sets = ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
+            let sets = s.bySets && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
             ExerciseEditSheet(
                 exerciseId: ex, name: s.name, isTime: s.type == .time, perSide: s.sides == 2,
                 sets: Binding(get: { sets }, set: { go(.setSets(exerciseId: ex, phase: .main, total: $0)) }),

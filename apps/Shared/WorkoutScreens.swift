@@ -38,6 +38,9 @@ struct WorkoutScreenModel {
     var exerciseId = ""          // текущее упражнение (для «Как делать»)
     var shownExerciseId = ""     // чьи кадры и описание на экране: на отдыхе — следующее
     var targetGoal = 0, targetDone = 0   // накопительная цель
+    var bySets = false
+    var setsWork = false, setsRest = false   // «По подходам»: свои экраны подхода и отдыха
+    var portions: [Int] = []     // сделанные порции упражнения на экране
     var eachSide = false         // повторы на каждую сторону одним шагом: крупно показываем сумму
     var segments: [PlanStep.Phase] = []
     var segmentFill = 0.0        // доля заложенного времени текущего шага
@@ -90,7 +93,7 @@ extension Model {
         m.name = s.name
         m.isTime = m.resting || s.type == .time
         // что дальше: на отдыхе — повтор того же шага (накопительная цель) или следующий по плану; на заставке — этот шаг
-        let repeating = (s.targetReps ?? 0) > state.targetDone && s.targetReps != nil
+        let repeating = state.repeatsStep || (phase != .rest && s.targetReps != nil && (s.targetReps ?? 0) > state.targetDone)
         let next: PlanStep? = phase == .intro ? s : (repeating ? s : (i + 1 < plan.count ? plan[i + 1] : nil))
         m.nextName = m.resting ? (next?.name ?? tr("Финиш")) : (i + 1 < plan.count ? plan[i + 1].name : "")
         if m.resting { m.value = remaining }
@@ -158,6 +161,17 @@ extension Model {
             _ = idx
         }
         m.canGoBack = !state.results.isEmpty && phase != .done
+        if s.bySets && s.phase == .main {
+            m.bySets = true
+            m.setsWork = phase == .exercise && s.type == .reps
+            m.setsRest = phase == .rest
+            let v = m.setsRest ? (next ?? s) : s
+            if let goal = v.targetReps, v.type == .reps {
+                let mine = state.results.filter { $0.id == v.id && !$0.skipped }
+                m.targetGoal = goal * v.sides; m.targetDone = mine.reduce(0) { $0 + $1.totalReps }
+                m.portions = mine.map(\.totalReps)
+            } else if m.setsRest { m.targetGoal = 0; m.targetDone = 0 }
+        }
         if m.resting {
             let ni = phase == .intro || repeating ? i : i + 1
             if plan.indices.contains(ni) {
@@ -224,24 +238,36 @@ struct WorkoutView: View {
             case .running, .paused:
                 #if os(iOS)
                 if m.state.status == .running {
-                    PhonePlayer(m: m.screenModel(), title: title,
-                                art: art[m.screenModel().shownExerciseId],
-                                onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
-                                onPause: { m.act(.paused) },
-                                onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
-                                onRepsSet: { m.setReps($0) },
-                                onAdjust: { m.act(.timeAdjusted(seconds: $0)) },
-                                onWeight: { m.bumpWeight($0) },
-                                onBack: { m.act(.stepBack) },
-                                onRestart: m.state.revisit != nil ? { m.act(.restarted) } : nil,
-                                onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
-                                onEdit: { editing = true },
-                                onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil,
-                                onInfo: { showInfo() },
-                                onSkipCooldown: { askSkipCooldown = true },
-                                onSwapRoutine: m.planInput?.workoutId == nil ? nil : { m.act(.paused); resumeAfterSwap = true; swapping = true },
-                                variants: variants(of: m.screenModel().exerciseId),
-                                onVariant: { pickVariant($0) })
+                    Group {
+                        let sm = m.screenModel()
+                        if sm.setsWork || sm.setsRest {   // «По подходам» — свои экраны вместо кругового плеера
+                            PhoneSetsScreen(m: sm,
+                                            onDone: { m.act(.stepCompleted(reps: m.reps)) },
+                                            onStart: { m.act(.phaseSkipped) },
+                                            onPause: { m.act(.paused) },
+                                            onStep: { m.bumpReps($0) },
+                                            onSet: { m.setReps($0) })
+                        } else {
+                        PhonePlayer(m: m.screenModel(), title: title,
+                                    art: art[m.screenModel().shownExerciseId],
+                                    onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
+                                    onPause: { m.act(.paused) },
+                                    onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
+                                    onRepsSet: { m.setReps($0) },
+                                    onAdjust: { m.act(.timeAdjusted(seconds: $0)) },
+                                    onWeight: { m.bumpWeight($0) },
+                                    onBack: { m.act(.stepBack) },
+                                    onRestart: m.state.revisit != nil ? { m.act(.restarted) } : nil,
+                                    onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
+                                    onEdit: { editing = true },
+                                    onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil,
+                                    onInfo: { showInfo() },
+                                    onSkipCooldown: { askSkipCooldown = true },
+                                    onSwapRoutine: m.planInput?.workoutId == nil ? nil : { m.act(.paused); resumeAfterSwap = true; swapping = true },
+                                    variants: variants(of: m.screenModel().exerciseId),
+                                    onVariant: { pickVariant($0) })
+                        }
+                    }
                     .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 } else { PhonePause(m: m) }
                 #else
@@ -328,7 +354,14 @@ struct WorkoutScreen: View {
                 .toolbar { ToolbarItem(placement: .topBarLeading) { WatchVitalsPill(heartRate: m.heartRate, kcal: m.kcal, label: tr("ПАУЗА")) } }
                 .foregroundStyle(.white)
             } else {
-                WatchPlayPages(m: m) { art in WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRestart: onRestart, onRepsStep: onRepsStep, onRepsSet: onRepsSet, onAdjust: onAdjust, art: art) }
+                WatchPlayPages(m: m) { art in
+                    if m.setsWork || m.setsRest {
+                        WatchSetsScreen(m: m, onDone: onNext, onStart: onNext, onPause: onPause,
+                                        onStep: { onRepsStep?($0) }, onSet: { onRepsSet?($0) })
+                    } else {
+                        WatchPlayScreen(m: m, onNext: onNext, onPause: onPause, onBack: onBack, onRestart: onRestart, onRepsStep: onRepsStep, onRepsSet: onRepsSet, onAdjust: onAdjust, art: art)
+                    }
+                }
             }
         }
         .confirmationDialog(tr("Завершить тренировку?"), isPresented: $askFinish, titleVisibility: .visible) {
@@ -401,6 +434,16 @@ struct WorkoutScreen: View {
         return ScrollView {
             VStack(spacing: 8 * ui) {
                 #if os(watchOS)
+                NavigationLink { WatchWorkoutSettings(bySets: m.bySets) } label: {
+                    HStack(spacing: 5 * ui) {
+                        Image(systemName: "gearshape.fill").font(.system(size: 11 * ui, weight: .bold)).foregroundStyle(T.dim)
+                        Text(tr("Настройки")).font(.system(size: 13 * ui, weight: .bold)).foregroundStyle(T.dim)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 9 * ui).padding(.horizontal, 10 * ui)
+                    .background(T.card, in: RoundedRectangle(cornerRadius: 11 * ui))
+                    .overlay(RoundedRectangle(cornerRadius: 11 * ui).stroke(Color.white.opacity(0.14), lineWidth: 1))
+                }.buttonStyle(.borderless).accessibilityIdentifier("settings-link")
                 NavigationLink { WatchSound() } label: {
                     HStack(spacing: 5 * ui) {
                         Image(systemName: "speaker.wave.2.fill").font(.system(size: 11 * ui, weight: .bold)).foregroundStyle(T.dim)
@@ -718,6 +761,57 @@ struct DebugFooter: View {
             Text(m.voiceNote).lineLimit(1).accessibilityIdentifier("voice-note")
             Button { m.debugInjectVitals() } label: { Color.white.opacity(0.02).frame(width: 60, height: 22) }.accessibilityIdentifier("debug-vitals")
         }.font(.system(size: 8)).foregroundStyle(.gray).padding(.bottom, 1)
+    }
+}
+#endif
+
+/// Выключатель автопаузы для текущего формата: на паузе телефона и часов.
+struct AutoPauseToggle: View {
+    let bySets: Bool
+    @State private var on = false
+    var body: some View {
+        Toggle(tr("Автопауза через 3 минуты"), isOn: Binding(get: { on }, set: { v in
+            on = v
+            let key = bySets ? WorkoutPrefs.autoPauseSets : WorkoutPrefs.autoPause
+            UserDefaults.standard.set(v, forKey: key)
+            WorkoutPrefs.changed(key)
+        }))
+        .tint(T.accent).accessibilityIdentifier("autopause")
+        .onAppear { on = WorkoutPrefs.autoPauseOn(bySets: bySets) }
+    }
+}
+
+/// Выключатель настройки тренировки: значение общее для телефона и часов, действует сразу.
+struct PrefToggle: View {
+    let title: String
+    let key: String
+    let id: String
+    @State private var on = false
+    var body: some View {
+        Toggle(title, isOn: Binding(get: { on }, set: { v in
+            on = v
+            UserDefaults.standard.set(v, forKey: key)
+            WorkoutPrefs.changed(key)
+        }))
+        .tint(T.accent).accessibilityIdentifier(id)
+        .onAppear { on = WorkoutPrefs.bool(key) }
+    }
+}
+
+#if os(watchOS)
+/// Настройки тренировки на часах — короткий список с паузы.
+struct WatchWorkoutSettings: View {
+    let bySets: Bool
+    var body: some View {
+        List {
+            AutoPauseToggle(bySets: bySets)
+            if !bySets {
+                PrefToggle(title: tr("Авто-отдых по таймеру"), key: WorkoutPrefs.autoRest, id: "set-autorest")
+                PrefToggle(title: tr("Адаптивное время"), key: WorkoutPrefs.adaptive, id: "set-adaptive")
+            }
+            PrefToggle(title: tr("Напоминать о паузе"), key: WorkoutPrefs.nudge, id: "set-nudge")
+        }
+        .navigationTitle(tr("Настройки"))
     }
 }
 #endif

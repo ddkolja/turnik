@@ -104,7 +104,12 @@ private struct PlayDemo: View {
         if kind == "restsides" { m.resting = true; m.value = 84; m.restTotal = 90; m.prepValue = 10; m.prepSides = 2 }
         if m.resting { m.onPrep = { prep = $0 }; m.prepValue = prep ?? m.prepValue } else if let v = value { m.value = v }
         if kind == "pause" { m.paused = true; m.elapsed = 760; m.round = 2; m.totalRounds = 3; m.name = "Тяга на турнике" }
-        return NavigationStack { WorkoutScreen(m: m, onNext: {}, onPause: {}, onBack: {}, onRepsStep: { value = (value ?? m.value) + $0 }, onRepsSet: { value = $0 }, onAdjust: { _ in }, onFinish: {}, onExit: {}) }
+        if kind.hasPrefix("sets") {
+            m.targetGoal = 100; m.targetDone = 67; m.portions = [20, 25, 12, 10]; m.elapsed = 4210; m.value = value ?? 0
+            if kind == "setsrest" { m.setsRest = true; m.nextName = m.name } else { m.setsWork = true }
+            return AnyView(NavigationStack { WatchSetsScreen(m: m, onDone: {}, onStart: {}, onPause: {}, onStep: { value = max(0, (value ?? 0) + $0) }, onSet: { value = $0 }) })
+        }
+        return AnyView(NavigationStack { WorkoutScreen(m: m, onNext: {}, onPause: {}, onBack: {}, onRepsStep: { value = (value ?? m.value) + $0 }, onRepsSet: { value = $0 }, onAdjust: { _ in }, onFinish: {}, onExit: {}) })
     }
 }
 #endif

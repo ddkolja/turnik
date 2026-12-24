@@ -43,6 +43,7 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
         guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
         var ctx: [String: Any] = ["lang": AppLang.code, "base": Net.base.absoluteString]
         ctx["token"] = TokenStore.token ?? ""
+        ctx["prefs"] = WorkoutPrefs.context
         if let b = UserDefaults.standard.data(forKey: "body") { ctx["body"] = b }
         if let n = UserDefaults.standard.object(forKey: "sessions8w") as? Int { ctx["sessions8w"] = n }
         // План тренировки кладём в контекст приложения: это единственный канал, который доезжает,
@@ -61,6 +62,7 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
     /// Язык, адрес сервера и токен входа с телефона: часы работают без телефона, но под той же учёткой.
     private func apply(_ c: [String: Any]) {
         if let l = c["lang"] as? String { AppLang.code = l }
+        if let p = c["prefs"] as? [String: Any] { WorkoutPrefs.apply(p) }
         if let b = c["base"] as? String, !b.isEmpty { UserDefaults.standard.set(b, forKey: "net.base") }
         if let t = c["token"] as? String, t != (TokenStore.token ?? "") {
             TokenStore.token = t.isEmpty ? nil : t
@@ -79,6 +81,8 @@ final class Link: NSObject, Transport, WCSessionDelegate, @unchecked Sendable {
     func session(_ s: WCSession, didReceiveApplicationContext c: [String: Any]) {
         #if os(watchOS)
         apply(c)
+        #else
+        if let p = c["prefs"] as? [String: Any] { WorkoutPrefs.apply(p) }
         #endif
     }
 

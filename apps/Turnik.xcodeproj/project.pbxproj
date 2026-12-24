@@ -7,10 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		01ED2ABA0EE6276CDF934C60 /* SoundSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */; };
 		04B6DDB5914C9D513F0021CF /* ProgressMonth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 830D6008158ACE4C368CD79A /* ProgressMonth.swift */; };
 		06C27A6F59C614C7FFC25723 /* en.json in Resources */ = {isa = PBXBuildFile; fileRef = 58EF783D1A1CDA7E26765A27 /* en.json */; };
 		0B25BBE6122BF5404003324C /* Diag.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA886798D9B78BBBEBC1FA97 /* Diag.swift */; };
+		0C5E9FD7093CE2145818585F /* WorkoutSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42443A79002CE8A7D0B070D1 /* WorkoutSettings.swift */; };
 		0DE1E488A5B405933E9A1079 /* ProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC29946518ABE1BE27051ED6 /* ProfileView.swift */; };
 		1015924FA4FDC817A5D45574 /* I18n.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */; };
 		10506E109EAB642D153EB98B /* OfflinePrefetch.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6C5C180E34E55486FED6822 /* OfflinePrefetch.swift */; };
@@ -54,7 +54,7 @@
 		4EF806ADE2A46348FD5E0FAB /* PhoneSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */; };
 		5440CF4141D46F9FA0937EA6 /* num1.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 71666EC9F6A2E7995046859E /* num1.m4a */; };
 		579C3469D92215D107105213 /* DevicesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FFF54F7D795F16C9F7A3807 /* DevicesView.swift */; };
-		58F9C1397FAD32699CA77CF4 /* SoundSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */; };
+		60CBD17389A923794A9998B2 /* SetsScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11276A1C4A0BBBAB65E802D5 /* SetsScreens.swift */; };
 		62B935195B54AC53D8D640D0 /* ActivitySync.swift in Sources */ = {isa = PBXBuildFile; fileRef = B5C7BD8D94B697765946F20A /* ActivitySync.swift */; };
 		631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC144406434FF80B3D6293F9 /* SocialLogin.swift */; };
 		63F5894B3F8E979434CE1B21 /* Cues.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6243CAFBE71F54B09F440CEC /* Cues.swift */; };
@@ -64,6 +64,7 @@
 		67C95BF59F4CFFA5E7AED6EC /* PauseNudge.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1974CC80003DF3B5F07B6D /* PauseNudge.swift */; };
 		7141EA43A027AEBBA92105EC /* Net.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5185CF88749621446632C0 /* Net.swift */; };
 		73F95C21BFDA17A477919465 /* VocalPiano.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC9365613D339E3C34E54C35 /* VocalPiano.swift */; };
+		76257CA1AD120ADA1C9417FA /* WorkoutPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAFBB8C953C94700E3C2CB14 /* WorkoutPrefs.swift */; };
 		7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
 		87707BED20B4B3F437285E09 /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392A61FCE85E47FEFAA0A013 /* Outbox.swift */; };
 		89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */; };
@@ -82,6 +83,7 @@
 		A098F964D4538909E0DE41A7 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A095391EF2D7E60A12E3D35 /* Theme.swift */; };
 		A2FC2CA4A823B629EBC90806 /* Piano in Resources */ = {isa = PBXBuildFile; fileRef = C00DBC66581D175AB919467A /* Piano */; };
 		A4BAC0F500D30CDEE3BCACEC /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A9ED6641E9CE720DC17826 /* Library.swift */; };
+		A73BA6F947156B2258406B48 /* SetsScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11276A1C4A0BBBAB65E802D5 /* SetsScreens.swift */; };
 		A965A162DDD7A0C9DEA4C253 /* LiveSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EDF6903E40403858D90EA96 /* LiveSync.swift */; };
 		A9A05F29AE07D4D3B2C15DF6 /* ExerciseEditSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F31466E399AD4BA5674E5F5 /* ExerciseEditSheet.swift */; };
 		AB25DAAB04CB4DE72848DD19 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90BD4093B11F0E6CE469F04 /* API.swift */; };
@@ -95,6 +97,7 @@
 		B7758AA2770C9F3A5B1E075E /* num4.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */; };
 		B99C2441ED6AD43CD18A986D /* Health.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918A6B510F153D39A3FACBB5 /* Health.swift */; };
 		BB5EF41BDCC47CF89AEB80B6 /* WorkoutLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89C83A4F0C4A2AEC473DF07 /* WorkoutLog.swift */; };
+		BC05EC1B2669E200146A977A /* WorkoutSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42443A79002CE8A7D0B070D1 /* WorkoutSettings.swift */; };
 		BD23741A8575CE56A28F1EBA /* CatalogCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A361F0EC3F972DBBC0F10355 /* CatalogCard.swift */; };
 		BEEFB18D5D0AE5224F5DB76B /* Link.swift in Sources */ = {isa = PBXBuildFile; fileRef = A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */; };
 		BFC9AD707A8ED3DD3F5BD087 /* TurnikWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -108,6 +111,7 @@
 		D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */; };
 		D69292DE4A64B1B6B07253E5 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A095391EF2D7E60A12E3D35 /* Theme.swift */; };
 		D8EAAA8D909A4D6111180C8D /* PauseNudge.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB1974CC80003DF3B5F07B6D /* PauseNudge.swift */; };
+		D978ADF9EBA64B3906071B26 /* WorkoutPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAFBB8C953C94700E3C2CB14 /* WorkoutPrefs.swift */; };
 		D9E74BE92F488172EBD3354E /* MuscleMapData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15CC40EE1D8F008B1D1834DD /* MuscleMapData.swift */; };
 		DEF97B6A50C59D95845F6E95 /* WorkoutEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B92C5FFA12D266E51A586589 /* WorkoutEditor.swift */; };
 		DF4A260C6F4D8D9D1EB61209 /* StepsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8CD14CBB4D6425933E4CF45 /* StepsWidget.swift */; };
@@ -177,6 +181,7 @@
 		06698FB56E71D46CB41C5F90 /* PhonePause.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePause.swift; sourceTree = "<group>"; };
 		0F6C449C6CC21057BB7B090C /* ReminderSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderSettings.swift; sourceTree = "<group>"; };
 		10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutScreens.swift; sourceTree = "<group>"; };
+		11276A1C4A0BBBAB65E802D5 /* SetsScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SetsScreens.swift; sourceTree = "<group>"; };
 		15CC40EE1D8F008B1D1834DD /* MuscleMapData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleMapData.swift; sourceTree = "<group>"; };
 		1AC7C8921D91E23EEADAD69F /* Voice */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Voice; path = Phone/Voice; sourceTree = SOURCE_ROOT; };
 		1CA4347A0D70B3B475535A30 /* Turnik.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Turnik.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -195,6 +200,7 @@
 		392A61FCE85E47FEFAA0A013 /* Outbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Outbox.swift; sourceTree = "<group>"; };
 		3A633C4AF37C6B7894D18D53 /* MuscleMap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MuscleMap.swift; sourceTree = "<group>"; };
 		4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = TurnikWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		42443A79002CE8A7D0B070D1 /* WorkoutSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutSettings.swift; sourceTree = "<group>"; };
 		431208C232A44D7B45318CC0 /* LogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogView.swift; sourceTree = "<group>"; };
 		432C7D5CA313D662DCC1496D /* CommunityWorkouts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommunityWorkouts.swift; sourceTree = "<group>"; };
 		455B2D5F96480ACD85682238 /* RoutinesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutinesView.swift; sourceTree = "<group>"; };
@@ -228,7 +234,6 @@
 		9CDC546920A76556DA2F5623 /* QuietMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuietMode.swift; sourceTree = "<group>"; };
 		9E10A0EBA9298FDDBBC24379 /* end.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = end.wav; sourceTree = "<group>"; };
 		9FD4A45F698BDE7DDB3BC4CF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
-		A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundSettings.swift; sourceTree = "<group>"; };
 		A28C85C8D1A2D73D93D1D7D9 /* PhonePlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlayer.swift; sourceTree = "<group>"; };
 		A361F0EC3F972DBBC0F10355 /* CatalogCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCard.swift; sourceTree = "<group>"; };
 		A52AFEA1C3A596B4AB8E7CA3 /* Link.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Link.swift; sourceTree = "<group>"; };
@@ -259,6 +264,7 @@
 		E4059077CA4603BDB360755E /* num3.m4a */ = {isa = PBXFileReference; path = num3.m4a; sourceTree = "<group>"; };
 		E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComplexesView.swift; sourceTree = "<group>"; };
 		EA886798D9B78BBBEBC1FA97 /* Diag.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Diag.swift; sourceTree = "<group>"; };
+		EAFBB8C953C94700E3C2CB14 /* WorkoutPrefs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutPrefs.swift; sourceTree = "<group>"; };
 		EF8B1F45307B551AB51BD823 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
 		F019D8ED46A1E65C8EA9523B /* PulseChart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PulseChart.swift; sourceTree = "<group>"; };
 		F29F37BF3648ACC7D5C31400 /* TurnikWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TurnikWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -442,11 +448,13 @@
 				5463C4B6DB504A700AFAC885 /* PhoneSummary.swift */,
 				F019D8ED46A1E65C8EA9523B /* PulseChart.swift */,
 				DFBA8CABAB2B30C593C9E972 /* Reminders.swift */,
-				A0C31D58E5DB6B4C200842F4 /* SoundSettings.swift */,
+				11276A1C4A0BBBAB65E802D5 /* SetsScreens.swift */,
 				A759FC7A212E16322707D2C6 /* SubmitBody.swift */,
 				8A095391EF2D7E60A12E3D35 /* Theme.swift */,
 				D89C83A4F0C4A2AEC473DF07 /* WorkoutLog.swift */,
+				EAFBB8C953C94700E3C2CB14 /* WorkoutPrefs.swift */,
 				10D95D0A6A9D0B29307E4789 /* WorkoutScreens.swift */,
+				42443A79002CE8A7D0B070D1 /* WorkoutSettings.swift */,
 			);
 			path = Shared;
 			sourceTree = "<group>";
@@ -652,8 +660,8 @@
 				97B9CBAA2C056E30236C20C4 /* RoutineSwap.swift in Sources */,
 				2A73880A58229E97A5DD824D /* RoutinesView.swift in Sources */,
 				ABF4A6C3DBC65ADF3A22F6B6 /* SessionEditView.swift in Sources */,
+				60CBD17389A923794A9998B2 /* SetsScreens.swift in Sources */,
 				631C6F62220297C7893E7F91 /* SocialLogin.swift in Sources */,
-				58F9C1397FAD32699CA77CF4 /* SoundSettings.swift in Sources */,
 				66EF50B7C324CD04672BFB54 /* StepNotes.swift in Sources */,
 				FE5738CD9693C0EEA85D1ECB /* StepsView.swift in Sources */,
 				31ED24CEB89220CE78D74B58 /* SubmitBody.swift in Sources */,
@@ -664,7 +672,9 @@
 				DEF97B6A50C59D95845F6E95 /* WorkoutEditor.swift in Sources */,
 				491EBD2D2ED2990982A3BE8F /* WorkoutFilters.swift in Sources */,
 				BB5EF41BDCC47CF89AEB80B6 /* WorkoutLog.swift in Sources */,
+				76257CA1AD120ADA1C9417FA /* WorkoutPrefs.swift in Sources */,
 				D58E26074DA434CB04C061CD /* WorkoutScreens.swift in Sources */,
+				0C5E9FD7093CE2145818585F /* WorkoutSettings.swift in Sources */,
 				91B3D24044CDFA187F358B29 /* WorkoutsHome.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -695,13 +705,15 @@
 				E45E457D9146A979BD4DAEFA /* PulseChart.swift in Sources */,
 				AC2A53D221C741AE3251A039 /* Reminders.swift in Sources */,
 				15770BC36768B38FB304F79D /* Sections.swift in Sources */,
-				01ED2ABA0EE6276CDF934C60 /* SoundSettings.swift in Sources */,
+				A73BA6F947156B2258406B48 /* SetsScreens.swift in Sources */,
 				CCF8E85FD695860239B7F48A /* Steps.swift in Sources */,
 				CA9DC1CB053442DD9243AA97 /* SubmitBody.swift in Sources */,
 				D69292DE4A64B1B6B07253E5 /* Theme.swift in Sources */,
 				CBB76A8BFC42DA1514B9274F /* WatchCues.swift in Sources */,
 				133E7CF5EF367892AF0B6DB9 /* WorkoutLog.swift in Sources */,
+				D978ADF9EBA64B3906071B26 /* WorkoutPrefs.swift in Sources */,
 				142739985A1CABA7784AA60D /* WorkoutScreens.swift in Sources */,
+				BC05EC1B2669E200146A977A /* WorkoutSettings.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -790,7 +802,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 37;
+				CURRENT_PROJECT_VERSION = 38;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -815,7 +827,7 @@
 				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 37;
+				CURRENT_PROJECT_VERSION = 38;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Widget/Info.plist;
@@ -841,7 +853,7 @@
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 37;
+				CURRENT_PROJECT_VERSION = 38;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -865,7 +877,7 @@
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 37;
+				CURRENT_PROJECT_VERSION = 38;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
@@ -890,7 +902,7 @@
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 37;
+				CURRENT_PROJECT_VERSION = 38;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Widget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -914,7 +926,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 37;
+				CURRENT_PROJECT_VERSION = 38;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
 				MARKETING_VERSION = 2.0.1;

@@ -13,9 +13,18 @@ struct WorkoutLog: View {
     private var rows: [Row] {
         let evs = m.session.events
         guard let t0 = evs.first?.at else { return [] }
-        return evs.enumerated().map { i, e in
+        return evs.filter { !Self.isStartSetting($0, since: t0) }.enumerated().map { i, e in
             let s = max(0, Int(e.at.timeIntervalSince(t0)))
             return Row(id: i, time: String(format: "%d:%02d", s / 60, s % 60), text: Self.describe(e.kind))
+        }
+    }
+
+    /// Настройки, записанные самим стартом, — не действия человека.
+    private static func isStartSetting(_ e: Event, since t0: Date) -> Bool {
+        guard case .planEdited(let edit) = e.kind, e.at.timeIntervalSince(t0) < 1 else { return false }
+        switch edit {
+        case .setAutoRest, .setAdaptive, .setSideRest: return true
+        default: return false
         }
     }
 
@@ -58,6 +67,10 @@ struct WorkoutLog: View {
         case .globalRest(let s): return s.map { tf("План: общий отдых %@ с", $0) } ?? tr("План: общий отдых снят")
         case .setCycleRest(let s): return s.map { tf("План: отдых между кругами %@ с", $0) } ?? tr("План: отдых между кругами снят")
         case .restore: return tr("План: возвращён исходный")
+        case .setAutoRest(let on): return on ? tr("Авто-отдых включён") : tr("Авто-отдых выключен")
+        case .setAdaptive(let on): return on ? tr("Адаптивное время включено") : tr("Адаптивное время выключено")
+        case .setSideRest(let s): return tf("Отдых между сторонами %@ с", s)
+        case .setBySets(let on): return on ? tr("План: формат «По подходам»") : tr("План: формат по кругам")
         }
     }
 

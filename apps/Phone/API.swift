@@ -122,8 +122,14 @@ final class API: @unchecked Sendable {
             if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else { d["reps"] = it.reps ?? 10 }
             return d
         }
-        let body = try JSONSerialization.data(withJSONObject: ["cycles": card.cycles, "items": items])
+        var fields: [String: Any] = ["cycles": card.cycles, "items": items]
+        if let f = card.format { fields["format"] = f }   // часы получают тот же формат
+        let body = try JSONSerialization.data(withJSONObject: fields)
         _ = try await call("PUT", "v1/workouts/\(id)/version", body: body)
+    }
+    /// Выбранный формат — в свою версию, чтобы часы получали то же. Упражнения и круги не трогаются.
+    func saveFormat(id: String, format: String) async throws {
+        _ = try await call("PUT", "v1/workouts/\(id)/version", body: try JSONSerialization.data(withJSONObject: ["format": format]))
     }
     /// «Вернуть оригинал»: удалить свою версию.
     func resetVersion(id: String) async throws { _ = try await call("DELETE", "v1/workouts/\(id)/version") }

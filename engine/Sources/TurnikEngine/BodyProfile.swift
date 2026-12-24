@@ -36,9 +36,39 @@ public struct BodyProfile: Sendable, Equatable, Codable {
     /// Ккал за секунду: по пульсу, если он есть, иначе по MET шага.
     public func kcalPerSecond(heartRate: Int, step: PlanStep?, resting: Bool, extraKg: Double) -> Double {
         if heartRate > 30 { return Calories.kcalPerSecondHr(hr: heartRate, bodyKg: kg, age: age, female: female) }
+        // На повторы работа считается по самим повторам (`kcalForReps`): время на упражнении — отдых.
         let met = Calories.met(phase: step?.phase ?? .main, type: step?.type ?? .reps, difficulty: nil,
-                               weightKg: extraKg, bodyKg: kg, resting: resting, paused: false,
+                               weightKg: extraKg, bodyKg: kg, resting: resting || step?.type == .reps, paused: false,
                                name: step?.name, muscle: nil, isWeighted: step?.weighted ?? false)
         return Calories.kcalPerSecond(met: met, bodyKg: kg)
+    }
+
+    /// Ккал за сделанные повторы сверх отдыха — одно правило для всех форматов, когда пульса нет.
+    public func kcalForReps(step: PlanStep, reps: Int, extraKg: Double) -> Double {
+        let total = Double(max(0, reps) * step.sides)
+        guard total > 0 else { return 0 }
+        let weight = (kg ?? 0) > 20 ? kg : 70
+        if let one = Calories.kcalPerRep(name: step.name, muscle: nil, bodyKg: weight, extraKg: extraKg) { return one * total }
+        // Движение не опознано: время повторов по расчётному темпу, расход по MET сверх отдыха.
+        let seconds = total * ((step.secPerRep ?? 0) > 0 ? step.secPerRep! : Timeline.secondsPerRep(difficulty: step.difficulty))
+        let met = Calories.met(phase: step.phase, type: .reps, difficulty: nil, weightKg: extraKg, bodyKg: kg, resting: false,
+                               paused: false, name: step.name, muscle: nil, isWeighted: step.weighted)
+        return (Calories.kcalPerSecond(met: met, bodyKg: kg) - Calories.kcalPerSecond(met: Calories.baseMet, bodyKg: kg)) * seconds
+    }
+}
+
+/// Расход за повторы, когда пульса нет. Держится за записи: исправили или удалили подход — калории меняются вместе с ним.
+public struct RepEnergy: Codable, Sendable, Equatable {
+    /// Ккал за повтор по каждой записи; 0 — подход уже посчитан по пульсу.
+    private var perRep: [String: Double] = [:]
+    public init() {}
+    public mutating func update(_ results: [StepResult], byPulse: Bool, cost: (StepResult) -> Double) -> Double {
+        results.reduce(0) { sum, r in
+            guard !r.skipped, r.reps > 0 else { return sum }
+            let key = "\(r.id)@\(r.endedAt)"
+            let one = perRep[key] ?? (byPulse ? 0 : cost(r))
+            perRep[key] = one
+            return sum + one * Double(r.reps)
+        }
     }
 }

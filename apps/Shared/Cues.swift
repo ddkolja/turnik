@@ -191,7 +191,7 @@ final class Cues {
         // Название звучит один раз на упражнение: назвали на заставке («через 10 секунд — отжимания») —
         // в момент старта упражнения молчим, звучит только сигнал «пошёл».
         if state.phase == .intro, !say.isEmpty { Cues.announcedStepId = "\(state.stepIndex)" }
-        if state.phase == .rest, remaining == min(8, plan[state.stepIndex].restSec) {
+        if state.phase == .rest, plan[state.stepIndex].restSec > 0, remaining == min(8, plan[state.stepIndex].restSec) {
             Cues.announcedStepId = "\(state.stepIndex + 1)"
         }
         // Одна и та же фраза подряд — не повторяем (даже если состояние пришло повторно).

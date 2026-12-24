@@ -31,6 +31,7 @@ struct PhonePause: View {
     private let tertiary = Color(red: 0.604, green: 0.604, blue: 0.647)
 
     private var plan: [PlanStep] { m.session.plan }
+    private var setsMode: Bool { plan.indices.contains(idx) && plan[idx].bySets && plan[idx].phase == .main }
     private var idx: Int { min(m.state.stepIndex, max(0, plan.count - 1)) }
 
     var body: some View {
@@ -39,6 +40,11 @@ struct PhonePause: View {
             VStack(spacing: 14) {
                 header(sm)
                 resume
+                AutoPauseToggle(bySets: setsMode).padding(.horizontal, 4)
+                if setsMode, m.state.phase == .exercise {
+                    Button(tr("Пропустить упражнение")) { m.act(.resumed); m.act(.skipped(reps: 0)) }
+                        .font(.system(size: 14, weight: .bold)).frame(minHeight: 44).accessibilityIdentifier("sets-skip")
+                }
                 doneList
                 actions
                 wholeWorkout
@@ -191,8 +197,8 @@ struct PhonePause: View {
                 }
                 pillButton(tr("Журнал тренировки"), icon: "list.bullet.rectangle", id: "workout-log-open") { logSheet = true }
                     .sheet(isPresented: $logSheet) { WorkoutLog(m: m).presentationDetents([.medium, .large]) }
-                pillButton(tr("Звук"), icon: "speaker.wave.2", id: "sound-settings") { soundSheet = true }
-                    .sheet(isPresented: $soundSheet) { SoundSettings(piano: m.vocalVoice != nil).presentationDetents([.large]) }
+                pillButton(tr("Настройки"), icon: "gearshape", id: "sound-settings") { soundSheet = true }
+                    .sheet(isPresented: $soundSheet) { WorkoutSettings(piano: m.vocalVoice != nil).presentationDetents([.large]) }
                 // Свернуть: вернуться к каталогу, не теряя тренировку; вернуться можно карточкой «Продолжить» наверху списка.
                 pillButton(tr("Свернуть"), icon: "arrow.down.right.and.arrow.up.left", id: "minimize") { m.minimized = true }
             }

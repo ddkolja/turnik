@@ -51,9 +51,11 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             if tl.restartRevisit(at: clock(e.at)) { state.completedSteps = max(0, state.completedSteps - 1) }
         case (.resultEdited(let i, let reps), .running), (.resultEdited(let i, let reps), .paused):
             tl.editResult(i, reps: reps)
+            tl.syncSetsVolume(at: clock(e.at))
         case (.resultRemoved(let i), .running), (.resultRemoved(let i), .paused):
             tl.leaveRevisit(at: clock(e.at))
             if tl.removeResult(i) { state.completedSteps = max(0, state.completedSteps - 1) }
+            tl.syncSetsVolume(at: clock(e.at))
         case (.plannedRepsSet(let i, let reps), .running), (.plannedRepsSet(let i, let reps), .paused):
             tl.setPlannedReps(step: i, reps: reps)
         case (.planEdited(let edit), .running), (.planEdited(let edit), .paused):
@@ -109,6 +111,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         state.stepIndex = tl.step
     }
     // Всё, что зависит от прошедших шагов, берём после перехода по таймерам.
+    state.repeatsStep = tl.repeating
     state.results = tl.recorded
     state.learnedPace = tl.learned
     // План отдаём с учётом повторов, выставленных руками и сделанных в прошлых кругах:

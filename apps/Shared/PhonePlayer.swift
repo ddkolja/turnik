@@ -115,6 +115,8 @@ struct PhonePlayer: View {
             HStack(spacing: 0) {
                 Button { haptic(.click); onPause() } label: { headerIcon("xmark", size: 22) }
                     .accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
+                Button { haptic(.click); soundSheet = true } label: { headerIcon("gearshape", size: 19) }
+                    .accessibilityIdentifier("player-settings").accessibilityLabel(tr("Настройки тренировки"))
                 Spacer()
                 if let onEdit {
                     Button { haptic(.click); onEdit() } label: { headerIcon("slider.horizontal.3", size: 19) }
@@ -127,7 +129,7 @@ struct PhonePlayer: View {
                 Button { sound.toggle(); haptic(.click) } label: { headerIcon(sound ? "speaker.wave.2.fill" : "speaker.slash.fill", size: 19, tint: sound ? P.gray : P.accent) }
                     .accessibilityIdentifier("sound").accessibilityLabel(sound ? tr("Выключить звук") : tr("Включить звук"))
                     .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in haptic(.click); soundSheet = true })
-                    .sheet(isPresented: $soundSheet) { SoundSettings(piano: m.vocal).presentationDetents([.large]) }
+                    .sheet(isPresented: $soundSheet) { WorkoutSettings(piano: m.vocal).presentationDetents([.large]) }
             }
         }.padding(.horizontal, 8).frame(height: 52)
     }

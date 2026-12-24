@@ -338,3 +338,49 @@ func TestPlan_CarriesWeightFromPlan(t *testing.T) {
 		t.Fatalf("у упражнения без веса он должен быть пуст: %v", *p.Main[1].WeightKg)
 	}
 }
+
+// Выбранный формат хранится в своей версии: часы получают то же, что выбрано на телефоне.
+func TestSaveVersion_Format(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	c, err := f.svc.Card(ctx, f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := []catalog.VersionItemInput{{ExerciseID: uuid.MustParse(c.Main[0].Exercise.ID)}}
+	for _, tc := range []struct {
+		name, format, want string
+	}{
+		{"выбраны подходы", "SETS_REPS", "SETS_REPS"},
+		{"формат не назван (старая сборка) — остаётся выбранный", "", "SETS_REPS"},
+		{"вернули круговую", "CIRCUIT", "CIRCUIT"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if err := f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 2, Items: items, Format: tc.format}); err != nil {
+				t.Fatal(err)
+			}
+			got, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.Format != tc.want {
+				t.Fatalf("формат %q, ждали %q", got.Format, tc.want)
+			}
+		})
+	}
+	// Сменили только формат: круги и упражнения своей версии не трогаются.
+	if err := f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Format: "SETS_REPS"}); err != nil {
+		t.Fatal(err)
+	}
+	only, err := f.svc.Card(ctx, f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if only.Format != "SETS_REPS" || only.Cycles != 2 || len(only.Main) != 1 {
+		t.Fatalf("только формат: %+v", only)
+	}
+	err = f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 2, Items: items, Format: "ЧУЖОЙ"})
+	if !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("неизвестный формат: %v", err)
+	}
+}
