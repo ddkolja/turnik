@@ -5,7 +5,7 @@ extension Audit {
     private func put(_ a: XCUIApplication, _ id: String, _ v: String) {
         let f = a.textFields[id]; _ = f.waitForExistence(timeout: 6); reveal(a, f); f.tap(); sleep(1)
         let old = f.value as? String ?? ""
-        f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + v); sleep(1)
+        f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count) + v + "\n"); sleep(1)   // Enter убирает клавиатуру: по ней экран не листается
     }
     private func value(_ a: XCUIApplication, _ id: String) -> String { let f = a.textFields[id]; reveal(a, f); return f.value as? String ?? "" }
 
