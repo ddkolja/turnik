@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -62,6 +64,7 @@ type BasedOn struct {
 type versionData struct {
 	Kind            string        `json:"kind"`
 	Cycles          int32         `json:"cycles"`
+	CycleRestSec    *int32        `json:"cycleRestSec"`
 	Format          string        `json:"format"`
 	WarmupID        string        `json:"warmupId"`
 	CooldownID      string        `json:"cooldownId"`
@@ -82,6 +85,7 @@ type versionRow struct {
 	WeightKg    *float64 `json:"weightKg,omitempty"`
 	Amrap       *bool    `json:"amrap"`
 	TargetReps  *int32   `json:"targetReps"`
+	Volume      *int32   `json:"volume"`
 	ExerciseID  string   `json:"exerciseId"`
 	Exercise    struct {
 		ID string `json:"id"`
@@ -103,94 +107,237 @@ type versionItem struct {
 }
 
 // Card собирает карточку тренировки: основная часть и круги из своей версии (если есть), иначе из тренировки;
-// набор разминки/заминки — из версии, затем из профиля, затем системный по умолчанию, затем первый.
+// набор разминки/заминки — из версии, затем под мышцы тренировки, затем из профиля, затем системный по умолчанию, затем первый.
 func (s *Service) Card(ctx context.Context, userID, workoutID uuid.UUID) (Card, error) {
-	var out Card
+	m, _, err := s.cards(ctx, userID, []uuid.UUID{workoutID})
+	if err != nil {
+		return Card{}, fmt.Errorf("карточка тренировки: %w", err)
+	}
+	c, ok := m[workoutID]
+	if !ok {
+		return Card{}, ErrNotFound
+	}
+	return c, nil
+}
+
+// pickers — наборы разминок и заминок, из которых выбирает человек.
+type pickers struct {
+	warmup, cooldown []sqlcgen.ListRoutinePickerRow
+}
+
+// cardParts — всё для сборки карточек, загруженное сразу на все тренировки.
+type cardParts struct {
+	rows     map[uuid.UUID][]sqlcgen.ListWorkoutPlanRowsRow
+	versions map[uuid.UUID]*versionData
+	specs    map[string]sqlcgen.ListExerciseSpecsByRefRow
+	origins  map[uuid.UUID]BasedOn
+	muscle   map[string]string // упражнение → основная группа мышц
+	profile  sqlcgen.GetUserRoutineDefaultsRow
+	pick     pickers
+}
+
+// cards собирает карточки сразу нескольких тренировок: число запросов не зависит от их количества. Недоступных в ответе нет.
+func (s *Service) cards(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]Card, pickers, error) {
+	out := map[uuid.UUID]Card{}
+	d := cardParts{rows: map[uuid.UUID][]sqlcgen.ListWorkoutPlanRowsRow{}, versions: map[uuid.UUID]*versionData{},
+		specs: map[string]sqlcgen.ListExerciseSpecsByRefRow{}, origins: map[uuid.UUID]BasedOn{}, muscle: map[string]string{}}
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
-		w, err := q.GetWorkoutForUser(ctx, sqlcgen.GetWorkoutForUserParams{ID: workoutID, OwnerUserID: &userID})
+		ws, err := q.ListWorkoutsByIDs(ctx, sqlcgen.ListWorkoutsByIDsParams{Ids: ids, Me: userID})
+		if err != nil || len(ws) == 0 {
+			return err
+		}
+		var found, based []uuid.UUID
+		for _, w := range ws {
+			found = append(found, w.ID)
+			if w.BasedOnWorkoutID != nil {
+				based = append(based, *w.BasedOnWorkoutID)
+			}
+		}
+		if len(based) > 0 {
+			bs, err := q.ListWorkoutsByIDs(ctx, sqlcgen.ListWorkoutsByIDsParams{Ids: based, Me: userID})
+			if err != nil {
+				return err
+			}
+			for _, b := range bs {
+				d.origins[b.ID] = BasedOn{ID: b.ID, Name: b.NameRu}
+			}
+		}
+		vs, err := q.ListUserWorkoutVersions(ctx, sqlcgen.ListUserWorkoutVersionsParams{Me: userID, WorkoutIds: found})
 		if err != nil {
 			return err
 		}
-		out = Card{WorkoutID: w.ID, Name: w.NameRu, Cycles: w.Cycles, CycleRestSec: w.CycleRestSec,
-			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Format: w.WorkoutType, DurationMinutes: w.DurationMinutes, Main: []PlanItem{},
-			Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Visibility: w.Visibility,
-			Description: w.DescriptionRu, Difficulty: w.Difficulty, ImageURL: w.ImageUrl,
-			Warmup: PhaseChoice{Include: true, Options: []RoutineOption{}}, Cooldown: PhaseChoice{Include: true, Options: []RoutineOption{}}}
-
-		if w.BasedOnWorkoutID != nil {
-			if b, err := q.GetWorkoutForUser(ctx, sqlcgen.GetWorkoutForUserParams{ID: *w.BasedOnWorkoutID, OwnerUserID: &userID}); err == nil {
-				out.BasedOn = &BasedOn{ID: b.ID, Name: b.NameRu}
-			} else if !errors.Is(err, pgx.ErrNoRows) {
+		var refs []string
+		for _, r := range vs {
+			var v versionData
+			if json.Unmarshal(r.Data, &v) == nil {
+				d.versions[r.WorkoutID] = &v
+				for _, l := range versionLines(&v) {
+					refs = append(refs, l.ref)
+				}
+			}
+		}
+		if len(refs) > 0 {
+			specs, err := q.ListExerciseSpecsByRef(ctx, sqlcgen.ListExerciseSpecsByRefParams{TermUser: userID, Refs: refs})
+			if err != nil {
 				return err
 			}
-		}
-
-		var ver *versionData
-		raw, err := q.GetUserWorkoutVersion(ctx, sqlcgen.GetUserWorkoutVersionParams{UserID: userID, WorkoutID: workoutID})
-		switch {
-		case errors.Is(err, pgx.ErrNoRows):
-		case err != nil:
-			return err
-		default:
-			var v versionData
-			if json.Unmarshal(raw, &v) == nil {
-				ver = &v
+			for _, sp := range specs {
+				d.specs[sp.ID.String()], d.muscle[sp.ID.String()] = sp, sp.MuscleGroupPrimary
+				if sp.LegacyID != nil {
+					d.specs[*sp.LegacyID] = sp
+				}
 			}
 		}
-
-		rows, err := q.ListWorkoutPlanRows(ctx, sqlcgen.ListWorkoutPlanRowsParams{WorkoutID: workoutID, TermUser: userID})
+		rows, err := q.ListWorkoutPlanRows(ctx, sqlcgen.ListWorkoutPlanRowsParams{WorkoutIds: found, TermUser: userID})
 		if err != nil {
 			return err
 		}
 		for _, r := range rows {
-			if r.Phase == "MAIN" {
-				out.Main = append(out.Main, planItemOf(r))
-			}
+			d.rows[r.WorkoutID] = append(d.rows[r.WorkoutID], r)
+			d.muscle[r.ExerciseID.String()] = r.MuscleGroupPrimary
 		}
-
-		if ver != nil {
-			main, err := versionMain(ctx, q, userID, ver)
-			if err != nil {
-				return err
-			}
-			if len(main) > 0 {
-				out.Main, out.HasVersion = main, true
-			}
-			if ver.Cycles > 0 {
-				out.Cycles, out.HasVersion = ver.Cycles, true
-			}
+		if d.profile, err = q.GetUserRoutineDefaults(ctx, userID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return err
 		}
+		if d.pick.warmup, err = q.ListRoutinePicker(ctx, sqlcgen.ListRoutinePickerParams{Type: "WARMUP", OwnerUserID: &userID}); err != nil {
+			return err
+		}
+		if d.pick.cooldown, err = q.ListRoutinePicker(ctx, sqlcgen.ListRoutinePickerParams{Type: "COOLDOWN", OwnerUserID: &userID}); err != nil {
+			return err
+		}
+		for _, w := range ws {
+			out[w.ID] = buildCard(w, userID, d)
+		}
+		return nil
+	})
+	return out, d.pick, err
+}
 
-		if ver != nil && knownFormat(ver.Format) {
+func buildCard(w sqlcgen.Workout, userID uuid.UUID, d cardParts) Card {
+	out := Card{WorkoutID: w.ID, Name: w.NameRu, Cycles: w.Cycles, CycleRestSec: w.CycleRestSec,
+		RestBetweenExerciseSec: w.RestBetweenExerciseSec, Format: w.WorkoutType, DurationMinutes: w.DurationMinutes, Main: []PlanItem{},
+		Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Visibility: w.Visibility,
+		Description: w.DescriptionRu, Difficulty: w.Difficulty, ImageURL: w.ImageUrl,
+		Warmup: PhaseChoice{Include: true, Options: []RoutineOption{}}, Cooldown: PhaseChoice{Include: true, Options: []RoutineOption{}}}
+	if w.BasedOnWorkoutID != nil {
+		if b, ok := d.origins[*w.BasedOnWorkoutID]; ok {
+			out.BasedOn = &b
+		}
+	}
+	for _, r := range d.rows[w.ID] {
+		if r.Phase == "MAIN" {
+			out.Main = append(out.Main, planItemOf(r))
+		}
+	}
+	ver := d.versions[w.ID]
+	if ver != nil {
+		if main := versionMain(ver, d.specs); len(main) > 0 {
+			out.Main, out.HasVersion = main, true
+		}
+		if ver.Cycles > 0 {
+			out.Cycles, out.HasVersion = ver.Cycles, true
+		}
+		if knownFormat(ver.Format) {
+			out.HasVersion = out.HasVersion || ver.Format != out.Format
 			out.Format = ver.Format
 		}
+		if ver.WarmupID != "" || ver.CooldownID != "" || ver.IncludeWarmup != nil || ver.IncludeCooldown != nil {
+			out.HasVersion = true
+		}
+	}
+	out.CycleRestSec = playedCycleRest(w, out.Own)
+	if ver != nil {
+		if ver.CycleRestSec != nil {
+			out.CycleRestSec, out.HasVersion = *ver.CycleRestSec, true
+		} else if rest, ok := lastRowRest(ver); ok {
+			out.CycleRestSec = rest
+		}
+	}
+	if n := len(out.Main); n > 0 {
+		// Отдых после последнего упражнения круга — это отдых между кругами, он живёт в CycleRestSec.
+		out.Main[n-1].RestFixed = nil
+	}
+	if out.Format == "SETS_REPS" {
+		for i := range out.Main {
+			out.Main[i].Volume = plannedVolume(out.Main[i], out.Cycles)
+			out.Main[i].TargetReps = out.Main[i].Volume
+		}
+	}
+	verWarm, verCool := "", ""
+	if ver != nil {
+		verWarm, verCool = ver.WarmupID, ver.CooldownID
+		if ver.IncludeWarmup != nil {
+			out.Warmup.Include = *ver.IncludeWarmup
+		}
+		if ver.IncludeCooldown != nil {
+			out.Cooldown.Include = *ver.IncludeCooldown
+		}
+	}
+	focus := mainFocus(out.Main, d.muscle)
+	fillChoice(d.pick.warmup, verWarm, focus, d.profile.DefaultWarmupID, &out.Warmup)
+	fillChoice(d.pick.cooldown, verCool, focus, d.profile.DefaultCooldownID, &out.Cooldown)
+	return out
+}
 
-		var prof sqlcgen.GetUserRoutineDefaultsRow
-		if prof, err = q.GetUserRoutineDefaults(ctx, userID); err != nil && !errors.Is(err, pgx.ErrNoRows) {
-			return err
-		}
-		verWarm, verCool := "", ""
-		if ver != nil {
-			verWarm, verCool = ver.WarmupID, ver.CooldownID
-			if ver.IncludeWarmup != nil {
-				out.Warmup.Include = *ver.IncludeWarmup
-			}
-			if ver.IncludeCooldown != nil {
-				out.Cooldown.Include = *ver.IncludeCooldown
-			}
-		}
-		if err := fillChoice(ctx, q, userID, "WARMUP", verWarm, prof.DefaultWarmupID, &out.Warmup); err != nil {
-			return err
-		}
-		return fillChoice(ctx, q, userID, "COOLDOWN", verCool, prof.DefaultCooldownID, &out.Cooldown)
-	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Card{}, ErrNotFound
+// playedCycleRest — отдых между кругами, который на самом деле даёт плеер: у каталожных не меньше 120 с, у своих — ровно как задан.
+func playedCycleRest(w sqlcgen.Workout, own bool) int32 {
+	if own {
+		return max(w.CycleRestSec, 0)
 	}
-	if err != nil {
-		return Card{}, fmt.Errorf("карточка тренировки: %w", err)
+	return max(w.CycleRestSec, 120)
+}
+
+// lastRowRest — отдых между кругами в версиях без отдельного поля: он хранился отдыхом последнего упражнения.
+// Приложение до сборки 39 записывало туда отдых самого упражнения при любой правке числа (было 120, стало 30),
+// поэтому верим ему, только если человек выставил всем упражнениям одинаковый.
+func lastRowRest(v *versionData) (int32, bool) {
+	var rows []versionRow
+	for _, r := range v.Exercises {
+		if r.Phase == "" || r.Phase == "MAIN" {
+			rows = append(rows, r)
+		}
 	}
-	return out, nil
+	if len(rows) == 0 {
+		return 0, false
+	}
+	last := rows[len(rows)-1]
+	if last.RestFixed == nil || !*last.RestFixed || last.RestSec == nil {
+		return 0, false
+	}
+	if strings.HasPrefix(last.ID, "m") { // строка записана новым приложением (SaveVersion)
+		for _, r := range rows {
+			if r.RestSec == nil || *r.RestSec != *last.RestSec {
+				return 0, false
+			}
+		}
+	}
+	return *last.RestSec, true
+}
+
+// plannedVolume — сколько повторов упражнения надо набрать «по подходам»; nil — упражнение на время или без числа.
+func plannedVolume(it PlanItem, cycles int32) *int32 {
+	if it.Volume != nil && *it.Volume > 0 {
+		return it.Volume
+	}
+	if it.TargetReps != nil && *it.TargetReps > 0 {
+		return it.TargetReps
+	}
+	if it.Exercise.ExerciseType != nil && *it.Exercise.ExerciseType == "TIME" {
+		return nil
+	}
+	reps := it.Reps
+	if reps == nil || *reps == 0 {
+		reps = it.Exercise.DefaultReps
+	}
+	if reps == nil || *reps == 0 {
+		return nil
+	}
+	sets := int32(1)
+	if it.Sets != nil && *it.Sets > 1 {
+		sets = *it.Sets
+	}
+	v := *reps * sets * max(cycles, 1)
+	return &v
 }
 
 func planItemOf(r sqlcgen.ListWorkoutPlanRowsRow) PlanItem {
@@ -205,43 +352,47 @@ func planItemOf(r sqlcgen.ListWorkoutPlanRowsRow) PlanItem {
 	}
 }
 
-// versionMain переводит упражнения версии в строки плана; упражнения, которых больше нет в каталоге, пропускаются.
-func versionMain(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, v *versionData) ([]PlanItem, error) {
-	type src struct {
-		ref                           string
-		id                            string
-		sets, reps, dur, rest, target *int32
-		amrap, fixed                  *bool
+// mainFocus — группа мышц, которой посвящено больше половины упражнений основной части; пусто — тренировка общая.
+func mainFocus(main []PlanItem, muscle map[string]string) string {
+	n := map[string]int{}
+	for _, it := range main {
+		g := muscle[it.Exercise.ID]
+		if n[g]++; n[g]*2 > len(main) {
+			return g
+		}
 	}
-	var list []src
+	return ""
+}
+
+// versionLine — упражнение своей версии в общем виде: версии бывают двух форматов.
+type versionLine struct {
+	ref                           string
+	id                            string
+	sets, reps, dur, rest, target *int32
+	volume                        *int32
+	weight                        *float64
+	amrap, fixed                  *bool
+}
+
+func versionLines(v *versionData) []versionLine {
+	var list []versionLine
 	for _, r := range v.Exercises {
 		if r.Phase == "" || r.Phase == "MAIN" {
-			list = append(list, src{r.ref(), r.ID, r.Sets, r.Reps, r.DurationSec, r.RestSec, r.TargetReps, r.Amrap, r.RestFixed})
+			list = append(list, versionLine{ref: r.ref(), id: r.ID, sets: r.Sets, reps: r.Reps, dur: r.DurationSec, rest: r.RestSec,
+				target: r.TargetReps, volume: r.Volume, weight: r.WeightKg, amrap: r.Amrap, fixed: r.RestFixed})
 		}
 	}
 	if len(list) == 0 {
 		for _, it := range v.Items {
-			list = append(list, src{ref: it.ExerciseID, reps: it.Reps, dur: it.Duration, rest: it.RestSec})
+			list = append(list, versionLine{ref: it.ExerciseID, reps: it.Reps, dur: it.Duration, rest: it.RestSec})
 		}
 	}
-	if len(list) == 0 {
-		return nil, nil
-	}
-	refs := make([]string, 0, len(list))
-	for _, l := range list {
-		refs = append(refs, l.ref)
-	}
-	specs, err := q.ListExerciseSpecsByRef(ctx, sqlcgen.ListExerciseSpecsByRefParams{TermUser: userID, Refs: refs})
-	if err != nil {
-		return nil, err
-	}
-	by := map[string]sqlcgen.ListExerciseSpecsByRefRow{}
-	for _, sp := range specs {
-		by[sp.ID.String()] = sp
-		if sp.LegacyID != nil {
-			by[*sp.LegacyID] = sp
-		}
-	}
+	return list
+}
+
+// versionMain переводит упражнения версии в строки плана; упражнения, которых больше нет в каталоге, пропускаются.
+func versionMain(v *versionData, by map[string]sqlcgen.ListExerciseSpecsByRefRow) []PlanItem {
+	list := versionLines(v)
 	out := []PlanItem{}
 	for i, l := range list {
 		sp, ok := by[l.ref]
@@ -253,7 +404,7 @@ func versionMain(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, v *v
 			id = fmt.Sprintf("v%d-%s", i, sp.ID)
 		}
 		out = append(out, PlanItem{
-			ID: id, Reps: l.reps, DurationSec: l.dur, RestSec: l.rest, RestFixed: l.fixed, Sets: l.sets, Amrap: l.amrap, TargetReps: l.target,
+			ID: id, Reps: l.reps, DurationSec: l.dur, RestSec: l.rest, RestFixed: l.fixed, Sets: l.sets, Amrap: l.amrap, TargetReps: l.target, Volume: l.volume, WeightKg: l.weight,
 			Exercise: ExerciseSpec{
 				ID: sp.ID.String(), NameRu: sp.NameRu, NameEn: &sp.NameEn, ExerciseType: &sp.ExerciseType,
 				DefaultReps: sp.DefaultReps, DefaultDurationSec: sp.DefaultDurationSec, PerSide: &sp.PerSide,
@@ -261,15 +412,11 @@ func versionMain(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, v *v
 			},
 		})
 	}
-	return out, nil
+	return out
 }
 
 // fillChoice заполняет список наборов и выбранный набор: версия → профиль → системный по умолчанию → первый.
-func fillChoice(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, typ, versionRef string, profile *uuid.UUID, c *PhaseChoice) error {
-	list, err := q.ListRoutinePicker(ctx, sqlcgen.ListRoutinePickerParams{Type: typ, OwnerUserID: &userID})
-	if err != nil {
-		return err
-	}
+func fillChoice(list []sqlcgen.ListRoutinePickerRow, versionRef, focus string, profile *uuid.UUID, c *PhaseChoice) {
 	for _, r := range list {
 		c.Options = append(c.Options, RoutineOption{ID: r.ID, Name: r.NameRu, TotalSec: r.TotalSec, Items: r.Items, IsDefault: r.IsDefault})
 	}
@@ -287,12 +434,12 @@ func fillChoice(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, typ, 
 	case versionRef != "" && pick(func(r sqlcgen.ListRoutinePickerRow) bool {
 		return r.ID.String() == versionRef || (r.LegacyID != nil && *r.LegacyID == versionRef)
 	}):
+	case focus != "" && pick(func(r sqlcgen.ListRoutinePickerRow) bool { return r.Focus == focus }):
 	case profile != nil && pick(func(r sqlcgen.ListRoutinePickerRow) bool { return r.ID == *profile }):
 	case pick(func(r sqlcgen.ListRoutinePickerRow) bool { return r.IsDefault }):
 	default:
 		pick(func(sqlcgen.ListRoutinePickerRow) bool { return true })
 	}
-	return nil
 }
 
 // PhasePick — явный выбор для разминки или заминки при старте: выключить или взять другой набор.
@@ -306,6 +453,13 @@ type StartChoice struct {
 	Warmup, Cooldown *PhasePick
 }
 
+// planOf — план из карточки без разминки и заминки.
+func planOf(c Card) PlanInput {
+	rest := c.RestBetweenExerciseSec
+	return PlanInput{WorkoutID: c.WorkoutID.String(), Format: c.Format, DurationMinutes: c.DurationMinutes, Difficulty: c.Difficulty, Main: slices.Clone(c.Main), Cycles: c.Cycles, CycleRestSec: c.CycleRestSec, CycleRestExact: true,
+		RestBetweenExerciseSec: &rest, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
+}
+
 // StartPlan собирает план для старта из карточки (версия, круги, выбранные наборы) с учётом выбора на экране.
 // Упражнения заминки, уже сделанные в разминке, пропускаются.
 func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch StartChoice) (PlanInput, error) {
@@ -313,9 +467,7 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 	if err != nil {
 		return PlanInput{}, err
 	}
-	rest := c.RestBetweenExerciseSec
-	p := PlanInput{WorkoutID: c.WorkoutID.String(), Format: c.Format, DurationMinutes: c.DurationMinutes, Difficulty: c.Difficulty, Main: c.Main, Cycles: c.Cycles, CycleRestSec: c.CycleRestSec, CycleRestExact: c.Own,
-		RestBetweenExerciseSec: &rest, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
+	p := planOf(c)
 
 	phase := func(choice PhaseChoice, pick *PhasePick) ([]PlanItem, string, error) {
 		id := choice.Selected
@@ -370,12 +522,23 @@ func knownFormat(f string) bool {
 	return false
 }
 
-// VersionInput — то, что человек поправил на карточке: круги и список основной части.
+// VersionInput — то, что человек поправил на карточке или по ходу тренировки. Непереданное остаётся как было.
 type VersionInput struct {
+	// Cycles и Items передаются вместе: круги и список основной части.
 	Cycles int32              `json:"cycles"`
 	Items  []VersionItemInput `json:"items"`
+	// CycleRestSec — отдых между кругами; nil — не менялся.
+	CycleRestSec *int32 `json:"cycleRestSec"`
 	// Format — выбранный под себя; пусто — как у тренировки.
-	Format string `json:"format"`
+	Format   string             `json:"format"`
+	Warmup   *VersionPhaseInput `json:"warmup"`
+	Cooldown *VersionPhaseInput `json:"cooldown"`
+}
+
+// VersionPhaseInput — выбор разминки или заминки для этой тренировки.
+type VersionPhaseInput struct {
+	Include   bool       `json:"include"`
+	RoutineID *uuid.UUID `json:"routineId"`
 }
 
 type VersionItemInput struct {
@@ -384,38 +547,82 @@ type VersionItemInput struct {
 	Reps        *int32    `json:"reps"`
 	DurationSec *int32    `json:"durationSec"`
 	RestSec     *int32    `json:"restSec"`
+	// Volume — общий объём «по подходам», повторов.
+	Volume   *int32   `json:"volume"`
+	WeightKg *float64 `json:"weightKg"`
+	// TargetReps и Amrap — накопительная цель и «сколько сможешь» у упражнений, где они заданы тренировкой.
+	TargetReps *int32 `json:"targetReps"`
+	Amrap      *bool  `json:"amrap"`
 }
 
-// SaveVersion сохраняет свою версию тренировки (как «Твоя версия» в старом приложении). Отдых в ней фиксирован.
-func (s *Service) SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, in VersionInput) error {
-	// formatOnly: меняется только формат, свои круги и упражнения (или оригинальные) остаются как есть.
-	formatOnly := len(in.Items) == 0 && in.Cycles == 0 && in.Format != ""
-	if in.Format != "" && !knownFormat(in.Format) {
-		return ErrInvalid
+const (
+	maxVersionCycles = 100
+	maxVersionReps   = 10000
+	maxVersionSec    = 3600
+)
+
+// VersionPatch проверяет правки и собирает из них JSON, который накладывается на сохранённую версию.
+func VersionPatch(in VersionInput, at time.Time) ([]byte, error) {
+	inRange := func(v *int32, top int32) bool { return v == nil || (*v >= 0 && *v <= top) }
+	if in.Format != "" && !knownFormat(in.Format) || !inRange(in.CycleRestSec, maxVersionSec) {
+		return nil, ErrInvalid
 	}
-	if !formatOnly && (len(in.Items) == 0 || len(in.Items) > 60 || in.Cycles < 1 || in.Cycles > 20) {
-		return ErrInvalid
-	}
-	rows := make([]map[string]any, 0, len(in.Items))
-	for i, it := range in.Items {
-		for _, p := range []*int32{it.Sets, it.Reps, it.DurationSec, it.RestSec} {
-			if p != nil && (*p < 0 || *p > 3600) {
-				return ErrInvalid
-			}
+	version := map[string]any{}
+	if len(in.Items) > 0 || in.Cycles != 0 {
+		if len(in.Items) == 0 || len(in.Items) > 60 || in.Cycles < 1 || in.Cycles > maxVersionCycles {
+			return nil, ErrInvalid
 		}
-		rows = append(rows, map[string]any{
-			"id": fmt.Sprintf("m%d-%s", i, it.ExerciseID), "phase": "MAIN", "sets": it.Sets, "reps": it.Reps,
-			"durationSec": it.DurationSec, "restSec": it.RestSec, "restFixed": true, "exercise": map[string]any{"id": it.ExerciseID.String()},
-		})
+		rows := make([]map[string]any, 0, len(in.Items))
+		for i, it := range in.Items {
+			if !inRange(it.Sets, maxVersionCycles) || !inRange(it.Reps, maxVersionReps) || !inRange(it.Volume, maxVersionReps) || !inRange(it.TargetReps, maxVersionReps) ||
+				!inRange(it.DurationSec, maxVersionSec) || !inRange(it.RestSec, maxVersionSec) ||
+				(it.WeightKg != nil && (*it.WeightKg < 0 || *it.WeightKg > 1000)) {
+				return nil, ErrInvalid
+			}
+			row := map[string]any{
+				"id": fmt.Sprintf("m%d-%s", i, it.ExerciseID), "phase": "MAIN", "sets": it.Sets, "reps": it.Reps,
+				"durationSec": it.DurationSec, "restSec": it.RestSec, "restFixed": true, "exercise": map[string]any{"id": it.ExerciseID.String()},
+			}
+			if it.Volume != nil {
+				row["volume"] = it.Volume
+			}
+			if it.WeightKg != nil {
+				row["weightKg"] = it.WeightKg
+			}
+			if it.TargetReps != nil {
+				row["targetReps"] = it.TargetReps
+			}
+			if it.Amrap != nil {
+				row["amrap"] = it.Amrap
+			}
+			rows = append(rows, row)
+		}
+		version["kind"], version["at"], version["cycles"], version["exercises"] = "my", at.UnixMilli(), in.Cycles, rows
 	}
-	version := map[string]any{"kind": "my", "at": time.Now().UnixMilli(), "cycles": in.Cycles, "exercises": rows}
+	if in.CycleRestSec != nil {
+		version["cycleRestSec"] = *in.CycleRestSec
+	}
 	if in.Format != "" {
 		version["format"] = in.Format
 	}
-	if formatOnly {
-		version = map[string]any{"format": in.Format}
+	for key, p := range map[string]*VersionPhaseInput{"warmup": in.Warmup, "cooldown": in.Cooldown} {
+		if p == nil {
+			continue
+		}
+		version[map[string]string{"warmup": "includeWarmup", "cooldown": "includeCooldown"}[key]] = p.Include
+		if p.RoutineID != nil {
+			version[key+"Id"] = p.RoutineID.String()
+		}
 	}
-	data, err := json.Marshal(version)
+	if len(version) == 0 {
+		return nil, ErrInvalid
+	}
+	return json.Marshal(version)
+}
+
+// SaveVersion сохраняет свою версию тренировки (как «Твоя версия» в старом приложении). Оригинал не меняется.
+func (s *Service) SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, in VersionInput) error {
+	data, err := VersionPatch(in, time.Now())
 	if err != nil {
 		return err
 	}

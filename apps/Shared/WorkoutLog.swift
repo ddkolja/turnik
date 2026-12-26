@@ -23,7 +23,7 @@ struct WorkoutLog: View {
     private static func isStartSetting(_ e: Event, since t0: Date) -> Bool {
         guard case .planEdited(let edit) = e.kind, e.at.timeIntervalSince(t0) < 1 else { return false }
         switch edit {
-        case .setAutoRest, .setAdaptive, .setSideRest: return true
+        case .setAutoRest, .setAdaptive, .setSideRest, .setWeight: return true
         default: return false
         }
     }
@@ -39,6 +39,7 @@ struct WorkoutLog: View {
         case .stepBack: return tr("Назад к сделанному")
         case .restarted: return tr("Сделано заново")
         case .resultEdited(let i, let r): return tf("Запись %@ исправлена: %@", i + 1, r)
+        case .sideRepsSet(_, let l, let r): return tf("%@ левая / %@ правая", l, r)
         case .resultRemoved(let i): return tf("Запись %@ убрана", i + 1)
         case .plannedRepsSet(_, let r): return tf("Повторы впереди: %@", r)
         case .planEdited(let e): return describe(e)
@@ -46,6 +47,7 @@ struct WorkoutLog: View {
         case .finished: return tr("Тренировка завершена")
         case .discarded: return tr("Выход без сохранения")
         case .summaryDismissed: return tr("Итог закрыт")
+        case .reopened: return tr("Тренировку продолжили")
         }
     }
 
@@ -58,6 +60,7 @@ struct WorkoutLog: View {
         case .setReps(_, _, let r): return tf("План: повторов %@", r)
         case .setDuration(_, _, let s): return tf("План: секунд %@", s)
         case .setSets(_, _, let t): return tf("План: подходов %@", t)
+        case .setVolume(_, _, let t): return tf("План: всего %@", t)
         case .swap, .move: return tr("План: порядок изменён")
         case .addRound: return tr("План: круг добавлен")
         case .setRounds(let n): return tf("План: кругов %@", n)
@@ -69,6 +72,7 @@ struct WorkoutLog: View {
         case .restore: return tr("План: возвращён исходный")
         case .setAutoRest(let on): return on ? tr("Авто-отдых включён") : tr("Авто-отдых выключен")
         case .setAdaptive(let on): return on ? tr("Адаптивное время включено") : tr("Адаптивное время выключено")
+        case .setWeight(_, let kg): return tf("Вес %@ кг", kg.formatted())
         case .setSideRest(let s): return tf("Отдых между сторонами %@ с", s)
         case .setBySets(let on): return on ? tr("План: формат «По подходам»") : tr("План: формат по кругам")
         }

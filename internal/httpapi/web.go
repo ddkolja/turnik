@@ -504,13 +504,7 @@ func tzFromCookie(r *http.Request) *time.Location {
 func (a *api) webStats(w http.ResponseWriter, r *http.Request) {
 	u := user(r)
 	loc := tzFromCookie(r)
-	st, err := a.Sessions.Stats(r.Context(), u.ID, loc, time.Now())
-	if err != nil {
-		a.Log.Error("статистика (сайт)", "err", err)
-		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)
-		return
-	}
-	prog, err := a.buildProgress(r.Context(), u.ID, loc, a.Now())
+	prog, st, err := a.buildProgress(r.Context(), u.ID, loc, a.Now())
 	if err != nil {
 		a.Log.Error("прогресс (сайт)", "err", err)
 		http.Error(w, "внутренняя ошибка", http.StatusInternalServerError)

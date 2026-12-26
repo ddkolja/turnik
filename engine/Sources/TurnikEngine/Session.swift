@@ -26,7 +26,11 @@ public struct Vitals: Sendable, Equatable {
     /// Пульс для экрана: последний известный замер, не пропадает. 0 — только если замера с временем не было.
     public var shownPulse: Int { at == .distantPast ? 0 : heartRate }
     /// Пульс для расчёта калорий: пауза между замерами не должна переключать расчёт на оценку по упражнению.
-    public func energyPulse(at now: Date) -> Int { now.timeIntervalSince(at) < 60 ? heartRate : 0 }
+    /// Пропуск заполняется средним за тренировку (владелец, 25.12.2026). Дольше 10 минут замеров нет — датчика уже нет, считаем по упражнению.
+    public func energyPulse(at now: Date) -> Int {
+        let age = now.timeIntervalSince(at)
+        return age < 60 ? heartRate : age < 600 ? (hrAvg > 0 ? hrAvg : heartRate) : 0
+    }
 }
 
 public protocol Transport: AnyObject, Sendable {
@@ -57,21 +61,33 @@ public final class Session: @unchecked Sendable {
     }
 
     /// Текущая тренировка — та, что началась последней. События прошлых тренировок состояние не трогают.
-    public var currentWorkout: UUID? {
-        journal.events.filter { $0.kind == .started }.max(by: { ($0.at, $0.seq) < ($1.at, $1.seq) })?.workout
-    }
-    func currentEvents() -> [Event] {
-        guard let w = currentWorkout else { return [] }
-        return journal.events.filter { $0.workout == w }
-    }
+    public var currentWorkout: UUID? { journal.current?.workout }
+    func currentEvents() -> [Event] { journal.current?.events ?? [] }
     /// События текущей тренировки (для отправки на сервер).
     public var events: [Event] { currentEvents() }
+
+    /// План этой сессии — тот, по которому начата текущая тренировка. Чужой план толкует журнал по-своему:
+    /// разминка одной тренировки читалась как основная часть другой и уходила на сервер.
+    public var planFits: Bool { fits(basePlan) }
+    /// Подходит ли план текущей тренировке. Нет тренировки или отпечатка (старая сборка) — подходит любой.
+    public func fits(_ plan: [PlanStep]) -> Bool {
+        guard let stamp = currentEvents().first(where: { $0.kind == .started })?.plan else { return true }
+        return stamp == planStamp(plan)
+    }
+    /// Что делать с планом, пришедшим от соседа: поставить сразу или отложить до его «старта».
+    /// - Parameter startedHere: текущая тренировка начата на этом устройстве — её план здесь уже верный.
+    public func acceptsNow(_ plan: [PlanStep], startedHere: Bool) -> Bool {
+        switch state().status {
+        case .idle, .closed, .discarded: return true
+        case .running, .paused, .finished: return !planFits || (!startedHere && fits(plan))
+        }
+    }
 
     /// Актуальный план: правки по ходу занятия и повторы, изменённые человеком, — всё из журнала.
     public var plan: [PlanStep] { state().plan }
 
     public func state() -> WorkoutState { reduce(plan: basePlan, events: currentEvents(), now: now(), options: options) }
-    public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq, workout: currentWorkout) }
+    public var snapshot: Snapshot { let s = state(); return Snapshot(status: s.status, lastSeq: s.lastSeq, workout: currentWorkout, reopened: s.reopened) }
 
     /// Действие человека на этом устройстве: пишем в журнал и сообщаем соседу.
     public func perform(_ kind: EventKind) throws {
@@ -87,7 +103,7 @@ public final class Session: @unchecked Sendable {
     public func tick() throws {
         let s = state()
         guard s.status == .running, let end = s.planEndedAt, let w = currentWorkout else { return }
-        if let stamp = currentEvents().first(where: { $0.kind == .started })?.plan, stamp != planStamp(basePlan) { return }
+        guard planFits else { return }
         let e = Event(id: kindId(.finished, w) ?? UUID(), seq: journal.nextSeq, at: end, kind: .finished, workout: w)
         if try journal.append(e) { transport?.send(.event(e)); transport?.send(.snapshot(snapshot)) }
         try settle()
@@ -150,6 +166,7 @@ public final class Session: @unchecked Sendable {
         }
         var b = workoutId.uuid
         b.15 ^= code
+        b.14 ^= UInt8(truncatingIfNeeded: currentEvents().count { $0.kind == .reopened })   // конец после продолжения — другое событие
         return UUID(uuid: b)
     }
 }

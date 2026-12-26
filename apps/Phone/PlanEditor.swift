@@ -8,14 +8,14 @@ import TurnikEngine
 extension ExerciseRow {
     var spec: ExerciseSpec {
         ExerciseSpec(id: id, nameRu: nameRu, nameEn: nameEn, exerciseType: exerciseType, defaultReps: defaultReps,
-                     defaultDurationSec: defaultDurationSec, perSide: perSide, sideMode: perSide == true ? "EACH" : nil)
+                     defaultDurationSec: defaultDurationSec, perSide: perSide, sideMode: perSide == true ? "EACH" : nil, legacyId: legacyId)
     }
 }
 
 extension ExerciseItem {
     var spec: ExerciseSpec {
         ExerciseSpec(id: id, nameRu: nameRu, nameEn: nameEn, exerciseType: exerciseType, defaultReps: defaultReps,
-                     defaultDurationSec: defaultDurationSec, perSide: perSide, sideMode: perSide == true ? "EACH" : nil, isWeighted: isWeighted)
+                     defaultDurationSec: defaultDurationSec, perSide: perSide, sideMode: perSide == true ? "EACH" : nil, isWeighted: isWeighted, legacyId: legacyId)
     }
 }
 
@@ -37,9 +37,9 @@ struct PlanEditorSheet: View {
         var id: String { switch self { case .replace(let x): return "r\(x)"; case .add(let x): return "a\(x)" } }
     }
 
-    private var plan: [PlanStep] { m.state.plan.isEmpty ? m.session.plan : m.state.plan }
-    /// Первый шаг впереди: на отдыхе текущий уже сделан.
-    private var from: Int { min(m.state.phase == .rest ? m.state.stepIndex + 1 : m.state.stepIndex, plan.count) }
+    private var plan: [PlanStep] { m.plan }
+    /// Первый шаг впереди: на отдыхе текущий уже сделан, если это не отдых между порциями одного объёма.
+    private var from: Int { min(m.state.phase == .rest && !m.state.repeatsStep ? m.state.stepIndex + 1 : m.state.stepIndex, plan.count) }
     private var ahead: ArraySlice<PlanStep> { from < plan.count ? plan[from...] : [] }
     private var current: PlanStep? { plan.indices.contains(m.state.stepIndex) ? plan[m.state.stepIndex] : nil }
     private var mainRounds: Int { plan.first { $0.phase == .main }?.totalSets ?? 1 }
@@ -72,7 +72,10 @@ struct PlanEditorSheet: View {
                         Button(tr("Убрать заминку")) { go(.removePhase(.cooldown)); dismiss() }.accessibilityIdentifier("pe-rm-cooldown")
                     }
                 }
-                if let cur = current, cur.phase == .main, !cur.exerciseId.isEmpty, m.state.phase == .exercise || m.state.phase == .intro {
+                if m.state.phase == .rest, !m.state.repeatsStep, let cur = current, cur.phase == .main, !cur.exerciseId.isEmpty {
+                    Section { Button(tr("Добавить упражнение")) { picking = .add(cur.exerciseId) }.accessibilityIdentifier("pe-add-rest") }
+                }
+                if let cur = current, cur.phase == .main, !cur.exerciseId.isEmpty, m.state.phase == .exercise || m.state.phase == .intro || m.state.repeatsStep {
                     Section(tr("Это упражнение")) {
                         Button(tr("Заменить упражнение")) { picking = .replace(cur.exerciseId) }.accessibilityIdentifier("pe-replace-current")
                         Button(tr("Добавить упражнение после этого")) { picking = .add(cur.exerciseId) }.accessibilityIdentifier("pe-add-current")
@@ -87,6 +90,11 @@ struct PlanEditorSheet: View {
                             .accessibilityIdentifier("pe-remove-current")
                     }
                 }
+                if !remaining.isEmpty {
+                    Section(tr("Что осталось в тренировке")) {
+                        ForEach(Array(remaining.enumerated()), id: \.element.exerciseId) { i, s in row(s, i) }
+                    }
+                }
                 if ahead.contains(where: { $0.phase == .main }) {
                     Section(tr("Формат")) {
                         Picker(tr("Формат"), selection: Binding(get: { bySets }, set: { go(.setBySets($0)) })) {
@@ -97,7 +105,7 @@ struct PlanEditorSheet: View {
                 }
                 if !bySets, plan.contains(where: { $0.phase == .main }) {
                     Section(tr("Кругов в тренировке")) {
-                        Stepper(value: Binding(get: { mainRounds }, set: { go(.setRounds($0)) }), in: 1...30) {
+                        Stepper(value: Binding(get: { mainRounds }, set: { go(.setRounds($0)) }), in: 1...100) {
                             Text("\(mainRounds)").monospacedDigit()
                         }.accessibilityIdentifier("pe-rounds")
                         Text(tr("«+» добавляет ещё один круг, «−» убирает лишние.")).font(.caption).foregroundStyle(T.textSecondary)
@@ -114,11 +122,6 @@ struct PlanEditorSheet: View {
                         }
                     }
                 }
-                if !remaining.isEmpty {
-                    Section(tr("Что осталось в тренировке")) {
-                        ForEach(Array(remaining.enumerated()), id: \.element.exerciseId) { i, s in row(s, i) }
-                    }
-                }
                 Section {
                     Button(tr("Вернуть тренировку как была")) { askRestore = true }.accessibilityIdentifier("pe-restore")
                     if m.planInput?.workoutId.flatMap({ UUID(uuidString: $0) }) != nil {
@@ -129,7 +132,7 @@ struct PlanEditorSheet: View {
                             Text(saveState).font(.caption).foregroundStyle(T.textSecondary).accessibilityIdentifier("pe-save-note")
                         }
                     }
-                } footer: { Text(tr("«Сохранить» меняет саму тренировку навсегда; без него правки действуют только в этом занятии.")) }
+                } footer: { Text(tr("Когда закончите, тренировка запомнится такой, как вы её сделали. «Сохранить» запоминает прямо сейчас. Оригинал можно вернуть на карточке тренировки.")) }
             }
             .confirmationDialog(tr("Вернуть тренировку в исходный вид?"), isPresented: $askRestore, titleVisibility: .visible) {
                 Button(tr("Вернуть как была"), role: .destructive) { go(.restore); dismiss() }
@@ -169,31 +172,20 @@ struct PlanEditorSheet: View {
         .accessibilityIdentifier("plan-editor")
     }
 
-    /// Записать текущий план в саму тренировку (только своя; чужую сервер не примет — тогда подсказываем сделать копию).
+    /// Записать то, что стоит сейчас, в свою версию этой тренировки — и своей, и чужой; оригинал не трогается.
     private func saveToWorkout() async {
         guard let wid = m.planInput?.workoutId, UUID(uuidString: wid) != nil else { return }
         saveState = "saving"
         do {
-            let d = try await API.shared.workout(id: wid)
-            guard d.own else { saveState = tr("Это не ваша тренировка: сначала сделайте копию в списке тренировок."); return }
-            var seen = Set<String>(); var rows: [[String: Any]] = []
-            for st in plan where st.phase == .main && !st.exerciseId.isEmpty && seen.insert(st.exerciseId).inserted {
-                let sets = st.bySets && st.type == .reps ? st.volumeSets : st.setsTotal ?? 1
-                var r: [String: Any] = ["exerciseId": st.exerciseId, "phase": "MAIN", "sets": sets, "restSec": st.restSec]
-                if st.type == .time { r["durationSec"] = st.duration } else { r["reps"] = st.reps }
-                rows.append(r)
-            }
-            for it in d.items where it.phase != "MAIN" {
-                var r: [String: Any] = ["exerciseId": it.exerciseId, "phase": it.phase, "sets": it.sets ?? 1]
-                if let v = it.reps { r["reps"] = v }; if let v = it.durationSec { r["durationSec"] = v }; if let v = it.restSec { r["restSec"] = v }
-                rows.append(r)
-            }
-            let body = try JSONSerialization.data(withJSONObject: ["name": d.name, "cycles": mainRounds, "cycleRestSec": d.cycleRestSec, "format": bySets ? "SETS_REPS" : "CIRCUIT",
-                                                                    "restBetweenExerciseSec": d.restBetweenExerciseSec, "items": rows])
-            try await API.shared.updateWorkout(id: wid, body: body)
+            guard let v = currentVersion(base: m.plan, state: m.state, format: m.planInput?.formatCode ?? "CIRCUIT", weights: m.resultWeights) else { saveState = ""; return }
+            _ = try await API.shared.send("PUT", "v1/workouts/\(wid)/version", body: JSONEncoder().encode(v))
+            NotificationCenter.default.post(name: .turnikVersionSaved, object: nil)
             saveState = "saved"
         } catch { saveState = errorText(error) }
     }
+
+    /// Общий объём упражнения «по подходам».
+    private func volume(_ s: PlanStep) -> Int? { s.bySets && s.type == .reps ? s.targetReps : nil }
 
     @ViewBuilder private func row(_ s: PlanStep, _ i: Int) -> some View {
         let ex = s.exerciseId
@@ -203,14 +195,14 @@ struct PlanEditorSheet: View {
                 HStack {
                     Text(s.name).foregroundStyle(T.text).fontWeight(.semibold).lineLimit(2)
                     Spacer()
-                    Text((sets > 1 ? "\(sets) × " : "× ") + (s.type == .reps ? "\(s.reps)" : "\(s.duration) " + tr("с")))
+                    Text(volume(s).map { tf("всего %@", $0) } ?? (sets > 1 ? "\(sets) × " : "× ") + (s.type == .reps ? "\(s.reps)" : "\(s.duration) " + tr("с")))
                         .foregroundStyle(T.textSecondary).monospacedDigit()
                     if !s.bySets { Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
                 }
             }.buttonStyle(.plain).accessibilityIdentifier("pe-item-\(ex)")
-            Button { if i > 0 { go(.move(from: ex, to: remaining[i - 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.up") }
+            Button { if i > 0 { go(.move(from: ex, to: remaining[i - 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.up").frame(width: 40, height: 44).contentShape(Rectangle()) }
                 .disabled(i == 0).accessibilityIdentifier("pe-up-\(ex)").buttonStyle(.borderless)
-            Button { if i + 1 < remaining.count { go(.move(from: ex, to: remaining[i + 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.down") }
+            Button { if i + 1 < remaining.count { go(.move(from: ex, to: remaining[i + 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.down").frame(width: 40, height: 44).contentShape(Rectangle()) }
                 .disabled(i + 1 >= remaining.count).accessibilityIdentifier("pe-down-\(ex)").buttonStyle(.borderless)
         }
         .swipeActions { Button(tr("Убрать"), role: .destructive) { remove(ex) } }
@@ -226,6 +218,8 @@ struct PlanEditorSheet: View {
                 value: Binding(get: { s.type == .reps ? s.reps : s.duration },
                                set: { s.type == .reps ? go(.setReps(exerciseId: ex, phase: .main, reps: $0)) : go(.setDuration(exerciseId: ex, phase: .main, seconds: $0)) }),
                 rest: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }),
+                volume: volume(s).map { v in Binding(get: { v }, set: { go(.setVolume(exerciseId: ex, phase: .main, total: $0)) }) },
+                showsRest: !s.bySets,
                 onReplace: { picking = .replace(ex) },
                 onRemove: { remove(ex) })
             .presentationDetents([.large])

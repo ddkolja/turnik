@@ -8,6 +8,7 @@ struct RoutineDraftItem: Identifiable, Equatable {
     let exerciseId: String
     let name: String
     var durationSec: Int
+    var reps: Int?   // считается повторами: времени у него нет
 }
 
 extension API {
@@ -32,6 +33,8 @@ struct RoutineBuilderView: View {
     @State private var picking = false
     @State private var busy = false
     @State private var error = ""
+    @State private var askCancel = false
+    private var changed: Bool { !name.isEmpty || !items.isEmpty }
 
     private var total: Int { items.reduce(0) { $0 + $1.durationSec } }
     private var canSave: Bool { !busy && !name.trimmingCharacters(in: .whitespaces).isEmpty && items.count >= 2 }
@@ -47,7 +50,8 @@ struct RoutineBuilderView: View {
                     ForEach($items) { $it in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(it.name).font(.system(size: 15, weight: .semibold))
-                            Stepper(tf("Время: %@ с", it.durationSec), value: $it.durationSec, in: 5...180, step: 5).font(.subheadline)
+                            if let reps = it.reps { Text("× \(reps)").font(.subheadline) }
+                            else { Stepper(tf("Время: %@ с", it.durationSec), value: $it.durationSec, in: 5...180, step: 5).font(.subheadline) }
                         }.padding(.vertical, 2).accessibilityIdentifier("rb-item-\(it.name)")
                     }
                     .onDelete { items.remove(atOffsets: $0) }
@@ -63,15 +67,17 @@ struct RoutineBuilderView: View {
             .scrollContentBackground(.hidden).background(T.bg)
             .navigationTitle(type == "COOLDOWN" ? tr("Новая заминка") : tr("Новая разминка")).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { dismiss() }.accessibilityIdentifier("rb-cancel") }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { if changed { askCancel = true } else { dismiss() } }.accessibilityIdentifier("rb-cancel") }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(busy ? "…" : tr("Сохранить")) { Task { await save() } }.disabled(!canSave).accessibilityIdentifier("rb-save")
                 }
                 ToolbarItem(placement: .bottomBar) { EditButton() }
             }
+            .unsavedGuard(changed, ask: $askCancel) { dismiss() }
             .sheet(isPresented: $picking) {
                 ExercisePicker { e in
-                    items.append(RoutineDraftItem(exerciseId: e.id, name: e.nameRu, durationSec: min(180, max(5, e.defaultDurationSec ?? 30))))
+                    items.append(RoutineDraftItem(exerciseId: e.id, name: e.nameRu, durationSec: min(180, max(5, e.defaultDurationSec ?? 30)),
+                                                  reps: e.repsOnly == true ? e.defaultReps ?? 10 : nil))
                     error = ""
                 }
             }

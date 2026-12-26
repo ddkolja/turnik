@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -69,6 +70,8 @@ type Submission struct {
 	Cooldown     Phase    // то же для заминки
 	Exercises    []Exercise
 	Events       []Event
+	Revision     int32  // сколько раз тренировку продолжали после конца; больше сохранённой — запись заменяется
+	Version      []byte // правки для своей версии тренировки (JSON); пусто — версия не меняется
 }
 
 // Phase — разминка или заминка в записи: одна отметка и название набора, упражнения по отдельности не хранятся.
@@ -129,34 +132,39 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 			DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax, HrMin: in.HrMin,
 			HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin, Title: titlePtr(in.Title),
 			WarmupDone: in.Warmup.Done, WarmupName: namePtr(in.Warmup), CooldownDone: in.Cooldown.Done, CooldownName: namePtr(in.Cooldown),
-			IsPractice: in.Kind == "practice",
+			IsPractice: in.Kind == "practice", Revision: in.Revision,
 		})
+		created, awarded := true, int32(0)
 		if errors.Is(err, pgx.ErrNoRows) { // ключ уже есть — отдаём прежнюю запись
-			existing, getErr := q.GetSessionByClientKey(ctx, sqlcgen.GetSessionByClientKeyParams{UserID: userID, ClientKey: &key})
+			existing, getErr := q.LockSessionByClientKey(ctx, sqlcgen.LockSessionByClientKeyParams{UserID: userID, ClientKey: &key})
 			if getErr != nil {
 				return getErr
 			}
-			res = Result{Session: existing}
-			return nil
+			if in.Revision <= existing.Revision {
+				res = Result{Session: existing}
+				return nil
+			}
+			created, awarded = false, existing.XpAwarded
+			for _, del := range []func(context.Context, uuid.UUID) error{q.DeleteSessionExercises, q.DeleteSessionEvents, q.DeleteSessionDiagnostics} {
+				if err := del(ctx, existing.ID); err != nil {
+					return err
+				}
+			}
+			row, err = q.ReplaceSession(ctx, sqlcgen.ReplaceSessionParams{
+				ID: existing.ID, Status: in.Status, FinishedAt: pgtype.Timestamptz{Time: in.FinishedAt, Valid: true}, DurationSec: in.DurationSec,
+				Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax, HrMin: in.HrMin, HrOffsets: in.HrOffsets, HrBpm: in.HrBpm,
+				WarmupDone: in.Warmup.Done, WarmupName: namePtr(in.Warmup), CooldownDone: in.Cooldown.Done, CooldownName: namePtr(in.Cooldown),
+				Revision: in.Revision,
+			})
 		}
 		if err != nil {
 			return err
 		}
-		for i, ex := range in.Exercises {
-			if err := q.InsertSessionExercise(ctx, sqlcgen.InsertSessionExerciseParams{
-				SessionID: row.ID, Position: int32(i), ExerciseID: ex.ExerciseID, Name: ex.Name,
-				Sets: ex.Sets, Reps: nonNil(ex.Reps), Weights: numerics(ex.Weights), Skipped: ex.Skipped, Seconds: secondsOrNil(ex.Seconds),
-			}); err != nil {
-				return err
-			}
+		if err := insertExercises(ctx, q, row.ID, in.Exercises); err != nil {
+			return err
 		}
-		for _, e := range in.Events {
-			if err := q.InsertSessionEvent(ctx, sqlcgen.InsertSessionEventParams{
-				SessionID: row.ID, Seq: int32(e.Seq), EventID: e.ID, Type: e.Type,
-				At: pgtype.Timestamptz{Time: e.At, Valid: true}, Payload: []byte("{}"),
-			}); err != nil {
-				return err
-			}
+		if err := insertEvents(ctx, q, row.ID, in.Events); err != nil {
+			return err
 		}
 		if note := compareWithJournal(in); note != "" {
 			if err := q.InsertSessionDiagnostic(ctx, sqlcgen.InsertSessionDiagnosticParams{
@@ -165,17 +173,87 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 				return err
 			}
 		}
-		if err := awardXP(ctx, q, userID, in); err != nil {
+		if err := awardXP(ctx, q, userID, row.ID, awarded, in); err != nil {
 			return err
 		}
-		res = Result{Session: row, Created: true}
+		if err := rememberVersion(ctx, q, userID, in); err != nil {
+			return err
+		}
+		res = Result{Session: row, Created: created}
 		return nil
 	})
 	return res, err
 }
 
+// insertExercises пишет все упражнения занятия одним запросом.
+func insertExercises(ctx context.Context, q *sqlcgen.Queries, session uuid.UUID, list []Exercise) error {
+	if len(list) == 0 {
+		return nil
+	}
+	type row struct {
+		Position   int        `json:"position"`
+		ExerciseID *uuid.UUID `json:"exercise_id"`
+		Name       string     `json:"name"`
+		Sets       int32      `json:"sets"`
+		Reps       []int32    `json:"reps"`
+		Weights    []float64  `json:"weights"` // null — веса не было
+		Skipped    bool       `json:"skipped"`
+		Seconds    []int32    `json:"seconds"` // null — время не измерялось
+	}
+	rows := make([]row, len(list))
+	for i, ex := range list {
+		rows[i] = row{Position: i, ExerciseID: ex.ExerciseID, Name: ex.Name, Sets: ex.Sets, Reps: nonNil(ex.Reps), Skipped: ex.Skipped, Seconds: secondsOrNil(ex.Seconds)}
+		if len(ex.Weights) > 0 {
+			rows[i].Weights = ex.Weights
+		}
+	}
+	items, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+	return q.InsertSessionExercises(ctx, sqlcgen.InsertSessionExercisesParams{SessionID: session, Items: items})
+}
+
+// insertEvents пишет журнал занятия одним запросом.
+func insertEvents(ctx context.Context, q *sqlcgen.Queries, session uuid.UUID, list []Event) error {
+	if len(list) == 0 {
+		return nil
+	}
+	p := sqlcgen.InsertSessionEventsParams{SessionID: session}
+	for _, e := range list {
+		p.Seqs = append(p.Seqs, int32(e.Seq))
+		p.EventIds = append(p.EventIds, e.ID)
+		p.Types = append(p.Types, e.Type)
+		p.Ats = append(p.Ats, pgtype.Timestamptz{Time: e.At, Valid: true})
+	}
+	return q.InsertSessionEvents(ctx, p)
+}
+
+// rememberVersion — тренировка запоминается так, как её сделали. Повторная отправка сюда не доходит.
+// Запись, пролежавшая без сети, не перебивает версию, которую человек поправил позже.
+func rememberVersion(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, in Submission) error {
+	if in.WorkoutID == nil || len(in.Version) == 0 || in.Status != "finished" {
+		return nil
+	}
+	raw, err := q.GetUserWorkoutVersion(ctx, sqlcgen.GetUserWorkoutVersionParams{UserID: userID, WorkoutID: *in.WorkoutID})
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("своя версия: %w", err)
+	}
+	var saved struct {
+		At int64 `json:"at"`
+	}
+	if len(raw) > 0 && json.Unmarshal(raw, &saved) == nil && saved.At > in.FinishedAt.UnixMilli() {
+		return nil
+	}
+	if err := q.SaveUserWorkoutVersion(ctx, sqlcgen.SaveUserWorkoutVersionParams{UserID: userID, WorkoutID: *in.WorkoutID, Column3: in.Version}); err != nil {
+		return fmt.Errorf("запоминание сделанного: %w", err)
+	}
+	return nil
+}
+
 // awardXP начисляет опыт в той же транзакции, что и запись тренировки: повторная отправка сюда не доходит.
-func awardXP(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, in Submission) error {
+// awardXP начисляет опыт; already — сколько за эту запись уже дали (тренировку продолжили).
+func awardXP(ctx context.Context, q *sqlcgen.Queries, userID, sessionID uuid.UUID, already int32, in Submission) error {
 	var reward *int32
 	if in.WorkoutID != nil {
 		r, err := q.WorkoutXPReward(ctx, *in.WorkoutID)
@@ -185,10 +263,13 @@ func awardXP(ctx context.Context, q *sqlcgen.Queries, userID uuid.UUID, in Submi
 		reward = &r
 	}
 	xp := earnedXP(in, reward)
-	if xp == 0 {
+	if xp <= already {
 		return nil
 	}
-	return q.AddXP(ctx, sqlcgen.AddXPParams{UserID: userID, Xp: xp, PerLevel: progress.XPPerLevel})
+	if err := q.SetSessionXP(ctx, sqlcgen.SetSessionXPParams{ID: sessionID, XpAwarded: xp}); err != nil {
+		return err
+	}
+	return q.AddXP(ctx, sqlcgen.AddXPParams{UserID: userID, Xp: xp - already, PerLevel: progress.XPPerLevel})
 }
 
 // compareWithJournal возвращает описание расхождения длительности или пустую строку.

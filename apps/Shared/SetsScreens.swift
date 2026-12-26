@@ -14,6 +14,8 @@ struct PhoneSetsScreen: View {
     var onPause: () -> Void
     var onStep: (Int) -> Void
     var onSet: (Int) -> Void
+    var onEdit: () -> Void
+    var onWeight: (Double) -> Void = { _ in }
 
     @State private var typing = false
     @State private var settings = false
@@ -42,7 +44,7 @@ struct PhoneSetsScreen: View {
         .foregroundStyle(.white)
         .alert(tr("Сколько сделал"), isPresented: $typing) {
             TextField("0", text: $text).keyboardType(.numberPad)
-            Button(tr("Готово")) { if let v = Int(text) { onSet(min(999, max(0, v))) } }
+            Button(tr("Готово")) { if let v = Int(text) { onSet(min(10000, max(0, v))) } }
             Button(tr("Отмена"), role: .cancel) {}
         }
     }
@@ -82,7 +84,9 @@ struct PhoneSetsScreen: View {
             }.accessibilityIdentifier("reps").accessibilityHint(tr("Изменить повторы"))
             round("plus", id: "reps-plus", label: tr("Больше повторений")) { onStep(1) }
         }
+        if m.canWeigh { PhoneWeightRow(weight: m.weight, onWeight: onWeight) }
         Spacer(minLength: 0)
+        editButton
         big(tr("Сделал"), icon: "checkmark", color: T.good, id: "next", action: onDone)
             .disabled(m.value == 0).opacity(m.value == 0 ? 0.4 : 1)
     }
@@ -96,7 +100,13 @@ struct PhoneSetsScreen: View {
         title(m.nextName)
         volume
         Spacer(minLength: 0)
+        editButton
         big(tr("Начать подход"), icon: "play.fill", color: T.accent, id: "next", action: onStart)
+    }
+
+    private var editButton: some View {
+        Button { haptic(.click); onEdit() } label: { Label(tr("Изменить"), systemImage: "slider.horizontal.3").font(.subheadline.weight(.bold)).frame(minHeight: 44).padding(.horizontal, 14) }
+            .foregroundStyle(T.textSecondary).accessibilityIdentifier("sets-edit")
     }
 
     private func big(_ label: String, icon: String, color: Color, id: String, action: @escaping () -> Void) -> some View {
@@ -116,6 +126,37 @@ struct PhoneSetsScreen: View {
 #endif
 
 #if os(watchOS)
+/// Вес снаряда на часах: нажали — правим колёсиком и «− +» по полкило, подтверждает большая кнопка внизу.
+struct WatchWeightButton: View {
+    let kg: Double
+    let action: () -> Void
+    var body: some View {
+        Button { haptic(.click); action() } label: {
+            Text(tf("%@ кг", kg.formatted())).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
+                .foregroundStyle(Color(red: 1.0, green: 0.42, blue: 0.21)).padding(.horizontal, 6).padding(.top, 13).padding(.bottom, 2).contentShape(Rectangle())   // вверх — там подписи, вниз — число и кнопки
+        }.buttonStyle(.plain).padding(.top, -13).padding(.bottom, -2).accessibilityIdentifier("weight").accessibilityHint(tr("Изменить вес"))
+    }
+}
+
+/// Число веса в правке: колёсико с шагом 0,5 кг.
+struct WatchWeightNumber: View {
+    @Binding var kg: Double
+    let font: Font
+    @State private var crown = 0.0
+    @FocusState private var focused: Bool
+    static func clamp(_ v: Double) -> Double { min(500, max(0, (v * 2).rounded() / 2)) }
+    var body: some View {
+        Text(tf("%@ кг", kg.formatted())).font(font).monospacedDigit().lineLimit(1).minimumScaleFactor(0.4).foregroundStyle(.white)
+            .padding(.horizontal, 6).overlay(Capsule().strokeBorder(Color(red: 0.19, green: 0.82, blue: 0.35), lineWidth: 1.5))
+            .accessibilityIdentifier("weight-value")
+            .focusable().focused($focused)
+            .digitalCrownRotation($crown, from: 0, through: 500, by: 0.5, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+            .onChange(of: crown) { _, v in kg = Self.clamp(v) }
+            .onChange(of: kg) { _, v in if Self.clamp(crown) != v { crown = v } }   // «− +» двигают и колёсико
+            .onAppear { crown = kg; focused = true }
+    }
+}
+
 struct WatchSetsScreen: View {
     let m: WorkoutScreenModel
     var onDone: () -> Void
@@ -127,6 +168,8 @@ struct WatchSetsScreen: View {
     /// Колёсико меняет число только после нажатия на него (случайный поворот не портит запись).
     @State private var editing = false
     @State private var crown = 0.0
+    /// Правка веса снаряда: nil — не правим.
+    @State private var kg: Double?
     @FocusState private var focused: Bool
 
     /// До 45 мм по высоте помещается только с меньшими названием, числом и кнопками.
@@ -145,7 +188,7 @@ struct WatchSetsScreen: View {
         .foregroundStyle(.white)
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { WatchVitalsPill(heartRate: m.heartRate, kcal: m.kcal, label: m.setsRest ? tr("ОТДЫХ") : tr("ВЫПОЛНЯЙТЕ")) } }
-        .onChange(of: "\(m.stepNo)-\(m.setsRest)") { editing = false }
+        .onChange(of: "\(m.stepNo)-\(m.setsRest)") { editing = false; kg = nil }
     }
 
     private func title(_ name: String) -> some View {
@@ -157,9 +200,16 @@ struct WatchSetsScreen: View {
     @ViewBuilder private var volume: some View {
         let line = m.targetGoal > 0 ? tf("осталось %@ из %@", left, m.targetGoal) : m.setLabel
         Text(line).font(.system(size: 13, weight: .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("target-left")
-        Text(m.portions.isEmpty ? mmss(m.elapsed) : portionsLine(m.portions) + " · " + mmss(m.elapsed))
-            .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color(white: 0.56)).lineLimit(1).truncationMode(.head)
-            .accessibilityIdentifier("portions")
+        HStack(spacing: 2) {
+            Text(m.portions.isEmpty ? mmss(m.elapsed) : portionsLine(m.portions) + " · " + mmss(m.elapsed))
+                .font(.system(size: 11)).monospacedDigit().foregroundStyle(Color(white: 0.56)).lineLimit(1).truncationMode(.head)
+                .accessibilityIdentifier("portions")
+            if m.canWeigh, m.onWeight != nil, kg == nil { WatchWeightButton(kg: m.weight) { editing = false; kg = m.weight } }
+            else if m.setsRest, m.nextWeight > 0 {
+                Text(tf("%@ кг", m.nextWeight.formatted())).font(.system(size: 13, weight: .semibold)).monospacedDigit().fixedSize()
+                    .padding(.horizontal, 6).accessibilityIdentifier("next-weight")
+            }
+        }
     }
 
     @ViewBuilder private var work: some View {
@@ -167,12 +217,17 @@ struct WatchSetsScreen: View {
         volume
         Spacer(minLength: 0)
         HStack(spacing: 6) {
+            if let v = kg {
+                chip("minus", id: "weight-minus", label: tr("Меньше веса")) { kg = WatchWeightNumber.clamp(v - 0.5) }
+                WatchWeightNumber(kg: Binding(get: { kg ?? v }, set: { if kg != nil { kg = $0 } }), font: .system(size: small ? 26 : 32, weight: .semibold)).frame(maxWidth: .infinity)
+                chip("plus", id: "weight-plus", label: tr("Больше веса")) { kg = WatchWeightNumber.clamp(v + 0.5) }
+            } else {
             chip("minus", id: "reps-minus", label: tr("Меньше повторений")) { nudge(-1) }
             if editing {
                 Text("\(m.value)").font(.system(size: digits, weight: .semibold)).monospacedDigit().frame(maxWidth: .infinity)
                     .overlay(Capsule().strokeBorder(go, lineWidth: 1.5)).accessibilityIdentifier("reps")
                     .focusable().focused($focused)
-                    .digitalCrownRotation($crown, from: 0, through: 999, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                    .digitalCrownRotation($crown, from: 0, through: 9999, by: 1, sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
                     .onChange(of: crown) { _, v in if editing { onSet(max(0, Int(v.rounded()))) } }
                     .onAppear { focused = true }
             } else {
@@ -181,14 +236,22 @@ struct WatchSetsScreen: View {
                 }.buttonStyle(.plain).accessibilityIdentifier("reps").accessibilityHint(tr("Изменить повторы"))
             }
             chip("plus", id: "reps-plus", label: tr("Больше повторений")) { nudge(1) }
+            }
         }
         Spacer(minLength: 0)
         HStack(spacing: 8) {
+            if let v = kg {
+                Button { haptic(.success); m.onWeight?(v - m.weight); kg = nil } label: {
+                    Text(tr("Готово")).font(.system(size: 15, weight: .bold)).foregroundStyle(.black)
+                        .frame(maxWidth: .infinity).frame(height: rowHeight).background(go, in: Capsule())
+                }.buttonStyle(.plain).accessibilityIdentifier("weight-done").modifier(PrimaryActionGesture())
+            } else {
             Button { editing = false; onDone() } label: {
                 Image(systemName: "checkmark").font(.system(size: 20, weight: .black)).foregroundStyle(.black)
                     .frame(maxWidth: .infinity).frame(height: rowHeight).background(go, in: Capsule())
             }.buttonStyle(.plain).disabled(m.value == 0).opacity(m.value == 0 ? 0.4 : 1)
                 .accessibilityIdentifier("next").accessibilityLabel(tr("Сделал")).modifier(PrimaryActionGesture(isEnabled: m.value > 0))
+            }
             chip("pause.fill", id: "pause", label: tr("Пауза"), onPause)
         }
     }
@@ -208,7 +271,7 @@ struct WatchSetsScreen: View {
     }
 
     private func nudge(_ d: Int) {
-        if editing { crown = Double(min(999, max(0, m.value + d))) } else { onStep(d) }
+        if editing { crown = Double(min(9999, max(0, m.value + d))) } else { onStep(d) }
     }
 
     private func chip(_ icon: String, id: String, label: String, _ action: @escaping () -> Void) -> some View {

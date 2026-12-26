@@ -3,6 +3,11 @@
 SELECT * FROM workouts
 WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2 OR visibility IN ('PUBLIC', 'CATALOG'));
 
+-- name: ListWorkoutsByIDs :many
+-- Те же правила доступа, что у GetWorkoutForUser, но сразу для нескольких тренировок.
+SELECT * FROM workouts
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND (owner_user_id IS NULL OR owner_user_id = sqlc.arg(me)::uuid OR visibility IN ('PUBLIC', 'CATALOG'));
+
 -- name: ListWorkoutsForUser :many
 SELECT id, slug, name_ru, name_en, difficulty, duration_minutes, workout_type, category_id, owner_user_id, visibility,
        (owner_user_id IS NOT DISTINCT FROM $1)::boolean AS own
@@ -11,20 +16,23 @@ WHERE NOT is_archived AND (owner_user_id IS NULL OR owner_user_id = $1 OR visibi
 ORDER BY name_ru, id;
 
 -- name: ListWorkoutPlanRows :many
-SELECT we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg,
+SELECT we.workout_id, we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg,
        e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
-       e.per_side, e.side_mode, e.is_weighted
+       e.per_side, e.side_mode, e.is_weighted, e.muscle_group_primary
 FROM workout_exercises we
 JOIN exercises e ON e.id = we.exercise_id
-WHERE we.workout_id = $1
-ORDER BY we.order_index, we.id;
+WHERE we.workout_id = ANY(sqlc.arg(workout_ids)::uuid[])
+ORDER BY we.workout_id, we.order_index, we.id;
 
 -- name: ListExercisesForUser :many
 SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.aliases, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
        e.description_ru, e.image_urls, e.variant_group, e.variant_label,
-       ARRAY(SELECT q.slug FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id WHERE ee.exercise_id = e.id ORDER BY q.slug)::text[] AS equipment
+       COALESCE(eq.slugs, '{}')::text[] AS equipment, e.legacy_id, e.reps_only
 FROM exercises e
+-- оборудование собирается один раз на весь список, а не подзапросом на каждое упражнение
+LEFT JOIN (SELECT ee.exercise_id, array_agg(q.slug ORDER BY q.slug) AS slugs
+           FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id GROUP BY ee.exercise_id) eq ON eq.exercise_id = e.id
 WHERE e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(term_user))
 ORDER BY e.name_ru, e.id;
 
@@ -90,8 +98,11 @@ SELECT id FROM workout_categories ORDER BY sort_order, id LIMIT 1;
 
 -- name: InsertUserWorkout :one
 INSERT INTO workouts (slug, owner_user_id, category_id, name_ru, name_en, description_ru, difficulty, duration_minutes,
-                      cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, created_by, visibility)
-VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, COALESCE(NULLIF(sqlc.arg(format)::text, ''), 'CIRCUIT'), 'USER', 'PRIVATE')
+                      cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, created_by, visibility, based_on_workout_id)
+VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, COALESCE(NULLIF(sqlc.arg(format)::text, ''), 'CIRCUIT'), 'USER', 'PRIVATE',
+        -- Недоступная человеку или удалённая тренировка связи не даёт, но копию не ломает.
+        (SELECT o.id FROM workouts o WHERE o.id = sqlc.narg(based_on)::uuid
+           AND (o.owner_user_id IS NULL OR o.owner_user_id = $2 OR o.visibility IN ('PUBLIC', 'CATALOG'))))
 RETURNING *;
 
 -- name: UpdateOwnWorkout :one
@@ -109,12 +120,17 @@ WHERE id = $1 AND owner_user_id = $2 AND NOT is_archived;
 DELETE FROM workout_exercises WHERE workout_id = $1
   AND EXISTS (SELECT 1 FROM workouts w WHERE w.id = $1 AND w.owner_user_id = $2 AND NOT w.is_archived);
 
--- name: InsertWorkoutItem :exec
+-- name: InsertWorkoutItems :exec
+-- Все строки тренировки одним запросом; items — массив объектов JSON в порядке показа.
 INSERT INTO workout_exercises (workout_id, exercise_id, order_index, sets, reps, duration_sec, rest_sec, phase)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8);
+SELECT sqlc.arg(workout_id)::uuid, x.exercise_id, x.order_index, x.sets, x.reps, x.duration_sec, x.rest_sec, x.phase
+FROM jsonb_to_recordset(sqlc.arg(items)::jsonb)
+  AS x(exercise_id uuid, order_index int, sets int, reps int, duration_sec int, rest_sec int, phase text);
 
--- name: ExerciseUsable :one
-SELECT exercise_type FROM exercises WHERE id = $1 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2);
+-- name: ListUsableExercises :many
+-- Какие из упражнений можно ставить в свою тренировку, и их вид.
+SELECT id, exercise_type FROM exercises
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND is_active AND (owner_user_id IS NULL OR owner_user_id = sqlc.arg(me)::uuid);
 
 -- name: ListPrograms :many
 SELECT id, slug, name_ru, name_en, description_ru, difficulty, duration_weeks, goal, image_url
@@ -182,10 +198,10 @@ ORDER BY COALESCE(r.subgroup, ''), r.sort_order, r.name_ru, r.id;
 SELECT id, type, name_ru, total_sec, owner_user_id, subgroup FROM routines WHERE id = $1 AND (owner_user_id IS NULL OR owner_user_id = $2);
 
 -- name: ListRoutineItems :many
-SELECT i.id, i.duration_sec, e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
-       e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec
+SELECT i.routine_id, i.id, i.duration_sec, e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
+       e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec, e.reps_only
 FROM routine_items i JOIN exercises e ON e.id = i.exercise_id
-WHERE i.routine_id = $1 ORDER BY i.order_index, i.id;
+WHERE i.routine_id = ANY(sqlc.arg(routine_ids)::uuid[]) ORDER BY i.routine_id, i.order_index, i.id;
 
 -- name: ListGymMachines :many
 SELECT e.id, e.name_ru, e.muscle_group_primary, array_agg(q.slug ORDER BY q.slug)::text[] AS equip
@@ -240,9 +256,10 @@ ORDER BY condition_type, condition_value;
 -- name: ListRecommendPool :many
 SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.estimated_calories, w.target_muscles,
        c.slug AS category_slug, c.name_ru AS category_ru, c.name_en AS category_en,
-       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+       COALESCE(n.items, 0)::int AS exercises
 FROM workouts w
 LEFT JOIN workout_categories c ON c.id = w.category_id
+LEFT JOIN (SELECT workout_id, count(*) AS items FROM workout_exercises GROUP BY workout_id) n ON n.workout_id = w.id
 WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id;
 
@@ -272,9 +289,12 @@ GROUP BY ru, en;
 -- Своя версия тренировки (перенесена из старого приложения как есть: kind my/play, наборы, круги).
 SELECT data FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2;
 
+-- name: ListUserWorkoutVersions :many
+SELECT workout_id, data FROM user_workout_versions WHERE user_id = sqlc.arg(me)::uuid AND workout_id = ANY(sqlc.arg(workout_ids)::uuid[]);
+
 -- name: ListRoutinePicker :many
 -- Наборы для выбора разминки/заминки: системные и свои, без архивных.
-SELECT r.id, r.legacy_id, r.name_ru, r.total_sec, r.is_default,
+SELECT r.id, r.legacy_id, r.name_ru, r.total_sec, r.is_default, COALESCE(r.focus, '')::text AS focus,
        (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
 FROM routines r
 WHERE r.type = $1 AND NOT r.is_archived AND (r.owner_user_id IS NULL OR r.owner_user_id = $2)
@@ -287,23 +307,51 @@ SELECT default_warmup_id, default_cooldown_id FROM user_profiles WHERE user_id =
 -- Упражнения по uuid или старому идентификатору (в версиях они названы старыми).
 SELECT e.id, e.legacy_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru,
        CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = sqlc.arg(term_user)::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en,
-       e.exercise_type, e.default_reps, e.default_duration_sec, e.per_side, e.side_mode, e.is_weighted
+       e.exercise_type, e.default_reps, e.default_duration_sec, e.per_side, e.side_mode, e.is_weighted, e.muscle_group_primary
 FROM exercises e
 WHERE (e.legacy_id = ANY(sqlc.arg(refs)::text[]) OR e.id::text = ANY(sqlc.arg(refs)::text[]))
   AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(term_user)::uuid);
 
 -- name: ListWorkoutSearchIndex :many
--- Всё, что нужно для поиска и фильтров списка тренировок за один запрос.
-SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.workout_type, w.category_id, w.owner_user_id, w.visibility,
-       w.image_url, COALESCE(w.description_ru, '')::text AS description_ru, w.cycles,
-       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id AND we.phase = 'MAIN')::int AS main_count,
+-- Всё, что нужно для поиска и фильтров списка тренировок за один запрос. Вид, круги и число упражнений — из своей версии, если она есть.
+-- Упражнения собираются одной группировкой (agg), а не подзапросами на каждую тренировку.
+WITH agg AS (
+  SELECT we.workout_id,
+         count(DISTINCT we.exercise_id) FILTER (WHERE we.phase = 'MAIN') AS main_count,
+         string_agg(concat_ws(' ', e.name_ru, e.name_en, e.aliases), ' ' ORDER BY we.order_index, we.id) AS search_text,
+         array_agg(DISTINCT we.exercise_id::text) AS exercise_ids,
+         array_agg(e.muscle_group_primary) FILTER (WHERE we.phase = 'MAIN') AS main_muscles
+  FROM workouts wx
+  JOIN workout_exercises we ON we.workout_id = wx.id
+  JOIN exercises e ON e.id = we.exercise_id
+  WHERE NOT wx.is_archived AND (wx.owner_user_id IS NULL OR wx.owner_user_id = sqlc.arg(me)::uuid OR wx.visibility = 'CATALOG')
+  GROUP BY we.workout_id
+), gear AS (
+  -- Снаряжение тренировки — это снаряжение упражнений её основной части: поле workouts.equipment_ids почти нигде не заполнено.
+  SELECT we.workout_id, array_agg(DISTINCT q.slug) AS slugs
+  FROM workout_exercises we
+  JOIN exercise_equipment ee ON ee.exercise_id = we.exercise_id
+  JOIN equipment q ON q.id = ee.equipment_id
+  WHERE we.phase = 'MAIN'
+  GROUP BY we.workout_id
+)
+SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, COALESCE(NULLIF(v.data->>'format', ''), w.workout_type)::text AS workout_type, w.category_id, w.owner_user_id, w.visibility,
+       w.image_url, COALESCE(w.description_ru, '')::text AS description_ru,
+       CASE WHEN jsonb_typeof(v.data->'cycles') = 'number' AND (v.data->>'cycles')::numeric >= 1 THEN (v.data->>'cycles')::numeric::int ELSE w.cycles END::int AS cycles,
+       COALESCE(NULLIF((SELECT count(DISTINCT COALESCE(x->'exercise'->>'id', x->>'exerciseId'))
+                          FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v.data->'exercises') = 'array' THEN v.data->'exercises' ELSE '[]' END) x
+                         WHERE COALESCE(x->>'phase', '') IN ('', 'MAIN')), 0),
+                agg.main_count, 0)::int AS main_count,
        (w.owner_user_id IS NOT DISTINCT FROM sqlc.arg(me)::uuid)::boolean AS own,
        EXISTS (SELECT 1 FROM user_favorite_workouts f WHERE f.workout_id = w.id AND f.user_id = sqlc.arg(me)::uuid)::boolean AS favorite,
-       COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}')::text[] AS equipment_slugs,
-       COALESCE((SELECT string_agg(e.name_ru || ' ' || e.name_en, ' ') FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id), '')::text AS search_text,
-       COALESCE((SELECT array_agg(DISTINCT we.exercise_id::text) FROM workout_exercises we WHERE we.workout_id = w.id), '{}')::text[] AS exercise_ids,
-       COALESCE((SELECT array_agg(e.muscle_group_primary) FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id AND we.phase = 'MAIN'), '{}')::text[] AS main_muscles
+       (COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}') || COALESCE(gear.slugs, '{}'))::text[] AS equipment_slugs,
+       COALESCE(agg.search_text, '')::text AS search_text,
+       COALESCE(agg.exercise_ids, '{}')::text[] AS exercise_ids,
+       COALESCE(agg.main_muscles, '{}')::text[] AS main_muscles
 FROM workouts w
+LEFT JOIN agg ON agg.workout_id = w.id
+LEFT JOIN gear ON gear.workout_id = w.id
+LEFT JOIN user_workout_versions v ON v.workout_id = w.id AND v.user_id = sqlc.arg(me)::uuid
 WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = sqlc.arg(me)::uuid OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id;
 
@@ -317,6 +365,11 @@ SELECT id, name_ru, icon_emoji FROM workout_categories ORDER BY sort_order, name
 -- Поля новой версии заменяют прежние; наборы разминки/заминки и прочее из старой версии остаются.
 INSERT INTO user_workout_versions (user_id, workout_id, data) VALUES ($1, $2, $3::jsonb)
 ON CONFLICT (user_id, workout_id) DO UPDATE SET data = user_workout_versions.data || EXCLUDED.data, updated_at = now();
+
+-- name: DropVersionContent :exec
+-- Человек переписал саму тренировку: прежние личные числа и состав больше не закрывают её; выбор разминки и заминки остаётся.
+UPDATE user_workout_versions SET data = data - 'cycles' - 'items' - 'exercises' - 'cycleRestSec' - 'format', updated_at = now()
+WHERE user_id = $1 AND workout_id = $2;
 
 -- name: DeleteUserWorkoutVersion :exec
 DELETE FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2;

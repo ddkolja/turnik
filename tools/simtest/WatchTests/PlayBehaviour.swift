@@ -64,8 +64,15 @@ final class PlayBehaviour: XCTestCase {
     func testSidesAndRound() {
         var app = launch("sides")
         XCTAssertEqual(text(app, "reps"), "20", "повторы на две стороны — суммой")
-        XCTAssertTrue(text(app, "set").contains("10 лев. · 10 прав."), text(app, "set"))
-        XCTAssertEqual(text(app, "round"), "Круг 1/3")
+        XCTAssertEqual(app.buttons["side-left"].label, "10 лев."); XCTAssertEqual(app.buttons["side-right"].label, "10 прав.")
+        // Нажали на правую — меняется только она.
+        app.buttons["side-right"].tap(); XCTAssertTrue(app.buttons["reps-done"].waitForExistence(timeout: 3), "правка стороны не открылась")
+        for _ in 0..<2 { app.buttons["reps-minus"].tap() }
+        XCTAssertEqual(app.buttons["side-left"].label, "10 лев."); XCTAssertEqual(app.buttons["side-right"].label, "8 прав.")
+        app.buttons["reps-done"].tap(); sleep(1)
+        XCTAssertEqual(text(app, "reps"), "18", "сумма сторон после правки")
+        for id in ["side-left", "side-right", "set"] { let f = app.descendants(matching: .any)[id].firstMatch.frame; XCTAssertTrue(app.windows.firstMatch.frame.contains(f), "\(id) вне экрана: \(f)") }
+        XCTAssertEqual(text(app, "round"), "1/3", "слова «круг» на часах нет (владелец)")
         app.terminate()
         app = launch("restsides")
         XCTAssertEqual(text(app, "prep-value"), "20")

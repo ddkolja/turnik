@@ -6,7 +6,11 @@ public struct Snapshot: Sendable, Equatable {
     public let lastSeq: Int
     /// Какой тренировки снимок. nil — прислало устройство старой сборки.
     public let workout: UUID?
-    public init(status: Status, lastSeq: Int, workout: UUID? = nil) { self.status = status; self.lastSeq = lastSeq; self.workout = workout }
+    /// Сколько раз тренировку продолжали после конца: конец, который был до продолжения, её больше не завершает.
+    public let reopened: Int
+    public init(status: Status, lastSeq: Int, workout: UUID? = nil, reopened: Int = 0) {
+        self.status = status; self.lastSeq = lastSeq; self.workout = workout; self.reopened = reopened
+    }
 }
 
 /// Что устройство обязано сделать у себя.
@@ -31,7 +35,12 @@ public func reconcile(local: WorkoutState, healthSessionAlive: Bool, remote: Sna
 
     if let r = remote {
         let remoteTerminal = r.status == .finished || r.status == .discarded || r.status == .closed
-        if remoteTerminal && !local.isTerminal {
+        if r.reopened > local.reopened {
+            // Там её продолжили: нужны события, а не статус. С начала — у нас уже мог записаться свой конец с тем же номером.
+            actions.append(.requestJournal(afterSeq: 0))
+        } else if r.reopened < local.reopened {
+            // Сосед ещё не знает о продолжении: его «закончена» относится к прошлому концу.
+        } else if remoteTerminal && !local.isTerminal {
             switch r.status {
             case .discarded:
                 actions.append(.apply(.discarded)); status = .discarded

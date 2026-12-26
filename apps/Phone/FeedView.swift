@@ -149,6 +149,8 @@ struct FeedView: View {
     @State private var friendsOnly = false
     @State private var sending = false
     @State private var commenting: FeedPost?
+    @State private var asking: Ask?
+    @State private var reported = false
     @State private var picked: [PhotosPickerItem] = []
     @State private var attachments: [Data] = []
     @State private var uploading = false
@@ -173,6 +175,11 @@ struct FeedView: View {
             .task(id: tab) { await load() }
             .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
             .onChange(of: picked) { _, items in Task { await upload(items) } }
+            .confirmationDialog(askTitle, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }), titleVisibility: .visible) {
+                Button({ if case .block = asking { tr("Заблокировать") } else { tr("Удалить") } }(), role: .destructive) { confirmAsk() }.accessibilityIdentifier("feed-ask-ok")
+                Button(tr("Отмена"), role: .cancel) {}
+            }
+            .alert(tr("Жалоба отправлена"), isPresented: $reported) { Button(tr("Готово")) {} }
             .sheet(item: $commenting) { p in CommentsSheet(post: p) { Task { await load() } } }
         }
     }
@@ -183,11 +190,11 @@ struct FeedView: View {
             TextField(tr("Ссылка на ролик (Instagram или YouTube)"), text: $video).textInputAutocapitalization(.never).autocorrectionDisabled().font(.footnote).accessibilityIdentifier("feed-video")
             HStack {
                 PhotosPicker(selection: $picked, maxSelectionCount: 4, matching: .any(of: [.images, .videos])) {
-                    Label(tr("Фото или видео"), systemImage: "photo.on.rectangle").font(.footnote)
+                    Label(tr("Фото или видео"), systemImage: "photo.on.rectangle").font(.footnote).frame(minHeight: 44).contentShape(Rectangle())
                 }.accessibilityIdentifier("feed-attach")
                 if !attachments.isEmpty { Text(tf("Вложений: %@", attachments.count)).font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("feed-attach-count") }
                 if uploading { ProgressView().accessibilityIdentifier("feed-uploading") }
-                if !attachments.isEmpty { Button(tr("Убрать")) { attachments = []; picked = [] }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("feed-attach-clear") }
+                if !attachments.isEmpty { Button { attachments = []; picked = [] } label: { Text(tr("Убрать")).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("feed-attach-clear") }
             }
             HStack {
                 Toggle(tr("Только друзьям"), isOn: $friendsOnly).font(.footnote).accessibilityIdentifier("feed-friends")
@@ -197,6 +204,15 @@ struct FeedView: View {
                     .disabled(connection.offline || sending || uploading || (text.trimmingCharacters(in: .whitespaces).isEmpty && video.trimmingCharacters(in: .whitespaces).isEmpty && attachments.isEmpty)).accessibilityIdentifier("feed-send")
             }
         }.padding(.vertical, 4).listRowBackground(T.surface)
+    }
+
+    private enum Ask { case delete(FeedPost), block(FeedPost) }
+    private var askTitle: String {
+        switch asking { case .delete: tr("Удалить публикацию?"); case .block(let p): tf("Заблокировать: %@?", p.author.name); case nil: "" }
+    }
+    private func confirmAsk() {
+        guard let a = asking else { return }
+        Task { await run { switch a { case .delete(let p): try await API.shared.deletePost(p.id); case .block(let p): try await API.shared.blockUser(p.author.id) } } }
     }
 
     private func postRow(_ p: FeedPost) -> some View {
@@ -209,10 +225,10 @@ struct FeedView: View {
                 }
                 Spacer()
                 Menu {
-                    if p.isMine { Button(tr("Удалить"), role: .destructive) { Task { await run { try await API.shared.deletePost(p.id) } } } }
+                    if p.isMine { Button(tr("Удалить"), role: .destructive) { asking = .delete(p) } }
                     else {
-                        Button(tr("Пожаловаться")) { Task { await run { try await API.shared.reportPost(p.id) } } }
-                        Button(tr("Заблокировать автора"), role: .destructive) { Task { await run { try await API.shared.blockUser(p.author.id) } } }
+                        Button(tr("Пожаловаться")) { Task { await run { try await API.shared.reportPost(p.id); reported = true } } }
+                        Button(tr("Заблокировать автора"), role: .destructive) { asking = .block(p) }
                     }
                 } label: { Image(systemName: "ellipsis").foregroundStyle(T.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityIdentifier("post-menu-\(postTag(p))")
             }
@@ -234,9 +250,9 @@ struct FeedView: View {
             if p.visibility == "PRIVATE" { Text(tr("Только я")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             if p.visibility == "FRIENDS" { Text(tr("Только друзьям")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             HStack(spacing: 18) {
-                Button { Task { await like(p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart").foregroundStyle(p.likedByMe ? T.accent : T.textSecondary) }
+                Button { Task { await like(p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart").foregroundStyle(p.likedByMe ? T.accent : T.textSecondary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .buttonStyle(.borderless).disabled(connection.offline).accessibilityIdentifier("post-like-\(postTag(p))")
-                Button { commenting = p } label: { Label("\(p.commentsCount)", systemImage: "bubble.left").foregroundStyle(T.textSecondary) }
+                Button { commenting = p } label: { Label("\(p.commentsCount)", systemImage: "bubble.left").foregroundStyle(T.textSecondary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .buttonStyle(.borderless).accessibilityIdentifier("post-comments-\(postTag(p))")
                 Label("\(p.viewsCount)", systemImage: "eye").font(.footnote).foregroundStyle(T.textSecondary)
             }
@@ -279,7 +295,7 @@ struct FeedView: View {
     }
     private func like(_ p: FeedPost) async {
         guard let i = posts.firstIndex(where: { $0.id == p.id }) else { return }
-        if let (liked, n) = try? await API.shared.likePost(p.id) { posts[i].likedByMe = liked; posts[i].likesCount = n }
+        do { let (liked, n) = try await API.shared.likePost(p.id); posts[i].likedByMe = liked; posts[i].likesCount = n; error = "" } catch { self.error = errorText(error) }
     }
 }
 
@@ -302,7 +318,7 @@ struct CommentsSheet: View {
                             Text(c.content).font(.system(size: 15)).foregroundStyle(T.text).accessibilityIdentifier("comment-\(c.content)")
                         }
                         Spacer()
-                        if c.isMine { Button { Task { await run { try await API.shared.deleteComment(post.id, c.id) } } } label: { Image(systemName: "xmark") }.buttonStyle(.borderless).accessibilityIdentifier("comment-del-\(c.content)") }
+                        if c.isMine { Button { removing = c } label: { Image(systemName: "xmark").frame(width: 44, height: 44).contentShape(Rectangle()) }.accessibilityLabel(tr("Удалить комментарий")).buttonStyle(.borderless).accessibilityIdentifier("comment-del-\(c.content)") }
                     }.listRowBackground(T.surface)
                 }
                 if items.isEmpty && error.isEmpty { Text(tr("Комментариев пока нет.")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear).accessibilityIdentifier("comments-empty") }
@@ -315,9 +331,14 @@ struct CommentsSheet: View {
             }
             .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Комментарии")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("comments-close") } }
+            .confirmationDialog(tr("Удалить комментарий?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { c in
+                Button(tr("Удалить"), role: .destructive) { Task { await run { try await API.shared.deleteComment(post.id, c.id) } } }.accessibilityIdentifier("comment-del-ok")
+                Button(tr("Отмена"), role: .cancel) {}
+            } message: { c in Text(c.content) }
             .task { await load() }
         }
     }
+    @State private var removing: FeedComment?
 
     private func load() async { do { items = try await API.shared.comments(post.id); error = "" } catch { self.error = error.localizedDescription } }
     private func run(_ f: () async throws -> Void) async { do { try await f(); await load(); onChange() } catch { self.error = errorText(error) } }

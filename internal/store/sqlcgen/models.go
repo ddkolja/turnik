@@ -151,6 +151,7 @@ type Exercise struct {
 	VariantLabel          *string    `json:"variantLabel"`
 	WatchImageUrls        []string   `json:"watchImageUrls"`
 	Aliases               string     `json:"aliases"`
+	RepsOnly              bool       `json:"repsOnly"`
 }
 
 type ExerciseEquipment struct {
@@ -272,6 +273,7 @@ type Routine struct {
 	Goal           *string    `json:"goal"`
 	IsArchived     bool       `json:"isArchived"`
 	ArchivedReason *string    `json:"archivedReason"`
+	Focus          *string    `json:"focus"`
 }
 
 type RoutineItem struct {
@@ -626,6 +628,8 @@ type WorkoutSession struct {
 	CooldownDone         bool               `json:"cooldownDone"`
 	CooldownName         *string            `json:"cooldownName"`
 	IsPractice           bool               `json:"isPractice"`
+	Revision             int32              `json:"revision"`
+	XpAwarded            int32              `json:"xpAwarded"`
 }
 
 type WorkoutStart struct {

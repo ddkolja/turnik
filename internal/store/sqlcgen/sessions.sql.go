@@ -61,12 +61,39 @@ func (q *Queries) DeleteOwnSession(ctx context.Context, arg DeleteOwnSessionPara
 	return result.RowsAffected(), nil
 }
 
+const deleteSessionDiagnostics = `-- name: DeleteSessionDiagnostics :exec
+DELETE FROM session_diagnostics WHERE session_id = $1
+`
+
+func (q *Queries) DeleteSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSessionDiagnostics, sessionID)
+	return err
+}
+
+const deleteSessionEvents = `-- name: DeleteSessionEvents :exec
+DELETE FROM session_events WHERE session_id = $1
+`
+
+func (q *Queries) DeleteSessionEvents(ctx context.Context, sessionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSessionEvents, sessionID)
+	return err
+}
+
 const deleteSessionExercise = `-- name: DeleteSessionExercise :exec
 DELETE FROM session_exercises WHERE id = $1
 `
 
 func (q *Queries) DeleteSessionExercise(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteSessionExercise, id)
+	return err
+}
+
+const deleteSessionExercises = `-- name: DeleteSessionExercises :exec
+DELETE FROM session_exercises WHERE session_id = $1
+`
+
+func (q *Queries) DeleteSessionExercises(ctx context.Context, sessionID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteSessionExercises, sessionID)
 	return err
 }
 
@@ -147,7 +174,7 @@ func (q *Queries) GetOwnSessionForUpdate(ctx context.Context, arg GetOwnSessionF
 }
 
 const getSessionByClientKey = `-- name: GetSessionByClientKey :one
-SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice FROM workout_sessions WHERE user_id = $1 AND client_key = $2
+SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice, revision, xp_awarded FROM workout_sessions WHERE user_id = $1 AND client_key = $2
 `
 
 type GetSessionByClientKeyParams struct {
@@ -194,6 +221,8 @@ func (q *Queries) GetSessionByClientKey(ctx context.Context, arg GetSessionByCli
 		&i.CooldownDone,
 		&i.CooldownName,
 		&i.IsPractice,
+		&i.Revision,
+		&i.XpAwarded,
 	)
 	return i, err
 }
@@ -201,10 +230,10 @@ func (q *Queries) GetSessionByClientKey(ctx context.Context, arg GetSessionByCli
 const insertSession = `-- name: InsertSession :one
 INSERT INTO workout_sessions (user_id, workout_id, client_key, status, started_at, finished_at, duration_sec,
                               kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin, title,
-                              warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+                              warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice, revision)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
-RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice
+RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice, revision, xp_awarded
 `
 
 type InsertSessionParams struct {
@@ -229,6 +258,7 @@ type InsertSessionParams struct {
 	CooldownDone bool               `json:"cooldownDone"`
 	CooldownName *string            `json:"cooldownName"`
 	IsPractice   bool               `json:"isPractice"`
+	Revision     int32              `json:"revision"`
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error) {
@@ -254,6 +284,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		arg.CooldownDone,
 		arg.CooldownName,
 		arg.IsPractice,
+		arg.Revision,
 	)
 	var i WorkoutSession
 	err := row.Scan(
@@ -292,6 +323,8 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (W
 		&i.CooldownDone,
 		&i.CooldownName,
 		&i.IsPractice,
+		&i.Revision,
+		&i.XpAwarded,
 	)
 	return i, err
 }
@@ -311,61 +344,28 @@ func (q *Queries) InsertSessionDiagnostic(ctx context.Context, arg InsertSession
 	return err
 }
 
-const insertSessionEvent = `-- name: InsertSessionEvent :exec
-INSERT INTO session_events (session_id, seq, event_id, type, at, payload)
-VALUES ($1, $2, $3, $4, $5, $6)
+const insertSessionEvents = `-- name: InsertSessionEvents :exec
+INSERT INTO session_events (session_id, seq, event_id, type, at)
+SELECT $1::uuid, unnest($2::int[]), unnest($3::uuid[]), unnest($4::text[]), unnest($5::timestamptz[])
 ON CONFLICT (event_id) DO NOTHING
 `
 
-type InsertSessionEventParams struct {
-	SessionID uuid.UUID          `json:"sessionId"`
-	Seq       int32              `json:"seq"`
-	EventID   uuid.UUID          `json:"eventId"`
-	Type      string             `json:"type"`
-	At        pgtype.Timestamptz `json:"at"`
-	Payload   []byte             `json:"payload"`
+type InsertSessionEventsParams struct {
+	SessionID uuid.UUID            `json:"sessionId"`
+	Seqs      []int32              `json:"seqs"`
+	EventIds  []uuid.UUID          `json:"eventIds"`
+	Types     []string             `json:"types"`
+	Ats       []pgtype.Timestamptz `json:"ats"`
 }
 
-func (q *Queries) InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error {
-	_, err := q.db.Exec(ctx, insertSessionEvent,
+// Весь журнал занятия одним запросом (в длинной тренировке это сотни событий).
+func (q *Queries) InsertSessionEvents(ctx context.Context, arg InsertSessionEventsParams) error {
+	_, err := q.db.Exec(ctx, insertSessionEvents,
 		arg.SessionID,
-		arg.Seq,
-		arg.EventID,
-		arg.Type,
-		arg.At,
-		arg.Payload,
-	)
-	return err
-}
-
-const insertSessionExercise = `-- name: InsertSessionExercise :exec
-INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped, seconds)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-`
-
-type InsertSessionExerciseParams struct {
-	SessionID  uuid.UUID        `json:"sessionId"`
-	Position   int32            `json:"position"`
-	ExerciseID *uuid.UUID       `json:"exerciseId"`
-	Name       string           `json:"name"`
-	Sets       int32            `json:"sets"`
-	Reps       []int32          `json:"reps"`
-	Weights    []pgtype.Numeric `json:"weights"`
-	Skipped    bool             `json:"skipped"`
-	Seconds    []int32          `json:"seconds"`
-}
-
-func (q *Queries) InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error {
-	_, err := q.db.Exec(ctx, insertSessionExercise,
-		arg.SessionID,
-		arg.Position,
-		arg.ExerciseID,
-		arg.Name,
-		arg.Sets,
-		arg.Reps,
-		arg.Weights,
-		arg.Skipped,
-		arg.Seconds,
+		arg.Seqs,
+		arg.EventIds,
+		arg.Types,
+		arg.Ats,
 	)
 	return err
 }
@@ -398,6 +398,24 @@ func (q *Queries) InsertSessionExerciseReturning(ctx context.Context, arg Insert
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertSessionExercises = `-- name: InsertSessionExercises :exec
+INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped, seconds)
+SELECT $1::uuid, x.position, x.exercise_id, x.name, x.sets, x.reps, x.weights, x.skipped, x.seconds
+FROM jsonb_to_recordset($2::jsonb)
+  AS x(position int, exercise_id uuid, name text, sets int, reps int[], weights numeric[], skipped boolean, seconds int[])
+`
+
+type InsertSessionExercisesParams struct {
+	SessionID uuid.UUID `json:"sessionId"`
+	Items     []byte    `json:"items"`
+}
+
+// Все упражнения занятия одним запросом. JSON, а не unnest: у упражнений разное число подходов.
+func (q *Queries) InsertSessionExercises(ctx context.Context, arg InsertSessionExercisesParams) error {
+	_, err := q.db.Exec(ctx, insertSessionExercises, arg.SessionID, arg.Items)
+	return err
 }
 
 const lastSessionsOfWorkout = `-- name: LastSessionsOfWorkout :many
@@ -479,7 +497,8 @@ func (q *Queries) ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.U
 
 const listFinishedSessions = `-- name: ListFinishedSessions :many
 SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, CASE WHEN s.is_practice AND s.device_origin = 'legacy' THEN s.notes END, '')::text AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg,
-       s.warmup_done, s.warmup_name, s.cooldown_done, s.cooldown_name
+       s.warmup_done, s.warmup_name, s.cooldown_done, s.cooldown_name, COALESCE(s.client_key, '')::text AS client_key,
+       COALESCE((SELECT p.visibility FROM social_posts p WHERE p.user_id = s.user_id AND p.workout_session_id = s.id AND p.post_type = 'WORKOUT_COMPLETED' ORDER BY p.created_at LIMIT 1), '')::text AS post_visibility
 FROM workout_sessions s
 LEFT JOIN workouts w ON w.id = s.workout_id
 WHERE s.user_id = $1 AND s.status = 'finished'
@@ -493,17 +512,19 @@ type ListFinishedSessionsParams struct {
 }
 
 type ListFinishedSessionsRow struct {
-	ID           uuid.UUID          `json:"id"`
-	WorkoutID    *uuid.UUID         `json:"workoutId"`
-	WorkoutName  string             `json:"workoutName"`
-	StartedAt    pgtype.Timestamptz `json:"startedAt"`
-	DurationSec  int32              `json:"durationSec"`
-	Kcal         *int32             `json:"kcal"`
-	HrAvg        *int16             `json:"hrAvg"`
-	WarmupDone   bool               `json:"warmupDone"`
-	WarmupName   *string            `json:"warmupName"`
-	CooldownDone bool               `json:"cooldownDone"`
-	CooldownName *string            `json:"cooldownName"`
+	ID             uuid.UUID          `json:"id"`
+	WorkoutID      *uuid.UUID         `json:"workoutId"`
+	WorkoutName    string             `json:"workoutName"`
+	StartedAt      pgtype.Timestamptz `json:"startedAt"`
+	DurationSec    int32              `json:"durationSec"`
+	Kcal           *int32             `json:"kcal"`
+	HrAvg          *int16             `json:"hrAvg"`
+	WarmupDone     bool               `json:"warmupDone"`
+	WarmupName     *string            `json:"warmupName"`
+	CooldownDone   bool               `json:"cooldownDone"`
+	CooldownName   *string            `json:"cooldownName"`
+	ClientKey      string             `json:"clientKey"`
+	PostVisibility string             `json:"postVisibility"`
 }
 
 // Практики из старого приложения: название набора лежит в notes.
@@ -528,6 +549,8 @@ func (q *Queries) ListFinishedSessions(ctx context.Context, arg ListFinishedSess
 			&i.WarmupName,
 			&i.CooldownDone,
 			&i.CooldownName,
+			&i.ClientKey,
+			&i.PostVisibility,
 		); err != nil {
 			return nil, err
 		}
@@ -607,6 +630,60 @@ func (q *Queries) ListSessionExercises(ctx context.Context, sessionID uuid.UUID)
 	return items, nil
 }
 
+const lockSessionByClientKey = `-- name: LockSessionByClientKey :one
+SELECT id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice, revision, xp_awarded FROM workout_sessions WHERE user_id = $1 AND client_key = $2 FOR UPDATE
+`
+
+type LockSessionByClientKeyParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	ClientKey *string   `json:"clientKey"`
+}
+
+func (q *Queries) LockSessionByClientKey(ctx context.Context, arg LockSessionByClientKeyParams) (WorkoutSession, error) {
+	row := q.db.QueryRow(ctx, lockSessionByClientKey, arg.UserID, arg.ClientKey)
+	var i WorkoutSession
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkoutID,
+		&i.LegacyID,
+		&i.ClientKey,
+		&i.Status,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.DurationSec,
+		&i.Kcal,
+		&i.HrAvg,
+		&i.HrMax,
+		&i.HrMin,
+		&i.PlanVersion,
+		&i.DeviceOrigin,
+		&i.CreatedAt,
+		&i.XpEarned,
+		&i.MoodBefore,
+		&i.MoodAfter,
+		&i.DifficultyFelt,
+		&i.ExercisesCompleted,
+		&i.ExercisesSkipped,
+		&i.ExercisesSubstituted,
+		&i.SyncedHealthkit,
+		&i.SyncedGoogleFit,
+		&i.Notes,
+		&i.HrOffsets,
+		&i.HrBpm,
+		&i.LegacyStartedAt,
+		&i.Title,
+		&i.WarmupDone,
+		&i.WarmupName,
+		&i.CooldownDone,
+		&i.CooldownName,
+		&i.IsPractice,
+		&i.Revision,
+		&i.XpAwarded,
+	)
+	return i, err
+}
+
 const nextSessionExercisePosition = `-- name: NextSessionExercisePosition :one
 SELECT COALESCE(max(position) + 1, 0)::int FROM session_exercises WHERE session_id = $1
 `
@@ -657,6 +734,93 @@ func (q *Queries) PersonalRecords(ctx context.Context, arg PersonalRecordsParams
 		return nil, err
 	}
 	return items, nil
+}
+
+const replaceSession = `-- name: ReplaceSession :one
+UPDATE workout_sessions
+SET status = $2, finished_at = $3, duration_sec = $4, kcal = $5, hr_avg = $6, hr_max = $7, hr_min = $8, hr_offsets = $9, hr_bpm = $10,
+    warmup_done = $11, warmup_name = $12, cooldown_done = $13, cooldown_name = $14, revision = $15
+WHERE id = $1
+RETURNING id, user_id, workout_id, legacy_id, client_key, status, started_at, finished_at, duration_sec, kcal, hr_avg, hr_max, hr_min, plan_version, device_origin, created_at, xp_earned, mood_before, mood_after, difficulty_felt, exercises_completed, exercises_skipped, exercises_substituted, synced_healthkit, synced_google_fit, notes, hr_offsets, hr_bpm, legacy_started_at, title, warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice, revision, xp_awarded
+`
+
+type ReplaceSessionParams struct {
+	ID           uuid.UUID          `json:"id"`
+	Status       string             `json:"status"`
+	FinishedAt   pgtype.Timestamptz `json:"finishedAt"`
+	DurationSec  int32              `json:"durationSec"`
+	Kcal         *int32             `json:"kcal"`
+	HrAvg        *int16             `json:"hrAvg"`
+	HrMax        *int16             `json:"hrMax"`
+	HrMin        *int16             `json:"hrMin"`
+	HrOffsets    []int32            `json:"hrOffsets"`
+	HrBpm        []int16            `json:"hrBpm"`
+	WarmupDone   bool               `json:"warmupDone"`
+	WarmupName   *string            `json:"warmupName"`
+	CooldownDone bool               `json:"cooldownDone"`
+	CooldownName *string            `json:"cooldownName"`
+	Revision     int32              `json:"revision"`
+}
+
+func (q *Queries) ReplaceSession(ctx context.Context, arg ReplaceSessionParams) (WorkoutSession, error) {
+	row := q.db.QueryRow(ctx, replaceSession,
+		arg.ID,
+		arg.Status,
+		arg.FinishedAt,
+		arg.DurationSec,
+		arg.Kcal,
+		arg.HrAvg,
+		arg.HrMax,
+		arg.HrMin,
+		arg.HrOffsets,
+		arg.HrBpm,
+		arg.WarmupDone,
+		arg.WarmupName,
+		arg.CooldownDone,
+		arg.CooldownName,
+		arg.Revision,
+	)
+	var i WorkoutSession
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.WorkoutID,
+		&i.LegacyID,
+		&i.ClientKey,
+		&i.Status,
+		&i.StartedAt,
+		&i.FinishedAt,
+		&i.DurationSec,
+		&i.Kcal,
+		&i.HrAvg,
+		&i.HrMax,
+		&i.HrMin,
+		&i.PlanVersion,
+		&i.DeviceOrigin,
+		&i.CreatedAt,
+		&i.XpEarned,
+		&i.MoodBefore,
+		&i.MoodAfter,
+		&i.DifficultyFelt,
+		&i.ExercisesCompleted,
+		&i.ExercisesSkipped,
+		&i.ExercisesSubstituted,
+		&i.SyncedHealthkit,
+		&i.SyncedGoogleFit,
+		&i.Notes,
+		&i.HrOffsets,
+		&i.HrBpm,
+		&i.LegacyStartedAt,
+		&i.Title,
+		&i.WarmupDone,
+		&i.WarmupName,
+		&i.CooldownDone,
+		&i.CooldownName,
+		&i.IsPractice,
+		&i.Revision,
+		&i.XpAwarded,
+	)
+	return i, err
 }
 
 const saveLiveWorkout = `-- name: SaveLiveWorkout :exec
@@ -739,6 +903,20 @@ func (q *Queries) SessionTotals(ctx context.Context, userID uuid.UUID) (SessionT
 		&i.Reps,
 	)
 	return i, err
+}
+
+const setSessionXP = `-- name: SetSessionXP :exec
+UPDATE workout_sessions SET xp_awarded = $2 WHERE id = $1
+`
+
+type SetSessionXPParams struct {
+	ID        uuid.UUID `json:"id"`
+	XpAwarded int32     `json:"xpAwarded"`
+}
+
+func (q *Queries) SetSessionXP(ctx context.Context, arg SetSessionXPParams) error {
+	_, err := q.db.Exec(ctx, setSessionXP, arg.ID, arg.XpAwarded)
+	return err
 }
 
 const updateOwnSession = `-- name: UpdateOwnSession :exec

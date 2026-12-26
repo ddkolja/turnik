@@ -32,7 +32,9 @@ VALUES ($1, $2, $3, $4, $5) RETURNING id;
 
 -- name: AddPostMedia :exec
 INSERT INTO post_media (post_id, kind, url, poster_url, width, height, duration_sec, bytes, order_index)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+SELECT sqlc.arg(post_id)::uuid, x.kind, x.url, x.poster_url, x.width, x.height, x.duration_sec, x.bytes, x.order_index
+FROM jsonb_to_recordset(sqlc.arg(items)::jsonb)
+  AS x(kind text, url text, poster_url text, width int, height int, duration_sec int, bytes int, order_index int);
 
 -- name: GetPostOwner :one
 SELECT user_id FROM social_posts WHERE id = $1;

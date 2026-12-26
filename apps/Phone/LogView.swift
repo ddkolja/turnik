@@ -24,6 +24,8 @@ struct LogView: View {
     @State private var error = ""
     @State private var clientKey = UUID().uuidString
 
+    @State private var askCancel = false
+    private var changed: Bool { !saved && (!rows.isEmpty || !name.isEmpty) }
     private var hasSets: Bool { rows.contains { !$0.values.isEmpty } }
 
     var body: some View {
@@ -52,14 +54,15 @@ struct LogView: View {
                     Button { Task { await save() } } label: {
                         Text(saved ? tr("Записано в историю") : saving ? tr("Сохраняю…") : tr("Записать тренировку")).font(.headline)
                             .frame(maxWidth: .infinity).padding(.vertical, 16)
-                            .background(saved ? T.good : T.accent, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
+                            .background(saved ? T.good : T.accent, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(T.onAccent)
                             .opacity(hasSets || saved ? 1 : 0.5)
                     }.disabled(!hasSets || saving || saved).accessibilityIdentifier(saved ? "log-saved" : "log-save")
                 }.padding(16)
             }
             .background(T.bg)
             .navigationTitle(tr("Внести тренировку")).navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("Закрыть"), action: onClose).accessibilityIdentifier("log-close") } }
+            .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("Закрыть")) { if changed { askCancel = true } else { onClose() } }.accessibilityIdentifier("log-close") } }
+            .unsavedGuard(changed, ask: $askCancel, close: onClose)
             .sheet(isPresented: $picking) { picker }
         }
         .task { await loadPool() }
@@ -107,7 +110,7 @@ struct LogView: View {
                 Button {
                     rows.append(LogRow(exerciseId: e.id, name: e.nameRu, isTime: e.exerciseType == "TIME", weighted: e.isWeighted ?? false))
                     picking = false
-                } label: { Text(e.nameRu).foregroundStyle(T.text) }.listRowBackground(T.surface).accessibilityIdentifier("log-ex-\(e.id)")
+                } label: { ExerciseNameLabel(name: e.nameRu, aliases: e.aliases, query: query) }.listRowBackground(T.surface).accessibilityIdentifier("log-ex-\(e.id)")
             }
             .scrollContentBackground(.hidden).background(T.bg)
             .searchable(text: $query, prompt: tr("Найти упражнение…"))
@@ -117,8 +120,7 @@ struct LogView: View {
         }
     }
     private var filtered: [ExerciseItem] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return pool.filter { q.isEmpty || $0.nameRu.lowercased().contains(q) }.prefix(120).map { $0 }
+        Array(pool.matching(query).prefix(query.isEmpty ? pool.count : 120))
     }
 
     private func loadPool() async {
@@ -158,7 +160,7 @@ private struct LogSetChips: View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 56), spacing: 6)], alignment: .leading, spacing: 6) {
             ForEach(items, id: \.0) { n, label in
                 Button { tap(n) } label: {
-                    Text(label).font(.system(size: 13, weight: .heavy)).foregroundStyle(.white).padding(.horizontal, 11).padding(.vertical, 6)
+                    Text(label).font(.system(size: 13, weight: .heavy)).foregroundStyle(T.onAccent).padding(.horizontal, 11).padding(.vertical, 6)
                         .background(T.accent, in: Capsule())
                 }.accessibilityIdentifier("log-set-\(n)")
             }

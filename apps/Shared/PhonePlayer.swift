@@ -29,6 +29,7 @@ struct PhonePlayer: View {
     var onAdjust: ((Int) -> Void)?
     var onWeight: ((Double) -> Void)?
     var onBack: (() -> Void)?
+    var onNotDone: (() -> Void)?     // вернулись к записанному: этого не делал, убрать из записи
     var onRestart: (() -> Void)?     // вернулись к записанному: сделать этот подход заново
     var onNextReps: ((Int, Int) -> Void)?
     var onEdit: (() -> Void)?
@@ -46,8 +47,9 @@ struct PhonePlayer: View {
     @State private var editing = false
     @State private var draft = ""
     @FocusState private var focused: Bool
-    @State private var weightInput = false
-    @State private var weightDraft = ""
+    /// Какую сторону правят: true — левую, false — правую.
+    @State private var sideEdit: Bool?
+    @State private var sideDraft = ""
     /// Низкий экран (SE): крупное число меньше, чтобы «Готово» и повторы были видны без прокрутки.
     @State private var compact = false
 
@@ -82,9 +84,10 @@ struct PhonePlayer: View {
                 VStack { if m.resting { rest } else { exercise } }
                     .frame(maxWidth: .infinity, minHeight: 360).padding(.horizontal, 16).padding(.vertical, 6)
             }.scrollBounceBehavior(.basedOnSize)
-            .onGeometryChange(for: Bool.self) { $0.size.height < 520 } action: { compact = $0 }
             footer
         }
+        // По высоте всего экрана, а не прокрутки: низ зависит от compact, и у границы размеры переключались без конца — приложение висло.
+        .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { compact = $0 }
         .background(P.bg.ignoresSafeArea())
         .foregroundStyle(P.text)
     }
@@ -225,7 +228,7 @@ struct PhonePlayer: View {
                 }.padding(.top, 6)
             } else if !m.upcoming.isEmpty { upNext }
             giant.padding(.top, 6)
-            if m.canWeigh { weightRow }
+            if m.canWeigh { PhoneWeightRow(weight: m.weight, onWeight: { onWeight?($0) }) }
             technique
             Spacer(minLength: 0)
         }.frame(maxWidth: .infinity)
@@ -303,12 +306,16 @@ struct PhonePlayer: View {
                     Button { haptic(.click); onRestart() } label: { Label(tr("Сделать заново"), systemImage: "arrow.counterclockwise").font(.subheadline.weight(.heavy)) }
                         .buttonStyle(.bordered).accessibilityIdentifier("restart")
                 }
+                if let onNotDone {
+                    Button { haptic(.click); onNotDone() } label: { Label(tr("Не делал — убрать из записи"), systemImage: "xmark").font(.subheadline.weight(.heavy)) }
+                        .buttonStyle(.bordered).tint(P.gray).accessibilityIdentifier("not-done")
+                }
             }
             if m.targetGoal > 0 { target }
             if m.isTime {
                 Text("\(m.value)").font(.display(compact ? 96 : 140)).accessibilityIdentifier("reps")
                 Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД"))).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
-                HStack(spacing: 10) { adjust(tr("−10с"), -10, id: "time-minus"); adjust(tr("+10с"), 10, id: "time-plus") }.padding(.top, 4)
+                if !m.countUp { HStack(spacing: 10) { adjust(tr("−10с"), -10, id: "time-minus"); adjust(tr("+10с"), 10, id: "time-plus") }.padding(.top, 4) }
             } else {
                 if m.timeLeft >= 0 {
                     HStack(spacing: 10) {
@@ -328,9 +335,30 @@ struct PhonePlayer: View {
                     if let step = onRepsStep { stepper("plus", id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
                 }
                 Text((m.format == "MAX_REPS" || m.targetGoal > 0) && !m.stage ? tr("ВПИШИ, СКОЛЬКО СДЕЛАЛ") : tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
-                if m.eachSide { Text(tf("%@ левая / %@ правая", m.value, m.value)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(P.gray) }
+                if m.eachSide {
+                    HStack(spacing: 10) {
+                        sideButton(tf("%@ левая", m.value), left: true, id: "side-left")
+                        sideButton(tf("%@ правая", m.rightValue), left: false, id: "side-right")
+                    }
+                    .alert(sideEdit == true ? tr("Левая сторона") : tr("Правая сторона"), isPresented: Binding(get: { sideEdit != nil }, set: { if !$0 { sideEdit = nil } })) {
+                        TextField(tr("Повторы"), text: $sideDraft).keyboardType(.numberPad)
+                        Button(tr("Сохранить")) {
+                            if let v = Int(sideDraft), v > 0, v <= 9999, let left = sideEdit { m.onSides?(left ? v : m.value, left ? m.rightValue : v) }
+                            sideEdit = nil
+                        }
+                        Button(tr("Отмена"), role: .cancel) { sideEdit = nil }
+                    }
+                }
             }
         }
+    }
+
+    /// Нажали на сторону — меняется только она; «−/+» и общее число меняют обе.
+    private func sideButton(_ title: String, left: Bool, id: String) -> some View {
+        Button { haptic(.click); sideDraft = ""; sideEdit = left } label: {
+            Text(title).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(P.gray)
+                .padding(.horizontal, 14).frame(minHeight: 44).overlay(Capsule().stroke(P.border, lineWidth: 1.5)).contentShape(Capsule())
+        }.accessibilityIdentifier(id)
     }
 
     /// Накопительный формат: сколько осталось до цели.
@@ -340,40 +368,6 @@ struct PhonePlayer: View {
             ProgressView(value: Double(min(m.targetDone, m.targetGoal)), total: Double(m.targetGoal)).tint(P.accent).frame(maxWidth: 260)
             if m.targetSets > 0 { Text(tf("сделано %@ за %@ %@", m.targetDone, m.targetSets, plural(m.targetSets, tr("подход"), tr("подхода"), tr("подходов")))).font(.caption).foregroundStyle(P.gray) }
         }.padding(.bottom, 8)
-    }
-
-    /// Вес отягощения: нет веса — неприметная «+ кг», есть — плашка с шагом 0,5 кг.
-    @ViewBuilder private var weightRow: some View {
-        if m.weight <= 0 {
-            Button { haptic(.click); onWeight?(0.5) } label: {
-                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 12)); Text(tr("+ кг")).font(.system(size: 11.5, weight: .bold)) }
-                    .padding(.horizontal, 16).frame(minHeight: 44).foregroundStyle(P.gray)
-                    .overlay(Capsule().strokeBorder(P.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
-            }.accessibilityIdentifier("weight-add").padding(.top, 12)
-        } else {
-            HStack(spacing: 4) {
-                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 14)); Text(tr("Вес")).font(.system(size: 13, weight: .bold)) }
-                    .foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651)).padding(.leading, 6)
-                weightStep("minus", -0.5, id: "weight-minus")
-                Button { weightDraft = ""; weightInput = true } label: {
-                    Text(m.weight.formatted(.number.precision(.fractionLength(0...1))) + tr(" кг")).font(.system(size: 16, weight: .black)).monospacedDigit()
-                        .frame(minWidth: 62, minHeight: 44)
-                }.foregroundStyle(P.text).accessibilityIdentifier("weight")
-                weightStep("plus", 0.5, id: "weight-plus")
-            }.padding(.horizontal, 8).padding(.vertical, 2).background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.border, lineWidth: 1.5)).padding(.top, 8)
-            .alert(tr("Вес"), isPresented: $weightInput) {
-                TextField(tr("кг"), text: $weightDraft).keyboardType(.decimalPad)
-                Button(tr("Сохранить")) { if let v = Double(weightDraft.replacingOccurrences(of: ",", with: ".")), v >= 0, v <= 500 { onWeight?(v - m.weight) } }
-                Button(tr("Отмена"), role: .cancel) {}
-            }
-        }
-    }
-
-    private func weightStep(_ icon: String, _ d: Double, id: String) -> some View {
-        Button { haptic(.click); onWeight?(d) } label: {
-            Image(systemName: icon).font(.system(size: 15, weight: .heavy)).frame(width: 36, height: 36).overlay(Circle().stroke(P.border, lineWidth: 1.5))
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(d > 0 ? tr("Больше веса") : tr("Меньше веса"))
     }
 
     /// Число повторов: нажатие открывает ввод, как в старом плеере («Нажми, чтобы ввести число»).
@@ -388,14 +382,16 @@ struct PhonePlayer: View {
                 .onSubmit(commit)
                 .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button(tr("Готово"), action: commit).accessibilityIdentifier("reps-input-done") } }
         } else {
-            Text("\(m.eachSide ? m.value * 2 : m.value)").font(.display(compact ? 100 : 150)).lineLimit(1).minimumScaleFactor(0.6)
+            Text("\(m.eachSide ? m.value + m.rightValue : m.value)").font(.display(compact ? 100 : 150)).lineLimit(1).minimumScaleFactor(0.6)
                 .frame(minWidth: 170).accessibilityIdentifier("reps")
                 .onTapGesture { draft = ""; editing = true; focused = true }
         }
     }
 
     private func commit() {
-        if let n = Int(draft), n >= 0 { onRepsSet?(m.eachSide ? (n + 1) / 2 : n) }
+        if let n = Int(draft), n >= 0 {
+            if m.eachSide, n > 1 { m.onSides?((n + 1) / 2, n / 2) } else { onRepsSet?(m.eachSide ? (n + 1) / 2 : n) }
+        }
         editing = false; focused = false
     }
 
@@ -459,6 +455,7 @@ struct PhonePlayer: View {
             }.foregroundStyle(P.gray)
             Text(m.nextName).font(.display(30)).textCase(.uppercase).lineLimit(2).minimumScaleFactor(0.7).accessibilityIdentifier("step")
             if !m.sideLabel.isEmpty { pill(m.sideLabel, icon: nil, id: "side") }
+            if m.nextWeight > 0 { Text(tf("%@ кг", m.nextWeight.formatted())).font(.system(size: 16, weight: .heavy)).foregroundStyle(P.orange).accessibilityIdentifier("next-weight") }
             if let ni = m.nextRepsIndex { nextRepsRow(ni).frame(maxWidth: .infinity) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 14)
@@ -549,4 +546,46 @@ private struct Arc: Shape {
         return p
     }
 }
+
+/// Вес отягощения в круговой и в «подходах»: нет веса — неприметная «+ кг», есть — плашка с шагом 0,5 кг, число можно вписать.
+struct PhoneWeightRow: View {
+    let weight: Double
+    var onWeight: (Double) -> Void
+    @State private var weightInput = false
+    @State private var weightDraft = ""
+
+    @ViewBuilder var body: some View {
+        if weight <= 0 {
+            Button { haptic(.click); onWeight(0.5) } label: {
+                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 12)); Text(tr("+ кг")).font(.system(size: 11.5, weight: .bold)) }
+                    .padding(.horizontal, 16).frame(minHeight: 44).foregroundStyle(P.gray)
+                    .overlay(Capsule().strokeBorder(P.border, style: StrokeStyle(lineWidth: 1, dash: [3, 3])))
+            }.accessibilityIdentifier("weight-add").padding(.top, 12)
+        } else {
+            HStack(spacing: 4) {
+                HStack(spacing: 6) { Image(systemName: "dumbbell.fill").font(.system(size: 14)); Text(tr("Вес")).font(.system(size: 13, weight: .bold)) }
+                    .foregroundStyle(Color(red: 0.596, green: 0.596, blue: 0.651)).padding(.leading, 6)
+                weightStep("minus", -0.5, id: "weight-minus")
+                Button { weightDraft = ""; weightInput = true } label: {
+                    Text(weight.formatted(.number.precision(.fractionLength(0...1))) + tr(" кг")).font(.system(size: 16, weight: .black)).monospacedDigit()
+                        .frame(minWidth: 62, minHeight: 44)
+                }.foregroundStyle(P.text).accessibilityIdentifier("weight")
+                weightStep("plus", 0.5, id: "weight-plus")
+            }.padding(.horizontal, 8).padding(.vertical, 2).background(P.bg2, in: Capsule()).overlay(Capsule().stroke(P.border, lineWidth: 1.5)).padding(.top, 8)
+            .alert(tr("Вес"), isPresented: $weightInput) {
+                TextField(tr("кг"), text: $weightDraft).keyboardType(.decimalPad)
+                Button(tr("Сохранить")) { if let v = Double(weightDraft.replacingOccurrences(of: ",", with: ".")), v >= 0, v <= 500 { onWeight(v - weight) } }
+                Button(tr("Отмена"), role: .cancel) {}
+            }
+        }
+    }
+
+    private func weightStep(_ icon: String, _ d: Double, id: String) -> some View {
+        Button { haptic(.click); onWeight(d) } label: {
+            Image(systemName: icon).font(.system(size: 15, weight: .heavy)).frame(width: 36, height: 36).overlay(Circle().stroke(P.border, lineWidth: 1.5))
+                .frame(width: 44, height: 44).contentShape(Rectangle())
+        }.foregroundStyle(P.text).accessibilityIdentifier(id).accessibilityLabel(d > 0 ? tr("Больше веса") : tr("Меньше веса"))
+    }
+}
+
 #endif

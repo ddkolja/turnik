@@ -19,7 +19,12 @@ enum OfflineStore {
     static func age(_ key: String) -> TimeInterval? {
         (try? FileManager.default.attributesOfItem(atPath: file(key).path)[.modificationDate] as? Date).map { Date().timeIntervalSince($0) }
     }
-    static func clear() { try? FileManager.default.removeItem(at: root) }
+    static func clear() {
+        try? FileManager.default.removeItem(at: root)
+        UserDefaults.standard.removeObject(forKey: "health.weight.sentAt")   // у другой учётки свой дневник веса
+        // Неотправленные правки карточек — той же учётки.
+        try? FileManager.default.removeItem(at: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("card-drafts", isDirectory: true))
+    }
 
     /// Запрос с запасом: GET без сети (или при поломке сервера) отдаёт последний удачный ответ.
     static func data(for request: URLRequest, path: String) async throws -> (Data, Int) {
@@ -44,7 +49,6 @@ enum OfflineStore {
     // MARK: план для старта
 
     private static func setKey(_ phase: PlanStep.Phase, _ id: String) -> String { "set/\(phase.rawValue)/\(id)" }
-    static func hasSet(_ phase: PlanStep.Phase, _ id: String) -> Bool { read(setKey(phase, id)) != nil }
     static func hasPlan(_ workout: String) -> Bool { read("base/\(workout)") != nil }
 
     /// Пришёл план с сервера: запомнить его и наборы. Заминку берём только из плана без разминки — иначе она урезана.
@@ -52,6 +56,13 @@ enum OfflineStore {
         write("base/\(workout)", plan)
         if warmup != "none", let s = offlineSet(plan: plan, phase: .warmup) { write(setKey(.warmup, warmup), s) }
         if warmup == "none", cooldown != "none", let s = offlineSet(plan: plan, phase: .cooldown) { write(setKey(.cooldown, cooldown), s) }
+    }
+
+    /// Разложить пачку с сервера по тем же местам, куда попадают одиночные ответы.
+    static func keep(bundle: Data) {
+        let b = offlineBundle(bundle)
+        for w in b.workouts { write("v1/workouts/\(w.id)/card", w.card); write("base/\(w.id)", w.plan) }
+        for s in b.sets { write(setKey(s.phase, s.id), s.data) }
     }
 
     /// Собрать план без сети. `card` — карточка с правками человека. nil — этой тренировки в запасе нет.
@@ -66,13 +77,13 @@ enum OfflineStore {
     struct NotSaved: LocalizedError { var errorDescription: String? { tr("Нет сети, а эта тренировка ещё не сохранена на телефоне.") } }
 
     /// План для старта: с сервера, а без него — из запаса.
-    static func startPlan(workout: String, warmup: String, cooldown: String, fetch: () async throws -> Data) async throws -> Data {
+    static func startPlan(workout: String, warmup: String, cooldown: String, card: Data? = nil, fetch: () async throws -> Data) async throws -> Data {
         do {
             let d = try await fetch()
             remember(plan: d, workout: workout, warmup: warmup, cooldown: cooldown)
             return d
         } catch let e as URLError where e.code != .cancelled {
-            if let d = plan(workout: workout, warmup: warmup, cooldown: cooldown) { return d }
+            if let d = plan(workout: workout, warmup: warmup, cooldown: cooldown, card: card) { return d }
             throw NotSaved()
         }
     }

@@ -3,6 +3,7 @@ package social
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -287,30 +288,42 @@ func (s *Service) CreatePost(ctx context.Context, userID uuid.UUID, in PostInput
 	return id, nil
 }
 
+// addMedia пишет все вложения поста одним запросом.
 func addMedia(ctx context.Context, q *sqlcgen.Queries, post uuid.UUID, media []MediaInput) error {
-	opt := func(n int) *int32 {
+	if len(media) == 0 {
+		return nil
+	}
+	type row struct {
+		Kind        string  `json:"kind"`
+		URL         string  `json:"url"`
+		PosterURL   *string `json:"poster_url"`
+		Width       *int    `json:"width"`
+		Height      *int    `json:"height"`
+		DurationSec *int    `json:"duration_sec"`
+		Bytes       *int64  `json:"bytes"`
+		OrderIndex  int     `json:"order_index"`
+	}
+	opt := func(n int) *int {
 		if n <= 0 {
 			return nil
 		}
-		v := int32(n)
-		return &v
+		return &n
 	}
+	rows := make([]row, len(media))
 	for i, m := range media {
-		var poster *string
+		rows[i] = row{Kind: m.Kind, URL: m.URL, Width: opt(m.Width), Height: opt(m.Height), DurationSec: opt(m.DurationSec), OrderIndex: i}
 		if m.PosterURL != "" {
-			poster = &m.PosterURL
+			rows[i].PosterURL = &m.PosterURL
 		}
-		var bytes *int32
 		if m.Bytes > 0 && m.Bytes < 1<<31 {
-			b := int32(m.Bytes)
-			bytes = &b
-		}
-		if err := q.AddPostMedia(ctx, sqlcgen.AddPostMediaParams{PostID: post, Kind: m.Kind, Url: m.URL, PosterUrl: poster,
-			Width: opt(m.Width), Height: opt(m.Height), DurationSec: opt(m.DurationSec), Bytes: bytes, OrderIndex: int32(i)}); err != nil {
-			return err
+			rows[i].Bytes = &m.Bytes
 		}
 	}
-	return nil
+	items, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+	return q.AddPostMedia(ctx, sqlcgen.AddPostMediaParams{PostID: post, Items: items})
 }
 
 // ShareInput — публикация завершённой тренировки. Media == nil — вложения не трогать, пустой список — убрать.

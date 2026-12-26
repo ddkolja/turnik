@@ -35,6 +35,8 @@ struct Timeline {
     /// Подход, который сейчас перепроверяют.
     var revisit: StepResult? { phase == .exercise && ahead.last?.index == step ? ahead.last?.result : nil }
     var overrides: [Int: Int] = [:]
+    /// Вес снаряда по упражнениям, кг.
+    var weights: [String: Double] = [:]
     /// Длина отдыха, которую поправили во время отдыха: действует на следующие отдыхи того же упражнения.
     var restMemory: [String: Int] = [:]
     var skippedCount = 0
@@ -150,7 +152,25 @@ struct Timeline {
 
     // MARK: переходы
 
-    mutating func enterStep(_ i: Int, at t: TimeInterval) {
+    /// «По подходам»: упражнение уже закрыто (объём набран, пропущено или подход на время записан).
+    /// Впереди такое бывает, только когда вернулись добирать удалённую запись.
+    func setsClosed(_ i: Int) -> Bool {
+        guard plan.indices.contains(i), plan[i].bySets, plan[i].phase == .main else { return false }
+        let mine = log.indices.filter { log[$0].index == i }
+        guard plan[i].type == .reps, let goal = plan[i].targetReps else { return !mine.isEmpty }
+        return (accum[plan[i].id] ?? 0) >= goal || mine.contains { results[$0].skipped }
+    }
+
+    /// «По подходам»: удалили запись упражнения, с которого уже ушли, — возвращаемся добирать его объём.
+    mutating func reopenVolume(_ i: Int, at t: TimeInterval) {
+        guard i < step, plan.indices.contains(step), plan[step].phase == .main, phase != .intro,
+              plan[i].bySets, plan[i].phase == .main, plan[i].type == .reps, !setsClosed(i) else { return }
+        step = i; phase = .rest; phaseStart = t; duration = nil; repeating = true; idleCleared = false
+    }
+
+    mutating func enterStep(_ first: Int, at t: TimeInterval) {
+        var i = first
+        while setsClosed(i) { i += 1 }
         step = i; phaseStart = t
         if i >= plan.count { phase = .done; duration = nil; step = plan.count; return }
         if isPhaseStart(i) {
@@ -176,6 +196,7 @@ struct Timeline {
         if cur.type == .reps, !cur.bySets, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: old?.seconds ?? Int(spent.rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
         results[results.count - 1].sides = cur.sides
+        results[results.count - 1].weightKg = old != nil ? old!.weightKg : weights[cur.weightKey]
         var added = 0
         if let goal = cur.targetReps, goal > 0, cur.type == .reps {
             added = repsDone
@@ -240,8 +261,15 @@ struct Timeline {
     /// Включена ли сама автопауза — настройка приложения.
     static let idleLimit: TimeInterval = 180
 
+    /// Длинный подход (100 повторов — около пяти минут) сам по себе не простой: ему даётся полтора расчётных времени.
+    /// «По подходам» — всегда три минуты от последнего нажатия.
+    var idleAfter: TimeInterval {
+        guard plan.indices.contains(step), phase == .exercise, plan[step].type == .reps, !plan[step].bySets else { return Self.idleLimit }
+        return max(Self.idleLimit, Double(planSeconds(effective(step))) * 1.5)
+    }
+
     func idleSuspected(elapsed: TimeInterval) -> Bool {
-        guard !idleCleared, plan.indices.contains(step), !plan[step].countUp, elapsed > Self.idleLimit else { return false }
+        guard !idleCleared, plan.indices.contains(step), !plan[step].countUp, elapsed > idleAfter else { return false }
         let s = plan[step]
         // По подходам — от последнего нажатия: и на подходе, и на отдыхе без таймера.
         if s.bySets && s.phase == .main { return (phase == .exercise && !movesByItself(s)) || (phase == .rest && duration == nil) }
@@ -331,6 +359,7 @@ struct Timeline {
             let o = ahead[h].result
             ahead[h].result = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds, skipped: o.skipped, round: o.round, endedAt: o.endedAt)
             ahead[h].result.sides = o.sides
+            ahead[h].result.weightKg = o.weightKg
             if ahead[h].accum > 0 { ahead[h].accum = reps }
             return
         }
@@ -338,6 +367,7 @@ struct Timeline {
         let o = results[i]
         results[i] = StepResult(id: o.id, name: o.name, phase: o.phase, reps: reps, seconds: o.seconds, skipped: o.skipped, round: o.round, endedAt: o.endedAt)
         results[i].sides = o.sides
+        results[i].weightKg = o.weightKg
         // Поправили последний подход упражнения — следующий круг берёт исправленное число.
         let k = repsKey(plan[log[i].index])
         if !log.dropFirst(i + 1).contains(where: { repsKey(plan[$0.index]) == k }) { remember(reps, at: log[i].index) }
@@ -345,6 +375,24 @@ struct Timeline {
             accum[o.id, default: 0] += reps - log[i].accum
             log[i].accum = reps
         }
+    }
+
+    /// Левая и правая по-разному. Следующий круг берёт левую, разницу сторон показывает экран.
+    mutating func setSides(_ i: Int, left: Int, right: Int) {
+        guard left > 0, right > 0 else { return }
+        let h = ahead.count - 1 - (i - results.count)
+        let onAhead = i >= results.count && ahead.indices.contains(h)
+        guard onAhead ? ahead[h].result.sides == 2 : results.indices.contains(i) && results[i].sides == 2 else { return }
+        editResult(i, reps: left)
+        let other = left == right ? nil : right
+        if onAhead { ahead[h].result.right = other } else { results[i].right = other }
+    }
+
+    /// Вес снаряда. Вернулись к записанному подходу — меняется только его вес.
+    mutating func setWeight(_ key: String, kg: Double) {
+        guard !key.isEmpty, (0...500).contains(kg) else { return }
+        if revisit != nil, plan[step].weightKey == key { ahead[ahead.count - 1].result.weightKg = kg; return }
+        weights[key] = kg
     }
 
     mutating func removeResult(_ i: Int) -> Bool {
@@ -357,7 +405,7 @@ struct Timeline {
     /// Повторы шага впереди. Пройденные и несуществующие шаги, нулевые и нелепые числа — отвергаются.
     mutating func setPlannedReps(step i: Int, reps: Int) {
         let first = (phase == .rest && !repeating) ? step + 1 : step   // на отдыхе текущий шаг уже сделан
-        guard plan.indices.contains(i), i >= first, plan[i].type == .reps, (1...999).contains(reps) else { return }
+        guard plan.indices.contains(i), i >= first, plan[i].type == .reps, (1...Self.maxReps).contains(reps) else { return }
         overrides[i] = reps
         remember(reps, at: i)
     }

@@ -32,6 +32,8 @@ extension Timeline {
 
     /// Предел отдыха, который можно поставить руками: час.
     static let maxRest = 3600
+    /// Предел повторов и общего объёма: «1000 за день» — обычное дело.
+    static let maxReps = 10000
 
     /// Идущий отдых пересчитывается по новым правилам, прошедшее время остаётся прошедшим.
     private mutating func applyRestNow(at t: TimeInterval) {
@@ -69,14 +71,14 @@ extension Timeline {
                 applyRestNow(at: t)
             }
         case .setReps(let ex, let ph, let reps):
-            let v = max(1, min(999, reps))
+            let v = max(1, min(Self.maxReps, reps))
             for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .reps {
                 plan[i].reps = v; overrides[i] = nil
                 if plan[i].bySets { plan[i].targetReps = v * plan[i].volumeSets }
             }
             syncSetsVolume(at: t)
         case .setDuration(let ex, let ph, let sec):
-            let v = max(5, min(1800, sec))
+            let v = max(5, min(3600, sec))
             for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .time { plan[i].duration = v }
             if phase == .exercise, plan.indices.contains(step), plan[step].exerciseId == ex, plan[step].phase == ph, plan[step].type == .time {
                 enterExercise(step, at: t)
@@ -85,7 +87,12 @@ extension Timeline {
             let volume = plan.indices.filter { ahead($0, ex, ph) && plan[$0].bySets && plan[$0].type == .reps && plan[$0].targetReps != nil }
             if volume.isEmpty { setSets(ex, ph, total: total) }
             for i in volume {
-                plan[i].volumeSets = max(1, min(30, total)); plan[i].targetReps = plan[i].reps * plan[i].volumeSets
+                plan[i].volumeSets = max(1, min(100, total)); plan[i].targetReps = plan[i].reps * plan[i].volumeSets
+            }
+            syncSetsVolume(at: t)
+        case .setVolume(let ex, let ph, let total):
+            for i in plan.indices where ahead(i, ex, ph) && plan[i].bySets && plan[i].type == .reps {
+                plan[i].targetReps = max(1, min(Self.maxReps, total)); plan[i].noPlannedReps = false
             }
             syncSetsVolume(at: t)
         case .setBySets(let on): setBySets(on, at: t)
@@ -95,6 +102,7 @@ extension Timeline {
             sideRestNow = max(0, min(Self.maxRest, sec))
             applySideRest()
             applyRestNow(at: t)
+        case .setWeight(let ex, let kg): setWeight(ex, kg: kg)
         case .swap(let a, let b, let ph):
             swapBlocks(a, b, ph)
             if phase == .exercise { enterExercise(step, at: t) }
@@ -350,7 +358,10 @@ extension Timeline {
 
     /// Добавить упражнение ПОСЛЕ данного — в каждый оставшийся круг, чтобы стало частью связки, а не разовой вставкой.
     private mutating func add(_ after: String, _ ph: PlanStep.Phase, _ spec: ExerciseSpec) {
-        for r in blocks(of: after, ph).reversed() {
+        var places = blocks(of: after, ph)
+        // На отдыхе после этого упражнения оно уже сделано, но добавленное должно пойти следующим.
+        if phase == .rest, !repeating, plan.indices.contains(step), plan[step].exerciseId == after, plan[step].phase == ph { places.insert(step..<(step + 1), at: 0) }
+        for r in places.reversed() {
             let last = plan[r.upperBound - 1]
             var out: [PlanStep] = []
             // у односторонних повторы чётные — иначе на две стороны не делится поровну
@@ -378,7 +389,9 @@ extension Timeline {
         guard s.bySets, s.type == .reps, old.type == .reps, let goal = old.targetReps, goal > 0 else { return }
         if s.noPlannedReps { s.noPlannedReps = false; s.reps = old.reps }   // своих повторов нет — берём прежние
         let left = max(0, goal - (accum[old.id] ?? 0))
-        s.targetReps = max(1, (s.reps * s.volumeSets * left + goal - 1) / goal)
+        // Объём вписан числом — новому достаётся тот же остаток; иначе — его собственный объём, минус сделанная доля.
+        let whole = goal == old.reps * old.volumeSets ? s.reps * s.volumeSets : goal
+        s.targetReps = max(1, (whole * left + goal - 1) / goal)
     }
 
     /// Смена формата по ходу: меняется только оставшаяся основная часть, сделанное идёт в зачёт.
@@ -411,6 +424,10 @@ extension Timeline {
                 fresh.append(st)
             }
         } else {
+            // Начатая в «подходах»: кругов столько, сколько подходов было задумано (одним числом — не больше десяти).
+            let circuitRounds = original.filter { $0.phase == .main && !$0.bySets }.map(\.setIndex).max()
+            let sets = original.filter { $0.phase == .main && $0.bySets }.map { $0.type == .reps && $0.targetReps != nil ? $0.volumeSets : $0.setsTotal ?? 1 }.max() ?? 1
+            let cap = circuitRounds ?? (sets > 1 ? sets : 10)
             // Очередь упражнения — подходы; подход на две стороны — пара «левая/правая», её не разрывают.
             let queues: [[[PlanStep]]] = order.map { ex in
                 let mine = cur.filter { $0.exerciseId == ex }
@@ -424,11 +441,13 @@ extension Timeline {
                     }
                     return units
                 }
-                var left = max(0, st.targetReps! - (accum[st.id] ?? 0))
+                // Упражнение может стоять в тренировке дважды — складывается весь его остаток.
+                var left = mine.reduce(0) { $0 + max(0, ($1.targetReps ?? 0) - (accum[$1.id] ?? 0)) }
+                let portion = circuitRounds != nil ? max(1, st.reps) : max(max(1, st.reps), (left + cap - 1) / cap)
                 var out: [[PlanStep]] = []
                 while left > 0 {
                     var y = st
-                    y.bySets = false; y.targetReps = nil; y.restSec = 60; y.reps = min(left, max(1, st.reps)); y.id = "\(st.id)-c\(out.count + 1)"
+                    y.bySets = false; y.targetReps = nil; y.restSec = 60; y.reps = min(left, portion); y.id = "\(st.id)-c\(out.count + 1)"
                     left -= y.reps
                     out.append([y])
                 }
@@ -436,8 +455,7 @@ extension Timeline {
             }
             // Тренировка была круговой — кругов столько же, сколько в ней, подходы внутри круга.
             let most = queues.map(\.count).max() ?? 0
-            let planned = original.filter { $0.phase == .main && !$0.bySets }.map(\.setIndex).max()
-            let rounds = min(most, planned ?? most)
+            let rounds = min(most, cap)
             for r in 0..<rounds {
                 for units in queues {
                     // Поровну по кругам, лишнее — в первые.
@@ -471,6 +489,7 @@ extension Timeline {
             if cur.bySets {   // «пропустить» в подходах: порция засчитана, объём дальше не добирается
                 results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: reps, seconds: Int((t - phaseStart).rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
                 results[results.count - 1].sides = cur.sides
+                results[results.count - 1].weightKg = weights[cur.weightKey]
                 accum[cur.id, default: 0] += reps
                 log.append((step, reps))
                 repeating = false

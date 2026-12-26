@@ -37,6 +37,7 @@ struct GymView: View {
 
     struct EditTarget: Identifiable { let id = UUID(); let place: GymPlace?; let kind: String }
 
+    @State private var removing: GymPlace?
     var body: some View {
         List {
             Text(tr("Зал, турники во дворе, площадка в парке — у каждого места свой набор. Отметь, что там есть: при подборе упражнений можно оставить только то, что доступно на активной площадке."))
@@ -51,7 +52,7 @@ struct GymView: View {
                         }
                         Spacer()
                         Button { editing = EditTarget(place: p, kind: p.kind) } label: { pill(tr("Изменить")) }.buttonStyle(.borderless).accessibilityIdentifier("gym-edit-\(p.name)")
-                        Button(role: .destructive) { Task { await run { try await API.shared.deleteGym(p.id) } } } label: { Image(systemName: "trash").padding(8).background(T.surface, in: Circle()).overlay(Circle().stroke(T.border)) }.buttonStyle(.borderless).accessibilityIdentifier("gym-del-\(p.name)")
+                        Button(role: .destructive) { removing = p } label: { Image(systemName: "trash").padding(8).background(T.surface, in: Circle()).overlay(Circle().stroke(T.border)) }.buttonStyle(.borderless).accessibilityIdentifier("gym-del-\(p.name)")
                     }
                     if p.isActive {
                         Text(tr("Сейчас занимаюсь здесь")).font(.system(size: 13, weight: .heavy)).foregroundStyle(T.accent).accessibilityIdentifier("gym-active-\(p.name)")
@@ -67,6 +68,10 @@ struct GymView: View {
             }.listRowBackground(Color.clear)
         }
         .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Мои площадки")).navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog(tr("Удалить площадку?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { p in
+            Button(tr("Удалить"), role: .destructive) { Task { await run { try await API.shared.deleteGym(p.id) } } }.accessibilityIdentifier("gym-del-ok")
+            Button(tr("Отмена"), role: .cancel) {}
+        } message: { p in Text(p.name) }
         .task { await load() }
         .sheet(item: $editing) { t in GymEditView(place: t.place, kind: t.kind, machines: machines) { Task { await load() } } }
     }

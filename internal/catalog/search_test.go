@@ -42,3 +42,26 @@ func TestSearchFilter_ExactFirstThenAlphabet(t *testing.T) {
 		t.Fatalf("пустой запрос должен вернуть всё как есть: %v", all)
 	}
 }
+
+// Тот же список — в engine/Tests/TurnikEngineTests/ExerciseSearchTests.swift: ответы Go и Swift должны совпадать.
+func TestSearch_Hannibal(t *testing.T) {
+	type ex struct{ name, alt string }
+	low := ex{"Наклонные отжимания от турника узким хватом", "Отжимания Ганнибала; Hannibal push-ups"}
+	tri := ex{"Разгибания на трицепс с весом тела", "Французские отжимания; Отжимания Ганнибала; Hannibal push-ups"}
+	items := []ex{{"Отжимания", "Push-ups"}, {"Отжимания узким хватом", "Close-grip push-ups"}, {"Подтягивания", "Pull-ups"}, {"Планка", "Plank"}, low, tri}
+	find := func(q string) []ex {
+		return SearchFilter(items, q, func(e ex) (string, string, string) { return e.name, e.alt, "" })
+	}
+	for _, q := range []string{"ганнибал", "отжимания ганнила", "ганибал", "ганибала", "отжимания ганибала", "отжимания гонибала", "Hannibal", "hanibal"} {
+		r := find(q)
+		if len(r) < 2 || !(r[0] == low && r[1] == tri || r[0] == tri && r[1] == low) {
+			t.Errorf("%s: %v", q, r)
+		}
+	}
+	if r := find("францусские отжимания"); len(r) == 0 || r[0] != tri {
+		t.Errorf("французские: %v", r)
+	}
+	if SearchScore("жим", "Тяга", "", "") != 0 || SearchScore("планка", "Подтягивания", "", "") != 0 {
+		t.Error("короткие слова с опечаткой не должны путаться")
+	}
+}

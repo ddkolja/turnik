@@ -52,3 +52,35 @@ struct ExerciseSearchTests {
         #expect(ExerciseSearch.filter(items, query: "") { (name: $0, alt: nil, desc: nil) } == items)
     }
 }
+
+/// Тот же список — в internal/catalog/search_test.go: ответы Swift и Go должны совпадать.
+@Suite("Отжимания Ганнибала находятся как угодно")
+struct HannibalSearchTests {
+    private let items: [(name: String, alt: String)] = [
+        ("Отжимания", "Push-ups"), ("Отжимания узким хватом", "Close-grip push-ups"), ("Подтягивания", "Pull-ups"), ("Планка", "Plank"),
+        ("Наклонные отжимания от турника узким хватом", "Отжимания Ганнибала; Hannibal push-ups"),
+        ("Разгибания на трицепс с весом тела", "Французские отжимания; Отжимания Ганнибала; Hannibal push-ups"),
+    ]
+    @Test("первыми — оба упражнения", arguments: ["ганнибал", "отжимания ганнила", "ганибал", "ганибала", "отжимания ганибала", "отжимания гонибала", "Hannibal", "hanibal"])
+    func both(q: String) {
+        let r = ExerciseSearch.filter(items, query: q) { (name: $0.name, alt: $0.alt, desc: nil) }
+        #expect(Set(r.prefix(2).map(\.name)) == [items[4].name, items[5].name], "\(q): \(r.map(\.name))")
+    }
+    @Test("«французские» с ошибкой")
+    func french() {
+        let r = ExerciseSearch.filter(items, query: "францусские отжимания") { (name: $0.name, alt: $0.alt, desc: nil) }
+        #expect(r.first?.name == items[5].name)
+    }
+    @Test("короткие слова с опечаткой не путаются")
+    func short() {
+        #expect(ExerciseSearch.score("жим", name: "Тяга") == 0)
+        #expect(ExerciseSearch.score("планка", name: "Подтягивания") == 0)
+    }
+    @Test("видно, по какому названию нашлось")
+    func alias() {
+        #expect(ExerciseSearch.matchedAlias("отжимания ганибала", name: items[5].name, aliases: items[5].alt) == "Отжимания Ганнибала")
+        #expect(ExerciseSearch.matchedAlias("францусские", name: items[5].name, aliases: items[5].alt) == "Французские отжимания")
+        #expect(ExerciseSearch.matchedAlias("разгибания", name: items[5].name, aliases: items[5].alt) == nil)
+        #expect(ExerciseSearch.matchedAlias("", name: items[5].name, aliases: items[5].alt) == nil)
+    }
+}

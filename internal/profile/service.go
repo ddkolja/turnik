@@ -189,6 +189,11 @@ func (s *Service) AddWeight(ctx context.Context, id uuid.UUID, kg float64, now t
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		// Весы прислали старое взвешивание, а в дневнике уже есть новее: ни дневник, ни текущий вес оно не меняет.
+		if err == nil && last.MeasuredAt.Time.After(now) {
+			res = WeightResult{ID: last.ID.String(), Unchanged: true}
+			return nil
+		}
 		ln := now.In(loc)
 		dayStart := time.Date(ln.Year(), ln.Month(), ln.Day(), 0, 0, 0, 0, loc)
 		at := pgtype.Timestamptz{Time: now, Valid: true}
@@ -304,28 +309,33 @@ const (
 // Кривые даты и дни без шагов и калорий пропускаются; отрицательные числа считаются нулём. Первая отправка отмечает «Здоровье» подключённым.
 func (s *Service) SaveActivity(ctx context.Context, id uuid.UUID, days []ActivityDay) (int, error) {
 	saved := 0
+	arg, at := sqlcgen.UpsertDailyActivityParams{UserID: id}, map[time.Time]int{}
+	for _, d := range days[:min(len(days), maxActivityDays)] {
+		day, err := time.Parse("2006-01-02", d.Date)
+		if err != nil {
+			continue
+		}
+		steps, kcal := min(max(d.Steps, 0), maxStepsPerDay), min(max(d.Calories, 0), maxCaloriesPerDay)
+		if steps == 0 && kcal == 0 {
+			continue
+		}
+		saved++
+		if i, ok := at[day]; ok { // день прислан дважды: верно последнее, а один запрос не может обновить строку два раза
+			arg.Steps[i], arg.Calories[i] = int32(steps), int32(kcal)
+			continue
+		}
+		at[day] = len(arg.Days)
+		arg.Days = append(arg.Days, pgtype.Date{Time: day, Valid: true})
+		arg.Steps, arg.Calories = append(arg.Steps, int32(steps)), append(arg.Calories, int32(kcal))
+	}
+	if saved == 0 {
+		return 0, nil
+	}
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
-		for i, d := range days {
-			if i >= maxActivityDays {
-				break
-			}
-			day, err := time.Parse("2006-01-02", d.Date)
-			if err != nil {
-				continue
-			}
-			steps, kcal := min(max(d.Steps, 0), maxStepsPerDay), min(max(d.Calories, 0), maxCaloriesPerDay)
-			if steps == 0 && kcal == 0 {
-				continue
-			}
-			if err := q.UpsertDailyActivity(ctx, sqlcgen.UpsertDailyActivityParams{UserID: id, Day: pgtype.Date{Time: day, Valid: true}, Steps: int32(steps), Calories: int32(kcal)}); err != nil {
-				return err
-			}
-			saved++
+		if err := q.UpsertDailyActivity(ctx, arg); err != nil {
+			return err
 		}
-		if saved > 0 {
-			return q.MarkHealthLinked(ctx, id)
-		}
-		return nil
+		return q.MarkHealthLinked(ctx, id)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("дни активности: %w", err)

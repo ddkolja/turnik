@@ -4,9 +4,9 @@ package catalog_test
 
 import (
 	"context"
-	"slices"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"

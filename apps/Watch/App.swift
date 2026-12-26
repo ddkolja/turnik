@@ -20,6 +20,7 @@ final class WatchDelegate: NSObject, WKApplicationDelegate {
         Diag.log("handle(workoutConfiguration) called")
         Task { @MainActor in
             let m = Self.model
+            if m.health.alive { m.health.retry() }   // телефон не видит пульса и просит поднять его заново
             m.startHealthIfNeeded()
             m.awaitingPhone = true
             m.link.send(.snapshot(m.session.snapshot))
@@ -86,6 +87,8 @@ private struct PlayDemo: View {
     /// Правки из образца остаются на экране — по ним проверяется режим правки повторов.
     @State private var value: Int?
     @State private var prep: Int?
+    @State private var right: Int?
+    @State private var kg = 12.5
     var body: some View {
         var m = WorkoutScreenModel()
         m.name = "Подтягивания широким хватом"; m.nextName = "Отжимания на брусьях"; m.value = 12
@@ -100,9 +103,12 @@ private struct PlayDemo: View {
         WatchExInfo.seed(ex); m.exerciseId = "demo"; m.shownExerciseId = "demo"
         if !["stage", "cool"].contains(kind) { m.roundText = "1/3" }
         if kind == "long" { m.roundText = "2/4"; m.roundIsSet = true }
-        if kind == "sides" { m.name = "Болгарские выпады"; m.value = 10; m.eachSide = true }
+        if kind.hasSuffix("kg") { m.canWeigh = true; m.weight = kg; m.onWeight = { kg += $0 } }
+        if kind == "timekg" { m.name = "Фермерская прогулка"; m.isTime = true; m.value = 45; m.timeLeft = -1 }
+        if kind == "sides" || kind == "sideskg" { m.name = "Болгарские выпады"; m.value = 10; m.rightValue = 10; m.eachSide = true }
         if kind == "restsides" { m.resting = true; m.value = 84; m.restTotal = 90; m.prepValue = 10; m.prepSides = 2 }
         if m.resting { m.onPrep = { prep = $0 }; m.prepValue = prep ?? m.prepValue } else if let v = value { m.value = v }
+        if m.eachSide { m.rightValue = right ?? m.value; m.onSides = { value = $0; right = $1 } }
         if kind == "pause" { m.paused = true; m.elapsed = 760; m.round = 2; m.totalRounds = 3; m.name = "Тяга на турнике" }
         if kind.hasPrefix("sets") {
             m.targetGoal = 100; m.targetDone = 67; m.portions = [20, 25, 12, 10]; m.elapsed = 4210; m.value = value ?? 0

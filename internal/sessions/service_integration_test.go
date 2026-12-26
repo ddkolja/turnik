@@ -234,3 +234,58 @@ func TestSubmit_RejectsNegativeWeight(t *testing.T) {
 		t.Fatal("отрицательный вес должен отклоняться")
 	}
 }
+
+// Сделанная тренировка запоминается один раз и не перебивает более позднюю правку.
+func TestSubmit_RemembersWorkoutAsDone(t *testing.T) {
+	svc, st, uid := setup(t)
+	ctx := context.Background()
+	pool, err := pgxpool.New(ctx, os.Getenv("TURNIK_TEST_DATABASE_URL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	_ = st
+	var wid uuid.UUID
+	if err := pool.QueryRow(ctx, "INSERT INTO workout_categories (slug, name_ru, name_en, icon_emoji) VALUES ($1, 'К', 'C', '') RETURNING id", uuid.NewString()).Scan(&wid); err != nil {
+		t.Fatal(err)
+	}
+	cat := wid
+	if err := pool.QueryRow(ctx, `INSERT INTO workouts (slug, name_ru, name_en, category_id, workout_type, owner_user_id, visibility, duration_minutes, difficulty, cycles, cycle_rest_sec, rest_between_exercise_sec, created_by)
+		VALUES ($1, 'Т', 'T', $2, 'CIRCUIT', $3::uuid, 'PRIVATE', 10, 3, 2, 90, 30, $4) RETURNING id`, uuid.NewString(), cat, uid, "USER").Scan(&wid); err != nil {
+		t.Fatal(err)
+	}
+	version := func() (cycles int) {
+		t.Helper()
+		if err := pool.QueryRow(ctx, "SELECT coalesce((SELECT (data->>'cycles')::int FROM user_workout_versions WHERE user_id = $1 AND workout_id = $2), 0)", uid, wid).Scan(&cycles); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	in := submission("v1")
+	in.WorkoutID, in.Version = &wid, []byte(`{"cycles":4,"at":1}`)
+	if _, err := svc.Submit(ctx, uid, in); err != nil {
+		t.Fatal(err)
+	}
+	if n := version(); n != 4 {
+		t.Fatalf("круги после занятия: %d", n)
+	}
+	in.Version = []byte(`{"cycles":9,"at":1}`) // повтор той же отправки ничего не меняет
+	if _, err := svc.Submit(ctx, uid, in); err != nil {
+		t.Fatal(err)
+	}
+	if n := version(); n != 4 {
+		t.Fatalf("после повторной отправки: %d", n)
+	}
+	// Человек поправил карточку позже, чем кончилась запись, пролежавшая без сети.
+	if _, err := pool.Exec(ctx, "UPDATE user_workout_versions SET data = jsonb_build_object('cycles', 7, 'at', $2::bigint) WHERE user_id = $1", uid, in.FinishedAt.Add(time.Hour).UnixMilli()); err != nil {
+		t.Fatal(err)
+	}
+	late := submission("v2")
+	late.WorkoutID, late.Version = &wid, []byte(`{"cycles":2,"at":1}`)
+	if _, err := svc.Submit(ctx, uid, late); err != nil {
+		t.Fatal(err)
+	}
+	if n := version(); n != 7 {
+		t.Fatalf("старая запись перебила новую правку: %d", n)
+	}
+}

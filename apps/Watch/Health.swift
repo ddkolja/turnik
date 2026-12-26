@@ -79,6 +79,14 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
         }
     }
 
+    override func retry() {
+        guard alive, !ending, !recovering else { return }
+        guard let s = session else { begin(); return }
+        // Сеанс жив, а замеров нет: заново подключаем датчик и зеркало.
+        builder?.dataSource = HKLiveWorkoutDataSource(healthStore: store, workoutConfiguration: s.workoutConfiguration)
+        Task { do { try await s.startMirroringToCompanionDevice(); Diag.log("mirroring again ok"); self.onLinked?() } catch { Diag.log("mirroring again failed \(error)") } }
+    }
+
     override func end(save: Bool) {
         saveOnEnd = save
         closedWorkout = current()
@@ -94,6 +102,7 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, HKLiveWorkoutB
         real = (real.hasPrefix(tr("запуск")) || real.contains("→") ? real + "→" : "") + "\(from.rawValue)>\(to.rawValue)"
         Diag.log("watch session state \(from.rawValue)>\(to.rawValue)")
         guard to == .ended, let b = builder else { return }
+        if alive, !ending { restart = true }   // закрылся не по нашей просьбе, а тренировка идёт: поднять новый
         b.endCollection(withEnd: date) { [weak self] _, _ in
             guard let self else { return }
             if self.saveOnEnd { b.finishWorkout { _, _ in } } else { b.discardWorkout() }

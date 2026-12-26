@@ -66,6 +66,64 @@ func allWordsHit(hay, q string) bool {
 	return true
 }
 
+// allowedTypos — сколько ошибок прощается: от 5 букв одна, от 8 — две; короче — только точно.
+func allowedTypos(n int) int {
+	switch {
+	case n >= 8:
+		return 2
+	case n >= 5:
+		return 1
+	}
+	return 0
+}
+
+// wordTypo — слово с опечаткой: сравниваем с целым словом и с его началом (запрос могли не дописать).
+func wordTypo(hay []string, w string) bool {
+	a := []rune(w)
+	k := allowedTypos(len(a))
+	if k == 0 {
+		return false
+	}
+	for _, x := range hay {
+		b := []rune(x)
+		if len(b) < 5 || len(b) < len(a)-k {
+			continue
+		}
+		// Последняя строка таблицы Левенштейна даёт расстояние до каждого начала слова сразу.
+		row := make([]int, len(b)+1)
+		for j := range row {
+			row[j] = j
+		}
+		for i := 1; i <= len(a); i++ {
+			prev := row[0]
+			row[0] = i
+			for j := 1; j <= len(b); j++ {
+				old, cost := row[j], 1
+				if a[i-1] == b[j-1] {
+					cost = 0
+				}
+				row[j] = min(row[j]+1, row[j-1]+1, prev+cost)
+				prev = old
+			}
+		}
+		for _, d := range row[max(1, len(a)-k):] {
+			if d <= k {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func allWordsTypos(hay, qw []string) bool {
+	for _, w := range qw {
+		if !wordHit(hay, w) && !wordTypo(hay, w) {
+			return false
+		}
+	}
+	return len(qw) > 0
+}
+
 // SearchScore — насколько строка подходит запросу; 0 — не подходит; пустой запрос подходит всему (1).
 func SearchScore(q, name, alt, desc string) int {
 	qw := searchWords(q)
@@ -98,6 +156,10 @@ func SearchScore(q, name, alt, desc string) int {
 		return 70
 	case alt != "" && allWordsHit(alt, q):
 		return 50
+	case allWordsTypos(nw, qw): // с опечаткой, но все слова на месте — выше, чем одно угаданное слово из нескольких
+		return 45
+	case alt != "" && allWordsTypos(searchWords(alt), qw):
+		return 40
 	case len(qw) > 1 && any:
 		return 30
 	case desc != "" && allWordsHit(desc, q):

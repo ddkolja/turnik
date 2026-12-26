@@ -142,4 +142,49 @@ struct StaleSnapshotTests {
         try phone.receive(.snapshot(Snapshot(status: .finished, lastSeq: 9, workout: w)))
         #expect(phone.state().status != .running)
     }
+
+    // Владелец: «в списке добавить продолжить тренировку».
+    @Test("законченную раньше срока можно продолжить: время между концом и продолжением не считается, второй конец настоящий")
+    func continueFinished() throws {
+        let s = try session(); nonisolated(unsafe) var t = Date(timeIntervalSince1970: 1_000_000); s.now = { t }
+        try s.perform(.started); t += 30; try s.perform(.finished); try s.perform(.summaryDismissed)
+        let before = s.state().activeElapsed
+        t += 3600; try s.perform(.reopened)
+        #expect(s.state().status == .paused && s.state().activeElapsed == before && s.state().reopened == 1)
+        try s.perform(.resumed); t += 10
+        #expect(s.state().status == .running && s.state().activeElapsed == before + 10)
+        try s.perform(.finished)
+        #expect(s.state().status == .finished && s.state().activeElapsed == before + 10)
+    }
+
+    @Test("завершили с паузы: время на паузе в длительность не входит, и после продолжения тоже")
+    func finishFromPause() throws {
+        let s = try session(); nonisolated(unsafe) var t = Date(timeIntervalSince1970: 1_000_000); s.now = { t }
+        try s.perform(.started); t += 30; try s.perform(.paused); t += 100; try s.perform(.finished)
+        #expect(s.state().activeElapsed == 30 && s.state().summary.duration == 30)
+        t += 50; try s.perform(.reopened); try s.perform(.resumed); t += 10; try s.perform(.paused); t += 20; try s.perform(.finished)
+        #expect(s.state().summary.duration == 40)
+    }
+
+    @Test("часы со старым концом не завершают продолженную; событие продолжения поднимает её и там")
+    func continueAcrossDevices() throws {
+        let phone = try session(), watch = try session()
+        try phone.perform(.started); try phone.perform(.finished)
+        try watch.receive(.journal(phone.events)); let old = watch.snapshot
+        #expect(old.status == .finished)
+        try phone.perform(.reopened); try phone.perform(.resumed)
+        try phone.receive(.snapshot(old))
+        #expect(phone.state().status == .running)
+        try watch.receive(.snapshot(phone.snapshot)); #expect(watch.state().status == .finished)   // одного статуса мало — нужны события
+        try watch.receive(.journal(phone.events)); #expect(watch.state().status == .running)
+    }
+
+    @Test("продолжение переживает перезапуск")
+    func continueInJournalFile() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let j = try Journal(url: url)
+        try j.append(Event(id: UUID(), seq: 1, at: Date(), kind: .reopened, workout: UUID()))
+        #expect(try Journal(url: url).events.map(\.kind) == [.reopened])
+    }
 }

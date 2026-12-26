@@ -126,6 +126,13 @@ func TestAddWeight_Rules(t *testing.T) {
 	if p.CurrentWeightKg == nil || *p.CurrentWeightKg != 78 {
 		t.Fatalf("текущий вес в профиле: %v", p.CurrentWeightKg)
 	}
+	// Старое взвешивание с весов пришло позже: дневник и текущий вес прежние.
+	if r, err := svc.AddWeight(ctx, uid, 85, now.Add(-48*time.Hour), utc); err != nil || !r.Unchanged || r.ID != r4.ID {
+		t.Fatalf("старое взвешивание: %+v %v", r, err)
+	}
+	if p, _ := svc.Get(ctx, uid); p.CurrentWeightKg == nil || *p.CurrentWeightKg != 78 {
+		t.Fatalf("старое взвешивание изменило вес: %v", p.CurrentWeightKg)
+	}
 	for _, bad := range []float64{19, 401, 0, -5} {
 		if _, err := svc.AddWeight(ctx, uid, bad, now, utc); !errors.Is(err, profile.ErrInvalid) {
 			t.Errorf("вес %v должен отклоняться: %v", bad, err)

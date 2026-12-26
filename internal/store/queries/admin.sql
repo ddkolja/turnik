@@ -1,7 +1,8 @@
 -- name: AdminArchiveWorkouts :many
 SELECT w.id, w.slug, w.name_ru, w.is_archived, w.archived_reason, w.cycles,
-       (SELECT count(*) FROM workout_exercises x WHERE x.workout_id = w.id)::int AS items
+       COALESCE(n.items, 0)::int AS items
 FROM workouts w
+LEFT JOIN (SELECT workout_id, count(*) AS items FROM workout_exercises GROUP BY workout_id) n ON n.workout_id = w.id
 ORDER BY w.is_archived DESC, w.name_ru, w.id;
 
 -- name: AdminArchiveRoutines :many

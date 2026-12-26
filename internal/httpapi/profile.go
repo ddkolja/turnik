@@ -69,10 +69,21 @@ func (a *api) listWeight(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) addWeight(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		WeightKg float64 `json:"weightKg"`
+		WeightKg   float64    `json:"weightKg"`
+		MeasuredAt *time.Time `json:"measuredAt"` // когда взвесились (весы через «Здоровье»); без него — сейчас
 	}
 	if !decode(w, r, &in) {
 		return
+	}
+	at := a.Now()
+	if in.MeasuredAt != nil {
+		if in.MeasuredAt.After(at.Add(5 * time.Minute)) {
+			httpError(w, http.StatusUnprocessableEntity, "взвешивание из будущего")
+			return
+		}
+		if in.MeasuredAt.Before(at) {
+			at = *in.MeasuredAt
+		}
 	}
 	loc := time.UTC
 	if tz := r.URL.Query().Get("tz"); tz != "" {
@@ -83,7 +94,7 @@ func (a *api) addWeight(w http.ResponseWriter, r *http.Request) {
 		}
 		loc = l
 	}
-	res, err := a.Profiles.AddWeight(r.Context(), r.Context().Value(principalKey).(principal).User.ID, in.WeightKg, a.Now(), loc)
+	res, err := a.Profiles.AddWeight(r.Context(), r.Context().Value(principalKey).(principal).User.ID, in.WeightKg, at, loc)
 	if err != nil {
 		a.profileFail(w, "запись веса", err)
 		return

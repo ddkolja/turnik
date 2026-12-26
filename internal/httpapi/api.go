@@ -101,6 +101,7 @@ type Catalog interface {
 	Plan(ctx context.Context, userID, workoutID uuid.UUID) (catalog.PlanInput, error)
 	Card(ctx context.Context, userID, workoutID uuid.UUID) (catalog.Card, error)
 	StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch catalog.StartChoice) (catalog.PlanInput, error)
+	Offline(ctx context.Context, userID uuid.UUID, ids []uuid.UUID, sets bool) (catalog.OfflineBundle, error)
 	SearchWorkouts(ctx context.Context, userID uuid.UUID, f catalog.WorkoutFilter) ([]catalog.WorkoutHit, error)
 	WorkoutFilterOptions(ctx context.Context) (catalog.FilterOptions, error)
 	SaveVersion(ctx context.Context, userID, workoutID uuid.UUID, in catalog.VersionInput) error
@@ -250,6 +251,7 @@ func New(d Deps) http.Handler {
 			r.With(a.authenticated).Put("/me/pace", a.savePace)
 		}
 		r.With(a.authenticated).Get("/workouts/{id}/start", a.workoutStart)
+		r.With(a.authenticated).Post("/workouts/offline", a.workoutsOffline)
 		r.With(a.authenticated).Get("/workouts/community", a.communityWorkouts)
 		r.With(a.authenticated).Patch("/workouts/{id}/visibility", a.setWorkoutVisibility)
 		r.With(a.authenticated).Get("/workouts/search", a.workoutSearch)
@@ -473,10 +475,13 @@ type submitDTO struct {
 	Title        string         `json:"title"`
 	Kind         string         `json:"kind"`
 	Completion   *float64       `json:"completion"`
+	Revision     int32          `json:"revision"`
 	Warmup       sessions.Phase `json:"warmup"`
 	Cooldown     sessions.Phase `json:"cooldown"`
 	Exercises    []exerciseIn   `json:"exercises"`
 	Events       []eventIn      `json:"events"`
+	// Version — тренировка, как она сделана: становится своей версией (замены, порядок, числа, отдых, круги, вид).
+	Version *catalog.VersionInput `json:"version"`
 }
 
 type exerciseIn struct {
@@ -506,13 +511,20 @@ func (a *api) submitSession(w http.ResponseWriter, r *http.Request) {
 		ClientKey: in.ClientKey, WorkoutID: in.WorkoutID, Status: in.Status, StartedAt: in.StartedAt,
 		FinishedAt: in.FinishedAt, DurationSec: in.DurationSec, Kcal: in.Kcal, HrAvg: in.HrAvg, HrMax: in.HrMax,
 		HrMin: in.HrMin, HrOffsets: in.HrOffsets, HrBpm: in.HrBpm, PlanVersion: in.PlanVersion, DeviceOrigin: in.DeviceOrigin, Title: in.Title,
-		Warmup: in.Warmup, Cooldown: in.Cooldown, Kind: in.Kind, Completion: in.Completion,
+		Warmup: in.Warmup, Cooldown: in.Cooldown, Kind: in.Kind, Completion: in.Completion, Revision: max(0, in.Revision),
 	}
 	for _, e := range in.Exercises {
 		sub.Exercises = append(sub.Exercises, sessions.Exercise{ExerciseID: e.ExerciseID, Name: e.Name, Sets: e.Sets, Reps: e.Reps, Weights: e.Weights, Skipped: e.Skipped, Seconds: e.Seconds})
 	}
 	for _, e := range in.Events {
 		sub.Events = append(sub.Events, sessions.Event{ID: e.ID, Seq: e.Seq, Type: e.Type, At: e.At})
+	}
+	if in.Version != nil && in.WorkoutID != nil {
+		patch, err := catalog.VersionPatch(*in.Version, in.FinishedAt)
+		if err != nil { // сама тренировка важнее: её принимаем в любом случае
+			a.Log.Warn("версия из результата не подошла", "workout", in.WorkoutID, "err", err)
+		}
+		sub.Version = patch
 	}
 	res, err := a.Sessions.Submit(r.Context(), p.User.ID, sub)
 	if errors.Is(err, sessions.ErrInvalid) {
@@ -774,6 +786,28 @@ func (a *api) workoutStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, plan)
+}
+
+// workoutsOffline — запас для занятий без сети: карточки и планы пачкой, sets — ещё и наборы разминок и заминок.
+func (a *api) workoutsOffline(w http.ResponseWriter, r *http.Request) {
+	p := r.Context().Value(principalKey).(principal)
+	var in struct {
+		IDs  []uuid.UUID `json:"ids"`
+		Sets bool        `json:"sets"`
+	}
+	if !decode(w, r, &in) {
+		return
+	}
+	b, err := a.Catalog.Offline(r.Context(), p.User.ID, in.IDs, in.Sets)
+	if errors.Is(err, catalog.ErrInvalid) {
+		httpError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err != nil {
+		a.fail(w, "запас без сети", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, b)
 }
 
 func (a *api) listExercises(w http.ResponseWriter, r *http.Request) {

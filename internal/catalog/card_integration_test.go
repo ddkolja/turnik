@@ -296,24 +296,91 @@ func TestCard_BasedOnAndDifficulty(t *testing.T) {
 	}
 }
 
-// Свой отдых между кругами играется как задан (без пола в 120 с): сервер помечает такие планы, каталожные — нет.
-func TestStartPlan_CycleRestExactOnlyForOwn(t *testing.T) {
+// Отдых между кругами карточка называет тем, что будет на самом деле: у своей — как задан, у каталожной — не меньше 120 с.
+func TestStartPlan_CycleRestIsWhatCardShows(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
-	if _, err := f.pool.Exec(ctx, `INSERT INTO workout_exercises (workout_id, exercise_id, sort_order, phase, reps)
-		SELECT $1, id, 1, 'MAIN', 10 FROM exercises WHERE owner_user_id IS NULL LIMIT 1`, f.private); err != nil {
-		t.Logf("упражнение в своей тренировке: %v", err)
+	for id, want := range map[uuid.UUID]int32{f.mine: -1, f.system: 120} {
+		c, err := f.svc.Card(ctx, f.owner, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := f.svc.StartPlan(ctx, f.owner, id, catalog.StartChoice{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !p.CycleRestExact || p.CycleRestSec != c.CycleRestSec || (want >= 0 && c.CycleRestSec != want) {
+			t.Fatalf("отдых между кругами: карточка %d, план %d (точно: %v), ждали %d", c.CycleRestSec, p.CycleRestSec, p.CycleRestExact, want)
+		}
 	}
-	own, err := f.svc.StartPlan(ctx, f.owner, f.private, catalog.StartChoice{})
-	if err != nil {
+}
+
+// Правка числа одного упражнения не меняет отдых между кругами (было 120 → 30).
+func TestSaveVersion_EditingNumberKeepsCycleRest(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	pull, plank := exID(t, f, "pull"), exID(t, f, "plank")
+	in := catalog.VersionInput{Cycles: 2, Items: []catalog.VersionItemInput{
+		{ExerciseID: pull, Reps: ptr(int32(12)), RestSec: ptr(int32(60)), Sets: ptr(int32(1))},
+		{ExerciseID: plank, DurationSec: ptr(int32(45)), RestSec: ptr(int32(30)), Sets: ptr(int32(1))},
+	}}
+	save := func() catalog.PlanInput {
+		t.Helper()
+		if err := f.svc.SaveVersion(ctx, f.owner, f.system, in); err != nil {
+			t.Fatal(err)
+		}
+		p, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if last := p.Main[len(p.Main)-1]; last.RestFixed != nil && *last.RestFixed {
+			t.Fatal("отдых последнего упражнения не должен подменять отдых между кругами")
+		}
+		return p
+	}
+	if p := save(); p.CycleRestSec != 120 {
+		t.Fatalf("отдых между кругами %d, ждали 120", p.CycleRestSec)
+	}
+	in.CycleRestSec = ptr(int32(45))
+	if p := save(); p.CycleRestSec != 45 {
+		t.Fatalf("свой отдых между кругами %d, ждали 45", p.CycleRestSec)
+	}
+	// Старое приложение: всем упражнениям выставлен один отдых — он же и между кругами.
+	putVersion(t, f, f.other, f.system, `{"kind":"my","cycles":2,"exercises":[
+		{"id":"m0-x","phase":"MAIN","restSec":30,"restFixed":true,"exercise":{"id":"`+pull.String()+`"}},
+		{"id":"m1-x","phase":"MAIN","restSec":30,"restFixed":true,"exercise":{"id":"`+plank.String()+`"}}]}`)
+	if c, err := f.svc.Card(ctx, f.other, f.system); err != nil || c.CycleRestSec != 30 {
+		t.Fatalf("одинаковый отдых у всех: %d %v", c.CycleRestSec, err)
+	}
+}
+
+// Объём «по подходам» вписывается числом и доходит до плана; вес, разминка и заминка тоже запоминаются.
+func TestSaveVersion_VolumeWeightPhases(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	pull, plank := exID(t, f, "pull"), exID(t, f, "plank")
+	addRoutine(t, f, "def", "WARMUP", "", nil, false, [2]any{plank, 30})
+	w2 := addRoutine(t, f, "w2", "WARMUP", "", nil, false, [2]any{plank, 20})
+	if err := f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 2, Format: "SETS_REPS", Items: []catalog.VersionItemInput{
+		{ExerciseID: pull, Reps: ptr(int32(10)), Sets: ptr(int32(1)), Volume: ptr(int32(300)), WeightKg: ptr(12.5)}, {ExerciseID: pull, Reps: ptr(int32(10)), Sets: ptr(int32(2))}}}); err != nil {
 		t.Fatal(err)
 	}
-	sys, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
-	if err != nil {
+	if err := f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Warmup: &catalog.VersionPhaseInput{Include: true, RoutineID: &w2}, Cooldown: &catalog.VersionPhaseInput{}}); err != nil {
 		t.Fatal(err)
 	}
-	if !own.CycleRestExact || sys.CycleRestExact {
-		t.Fatalf("точный отдых: своя %v, каталожная %v", own.CycleRestExact, sys.CycleRestExact)
+	c, err := f.svc.Card(ctx, f.owner, f.system)
+	if err != nil || len(c.Main) != 2 || *c.Main[0].Volume != 300 || *c.Main[1].Volume != 40 || *c.Main[0].WeightKg != 12.5 {
+		t.Fatalf("объёмы: %+v %v", c.Main, err)
+	}
+	if c.Warmup.Selected == nil || *c.Warmup.Selected != w2 || c.Cooldown.Include {
+		t.Fatalf("разминка и заминка: %+v %+v", c.Warmup, c.Cooldown)
+	}
+	p, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
+	if err != nil || p.Main[0].TargetReps == nil || *p.Main[0].TargetReps != 300 {
+		t.Fatalf("план: %+v %v", p.Main, err)
+	}
+	if err := f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 1, Items: []catalog.VersionItemInput{{ExerciseID: pull, Volume: ptr(int32(10001))}}}); !errors.Is(err, catalog.ErrInvalid) {
+		t.Fatalf("объём больше 10000: %v", err)
 	}
 }
 
@@ -382,5 +449,40 @@ func TestSaveVersion_Format(t *testing.T) {
 	err = f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 2, Items: items, Format: "ЧУЖОЙ"})
 	if !errors.Is(err, catalog.ErrInvalid) {
 		t.Fatalf("неизвестный формат: %v", err)
+	}
+}
+
+// Список и фильтр показывают мой вид тренировки, а правка самой тренировки не прячется за старой личной версией.
+func TestVersion_ShownInListAndDroppedByOwnEdit(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	in := validInput(t, f)
+	d, err := f.svc.CreateWorkout(ctx, f.owner, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pull := exID(t, f, "pull")
+	off := catalog.VersionPhaseInput{}
+	if err := f.svc.SaveVersion(ctx, f.owner, d.ID, catalog.VersionInput{Cycles: 7, Format: "SETS_REPS", Warmup: &off, Items: []catalog.VersionItemInput{{ExerciseID: pull, Volume: ptr(int32(300))}}}); err != nil {
+		t.Fatal(err)
+	}
+	hits, err := f.svc.SearchWorkouts(ctx, f.owner, catalog.WorkoutFilter{Formats: []string{"SETS_REPS"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, h := range hits {
+		found = found || h.ID == d.ID && h.WorkoutType == "SETS_REPS" && h.Cycles == 7
+	}
+	if !found {
+		t.Fatalf("в списке нет моего вида: %+v", hits)
+	}
+	in.Cycles = 4
+	if _, err := f.svc.UpdateWorkout(ctx, f.owner, d.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	c, err := f.svc.Card(ctx, f.owner, d.ID)
+	if err != nil || c.Cycles != 4 || c.Format == "SETS_REPS" || c.Warmup.Include {
+		t.Fatalf("карточка после правки самой тренировки: %+v %v", c, err)
 	}
 }

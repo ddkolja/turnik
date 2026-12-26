@@ -75,9 +75,9 @@ extension API {
         struct R: Decodable { let entries: [WeightEntry] }
         return try jsonDecoder().decode(R.self, from: try await get("v1/weight")).entries
     }
-    func addWeight(_ kg: Double) async throws {
+    func addWeight(_ kg: Double, at: Date? = nil) async throws {
         let tz = TimeZone.current.identifier.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "UTC"
-        _ = try await send("POST", "v1/weight?tz=\(tz)", body: try JSONSerialization.data(withJSONObject: ["weightKg": kg]))
+        _ = try await send("POST", "v1/weight?tz=\(tz)", body: try JSONSerialization.data(withJSONObject: at.map { ["weightKg": kg, "measuredAt": ISO8601DateFormatter().string(from: $0)] } ?? ["weightKg": kg]))
     }
     func deleteWeight(_ id: String) async throws { _ = try await send("DELETE", "v1/weight/\(id)", body: nil) }
 }
@@ -115,8 +115,8 @@ struct Chips: View {
                         .padding(.horizontal, 12).padding(.vertical, 8)
                         .background(isOn(o.0) ? T.accent : Color.clear, in: Capsule())
                         .overlay(Capsule().stroke(isOn(o.0) ? T.accent : T.border, lineWidth: 1))
-                        .foregroundStyle(isOn(o.0) ? .white : .primary)
-                }.buttonStyle(.plain).accessibilityIdentifier(idPrefix + o.0)
+                        .foregroundStyle(isOn(o.0) ? T.onAccent : T.text).frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier(idPrefix + o.0).accessibilityAddTraits(isOn(o.0) ? .isSelected : [])
             }
         }
     }
@@ -159,6 +159,7 @@ private struct Badge: View {
 // MARK: - Экран
 
 struct ProfileView: View {
+    let m: Model
     var onLogout: () -> Void
     @Environment(\.colorScheme) private var scheme
     @State private var p: ProfileData?
@@ -190,7 +191,7 @@ struct ProfileView: View {
             .sheet(isPresented: $devicesOpen) { DevicesView() }
             .sheet(isPresented: $quiet) { NavigationStack { QuietSettingsView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { quiet = false }.accessibilityIdentifier("quiet-close") } } } }
             .sheet(isPresented: $gyms) { NavigationStack { GymView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Готово")) { gyms = false }.accessibilityIdentifier("gyms-close") } } } }
-            .sheet(isPresented: $onboarding) { OnboardingView { Task { await load() } } }
+            .sheet(isPresented: $onboarding) { OnboardingView(m: m) { Task { await load() } } }
             .sheet(isPresented: $body_) { BodyDataView(p: p) { Task { await load() } } }
             .confirmationDialog(tr("Выйти из аккаунта?"), isPresented: $askLogout) { Button(tr("Выйти"), role: .destructive) { onLogout() }; Button(tr("Отмена"), role: .cancel) {} }
             .alert(tr("Удалить аккаунт?"), isPresented: $askDelete) {
@@ -214,12 +215,11 @@ struct ProfileView: View {
         try? await API.shared.addDevice(kind: "APPLE_WATCH", name: "Apple Watch", source: "WATCH_APP")
     }
 
-    /// Вес с умных весов: их приложение пишет в «Здоровье», мы забираем последнее измерение в дневник веса.
+    /// Вес с умных весов: нажатие выдаёт доступ, дальше новые взвешивания приходят сами (`ActivitySync.importWeight`).
     private func importWeight() async {
         weightBusy = true; weightMsg = tr("обновляю…"); defer { weightBusy = false }
-        guard let kg = await ActivitySync.shared.latestWeightKg() else { weightMsg = tr("нет данных"); return }
         do {
-            _ = try await API.shared.send("POST", "v1/weight", body: try JSONSerialization.data(withJSONObject: ["weightKg": kg]))
+            guard let kg = try await ActivitySync.shared.importWeight(ask: true) else { weightMsg = tr("нет данных"); return }
             weightMsg = tf("%@ кг", String(format: "%.1f", kg))
             await load()
         } catch { weightMsg = tr("ошибка") }
@@ -434,6 +434,10 @@ struct ProfileEditor: View {
     @State private var error = ""
     @State private var saving = false
 
+    @State private var askCancel = false
+    @State private var original = ""
+    private var snapshot: String { "\(name)|\(gender ?? "")|\(hasBirth)|\(hasBirth ? birth.description : "")|\(height)|\(weight)|\(target)|\(goals)|\(level ?? "")|\(place ?? "")|\(avatarChanged)" }
+
     private func num(_ s: String) -> Double? { Double(s.replacingOccurrences(of: ",", with: ".")) }
 
     var body: some View {
@@ -464,8 +468,9 @@ struct ProfileEditor: View {
             }
             .scrollContentBackground(.hidden).background(T.bg)
             .navigationTitle(tr("Редактировать профиль")).navigationBarTitleDisplayMode(.inline)
+            .unsavedGuard(snapshot != original, ask: $askCancel) { dismiss() }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { dismiss() }.accessibilityIdentifier("edit-cancel") }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { if snapshot != original { askCancel = true } else { dismiss() } }.accessibilityIdentifier("edit-cancel") }
                 ToolbarItem(placement: .confirmationAction) { Button(saving ? tr("Сохранение…") : tr("Сохранить")) { Task { await save() } }.disabled(saving).accessibilityIdentifier("edit-save") }
             }
         }
@@ -484,6 +489,7 @@ struct ProfileEditor: View {
         if let w = p.currentWeightKg { weight = w == w.rounded() ? String(Int(w)) : String(w) }
         if let t = p.targetWeightKg { target = t == t.rounded() ? String(Int(t)) : String(t) }
         if let b = p.birthDate, let d = Self.dayFormat.date(from: b) { birth = d; hasBirth = true }
+        original = snapshot
     }
 
     static let dayFormat: DateFormatter = { let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); return f }()
@@ -525,14 +531,14 @@ struct FlowChips: View {
     let tap: (String) -> Void
     var idPrefix = ""
     var body: some View {
-        FlowLayout(spacing: 8) {
+        FlowLayout(spacing: 6) {
             ForEach(options, id: \.0) { o in
                 Button { tap(o.0) } label: {
                     Text(o.1).font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 8)
                         .background(isOn(o.0) ? T.accent : Color.clear, in: Capsule())
                         .overlay(Capsule().stroke(isOn(o.0) ? T.accent : T.border, lineWidth: 1))
-                        .foregroundStyle(isOn(o.0) ? .white : .primary)
-                }.buttonStyle(.plain).accessibilityIdentifier(idPrefix + o.0)
+                        .foregroundStyle(isOn(o.0) ? T.onAccent : T.text).frame(minHeight: 44).contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier(idPrefix + o.0).accessibilityAddTraits(isOn(o.0) ? .isSelected : [])
             }
         }
     }
@@ -568,6 +574,7 @@ struct BodyDataView: View {
     var onChange: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var entries: [WeightEntry] = []
+    @State private var removing: WeightEntry?
     @State private var newWeight = ""
     @State private var weight = ""
     @State private var hasBirth = false
@@ -592,7 +599,7 @@ struct BodyDataView: View {
             Form {
                 Section {
                     Text(tr("Пока эти поля не заполнены, калории не считаются — ни в тренировке, ни в истории. Тренироваться можно как угодно, пульс пишется. Но выдуманных чисел здесь нет.")).font(.footnote).foregroundStyle(T.textSecondary)
-                    if !lacking.isEmpty { Text(tr("Не хватает: ") + lacking.joined(separator: ", ")).font(.footnote.bold()).foregroundStyle(T.warn).accessibilityIdentifier("body-lacking") }
+                    if !lacking.isEmpty { Text(tr("Не хватает: ") + lacking.joined(separator: ", ")).font(.footnote.bold()).foregroundStyle(T.warnText).accessibilityIdentifier("body-lacking") }
                 }
                 Section(tr("Вес, кг")) {
                     TextField(tr("например 78"), text: $weight).keyboardType(.decimalPad).accessibilityIdentifier("body-weight")
@@ -613,7 +620,7 @@ struct BodyDataView: View {
                 }
                 Section {
                     Button(tr("Сохранить")) { Task { await save() } }.bold().accessibilityIdentifier("body-save")
-                    if !msg.isEmpty { Text(msg).foregroundStyle(T.good).font(.footnote.bold()).accessibilityIdentifier("body-saved") }
+                    if !msg.isEmpty { Text(msg).foregroundStyle(T.goodText).font(.footnote.bold()).accessibilityIdentifier("body-saved") }
                     if !error.isEmpty { Text(error).foregroundStyle(.red).font(.footnote).accessibilityIdentifier("body-error") }
                 }
                 Section(tr("История веса")) {
@@ -625,13 +632,17 @@ struct BodyDataView: View {
                         HStack {
                             Text(e.measuredAt.formatted(date: .abbreviated, time: .omitted)); Spacer()
                             Text(String(format: tr("%.1f кг"), e.weightKg)).monospacedDigit().bold()
-                        }.swipeActions { Button(tr("Удалить"), role: .destructive) { Task { await remove(e) } } }
+                        }.swipeActions { Button(tr("Удалить")) { removing = e }.tint(.red) }
                     }
                     if entries.isEmpty { Text(tr("Записей веса пока нет")).foregroundStyle(T.textSecondary).font(.footnote) }
                 }
             }
             .scrollContentBackground(.hidden).background(T.bg)
             .navigationTitle(tr("Данные для расчёта")).navigationBarTitleDisplayMode(.inline)
+            .confirmationDialog(tr("Удалить запись веса?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible, presenting: removing) { e in
+                Button(tr("Удалить"), role: .destructive) { Task { await remove(e) } }
+                Button(tr("Отмена"), role: .cancel) {}
+            } message: { e in Text(String(format: tr("%.1f кг"), e.weightKg)) }
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Закрыть")) { dismiss() }.accessibilityIdentifier("body-close") } }
         }.task { fill(); await reload() }
     }

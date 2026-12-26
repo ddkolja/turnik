@@ -86,7 +86,7 @@ struct ProgramsView: View {
                 }.padding(14)
             }
             .overlay(alignment: .topLeading) {
-                Text(tf("%@ нед. • %@", p.durationWeeks, ProgramLabels.difficulty[p.difficulty] ?? "\(p.difficulty)/5")).font(.system(size: 12, weight: .bold)).foregroundStyle(T.text)
+                Text(tf("%@ нед. • %@", p.durationWeeks, ProgramLabels.difficulty[p.difficulty] ?? "\(p.difficulty)/5")).font(.system(size: 12, weight: .bold)).foregroundStyle(.white)
                     .padding(.horizontal, 10).padding(.vertical, 5).background(.black.opacity(0.45), in: Capsule()).padding(12)
             }
             .clipShape(RoundedRectangle(cornerRadius: 20)).contentShape(RoundedRectangle(cornerRadius: 20))
@@ -124,7 +124,7 @@ struct ProgramDetailView: View {
                             ForEach(d.weeks, id: \.number) { w in
                                 Button { week = w.number } label: {
                                     Text(tf("Неделя %@", w.number)).font(.system(size: 14, weight: .bold)).padding(.horizontal, 14).padding(.vertical, 8)
-                                        .background(week == w.number ? T.accent : T.surface, in: Capsule()).foregroundStyle(week == w.number ? .white : .primary)
+                                        .background(week == w.number ? T.accent : T.surface, in: Capsule()).foregroundStyle(week == w.number ? T.onAccent : T.text)
                                 }.buttonStyle(.plain).accessibilityIdentifier("week-tab-\(w.number)")
                             }
                         }
@@ -173,7 +173,7 @@ struct ProgramDetailView: View {
             }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 16)).overlay(RoundedRectangle(cornerRadius: 16).stroke(T.border, lineWidth: 1))
         } else {
             Button { Task { do { try await API.shared.joinProgram(id); await load(); onChange() } catch { self.error = errorText(error) } } } label: {
-                Text(tr("НАЧАТЬ ПРОГРАММУ")).font(.system(size: 16, weight: .heavy)).frame(maxWidth: .infinity).padding(.vertical, 15).background(T.accent, in: RoundedRectangle(cornerRadius: 16)).foregroundStyle(.white)
+                Text(tr("НАЧАТЬ ПРОГРАММУ")).font(.system(size: 16, weight: .heavy)).frame(maxWidth: .infinity).padding(.vertical, 15).background(T.accent, in: RoundedRectangle(cornerRadius: 16)).foregroundStyle(T.onAccent)
             }.buttonStyle(.plain).accessibilityIdentifier("program-join")
         }
     }

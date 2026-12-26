@@ -7,6 +7,7 @@ import TurnikEngine
 enum OfflinePrefetch {
     private static let stamp = "offline.prefetched"
     private static var running = false
+    private static let batch = 25
 
     static func run(after delay: Duration = .seconds(10)) async {
         guard !running, TokenStore.token != nil,
@@ -24,24 +25,19 @@ enum OfflinePrefetch {
         first += all.filter(\.own).map(\.id)
         let priority = Set(first)
         var seen = Set<String>()
-        for id in first + all.map(\.id) where seen.insert(id).inserted {
+        let need = (first + all.map(\.id)).filter { id in
+            guard seen.insert(id).inserted else { return false }
+            guard !priority.contains(id), let age = OfflineStore.age("v1/workouts/\(id)/card") else { return true }
+            return age >= 7 * 24 * 3600 || !OfflineStore.hasPlan(id)
+        }
+        // Пачками, а не по одной: сервер собирает пачку за столько же обращений к базе, сколько одну тренировку.
+        for start in stride(from: 0, to: need.count, by: batch) {
             if TokenStore.token == nil { return }
-            let age = OfflineStore.age("v1/workouts/\(id)/card")
-            if !priority.contains(id), let age, age < 7 * 24 * 3600, OfflineStore.hasPlan(id) { continue }
-            do { try await keep(id) }
+            let ids = Array(need[start..<min(start + batch, need.count)])
+            do { OfflineStore.keep(bundle: try await api.offlineBundle(ids: ids, sets: start == 0)) }
             catch is URLError { return }   // связь пропала — доберём в следующий раз
             catch { continue }
-            try? await Task.sleep(for: .milliseconds(100))
         }
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: stamp)
-    }
-
-    private static func keep(_ id: String) async throws {
-        let card = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: id))
-        func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
-        _ = try await API.shared.startPlanData(id: id, warmup: pick(card.warmup), cooldown: pick(card.cooldown))
-        // Наборы одни на весь каталог: каждый берём один раз.
-        for o in card.warmup.options where !OfflineStore.hasSet(.warmup, o.id) { _ = try await API.shared.startPlanData(id: id, warmup: o.id, cooldown: "none") }
-        for o in card.cooldown.options where !OfflineStore.hasSet(.cooldown, o.id) { _ = try await API.shared.startPlanData(id: id, warmup: "none", cooldown: o.id) }
     }
 }

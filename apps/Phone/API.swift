@@ -109,28 +109,17 @@ final class API: @unchecked Sendable {
     /// Карточка тренировки: что в ней, какие разминка и заминка выбраны (с учётом профиля и сохранённых версий).
     func cardData(id: String) async throws -> Data { try await call("GET", "v1/workouts/\(id)/card") }
     /// План для старта с выбранными разминкой и заминкой (`none` — без неё, либо id набора).
-    func startPlanData(id: String, warmup: String, cooldown: String) async throws -> Data {
-        try await OfflineStore.startPlan(workout: id, warmup: warmup, cooldown: cooldown) {
+    func startPlanData(id: String, warmup: String, cooldown: String, card: Data? = nil) async throws -> Data {
+        try await OfflineStore.startPlan(workout: id, warmup: warmup, cooldown: cooldown, card: card) {
             try await call("GET", "v1/workouts/\(id)/start?warmup=\(warmup)&cooldown=\(cooldown)")
         }
     }
 
-    /// Сохранить свою версию тренировки (круги, упражнения с подходами, повторами и отдыхом).
-    func saveVersion(id: String, card: CardData) async throws {
-        let items: [[String: Any]] = card.main.map { it in
-            var d: [String: Any] = ["exerciseId": it.exercise.id, "sets": it.sets ?? 1, "restSec": it.restSec ?? 0]
-            if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else { d["reps"] = it.reps ?? 10 }
-            return d
-        }
-        var fields: [String: Any] = ["cycles": card.cycles, "items": items]
-        if let f = card.format { fields["format"] = f }   // часы получают тот же формат
-        let body = try JSONSerialization.data(withJSONObject: fields)
-        _ = try await call("PUT", "v1/workouts/\(id)/version", body: body)
+    /// Пачка тренировок для запаса без сети; `sets` — вместе со всеми наборами разминок и заминок.
+    func offlineBundle(ids: [String], sets: Bool) async throws -> Data {
+        try await call("POST", "v1/workouts/offline", body: try JSONSerialization.data(withJSONObject: ["ids": ids, "sets": sets]))
     }
-    /// Выбранный формат — в свою версию, чтобы часы получали то же. Упражнения и круги не трогаются.
-    func saveFormat(id: String, format: String) async throws {
-        _ = try await call("PUT", "v1/workouts/\(id)/version", body: try JSONSerialization.data(withJSONObject: ["format": format]))
-    }
+
     /// «Вернуть оригинал»: удалить свою версию.
     func resetVersion(id: String) async throws { _ = try await call("DELETE", "v1/workouts/\(id)/version") }
 
@@ -139,20 +128,30 @@ final class API: @unchecked Sendable {
 
     func exercises() async throws -> [ExerciseRow] { try JSONDecoder().decode([ExerciseRow].self, from: try await call("GET", "v1/exercises")) }
     func workout(id: String) async throws -> WorkoutDetail { try JSONDecoder().decode(WorkoutDetail.self, from: try await call("GET", "v1/workouts/\(id)")) }
-    func createWorkout(body: Data) async throws { _ = try await call("POST", "v1/workouts", body: body) }
+    @discardableResult
+    func createWorkout(body: Data) async throws -> String {
+        let d = try await call("POST", "v1/workouts", body: body)
+        return (try JSONSerialization.jsonObject(with: d) as? [String: Any])?["id"] as? String ?? ""
+    }
     func updateWorkout(id: String, body: Data) async throws { _ = try await call("PUT", "v1/workouts/\(id)", body: body) }
     /// Личная копия любой доступной тренировки (чужую и системную править нельзя, копию — можно).
-    func copyWorkout(id: String) async throws {
+    func copyWorkout(id: String, card: CardData) async throws -> String {
         let d = try await workout(id: id)
-        let rows: [[String: Any]] = d.items.map { i in
-            var r: [String: Any] = ["exerciseId": i.exerciseId, "phase": i.phase]
-            if let v = i.sets { r["sets"] = v }; if let v = i.reps { r["reps"] = v }
-            if let v = i.durationSec { r["durationSec"] = v }; if let v = i.restSec { r["restSec"] = v }
+        let main: [[String: Any]] = card.main.map { i in
+            var r: [String: Any] = ["exerciseId": i.exercise.id, "phase": "MAIN", "sets": max(1, i.sets ?? 1), "restSec": i.restSec ?? 0]
+            if i.isTime { r["durationSec"] = max(1, i.durationSec ?? 30) } else if let v = i.reps, v > 0 { r["reps"] = v }
             return r
         }
-        let body = try JSONSerialization.data(withJSONObject: ["name": d.name + tr(" (копия)"), "cycles": d.cycles, "cycleRestSec": d.cycleRestSec,
-                                                                "restBetweenExerciseSec": d.restBetweenExerciseSec, "items": rows])
-        try await createWorkout(body: body)
+        let rest: [[String: Any]] = d.items.filter { $0.phase != "MAIN" }.map { i in
+            var r: [String: Any] = ["exerciseId": i.exerciseId, "phase": i.phase]
+            // Ноль в каталоге значит «не задано»; сервер его не принимает.
+            for (k, v) in [("sets", i.sets), ("reps", i.reps), ("durationSec", i.durationSec)] { if let v, v > 0 { r[k] = v } }
+            if let v = i.restSec { r["restSec"] = v }
+            return r
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["name": String(d.name.prefix(90)) + tr(" (копия)"), "cycles": card.cycles, "cycleRestSec": card.cycleRestSec,
+                                                                "restBetweenExerciseSec": d.restBetweenExerciseSec, "format": card.format ?? "CIRCUIT", "items": main + rest, "basedOnId": id])
+        return try await createWorkout(body: body)
     }
     func deleteWorkout(id: String) async throws { _ = try await call("DELETE", "v1/workouts/\(id)") }
 

@@ -47,6 +47,45 @@ struct TwoSidesRepsTests {
         #expect(s.summary.main.map(\.reps) == [24])
     }
 
+    @Test("слева 12, справа 9: в итоге 21, другие записи не тронуты")
+    func unequalSides() {
+        let plan = buildPlan(input([item("a", per: true, mode: "EACH"), item("b")]))
+        let evs = start + [ev(2, .stepCompleted(reps: 12), 20), ev(3, .sideRepsSet(index: 0, left: 12, right: 9), 20)]
+        let s = reduce(plan: plan, events: evs, now: at(21))
+        #expect(s.results[0].reps == 12 && s.results[0].right == 9 && s.results[0].totalReps == 21)
+        #expect(s.summary.main.map(\.reps) == [21])
+        // Поправили общее число — стороны снова поровну.
+        let e = reduce(plan: plan, events: evs + [ev(4, .resultEdited(index: 0, reps: 8), 22)], now: at(23))
+        #expect(e.results[0].right == nil && e.results[0].totalReps == 16)
+    }
+
+    @Test("вернулись назад: разница сторон видна и правится; у обычного упражнения её нет")
+    func unequalSidesRevisit() {
+        let plan = buildPlan(input([item("a", per: true, mode: "EACH"), item("b")]))
+        let evs = start + [ev(2, .stepCompleted(reps: 12), 20), ev(3, .sideRepsSet(index: 0, left: 12, right: 9), 20), ev(4, .stepBack, 25)]
+        #expect(reduce(plan: plan, events: evs, now: at(26)).revisit?.totalReps == 21)
+        let s = reduce(plan: plan, events: evs + [ev(5, .sideRepsSet(index: 0, left: 11, right: 10), 27)], now: at(28))
+        #expect(s.revisit?.reps == 11 && s.revisit?.right == 10)
+        let single = buildPlan(input([item("b"), item("c")]))
+        let o = reduce(plan: single, events: start + [ev(2, .stepCompleted(reps: 12), 20), ev(3, .sideRepsSet(index: 0, left: 5, right: 9), 20)], now: at(21))
+        #expect(o.results[0].totalReps == 12)
+    }
+
+    @Test("последнее упражнение: уточнение сторон успевает до конца тренировки")
+    func unequalSidesLast() {
+        let plan = buildPlan(input([item("a", per: true, mode: "EACH")]))
+        let s = reduce(plan: plan, events: start + [ev(2, .stepCompleted(reps: 12), 20), ev(3, .sideRepsSet(index: 0, left: 12, right: 9), 20)], now: at(20))
+        #expect(s.summary.main.map(\.reps) == [21])
+    }
+
+    @Test("журнал на диске хранит обе стороны")
+    func unequalSidesJournal() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Journal(url: url).append(ev(1, .sideRepsSet(index: 2, left: 12, right: 9), 0))
+        #expect(try Journal(url: url).events.map(\.kind) == [.sideRepsSet(index: 2, left: 12, right: 9)])
+    }
+
     @Test("расчётное время покрывает обе стороны")
     func timeCoversBothSides() {
         let one = buildPlan(input([item("a")])), two = buildPlan(input([item("a", per: true, mode: "EACH")]))

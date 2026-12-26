@@ -1,4 +1,5 @@
 import SwiftUI
+import TurnikEngine
 
 /// Условия списка тренировок. Группы разнесены: сложность, место и оборудование, категории, формат.
 struct WorkoutFilterState: Equatable, Codable {
@@ -57,7 +58,7 @@ extension API {
             guard f.difficulty.isEmpty, f.equipment.isEmpty, f.categories.isEmpty, f.formats.isEmpty, f.exercises.isEmpty,
                   let d = OfflineStore.read("v1/workouts/search"), var all = try? JSONDecoder().decode([WorkoutRow].self, from: d) else { throw e }
             let q = f.q.trimmingCharacters(in: .whitespaces)
-            if !q.isEmpty { all = all.filter { $0.nameRu.localizedCaseInsensitiveContains(q) } }
+            if !q.isEmpty { all = ExerciseSearch.filter(all, query: q) { (name: $0.nameRu, alt: nil, desc: nil) } }
             if f.mine { all = all.filter(\.own) }
             if f.fav { let ids = Set((try? await favoriteIDs("workouts")) ?? []); all = all.filter { ids.contains($0.id) } }
             return all
@@ -89,9 +90,8 @@ struct WorkoutFiltersSheet: View {
     @State private var catalog: [ExerciseItem] = []
 
     private var suggestions: [ExerciseItem] {
-        let q = exQuery.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "ё", with: "е")
-        guard !q.isEmpty else { return [] }
-        return catalog.filter { !state.exercises.contains($0.id) && $0.nameRu.lowercased().replacingOccurrences(of: "ё", with: "е").contains(q) }.prefix(8).map { $0 }
+        guard !exQuery.trimmingCharacters(in: .whitespaces).isEmpty else { return [] }
+        return Array(catalog.filter { !state.exercises.contains($0.id) }.matching(exQuery, minScore: 40).prefix(8))
     }
 
     /// Печатаешь — выбираешь из подсказок — убираешь крестиком; тренировка должна содержать ВСЕ выбранные упражнения.
@@ -102,7 +102,7 @@ struct WorkoutFiltersSheet: View {
                     Button { state.exercises.removeAll { $0 == id }; state.exerciseNames[id] = nil; onChange() } label: {
                         HStack(spacing: 6) { Text(state.exerciseNames[id] ?? "…"); Image(systemName: "xmark").font(.system(size: 11, weight: .heavy)) }
                             .font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(T.accent, in: Capsule()).foregroundStyle(.white)
+                            .background(T.accent, in: Capsule()).foregroundStyle(T.onAccent)
                     }.buttonStyle(.plain).accessibilityIdentifier("fex-\(id)").accessibilityLabel(tr("Убрать"))
                 }
             }
@@ -110,7 +110,7 @@ struct WorkoutFiltersSheet: View {
         TextField(tr("Название упражнения"), text: $exQuery).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("fex-field")
         ForEach(suggestions) { e in
             Button { state.exercises.append(e.id); state.exerciseNames[e.id] = e.nameRu; exQuery = ""; onChange() } label: {
-                Text(e.nameRu).foregroundStyle(T.text).frame(maxWidth: .infinity, alignment: .leading)
+                ExerciseNameLabel(name: e.nameRu, aliases: e.aliases, query: exQuery).frame(maxWidth: .infinity, alignment: .leading)
             }.buttonStyle(.plain).accessibilityIdentifier("fex-pick-\(e.id)")
         }
         if state.exercises.count > 1 { Text(tr("Покажем тренировки, где есть все выбранные упражнения")).font(.system(size: 12)).foregroundStyle(T.textSecondary) }
@@ -167,7 +167,7 @@ struct WorkoutFiltersSheet: View {
     private func chip(_ t: String, _ on: Bool, color: Color? = nil, _ a: @escaping () -> Void) -> some View {
         Button(action: a) {
             Text(t).font(.system(size: 14, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                .background(on ? (color ?? T.accent) : T.bg, in: Capsule()).foregroundStyle(on ? .white : (color ?? T.textSecondary))
+                .background(on ? (color ?? T.accent) : T.bg, in: Capsule()).foregroundStyle(on ? (color == nil ? T.onAccent : .white) : (color ?? T.textSecondary))
                 .overlay(Capsule().stroke(color ?? .clear, lineWidth: color == nil ? 0 : 1))
         }.buttonStyle(.plain).accessibilityIdentifier("fchip-\(t)")
     }

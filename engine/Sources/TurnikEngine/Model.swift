@@ -62,6 +62,11 @@ public struct PlanStep: Sendable, Equatable {
     }
 }
 
+extension PlanStep {
+    /// По чему запоминается вес: упражнение, а без него — название.
+    public var weightKey: String { exerciseId.isEmpty ? name : exerciseId }
+}
+
 public struct RoundMark: Sendable, Equatable {
     public enum Kind: Sendable, Equatable { case round, set }
     public let kind: Kind, number: Int, total: Int
@@ -83,6 +88,8 @@ public enum EventKind: Sendable, Equatable {
     case resultEdited(index: Int, reps: Int)
     /// Удаление записанного подхода.
     case resultRemoved(index: Int)
+    /// Стороны сделаны по-разному: у записанного подхода «на каждую сторону» слева и справа разное число.
+    case sideRepsSet(index: Int, left: Int, right: Int)
     /// Повторы упражнения впереди (шаг плана с номером `step`), выставленные руками, например на отдыхе.
     case plannedRepsSet(step: Int, reps: Int)
     /// Правка оставшейся части тренировки (замена, порядок, подходы, круги, отдых). Действует только на то, что впереди.
@@ -90,6 +97,8 @@ public enum EventKind: Sendable, Equatable {
     /// «Пропустить упражнение»: шаг не делался, в итог не идёт (недоделанное с повторами засчитывается).
     case skipped(reps: Int)
     case finished, discarded, summaryDismissed
+    /// «Продолжить» законченную раньше срока: тренировка снова на паузе, время с конца до продолжения — пауза.
+    case reopened
 }
 
 /// Правки плана по ходу занятия. Каждая действует на упражнение во ВСЕХ оставшихся кругах — иначе порядок в кругах разъедется.
@@ -103,6 +112,8 @@ public enum PlanEdit: Sendable, Equatable, Codable {
     case setDuration(exerciseId: String, phase: PlanStep.Phase, seconds: Int)
     /// Сколько подходов должно быть ВСЕГО в круге, считая уже сделанные.
     case setSets(exerciseId: String, phase: PlanStep.Phase, total: Int)
+    /// «По подходам»: общий объём одним числом (1…10000), считая уже сделанное.
+    case setVolume(exerciseId: String, phase: PlanStep.Phase, total: Int)
     case swap(a: String, b: String, phase: PlanStep.Phase)
     case move(from: String, to: String, phase: PlanStep.Phase)
     case addRound
@@ -125,6 +136,9 @@ public enum PlanEdit: Sendable, Equatable, Codable {
     case setAdaptive(Bool)
     /// Отдых между сторонами у упражнений на время, секунд.
     case setSideRest(Int)
+    /// Вес снаряда, кг: действует на следующие подходы упражнения; у подхода, к которому вернулись «назад», — только на него.
+    /// `exerciseId` — ключ упражнения (`PlanStep.weightKey`).
+    case setWeight(exerciseId: String, kg: Double)
 }
 
 /// Отпечаток плана: устройство с другим планом не вправе решать, что тренировка пройдена.
@@ -231,7 +245,11 @@ public struct StepResult: Sendable, Equatable {
     public let endedAt: Int
     /// 2 — повторы на каждую сторону: `reps` на одну, в итог и историю идут обе.
     public var sides: Int = 1
-    public var totalReps: Int { reps * sides }
+    /// Правая сторона, если сделано не столько же, сколько на левую (`reps`); nil — поровну.
+    public var right: Int?
+    /// Вес снаряда, кг, который стоял при отметке; nil — в журнале его нет.
+    public var weightKg: Double?
+    public var totalReps: Int { sides == 2 ? reps + (right ?? reps) : reps * sides }
     public init(id: String, name: String, phase: PlanStep.Phase, reps: Int, seconds: Int, skipped: Bool = false, round: Int = 1, endedAt: Int = 0) {
         self.id = id; self.name = name; self.phase = phase; self.reps = reps; self.seconds = seconds; self.skipped = skipped
         self.round = round; self.endedAt = endedAt
@@ -279,6 +297,8 @@ public struct WorkoutState: Sendable, Equatable {
     /// Повторы шагов впереди, выставленные руками: номер шага плана → повторы.
     public internal(set) var repsOverrides: [Int: Int] = [:]
     public internal(set) var results: [StepResult] = []
+    /// Вес снаряда по упражнениям (`PlanStep.weightKey`), выставленный в этой тренировке на любом устройстве.
+    public internal(set) var weights: [String: Double] = [:]
     /// Вернулись «назад»: уже записанный подход на экране, его можно поправить. Отсчёт стоит.
     public internal(set) var revisit: StepResult?
     /// Номер этой записи в `results`.
@@ -289,6 +309,8 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var plan: [PlanStep] = []
     /// «Отдых у всех», выставленный правкой; nil — отдых как в плане.
     public internal(set) var restAll: Int?
+    /// Отдых между кругами, выставленный правкой; nil — как в плане.
+    public internal(set) var cycleRestAll: Int?
     /// Отдых между оставшимися кругами, секунд; nil — кругов впереди нет.
     public internal(set) var cycleRestNow: Int?
     public var summary: Summary {
@@ -311,6 +333,8 @@ public struct WorkoutState: Sendable, Equatable {
     /// И-1: сеанс HealthKit жив ⇔ running или paused.
     public var needsHealthSession: Bool { status == .running || status == .paused }
     /// И-5: итог держится, пока человек не нажмёт «Готово».
+    /// Сколько раз законченную тренировку продолжали.
+    public var reopened = 0
     public var showsSummary: Bool { status == .finished }
     public var isTerminal: Bool { status == .finished || status == .discarded || status == .closed }
 }

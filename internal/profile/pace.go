@@ -58,12 +58,12 @@ func (s *Service) SavePace(ctx context.Context, userID uuid.UUID, in map[string]
 		}
 		ids[id] = p
 	}
-	return s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
-		for id, p := range ids {
-			if err := q.UpsertUserPace(ctx, sqlcgen.UpsertUserPaceParams{UserID: userID, ID: id, SecPerRep: p.SecPerRep, Samples: int32(p.Samples)}); err != nil {
-				return err
-			}
-		}
+	if len(ids) == 0 {
 		return nil
-	})
+	}
+	arg := sqlcgen.UpsertUserPaceParams{UserID: userID}
+	for id, p := range ids {
+		arg.Ids, arg.SecPerRep, arg.Samples = append(arg.Ids, id), append(arg.SecPerRep, p.SecPerRep), append(arg.Samples, int32(p.Samples))
+	}
+	return s.store.InTx(ctx, func(q *sqlcgen.Queries) error { return q.UpsertUserPace(ctx, arg) })
 }

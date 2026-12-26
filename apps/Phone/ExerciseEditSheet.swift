@@ -11,6 +11,11 @@ struct ExerciseEditSheet: View {
     @Binding var sets: Int
     @Binding var value: Int          // повторы или секунды
     @Binding var rest: Int
+    /// «По подходам»: общий объём одним числом вместо подходов и повторов.
+    var volume: Binding<Int>?
+    var showsRest = true
+    /// До старта число сохраняется с каждой цифрой; по ходу занятия — когда дописано.
+    var live = false
     var onReplace: (() -> Void)?
     var onRemove: (() -> Void)?
     var onDone: (() -> Void)?
@@ -24,18 +29,27 @@ struct ExerciseEditSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Stepper(value: $sets, in: 1...30) { LabeledContent(tr("Подходы"), value: "\(sets)") }.accessibilityIdentifier("ee-sets")
-                    if isTime {
-                        Stepper(value: $value, in: 5...1800, step: 5) { LabeledContent(tr("Время"), value: "\(value) \(tr("с"))") }.accessibilityIdentifier("ee-value")
+                    if let volume {
+                        SecondsField(title: tr("Всего повторов"), value: volume, range: 1...10000, step: 10, unit: "", live: live, id: "ee-volume")
+                        HStack(spacing: 8) {
+                            ForEach([50, 100, 200, 300], id: \.self) { v in
+                                Button("\(v)") { hideKeyboard(); volume.wrappedValue = v }
+                                    .buttonStyle(.bordered).tint(volume.wrappedValue == v ? T.accent : T.textSecondary).font(.footnote.weight(.semibold)).accessibilityIdentifier("ee-volume-\(v)")
+                            }
+                        }
                     } else {
-                        Stepper(value: $value, in: 1...999) { LabeledContent(perSide ? tr("Повторы на сторону") : tr("Повторы"), value: "\(value)") }.accessibilityIdentifier("ee-value")
+                        Stepper(value: $sets, in: 1...100) { LabeledContent(tr("Подходы"), value: "\(sets)") }.accessibilityIdentifier("ee-sets")
+                        if isTime { SecondsField(title: tr("Время"), value: $value, range: 5...3600, live: live, id: "ee-value") }
+                        else { SecondsField(title: perSide ? tr("Повторы на сторону") : tr("Повторы"), value: $value, range: 1...10000, step: 1, unit: "", live: live, id: "ee-value") }
                     }
-                    SecondsField(title: tr("Отдых"), value: $rest, id: "ee-rest")
+                    if showsRest {
+                    SecondsField(title: tr("Отдых"), value: $rest, live: live, id: "ee-rest")
                     HStack(spacing: 8) {
                         ForEach([0, 15, 30, 60], id: \.self) { v in
                             Button(v == 0 ? tr("Без отдыха") : "\(v) " + tr("с")) { rest = v }
                                 .buttonStyle(.bordered).tint(rest == v ? T.accent : T.textSecondary).font(.footnote.weight(.semibold))
                         }
+                    }
                     }
                 }
                 if onReplace != nil || onRemove != nil {

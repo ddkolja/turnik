@@ -46,7 +46,7 @@ struct MainTabs: View {
                 case .diary: HistoryView(m: m)
                 case .feed: FeedView()
                 case .progress: StatsView()
-                case .profile: ProfileView(onLogout: onLogout)
+                case .profile: ProfileView(m: m, onLogout: onLogout)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             bar
@@ -85,16 +85,5 @@ struct MainTabs: View {
         }
         .background(T.surface.ignoresSafeArea(edges: .bottom))
         .overlay(alignment: .top) { Rectangle().fill(T.border).frame(height: 1) }
-    }
-}
-
-struct ComingSoonView: View {
-    let icon: String, title: String, text: String
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon).font(.system(size: 44)).foregroundStyle(T.accent)
-            Text(title).font(.system(size: 24, weight: .heavy))
-            Text(text).font(.subheadline).foregroundStyle(T.textSecondary).multilineTextAlignment(.center).frame(maxWidth: 320)
-        }.frame(maxWidth: .infinity, maxHeight: .infinity).background(T.bg)
     }
 }

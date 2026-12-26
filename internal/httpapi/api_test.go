@@ -283,6 +283,13 @@ func TestErrorPaths(t *testing.T) {
 
 type fakeCatalog struct{}
 
+func (fakeCatalog) Offline(_ context.Context, _ uuid.UUID, ids []uuid.UUID, _ bool) (catalog.OfflineBundle, error) {
+	if len(ids) == 0 {
+		return catalog.OfflineBundle{}, catalog.ErrInvalid
+	}
+	return catalog.OfflineBundle{Workouts: []catalog.OfflineWorkout{}, Sets: []catalog.OfflineSet{}}, nil
+}
+
 func (fakeCatalog) Plan(_ context.Context, _ uuid.UUID, id uuid.UUID) (catalog.PlanInput, error) {
 	if id.String() == "01234567-89ab-7def-8123-0000000000aa" {
 		return catalog.PlanInput{WorkoutID: id.String(), Cycles: 2, Main: []catalog.PlanItem{}}, nil
@@ -770,5 +777,24 @@ func TestWorkoutVersionRoutes(t *testing.T) {
 	}
 	if w := do(h, "DELETE", u, "", hdr); w.Code != 204 {
 		t.Fatalf("сброс: %d", w.Code)
+	}
+}
+
+func TestWorkoutsOffline(t *testing.T) {
+	h, auth := exServer(t)
+	id := "01234567-89ab-7def-8123-0000000000aa"
+	for _, c := range []struct {
+		body string
+		auth map[string]string
+		code int
+	}{
+		{`{"ids":["` + id + `"],"sets":true}`, nil, 401},
+		{`{"ids":["` + id + `"],"sets":true}`, auth, 200},
+		{`{"ids":[]}`, auth, 400},
+		{`{"ids":["не id"]}`, auth, 400},
+	} {
+		if w := do(h, "POST", "/v1/workouts/offline", c.body, c.auth); w.Code != c.code {
+			t.Errorf("%s: код %d, ждали %d", c.body, w.Code, c.code)
+		}
 	}
 }

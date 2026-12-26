@@ -22,9 +22,13 @@ struct WatchPlayScreen: View {
     @State private var crown = 0.0
     /// Правка повторов: число на одну сторону. nil — колёсико ничего не меняет (случайный поворот не портит запись).
     @State private var draft: Int?
+    /// Какую сторону правим: true — левую, false — правую, nil — обе.
+    @State private var draftLeft: Bool?
+    /// Правка веса снаряда: nil — не правим.
+    @State private var draftKg: Double?
     @FocusState private var crownFocused: Bool
 
-    private var editing: Bool { draft != nil }
+    private var editing: Bool { draft != nil || draftKg != nil }
     private var showsArt: Bool { art.count == 2 && !editing }
 
     private func artImage(_ i: Int, height: CGFloat) -> some View {
@@ -37,33 +41,54 @@ struct WatchPlayScreen: View {
     var body: some View {
         Group { if working { workBody } else { restBody } }
             // Шаг сменился сам (таймер, телефон) — неподтверждённое число не записываем.
-            .onChange(of: "\(m.stepNo)-\(m.resting)-\(m.exerciseId)") { draft = nil }
+            .onChange(of: "\(m.stepNo)-\(m.resting)-\(m.exerciseId)") { draft = nil; draftLeft = nil; draftKg = nil }
     }
 
-    private func startEdit(_ value: Int) { haptic(.click); crown = Double(value); draft = value }
+    private func startEdit(_ value: Int, left: Bool? = nil) { haptic(.click); draftKg = nil; crown = Double(value); draftLeft = left; draft = value }
 
     private func commitEdit() {
+        if let v = draftKg { haptic(.success); m.onWeight?(v - m.weight); draftKg = nil; return }
         guard let v = draft else { return }
         haptic(.success)
-        if m.resting { m.onPrep?(v) } else { onRepsSet?(v) }
-        draft = nil
+        if m.resting { m.onPrep?(v) }
+        else if let left = draftLeft { m.onSides?(left ? v : m.value, left ? m.rightValue : v) }
+        else { onRepsSet?(v) }
+        draft = nil; draftLeft = nil
     }
 
-    private func nudge(_ d: Int) { let v = min(999, max(1, (draft ?? 0) + d)); draft = v; crown = Double(v) }
+    private func nudge(_ d: Int) { let v = min(9999, max(1, (draft ?? 0) + d)); draft = v; crown = Double(v) }
+
+    /// Что стоит на стороне прямо сейчас, с учётом правки.
+    private func shownSide(left: Bool) -> Int {
+        let own = left ? m.value : m.rightValue
+        guard let d = draft else { return own }
+        guard let editingLeft = draftLeft else { return left ? d : max(1, m.rightValue + d - m.value) }
+        return editingLeft == left ? d : own
+    }
+    private func total(_ d: Int, _ sides: Int) -> Int { sides == 2 && !m.resting ? shownSide(left: true) + shownSide(left: false) : d * sides }
+
+    /// Нажали на сторону — колёсико и «− +» меняют только её.
+    private func sideButton(_ text: String, left: Bool, id: String) -> some View {
+        Button { startEdit(left ? m.value : m.rightValue, left: left) } label: {
+            Text(text).font(.system(size: 13, weight: draft != nil && draftLeft == left ? .bold : .medium)).monospacedDigit()
+                .foregroundStyle(draft != nil && draftLeft == left ? .white : Color(white: 0.56))
+                .padding(.vertical, 10).contentShape(Rectangle())
+        }.buttonStyle(.plain).padding(.vertical, -10).accessibilityIdentifier(id)
+    }
 
     /// Число повторов: нажали — правим колёсиком, подтверждает большая кнопка внизу. `sides` 2 — показываем сумму сторон.
     @ViewBuilder private func repsNumber(_ value: Int, sides: Int, step: Int, font: Font, color: Color, id: String) -> some View {
         if let d = draft {
-            Text("\(d * sides)").font(font).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(.white)
+            Text("\(total(d, sides))").font(font).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(.white)
                 .padding(.horizontal, 6).overlay(Capsule().strokeBorder(Self.go, lineWidth: 1.5))
                 .accessibilityIdentifier(id).accessibilityValue(tr("правка"))
                 .focusable().focused($crownFocused)
-                .digitalCrownRotation($crown, from: 1, through: 999, by: Double(step), sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
+                .digitalCrownRotation($crown, from: 1, through: 9999, by: Double(step), sensitivity: .low, isContinuous: false, isHapticFeedbackEnabled: true)
                 .onChange(of: crown) { _, v in if draft != nil { draft = max(1, Int(v.rounded())) } }
                 .onAppear { crownFocused = true }
         } else {
             Button { startEdit(value) } label: {
-                Text("\(value * sides)").font(font).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(color)
+                Text("\(sides == 2 && !m.resting ? value + m.rightValue : value * sides)").font(font).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).foregroundStyle(color)
                     .frame(minWidth: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain).accessibilityIdentifier(id).accessibilityHint(tr("Изменить повторы"))
@@ -76,9 +101,14 @@ struct WatchPlayScreen: View {
             .foregroundStyle(Color(white: 0.8)).accessibilityIdentifier("round")
     }
 
+    @ViewBuilder private var weightButton: some View {
+        if m.canWeigh, m.onWeight != nil { WatchWeightButton(kg: m.weight) { draft = nil; draftLeft = nil; draftKg = m.weight } }
+    }
+
+    /// Круг слева; вес справа — только у «на каждую сторону»: там строка под названием занята сторонами.
     private var roundRow: some View {
-        HStack { if !m.roundText.isEmpty { roundMarkView }; Spacer(minLength: 0) }
-            .padding(.leading, 10).frame(height: 14)
+        HStack { if !m.roundText.isEmpty { roundMarkView }; Spacer(minLength: 0); if m.eachSide { weightButton } }
+            .padding(.horizontal, 10).frame(height: 14)
     }
 
     /// Большая кнопка в режиме правки: записать новое число.
@@ -89,7 +119,7 @@ struct WatchPlayScreen: View {
                 .background(LinearGradient(colors: [Self.goTop, Self.go, Self.goBottom], startPoint: .top, endPoint: .bottom), in: Capsule())
                 .contentShape(Capsule())
         }
-        .buttonStyle(.plain).accessibilityIdentifier("reps-done")
+        .buttonStyle(.plain).accessibilityIdentifier(draftKg != nil ? "weight-done" : "reps-done")
         .modifier(PrimaryActionGesture())
     }
 
@@ -180,8 +210,9 @@ struct WatchPlayScreen: View {
                     .accessibilityValue("\(Int(17 * k))")
                     #endif
                 if !m.sideLabel.isEmpty { sidePills.padding(.top, tight ? 2 : 6) }
-                else if !m.setLabel.isEmpty && !m.roundIsSet { workInfoLine.padding(.top, 4) }
+                else if (!m.setLabel.isEmpty && !m.roundIsSet) || m.canWeigh { workInfoLine.padding(.top, 4) }
                 Spacer(minLength: tight ? 0 : 2)
+                if draftKg != nil { workCapsule(k: k, tight: tight).padding(.horizontal, 14 * k) } else {
                 HStack(spacing: 4) {
                     if showsArt { artImage(0, height: 44) }
                     Text("\(m.value)")
@@ -191,6 +222,7 @@ struct WatchPlayScreen: View {
                         .accessibilityIdentifier("reps")
                     if showsArt { artImage(1, height: 44) }
                 }.padding(.horizontal, 10)
+                }
                 Spacer(minLength: tight ? 0 : 2)
                 workButtons(k: k, height: tight ? 32 : 36)
             }
@@ -244,19 +276,25 @@ struct WatchPlayScreen: View {
         var parts: [String] = []
         if !m.setLabel.isEmpty && !m.roundIsSet { parts.append(m.setLabel) }
         if m.targetGoal > 0 { parts.append(tf("%@ из %@", m.targetDone, m.targetGoal)) }
-        if m.eachSide { parts.append(tf("%@ лев. · %@ прав.", draft ?? m.value, draft ?? m.value)) }
         parts.append(mmss(m.elapsed))
         let counting = m.timeLeft >= 0 && !m.isTime
+        // 40–41 мм: со сторонами или весом точка и колечко отнимали место у самого числа.
+        let narrow = WKInterfaceDevice.current().screenBounds.width < 180 && (m.eachSide || m.canWeigh)
         return HStack(spacing: 6) {
             if !m.sideLabel.isEmpty { sideBadge }
+            if m.eachSide {
+                sideButton(tf("%@ лев.", shownSide(left: true)), left: true, id: "side-left")
+                sideButton(tf("%@ прав.", shownSide(left: false)), left: false, id: "side-right")
+            }
             Text(parts.joined(separator: " · ")).font(.system(size: 13, weight: .medium)).monospacedDigit()
                 .foregroundStyle(Color(white: 0.56)).accessibilityIdentifier("set")
+            if !m.eachSide { weightButton }
             if let n = m.recorded {
-                Text(tf("уже засчитано: %@", m.eachSide ? n * 2 : n)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Self.ember).accessibilityIdentifier("recorded")
+                Text(tf("уже засчитано: %@", n)).font(.system(size: 13, weight: .semibold)).foregroundStyle(Self.ember).accessibilityIdentifier("recorded")
             } else if counting || (!m.isTime && m.timeLeft < 0) {
-                Circle().fill(Color(white: 0.28)).frame(width: 3, height: 3)
+                if !narrow { Circle().fill(Color(white: 0.28)).frame(width: 3, height: 3) }
                 HStack(spacing: 4) {
-                    if counting { timerRing }
+                    if counting, !narrow { timerRing }
                     Text(tf("%@ с", counting ? m.timeLeft : m.setElapsed)).font(.system(size: 13, weight: .semibold)).monospacedDigit()
                         .foregroundStyle(Self.ember).accessibilityIdentifier("set-time")
                 }
@@ -278,7 +316,11 @@ struct WatchPlayScreen: View {
     private func workCapsule(k: CGFloat, tight: Bool) -> some View {
         let height: CGFloat = tight ? 36 : 44, knob: CGFloat = tight ? 30 : 36
         return HStack(spacing: 0) {
-            if m.isTime {
+            if let v = draftKg {
+                knobButton("minus", size: knob, id: "weight-minus", label: tr("Меньше веса")) { draftKg = WatchWeightNumber.clamp(v - 0.5) }
+                WatchWeightNumber(kg: Binding(get: { draftKg ?? v }, set: { if draftKg != nil { draftKg = $0 } }), font: .system(size: (tight ? 26 : 32) * k, weight: .semibold)).frame(maxWidth: .infinity)
+                knobButton("plus", size: knob, id: "weight-plus", label: tr("Больше веса")) { draftKg = WatchWeightNumber.clamp(v + 0.5) }
+            } else if m.isTime {
                 if showsArt { artImage(0, height: height - 4) }
                 Text("\(m.value)")
                     .font(.system(size: 42 * k, weight: .semibold)).tracking(-1.1).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5)
@@ -341,7 +383,7 @@ struct WatchPlayScreen: View {
             .modifier(PrimaryActionGesture())
             workChip("pause.fill", side: side, id: "pause", label: tr("Пауза"), onPause)
         }
-        .padding(.horizontal, 22 * k))
+        .padding(.horizontal, 12 * k))
     }
 
     private func workChip(_ icon: String, side: CGFloat, id: String, label: String, _ action: @escaping () -> Void) -> some View {
@@ -364,22 +406,22 @@ struct WatchPlayScreen: View {
         GeometryReader { g in
             let k = min(1.25, g.size.width / 198 * 1.14)
             let tight = Self.tight(g.size.height)
-            // Кольцо занимает то, что остаётся от подписи, капсулы и кнопок.
-            let ring = min(66, max(44, g.size.height - Self.dotsInset - (tight ? 84 : 97)))
+            // Главное на отдыхе — что делать дальше и сколько (владелец); кольцу с секундами остаётся остальное.
+            let ring = min(52, max(34, g.size.height - Self.dotsInset - (tight ? 99 : 116)))
             VStack(spacing: 0) {
                 restRing(size: ring).padding(.top, tight ? 0 : 2)
                 VStack(spacing: 1) {
-                    Text(tr("Дальше"))
+                    Text(m.nextWeight > 0 ? tr("Дальше") + " · " + tf("%@ кг", m.nextWeight.formatted()) : tr("Дальше"))
                         .font(.system(size: 9, weight: .medium)).foregroundStyle(Color(white: 0.56)).accessibilityIdentifier("set")
-                    Text(name).font(.system(size: 14 * k, weight: .semibold)).tracking(-0.12)
+                    Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.12)
                         .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.7).accessibilityIdentifier("step")
                         #if DEBUG
-                        .accessibilityValue("\(Int(14 * k))")
+                        .accessibilityValue("\(Int(17 * k))")
                         #endif
                 }.padding(.top, tight ? 1 : 3).padding(.horizontal, 8)
-                restPrepCapsule.padding(.top, tight ? 1 : 3)
+                restPrepCapsule(tight: tight).padding(.top, tight ? 1 : 3)
                 Spacer(minLength: tight ? 0 : 3)
-                if editing { confirmButton.padding(.horizontal, 22 * k) } else { restButtons(k: k, height: tight ? 32 : 36) }
+                if editing { confirmButton.padding(.horizontal, 22 * k) } else { restButtons(k: k, height: tight ? 26 : 28) }
             }
             .padding(.bottom, Self.dotsInset)
             .frame(width: g.size.width, height: g.size.height, alignment: .top)
@@ -403,11 +445,11 @@ struct WatchPlayScreen: View {
                 .rotationEffect(.degrees(-90))
                 .shadow(color: dimmed ? .clear : Self.go.opacity(0.5), radius: 3)
             VStack(spacing: 1) {
-                Text(m.restTitle).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
-                Text("\(m.value)").font(.system(size: size < 56 ? 18 : 22, weight: .semibold)).tracking(-0.6).monospacedDigit()
+                if size >= 48 { Text(m.restTitle).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56)) }
+                Text("\(m.value)").font(.system(size: size < 48 ? 14 : 17, weight: .semibold)).tracking(-0.6).monospacedDigit()
                     .foregroundStyle(Self.restGreen).shadow(color: dimmed ? .clear : Self.restGreen.opacity(0.5), radius: 6)
                     .lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier("rest-value")
-                if m.restTotal > 0 {
+                if m.restTotal > 0, size >= 48 {
                     Text(tf("из %@", m.restTotal)).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
                 }
             }
@@ -416,14 +458,14 @@ struct WatchPlayScreen: View {
     }
 
     /// Что приготовить к следующему упражнению: повторы (или секунды). Колёсико — только после нажатия на число.
-    @ViewBuilder private var restPrepCapsule: some View {
+    @ViewBuilder private func restPrepCapsule(tight: Bool) -> some View {
         if let edit = m.onPrep {
             let step = m.prepIsTime ? 5 : 1
             let sides = m.prepSides
             HStack(spacing: 0) {
                 miniKnob("minus", id: "prep-minus", label: m.prepIsTime ? tr("Меньше времени") : tr("Меньше повторений")) { editing ? nudge(-step) : edit(m.prepValue - step) }
                 Spacer(minLength: 0)
-                repsNumber(m.prepValue, sides: sides, step: step, font: .system(size: 17, weight: .semibold),
+                repsNumber(m.prepValue, sides: sides, step: step, font: .system(size: tight ? 26 : 28, weight: .semibold),
                            color: dimmed ? Color.white : Self.ember, id: "prep-value")
                 if sides == 2 {
                     Text("\(draft ?? m.prepValue)/\(draft ?? m.prepValue)").font(.system(size: 9, weight: .medium)).monospacedDigit()
@@ -432,7 +474,7 @@ struct WatchPlayScreen: View {
                 Spacer(minLength: 0)
                 miniKnob("plus", id: "prep-plus", label: m.prepIsTime ? tr("Больше времени") : tr("Больше повторений")) { editing ? nudge(step) : edit(m.prepValue + step) }
             }
-            .padding(.horizontal, 3).frame(width: 118, height: 26)
+            .padding(.horizontal, 3).frame(width: 150, height: tight ? 35 : 38)
             .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.055)], startPoint: .top, endPoint: .bottom), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
         }
@@ -440,8 +482,8 @@ struct WatchPlayScreen: View {
 
     private func miniKnob(_ icon: String, id: String, label: String, _ action: @escaping () -> Void) -> some View {
         Button { haptic(.click); action() } label: {
-            Image(systemName: icon).font(.system(size: 10, weight: .heavy)).foregroundStyle(Color(white: 0.95))
-                .frame(width: 20, height: 20)
+            Image(systemName: icon).font(.system(size: 13, weight: .heavy)).foregroundStyle(Color(white: 0.95))
+                .frame(width: 32, height: 32)
                 .background(LinearGradient(colors: [Self.chipTop, Self.chipBottom], startPoint: .top, endPoint: .bottom), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
                 .contentShape(Circle())

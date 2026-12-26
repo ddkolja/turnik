@@ -25,6 +25,29 @@ struct ExerciseItem: Decodable, Identifiable, Hashable {
     let variantGroup: String?
     let variantLabel: String?
     let perSide: Bool?
+    /// По нему находится записанное голосом название.
+    let legacyId: String?
+}
+
+extension Array where Element == ExerciseItem {
+    /// Один поиск во всех местах телефона: все названия, падежи, опечатки.
+    func matching(_ q: String, minScore: Int = 1) -> [ExerciseItem] {
+        ExerciseSearch.filter(self, query: q, minScore: minScore) { (name: $0.nameRu, alt: $0.altNames, desc: nil) }
+    }
+}
+extension ExerciseItem { var altNames: String { [nameRuAlt, nameEn, nameEnAlt, aliases].compactMap { $0 }.joined(separator: " ") } }
+
+/// Название в результатах поиска; под ним — другое название, если нашлось по нему.
+struct ExerciseNameLabel: View {
+    let name: String
+    var aliases: String?
+    var query = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(name).foregroundStyle(T.text).multilineTextAlignment(.leading)
+            if let a = ExerciseSearch.matchedAlias(query, name: name, aliases: aliases) { Text(a).font(.footnote).foregroundStyle(T.textSecondary) }
+        }
+    }
 }
 
 struct EquipmentRef: Decodable, Hashable { let nameRu: String }
@@ -98,7 +121,7 @@ struct ExercisesView: View {
     private var sectionList: [ExerciseItem] { all.filter { inSection($0, section) } }
     private var shown: [ExerciseItem] {
         let base = sectionList.filter { section != "train" || muscle == "ALL" || $0.muscleGroupPrimary == muscle }
-        return ExerciseSearch.filter(base, query: query) { (name: $0.nameRu, alt: [$0.nameRuAlt, $0.nameEn, $0.nameEnAlt, $0.aliases].compactMap { $0 }.joined(separator: " "), desc: $0.descriptionRu) }
+        return ExerciseSearch.filter(base, query: query) { (name: $0.nameRu, alt: $0.altNames, desc: $0.descriptionRu) }
     }
 
     var body: some View {
@@ -139,7 +162,7 @@ struct ExercisesView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(T.bg.ignoresSafeArea()).navigationBarHidden(true)
             .sheet(isPresented: $adding) { NewExerciseView { Task { await load() } } }
-            .sheet(isPresented: $complexes) { ComingSoonView(icon: "play.rectangle", title: tr("Комплексы упражнений"), text: tr("Ролики с комплексами переносятся из старого приложения.")) }
+            .sheet(isPresented: $complexes) { NavigationStack { ComplexesView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Закрыть")) { complexes = false } } } } }
         }.task { await load() }
     }
 
@@ -185,6 +208,7 @@ struct ExercisesView: View {
                         Text(ex.nameRu).font(.system(size: 16, weight: .bold)).multilineTextAlignment(.leading)
                         if ex.ownerUserId != nil { Text(tr("МОЁ")).font(.system(size: 10, weight: .bold)).foregroundStyle(T.accent).padding(.horizontal, 6).padding(.vertical, 2).background(T.accent.opacity(0.15), in: Capsule()) }
                     }
+                    if let a = ExerciseSearch.matchedAlias(query, name: ex.nameRu, aliases: ex.aliases) { Text(a).font(.system(size: 13)).foregroundStyle(T.textSecondary) }
                     HStack(spacing: 8) {
                         Text(ExLabels.muscle(ex.muscleGroupPrimary)).font(.system(size: 13)).foregroundStyle(T.textSecondary)
                         HStack(spacing: 3) { ForEach(1...5, id: \.self) { d in Circle().fill(d <= ex.difficulty ? T.accent : T.border).frame(width: 6, height: 6) } }
@@ -242,6 +266,7 @@ struct ExerciseBody: View {
             if let v = info?.videoUrl, let u = URL(string: v) {
                 SwiftUI.Link(destination: u) { Label(tr("Смотреть ролик"), systemImage: "play.circle.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(T.accent) }
             }
+            if let a = ex.aliases, !a.isEmpty { Text(tf("Ещё называют: %@", a.replacingOccurrences(of: ";", with: ","))).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("ex-aliases") }
             Text(ex.descriptionRu).font(.system(size: 14)).foregroundStyle(T.textSecondary).accessibilityIdentifier("ex-description")
             if let tips = info?.tipsRu, !tips.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -286,7 +311,10 @@ struct ExerciseBody: View {
 struct NewExerciseView: View {
     var onCreated: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var name = ""
+    @State private var name: String
+    @State private var askCancel = false
+    private var changed: Bool { ![name, nameEn, desc, tips].allSatisfy(\.isEmpty) }
+    init(name: String = "", onCreated: @escaping () -> Void) { self.onCreated = onCreated; _name = State(initialValue: name) }
     @State private var nameEn = ""
     @State private var category = "STRENGTH"
     @State private var primary = "FULL_BODY"
@@ -323,8 +351,9 @@ struct NewExerciseView: View {
             }
             .scrollContentBackground(.hidden).background(T.bg)
             .navigationTitle(tr("Своё упражнение")).navigationBarTitleDisplayMode(.inline)
+            .unsavedGuard(changed, ask: $askCancel) { dismiss() }
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Отмена")) { if changed { askCancel = true } else { dismiss() } }.accessibilityIdentifier("new-ex-cancel") }
                 ToolbarItem(placement: .confirmationAction) { Button(saving ? tr("Сохранение…") : tr("Создать")) { Task { await save() } }.disabled(saving).accessibilityIdentifier("new-ex-save") }
             }
         }

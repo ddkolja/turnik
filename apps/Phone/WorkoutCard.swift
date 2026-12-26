@@ -16,20 +16,50 @@ struct CardPhase: Decodable {
 }
 
 /// Упражнение основной части на карточке; правится на месте, как на странице тренировки в старом приложении.
-struct CardItem: Decodable, Identifiable, Equatable {
-    struct Ex: Decodable, Equatable { let id: String; let nameRu: String; let nameEn: String?; let exerciseType: String? }
+struct CardItem: Codable, Identifiable, Equatable {
+    struct Ex: Codable, Equatable { let id: String; let nameRu: String; let nameEn: String?; let exerciseType: String? }
     var id: String
     var exercise: Ex
     var sets: Int?
     var reps: Int?
     var durationSec: Int?
     var restSec: Int?
+    /// Общий объём «по подходам», повторов.
+    var volume: Int?
+    var weightKg: Double?
+    var amrap: Bool?
+    var targetReps: Int?
 
+    /// Объём, который предстоит набрать: свой или подходы × круги × повторы.
+    func total(cycles: Int) -> Int { volume ?? max(sets ?? 1, 1) * max(cycles, 1) * (reps ?? 10) }
     var isTime: Bool { exercise.exerciseType == "TIME" || ((durationSec ?? 0) > 0 && (reps ?? 0) == 0) }
     var line: String {
         let s = max(sets ?? 1, 1)
         let v = isTime ? "\(durationSec ?? 0) \(tr("с"))" : "\(reps ?? 0)"
         return s > 1 ? "\(s) × \(v)" : (isTime ? v : "× \(v)")
+    }
+}
+
+/// Строка списка на карточке: упражнение или лесенка (одно упражнение несколько раз подряд).
+enum CardLine: Identifiable {
+    case one(CardItem), ladder([CardItem], open: Bool)
+    var id: String { switch self { case .one(let i): i.id; case .ladder(let r, _): "ladder-\(r[0].id)" } }
+    var ids: Set<String> { switch self { case .one(let i): [i.id]; case .ladder(let r, _): Set(r.map(\.id)) } }
+
+    static func list(_ main: [CardItem], open: Set<String>, flat: Bool) -> [CardLine] {
+        if flat { return main.map { .one($0) } }
+        return consecutiveRuns(main) { $0.exercise.id }.flatMap { r -> [CardLine] in
+            guard r.count > 1 else { return [.one(r[0])] }
+            let isOpen = open.contains(r[0].id)
+            return [.ladder(r, open: isOpen)] + (isOpen ? r.map { .one($0) } : [])
+        }
+    }
+    /// «2, 3, 4, 3, 2»; несколько подходов — «5 × 10».
+    static func steps(_ r: [CardItem]) -> String {
+        r.map { i in
+            let n = max(i.sets ?? 1, 1), v = i.isTime ? "\(i.durationSec ?? 0) \(tr("с"))" : (i.reps ?? 0) > 0 ? "\(i.reps!)" : tr("макс")
+            return n > 1 ? "\(n) × \(v)" : v
+        }.joined(separator: ", ")
     }
 }
 
@@ -63,7 +93,7 @@ struct CardStats: Decodable {
 struct CardData: Decodable {
     let name: String
     var cycles: Int
-    let cycleRestSec: Int
+    var cycleRestSec: Int
     var main: [CardItem]
     var warmup: CardPhase
     var cooldown: CardPhase
@@ -88,13 +118,19 @@ struct WorkoutCardView: View {
     @State private var card: CardData?
     @State private var error = ""
     @State private var starting = false
-    /// Другой формат этой тренировки, выбранный человеком; пусто — как записана.
-    @State private var format = ""
-    @State private var dirty = false
+    @State private var typing = false        // открыта клавиатура: её «Готово» ложится поверх «Начать»
+    /// Правки, которые ещё не подтвердил сервер; лежат и на диске (`CardDrafts`).
+    @State private var draft = CardDraft()
+    @State private var saving: Task<Void, Never>?
+    @State private var saveNote = SaveNote.none
+    @State private var askReset = false
+    @State private var before: CardData?      // какой карточка была до первой правки в этом окне
+    private enum SaveNote: Equatable { case none, saving, saved, waiting, failed(String) }
     @State private var editing: CardItem?
     @State private var replacing: CardItem?
     @State private var adding = false
     @State private var reorder = false
+    @State private var openLadders: Set<String> = []
     @State private var visError = ""
     @State private var isFav = false
     @State private var askDelete = false
@@ -122,8 +158,7 @@ struct WorkoutCardView: View {
                             Button { Task { await toggleFav() } } label: { Image(systemName: isFav ? "heart.fill" : "heart").foregroundStyle(isFav ? Color(red: 1, green: 0.30, blue: 0.43) : T.text) }
                                 .accessibilityIdentifier("card-fav").accessibilityLabel(isFav ? tr("Убрать из избранного") : tr("В избранное"))
                             Menu {
-                                Button(reorder ? tr("Готово") : tr("Порядок")) { reorder.toggle() }.accessibilityIdentifier("card-reorder")
-                                if c.own != true { Button { Task { await makeCopy() } } label: { Label(tr("Сделать свою версию"), systemImage: "doc.on.doc") }.accessibilityIdentifier("card-copy") }
+                                Button { Task { await makeCopy() } } label: { Label(tr("Сделать копию"), systemImage: "doc.on.doc") }.accessibilityIdentifier("card-copy")
                                 if c.own == true { Button(role: .destructive) { askDelete = true } label: { Label(tr("Удалить тренировку"), systemImage: "trash") }.accessibilityIdentifier("card-delete") }
                             } label: { Image(systemName: "ellipsis.circle") }.accessibilityIdentifier("card-more").accessibilityLabel(tr("Ещё"))
                         }
@@ -131,18 +166,21 @@ struct WorkoutCardView: View {
                 }
             }
             .sheet(item: $editing) { it in
-                ItemEditor(item: it, onSave: { upd in
-                    if let i = card?.main.firstIndex(where: { $0.id == upd.id }) { card?.main[i] = upd; dirty = true }
-                }, onReplace: { replacing = it }, onRemove: { card?.main.removeAll { $0.id == it.id }; dirty = true })
+                ItemEditor(item: it, bySets: card.map(bySets) ?? false, cycles: card?.cycles ?? 1, onSave: { upd in
+                    change(.main) { c in if let i = c.main.firstIndex(where: { $0.id == upd.id }) { c.main[i] = upd } }
+                }, onReplace: { replacing = it }, onRemove: { change(.main) { c in c.main.removeAll { $0.id == it.id } } })
                 .presentationDetents([.large])
             }
             .sheet(item: $replacing) { old in
                 ExercisePicker { ex in
                     let t = ex.exerciseType == "TIME"
-                    if let i = card?.main.firstIndex(where: { $0.id == old.id }) {
-                        card?.main[i].exercise = .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType)
-                        card?.main[i].reps = t ? nil : (ex.defaultReps ?? 10); card?.main[i].durationSec = t ? (ex.defaultDurationSec ?? 30) : nil
-                        dirty = true
+                    change(.main) { c in
+                        guard let i = c.main.firstIndex(where: { $0.id == old.id }) else { return }
+                        // «По подходам» объём остаётся: было 50 — и у нового 50.
+                        let volume = bySets(c) && !t && !old.isTime ? c.main[i].total(cycles: c.cycles) : nil
+                        c.main[i].exercise = .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType)
+                        c.main[i].reps = t ? nil : (ex.defaultReps ?? 10); c.main[i].durationSec = t ? (ex.defaultDurationSec ?? 30) : nil
+                        c.main[i].volume = volume; c.main[i].weightKg = nil; c.main[i].amrap = nil; c.main[i].targetReps = nil
                     }
                 }
             }
@@ -151,12 +189,17 @@ struct WorkoutCardView: View {
                     let t = ex.exerciseType == "TIME"
                     let it = CardItem(id: "n-\(UUID().uuidString)", exercise: .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType),
                                       sets: ex.defaultSets ?? 1, reps: t ? nil : (ex.defaultReps ?? 10), durationSec: t ? (ex.defaultDurationSec ?? 30) : nil, restSec: 60)
-                    card?.main.append(it); dirty = true
+                    change(.main) { $0.main.append(it) }
                 }
             }
         }
         .task(id: tab) { if tab == 1, stats == nil { stats = try? await CardStats.load(id: target.id) } }
         .task { await load(); isFav = ((try? await API.shared.favoriteIDs("workouts")) ?? []).contains(target.id) }
+        .onDisappear { if case .none = saveNote {} else { saving?.cancel(); let id = target.id; Task { await Self.push(id) } } }
+        .confirmationDialog(tr("Вернуть тренировку как была?"), isPresented: $askReset, titleVisibility: .visible) {
+            Button(tr("Вернуть оригинал"), role: .destructive) { Task { await resetOriginal() } }.accessibilityIdentifier("card-reset-ok")
+            Button(tr("Отмена"), role: .cancel) {}
+        } message: { Text(tr("Все ваши правки этой тренировки пропадут: упражнения, порядок, числа, отдых и вид.")) }
         .confirmationDialog(tr("Удалить тренировку?"), isPresented: $askDelete, titleVisibility: .visible) {
             Button(tr("Удалить тренировку"), role: .destructive) { Task { await deleteIt() } }.accessibilityIdentifier("card-delete-ok")
             Button(tr("Отмена"), role: .cancel) {}
@@ -178,12 +221,67 @@ struct WorkoutCardView: View {
         return r.allSatisfy { $0 == f } ? f : nil
     }
 
-    private func setAllRest(_ delta: Int) {
+    private func setAllRest(_ v: Int) { change(.main) { c in for i in c.main.indices { c.main[i].restSec = v } } }
+
+    // MARK: сохранение — каждая правка сразу
+
+    private enum Part { case main, cycleRest, format, warmup, cooldown }
+
+    private func change(_ parts: Part..., f: (inout CardData) -> Void) {
         guard var c = card else { return }
-        let base = commonRest(c) ?? 0
-        let v = max(0, min(300, base + delta))
-        for i in c.main.indices { c.main[i].restSec = v }
-        card = c; dirty = true
+        if before == nil { before = c }
+        f(&c); c.hasVersion = true; card = c
+        for p in parts {
+            switch p {
+            case .main: draft.main = c.main; draft.cycles = c.cycles
+            case .cycleRest: draft.cycleRestSec = c.cycleRestSec
+            case .format: draft.format = c.format
+            case .warmup: draft.warmup = .init(include: c.warmup.include, selected: c.warmup.selected)
+            case .cooldown: draft.cooldown = .init(include: c.cooldown.include, selected: c.cooldown.selected)
+            }
+        }
+        CardDrafts.write(target.id, draft)
+        saveNote = .saving
+        saving?.cancel()
+        // Несколько нажатий «+» подряд уходят одним запросом.
+        saving = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { await saveNow() } }
+    }
+
+    /// «Отменить правки»: как было при открытии карточки.
+    private func undo() {
+        guard let b = before else { return }
+        if !b.hasVersion { Task { await resetOriginal(); if card?.hasVersion == false { before = nil } }; return }   // без сети кнопка остаётся
+        change(.main, .cycleRest, .format, .warmup, .cooldown) { $0 = b }
+        before = nil
+    }
+
+    private func saveNow() async {
+        switch await Self.push(target.id) {
+        case .saved: if let left = CardDrafts.read(target.id) { draft = left } else { draft = CardDraft(); if saveNote != .none { saveNote = .saved } }
+        case .waiting: saveNote = .waiting
+        case .rejected(let why): saveNote = .failed(why)
+        }
+    }
+
+    @discardableResult private static func push(_ id: String) async -> CardDrafts.Outcome {
+        let r = await CardDrafts.send(id)
+        if case .saved = r { NotificationCenter.default.post(name: .turnikVersionSaved, object: nil) }
+        return r
+    }
+
+    @ViewBuilder private var saveRow: some View {
+        switch saveNote {
+        case .none: EmptyView()
+        case .saving: Label(tr("Сохраняю…"), systemImage: "arrow.triangle.2.circlepath").font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("card-save-state")
+        case .saved: Label(tr("Сохранено"), systemImage: "checkmark").font(.footnote).foregroundStyle(T.goodText).accessibilityIdentifier("card-save-state")
+        case .waiting: Label(tr("Сохранено на телефоне. Отправится, когда появится сеть"), systemImage: "wifi.slash").font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("card-save-state")
+        case .failed(let why):
+            HStack {
+                Text(tf("Не сохранено: %@", why)).font(.footnote).foregroundStyle(T.heart).accessibilityIdentifier("card-save-state")
+                Spacer()
+                Button(tr("Повторить")) { saveNote = .saving; Task { await saveNow() } }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("card-save-retry")
+            }
+        }
     }
 
     private func content(_ c: CardData) -> some View {
@@ -194,66 +292,95 @@ struct WorkoutCardView: View {
             }.listRowBackground(Color.clear)
             if tab == 1 { statsSections } else {
             heroSection(c)
+            formatSection(c)
             Section {
                 if !bySets(c) {   // в «подходах» кругов и отдыха по таймеру нет
-                Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { card?.cycles = $0; dirty = true }), in: 1...20) {
+                Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { v in change(.main) { $0.cycles = v } }), in: 1...100) {
                     LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
                 }.accessibilityIdentifier("card-cycles")
-                HStack {
-                    Text(tr("Отдых у всех"))
-                    Spacer()
-                    Button { setAllRest(-5) } label: { Image(systemName: "minus.circle.fill").font(.title3) }.buttonStyle(.plain).accessibilityIdentifier("card-rest-minus")
-                    Text(commonRest(c).map { "\($0) \(tr("с"))" } ?? tr("разный"))
-                        .monospacedDigit().frame(minWidth: 58).foregroundStyle(T.accent).accessibilityIdentifier("card-rest-value")
-                    Button { setAllRest(5) } label: { Image(systemName: "plus.circle.fill").font(.title3) }.buttonStyle(.plain).accessibilityIdentifier("card-rest-plus")
+                SecondsField(title: commonRest(c) == nil ? tr("Отдых у всех (сейчас разный)") : tr("Отдых у всех"),
+                             value: Binding(get: { card.flatMap(commonRest) ?? 0 }, set: { setAllRest($0) }), live: true, id: "card-rest")
+                if c.cycles > 1 {
+                    SecondsField(title: tr("Отдых между кругами"), value: Binding(get: { card?.cycleRestSec ?? c.cycleRestSec }, set: { v in change(.cycleRest) { $0.cycleRestSec = v } }), live: true, id: "card-cycle-rest")
                 }
                 }
                 if c.hasVersion {
                     HStack {
-                        Label(tr("Твоя версия с прошлого раза"), systemImage: "bookmark.fill").foregroundStyle(T.accent).font(.footnote)
+                        Label(tr("Твоя версия"), systemImage: "bookmark.fill").foregroundStyle(T.accent).font(.footnote)
                         Spacer()
-                        Button(tr("Вернуть оригинал")) { Task { await resetOriginal() } }.font(.footnote).accessibilityIdentifier("card-reset")
+                        if before != nil { Button(tr("Отменить правки")) { undo() }.font(.footnote).buttonStyle(.borderless).padding(.trailing, 8).accessibilityIdentifier("card-undo") }
+                        Button(tr("Вернуть оригинал")) { askReset = true }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("card-reset")
                     }
                 }
             }.listRowBackground(T.surface)
-            formatSection(c)
-            phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { card?.warmup = $0 }))
-            Section(tr("Основная часть")) {
-                ForEach(c.main) { it in
+            phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { v in change(.warmup) { $0.warmup = v } }))
+            Section {
+                let lines = CardLine.list(c.main, open: openLadders, flat: reorder)
+                ForEach(lines) { l in
+                    switch l {
+                    case .ladder(let r, let open):
+                    Button { withAnimation { if open { openLadders.remove(r[0].id) } else { openLadders.insert(r[0].id) } } } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(r[0].exercise.nameRu).foregroundStyle(T.text)
+                                Spacer()
+                                if !r.contains(where: { $0.isTime || ($0.reps ?? 0) == 0 }) { Text(tf("всего %@", r.reduce(0) { $0 + $1.total(cycles: c.cycles) })).foregroundStyle(T.textSecondary).monospacedDigit() }
+                                Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(T.textSecondary)
+                            }
+                            Text(CardLine.steps(r)).font(.subheadline).foregroundStyle(T.textSecondary).monospacedDigit()
+                        }
+                    }.accessibilityIdentifier("card-ladder-\(r[0].exercise.id)")
+                    case .one(let it):
                     Button { editing = it } label: {
                         HStack {
                             Text(it.exercise.nameRu).foregroundStyle(T.text)
                             Spacer()
                             if bySets(c), !it.isTime {
-                                Text(tf("всего %@", (it.sets ?? 1) * c.cycles * (it.reps ?? 10))).foregroundStyle(T.textSecondary).monospacedDigit()
+                                Text(tf("всего %@", it.total(cycles: c.cycles))).foregroundStyle(T.textSecondary).monospacedDigit()
                             } else {
                                 Text(it.line).foregroundStyle(T.textSecondary).monospacedDigit()
-                                if !bySets(c) { Text("· \(it.restSec ?? 0) \(tr("с"))").font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
+                                if !bySets(c), it.id != c.main.last?.id { Text("· \(it.restSec ?? 0) \(tr("с"))").font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
                             }
                         }
                     }.accessibilityIdentifier("card-item-\(it.exercise.id)")
+                    }
                 }
-                .onDelete { idx in card?.main.remove(atOffsets: idx); dirty = true }
-                .onMove { from, to in card?.main.move(fromOffsets: from, toOffset: to); dirty = true }
+                .onDelete { idx in let gone = idx.reduce(into: Set<String>()) { $0.formUnion(lines[$1].ids) }; change(.main) { $0.main.removeAll { gone.contains($0.id) } } }
+                // Перестановка — по отдельным строкам: лесенки раскрываются кнопкой «Порядок».
+                .onMove(perform: lines.count == c.main.count && !lines.contains { if case .ladder = $0 { true } else { false } }
+                        ? { from, to in change(.main) { $0.main.move(fromOffsets: from, toOffset: to) } } : nil)
                 Button { adding = true } label: { Label(tr("Добавить упражнение"), systemImage: "plus") }.accessibilityIdentifier("card-add")
+            } header: {
+                HStack {
+                    Text(tr("Основная часть"))
+                    Spacer()
+                    if c.main.count > 1 {
+                        Button { withAnimation { reorder.toggle() } } label: { Text(reorder ? tr("Готово") : tr("Порядок")).frame(minWidth: 64, minHeight: 44, alignment: .trailing).contentShape(Rectangle()) }
+                            .font(.footnote.weight(.semibold)).textCase(nil).accessibilityIdentifier("card-reorder")
+                    }
+                }
             }.listRowBackground(T.surface)
-            phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { card?.cooldown = $0 }))
+            phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { v in change(.cooldown) { $0.cooldown = v } }))
             if c.own == true { visibilitySection(c) }
             }
         }
         .environment(\.editMode, .constant(reorder ? .active : .inactive))
         .scrollContentBackground(.hidden)
         .accessibilityIdentifier("card-list")
+        .scrollDismissesKeyboard(.immediately)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
         .safeAreaInset(edge: .bottom) {
-            VStack(spacing: 6) {
+            if !typing { VStack(spacing: 6) {
                 if !error.isEmpty { Text(error).font(.footnote).foregroundStyle(T.heart).multilineTextAlignment(.center) }
+                saveRow   // у кнопки, а не в списке: видно, где бы список ни стоял
                 Button { Task { await start() } } label: {
                     Text(starting ? tr("Загрузка…") : tr("Начать тренировку")).font(.title3.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 10)
                 }
                 .buttonStyle(.borderedProminent).tint(T.accent).disabled(starting || c.main.isEmpty)
                 .accessibilityIdentifier("card-start")
             }
-            .padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
+            .padding(.horizontal, 16).padding(.vertical, 10).background(.bar) }
         }
         // Отдельный экран начала, как «Настройка тренировки» в старом приложении.
     }
@@ -271,7 +398,7 @@ struct WorkoutCardView: View {
                     if let f = c.format, let t = ExLabels.formats[f] { badge(t.uppercased(), color: T.accent) }
                     if let m = c.durationMinutes, m > 0 { badge("\(m) " + tr("МИН"), color: T.textSecondary) }
                     if let d = c.difficulty { badge(tf("Уровень %@/5", d), color: T.textSecondary) }
-                    badge("\(c.main.count) " + tr("УПР"), color: T.textSecondary)
+                    badge("\(Set(c.main.map(\.exercise.id)).count) " + tr("УПР"), color: T.textSecondary)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("card-badges")
                 if let d = c.description, !d.isEmpty { Text(d).font(.footnote).foregroundStyle(T.textSecondary).accessibilityIdentifier("card-description") }
                 if let b = c.basedOn {
@@ -283,29 +410,38 @@ struct WorkoutCardView: View {
         }
     }
 
-    private func bySets(_ c: CardData) -> Bool { (format.isEmpty ? (c.format ?? "CIRCUIT") : format) == "SETS_REPS" }
+    private func bySets(_ c: CardData) -> Bool { c.format == "SETS_REPS" }
 
-    /// Формат — можно поменять под себя; выбор помнится для этой тренировки.
+    /// Вид — под себя: по кругам или по подходам; помнится для этой тренировки на всех устройствах.
     private func formatSection(_ c: CardData) -> some View {
         Section {
-            Picker(tr("Формат"), selection: Binding(
-                get: { format.isEmpty ? (c.format ?? "CIRCUIT") : format },
-                set: { v in
-                    format = v
-                    UserDefaults.standard.set(format, forKey: "format.\(target.id)")
-                    card?.format = v
-                    Task { try? await API.shared.saveFormat(id: target.id, format: v) }   // без сети действует выбор на телефоне
-                })) {
-                ForEach(["CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA"], id: \.self) { Text(ExLabels.formats[$0] ?? $0).tag($0) }
-            }.accessibilityIdentifier("card-format")
+            Picker("", selection: Binding(get: { bySets(card ?? c) }, set: { setFormat($0 ? "SETS_REPS" : "CIRCUIT") })) {
+                Text(tr("По кругам")).tag(false); Text(tr("По подходам")).tag(true)
+            }.pickerStyle(.segmented).accessibilityIdentifier("card-by-sets")
+            if !bySets(c) {
+                Picker(tr("Формат"), selection: Binding(get: { card?.format ?? c.format ?? "CIRCUIT" }, set: { setFormat($0) })) {
+                    ForEach(["CIRCUIT", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA"], id: \.self) { Text(ExLabels.formats[$0] ?? $0).tag($0) }
+                }.accessibilityIdentifier("card-format")
+            }
         } footer: {
-            switch format.isEmpty ? (c.format ?? "CIRCUIT") : format {
+            switch c.format ?? "CIRCUIT" {
             case "CIRCUIT": Text(tr("Все упражнения по очереди, затем следующий круг."))
             case "SETS_REPS": Text(tr("Общий объём каждого упражнения любыми порциями. Без кругов и таймеров."))
             default: EmptyView()
             }
         }.listRowBackground(T.surface)
-        .onAppear { format = UserDefaults.standard.string(forKey: "format.\(target.id)") ?? "" }
+    }
+
+    private func setFormat(_ v: String) {
+        guard let c = card, (c.format ?? "CIRCUIT") != v else { return }
+        // Из подходов в круги: кругов столько, сколько было подходов, по одному подходу в круге.
+        let most = c.main.compactMap(\.sets).max() ?? 1
+        if bySets(c), most > 1 {
+            change(.format, .main) { c in
+                c.format = v; c.cycles = min(100, max(c.cycles, most))
+                for i in c.main.indices { c.main[i].sets = 1 }
+            }
+        } else { change(.format) { $0.format = v } }
     }
 
     private func badge(_ t: String, color: Color) -> some View {
@@ -450,17 +586,33 @@ struct WorkoutCardView: View {
     }
 
     private func load() async {
-        do { card = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: target.id)); dirty = false }
-        catch { self.error = error.localizedDescription }
+        // Правки прошлого раза могли не дойти: сперва отправить, потом читать.
+        if let left = CardDrafts.read(target.id) { draft = left; saveNote = .saving; await saveNow() }
+        do {
+            var c = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: target.id))
+            if let left = CardDrafts.read(target.id) { draft = left; left.apply(to: &c) }
+            card = c
+            // До сборки 39 вид хранился только на телефоне.
+            let key = "format.\(target.id)"
+            if let old = UserDefaults.standard.string(forKey: key) {
+                UserDefaults.standard.removeObject(forKey: key)
+                if !old.isEmpty, old != c.format { setFormat(old) }
+            }
+        } catch { self.error = error.localizedDescription }
     }
 
     private func toggleFav() async {
         let was = isFav; isFav.toggle()
         do { isFav = try await API.shared.toggleFavorite("workouts", id: target.id) } catch { isFav = was; self.error = errorText(error) }
     }
+    /// Копия — то, что сейчас на карточке, со всеми правками; сразу открывается.
     private func makeCopy() async {
-        do { try await API.shared.copyWorkout(id: target.id); note = tr("Копия создана: она в «Мои» и в списке тренировок.") }
-        catch { note = errorText(error) }
+        guard let c = card else { return }
+        do {
+            let id = try await CardDrafts.copy(target.id, card: c)
+            NotificationCenter.default.post(name: .turnikVersionSaved, object: nil)
+            m.cardTarget = CardTarget(id: id, title: c.name + tr(" (копия)"))
+        } catch { note = errorText(error) }
     }
     private func deleteIt() async {
         do { try await API.shared.deleteWorkout(id: target.id); dismiss() }
@@ -468,8 +620,13 @@ struct WorkoutCardView: View {
     }
 
     private func resetOriginal() async {
-        do { try await API.shared.resetVersion(id: target.id); await load() }
-        catch { self.error = error.localizedDescription }
+        saving?.cancel()
+        do {
+            try await API.shared.resetVersion(id: target.id)
+            CardDrafts.drop(target.id); draft = CardDraft(); saveNote = .none; before = nil
+            NotificationCenter.default.post(name: .turnikVersionSaved, object: nil)
+            await load()
+        } catch { note = errorText(error) }
     }
 
     private func start() async {
@@ -478,52 +635,64 @@ struct WorkoutCardView: View {
         m.wakeWatch()
         func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
         do {
-            var unsaved = false
-            if dirty {
-                do { try await API.shared.saveVersion(id: target.id, card: c); dirty = false }
-                catch is URLError { unsaved = true }   // без сети: правки действуют на это занятие
-            }
-            var d: Data
-            if unsaved {
+            saving?.cancel()
+            if CardDrafts.read(target.id) != nil { saveNote = .saving; await saveNow() }
+            let d: Data
+            if CardDrafts.read(target.id) != nil {   // правки не дошли: занимаемся по тому, что на карточке
                 guard let local = OfflineStore.plan(workout: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown), card: c.editJSON) else { throw OfflineStore.NotSaved() }
                 d = local
             } else {
-                d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown))
+                d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown), card: c.editJSON)
             }
-            d = reformatPlan(d, to: UserDefaults.standard.string(forKey: "format.\(target.id)") ?? "")
             try m.launch(d, title: target.title) { await start() }
         } catch { self.error = error.localizedDescription }
     }
 }
 
 extension CardData {
-    /// Круги и основная часть с правками — тем же видом, что в плане.
+    /// Круги, вид, отдых и основная часть с правками — тем же видом, что в плане.
     var editJSON: Data? {
-        let items: [[String: Any]] = main.map { it in
+        let sets = format == "SETS_REPS"
+        let items: [[String: Any]] = main.enumerated().map { n, it in
             var ex: [String: Any] = ["id": it.exercise.id, "nameRu": it.exercise.nameRu]
             if let v = it.exercise.nameEn { ex["nameEn"] = v }
             if let v = it.exercise.exerciseType { ex["exerciseType"] = v }
-            var d: [String: Any] = ["id": it.id, "exercise": ex, "sets": it.sets ?? 1, "restSec": it.restSec ?? 0, "restFixed": true]
-            if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else { d["reps"] = it.reps ?? 10 }
+            // Отдых после последнего упражнения круга — это отдых между кругами.
+            var d: [String: Any] = ["id": it.id, "exercise": ex, "sets": it.sets ?? 1, "restSec": it.restSec ?? 0, "restFixed": n < main.count - 1]
+            if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else if let r = it.reps { d["reps"] = r }
+            if sets, !it.isTime { d["targetReps"] = it.total(cycles: cycles) } else if let v = it.targetReps { d["targetReps"] = v }
+            if let v = it.weightKg { d["weightKg"] = v }
+            if let v = it.amrap { d["amrap"] = v }
             return d
         }
-        return try? JSONSerialization.data(withJSONObject: ["cycles": cycles, "main": items])
+        return try? JSONSerialization.data(withJSONObject: ["cycles": cycles, "main": items, "format": format ?? "CIRCUIT", "cycleRestSec": cycleRestSec, "cycleRestExact": true])
     }
 }
 
-/// Правка одного упражнения: подходы, повторы или секунды, отдых.
+extension Notification.Name {
+    /// Своя версия тренировки изменилась: список показывает её вид и круги.
+    static let turnikVersionSaved = Notification.Name("turnik.versionSaved")
+}
+
+/// Правка одного упражнения: подходы, повторы или секунды, отдых; «по подходам» — одно число «всего».
+/// Каждое изменение сохраняется сразу, закрыть окно можно как угодно.
 private struct ItemEditor: View {
     @State var item: CardItem
+    let bySets: Bool
+    let cycles: Int
     let onSave: (CardItem) -> Void
     var onReplace: (() -> Void)?
     var onRemove: (() -> Void)?
 
+    private func set(_ f: (inout CardItem) -> Void) { var n = item; f(&n); item = n; onSave(n) }
+
     var body: some View {
         ExerciseEditSheet(
             exerciseId: item.exercise.id, name: item.exercise.nameRu, isTime: item.isTime,
-            sets: Binding(get: { item.sets ?? 1 }, set: { item.sets = $0 }),
-            value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : (item.reps ?? 10) }, set: { if item.isTime { item.durationSec = $0 } else { item.reps = $0 } }),
-            rest: Binding(get: { item.restSec ?? 0 }, set: { item.restSec = $0 }),
-            onReplace: onReplace, onRemove: onRemove, onDone: { onSave(item) })
+            sets: Binding(get: { item.sets ?? 1 }, set: { v in set { $0.sets = v } }),
+            value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : (item.reps ?? 10) }, set: { v in set { if $0.isTime { $0.durationSec = v } else { $0.reps = v } } }),
+            rest: Binding(get: { item.restSec ?? 0 }, set: { v in set { $0.restSec = v } }),
+            volume: bySets && !item.isTime ? Binding(get: { item.total(cycles: cycles) }, set: { v in set { $0.volume = v } }) : nil,
+            showsRest: !bySets, live: true, onReplace: onReplace, onRemove: onRemove)
     }
 }

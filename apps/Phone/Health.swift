@@ -59,6 +59,13 @@ final class PlatformHealth: HealthFlag, HKWorkoutSessionDelegate, @unchecked Sen
         }
     }
 
+    /// Разбудить часы ещё раз (они поднимут сеанс и зеркало) и заново подписаться на пульс из «Здоровья».
+    override func retry() {
+        guard alive else { return }
+        wake()
+        watch(since: began == .distantFuture ? Date() : began)
+    }
+
     private func watch(since began: Date) {
         stopQueries()
         lock.lock(); hrValues = []; seen = []; latest = nil; self.began = began; lock.unlock()

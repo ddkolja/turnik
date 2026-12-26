@@ -11,6 +11,7 @@ final class ActivitySync: ObservableObject {
     @Published private(set) var stepGoal = 10000
 
     private let store = HKHealthStore()
+    private var weighing = false
     private var types: Set<HKQuantityType> {
         Set([HKQuantityType.quantityType(forIdentifier: .stepCount), HKQuantityType.quantityType(forIdentifier: .activeEnergyBurned)].compactMap { $0 })
     }
@@ -59,18 +60,29 @@ final class ActivitySync: ObservableObject {
         _ = try? await API.shared.send("POST", "v1/activity", body: body)
     }
 
-    /// Умные весы (Xiaomi и другие) пишут вес в «Здоровье»; берём последнее измерение. nil — данных нет или доступ не выдан.
-    func latestWeightKg() async -> Double? {
-        guard Self.available, let type = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { return nil }
-        do { try await store.requestAuthorization(toShare: [], read: [type]) } catch { return nil }
-        return await withCheckedContinuation { cont in
+    /// Умные весы (Xiaomi и другие) пишут вес в «Здоровье»: новое взвешивание само уходит в дневник веса.
+    /// `ask` — человек нажал сам: можно спросить доступ и отправить последнее ещё раз. nil — данных нет или доступ не выдан.
+    @discardableResult
+    func importWeight(ask: Bool = false) async throws -> Double? {
+        guard Self.available, !weighing, let type = HKQuantityType.quantityType(forIdentifier: .bodyMass) else { return nil }
+        weighing = true; defer { weighing = false }
+        if ask { try await store.requestAuthorization(toShare: [], read: [type]) }
+        else { guard (try? await store.statusForAuthorizationRequest(toShare: [], read: [type])) == .unnecessary else { return nil } }
+        let last: (kg: Double, at: Date)? = await withCheckedContinuation { cont in
             let q = HKSampleQuery(sampleType: type, predicate: nil, limit: 1, sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierEndDate, ascending: false)]) { _, res, _ in
-                let kg = (res?.first as? HKQuantitySample)?.quantity.doubleValue(for: .gramUnit(with: .kilo))
-                cont.resume(returning: kg.map { (($0 * 10).rounded()) / 10 })
+                cont.resume(returning: (res?.first as? HKQuantitySample).map { (($0.quantity.doubleValue(for: .gramUnit(with: .kilo)) * 10).rounded() / 10, $0.endDate) })
             }
             store.execute(q)
         }
+        guard let last else { return nil }
+        // Одно взвешивание отправляется один раз: удалённая из дневника запись сама не вернётся.
+        if !ask, last.at.timeIntervalSince1970 <= UserDefaults.standard.double(forKey: Self.weightKey) { return nil }
+        try await API.shared.addWeight(last.kg, at: last.at)
+        UserDefaults.standard.set(last.at.timeIntervalSince1970, forKey: Self.weightKey)
+        return last.kg
     }
+    /// Момент последнего отправленного взвешивания; при выходе стирается (`OfflineStore.clear`) — у другой учётки свой дневник.
+    private static let weightKey = "health.weight.sentAt"
 
     private func daily(_ id: HKQuantityTypeIdentifier, unit: HKUnit, from: Date, to: Date) async -> [String: Double] {
         guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return [:] }

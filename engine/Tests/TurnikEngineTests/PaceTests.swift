@@ -178,6 +178,24 @@ struct IdleTests {
         #expect(s.idleSuspected)
     }
 
+    @Test("бег узнаётся по старому номеру: новый сервер отдаёт другой id")
+    func runByLegacyId() {
+        func plan(_ legacy: String) -> [PlanStep] {
+            buildPlan(PlanInput(main: [PlanItem(id: "i", durationSec: 45, restSec: 0, sets: 1, exercise: ExerciseSpec(id: "01a25499-11a8-7cd6-9021-c8766b0d7e23", nameRu: "Бег", exerciseType: "TIME", legacyId: legacy))], cycles: 1, cycleRestSec: 0, restBetweenExerciseSec: 0))
+        }
+        #expect(plan("cmqj65hsz003x597epd91c78c").first?.countUp == true)
+        #expect(plan("cmqj65ieh0045597ee20x7e3d").first?.countUp == false)   // высокое поднимание колен — на месте
+        #expect(Voice.files(for: plan("cmqj65hsz003x597epd91c78c")[0]).count == 1)
+    }
+
+    @Test("«на максимум»: голос говорит только название")
+    func maxHasNoNumber() {
+        var s = rstep("a", reps: 10); s.voiceId = "x"
+        #expect(Voice.files(for: s).count == 3)
+        s.noPlannedReps = true
+        #expect(Voice.files(for: s) == ["name/x.m4a"])
+    }
+
     @Test("упражнение на время и бег ждать не должны")
     func timeAndRun() {
         var t = PlanStep(id: "t", name: "t", type: .time, duration: 30, restSec: 0, phase: .main, setIndex: 1)

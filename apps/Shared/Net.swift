@@ -21,6 +21,15 @@ enum TokenStore {
             Link.pushLang()   // язык, токен и адрес сервера идут на часы одним контекстом
         }
     }
+
+    /// Чья учётка: номер человека из токена (без проверки подписи — только чтобы не показать чужое на этом устройстве).
+    static var account: String? {
+        guard let part = token?.split(separator: ".").dropFirst().first else { return nil }
+        var b = part.replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        b += String(repeating: "=", count: (4 - b.count % 4) % 4)
+        guard let d = Data(base64Encoded: b), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return nil }
+        return j["userId"] as? String
+    }
 }
 
 /// Минимальный клиент для часов (и общий путь отправки результата): список и поиск, карточка, план, результат.

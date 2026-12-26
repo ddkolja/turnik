@@ -92,19 +92,26 @@ private struct WatchProgramCard: View {
     @State private var d: WProgramDetail?
     @State private var error = ""
     @State private var busy = false
+    @State private var askLeave = false
+    private func toggle() {
+        guard let d else { return }
+        Task {
+            busy = true; defer { busy = false }
+            do {
+                if d.joined == nil { _ = try await Net.call("POST", "v1/programs/\(id)/join") } else { _ = try await Net.call("DELETE", "v1/programs/\(id)/join") }
+                self.d = try await get("v1/programs/\(id)", WProgramDetail.self); error = ""
+            } catch { self.error = errorText(error) }
+        }
+    }
     var body: some View {
         List {
             if let d {
-                Button {
-                    Task {
-                        busy = true; defer { busy = false }
-                        do {
-                            if d.joined == nil { _ = try await Net.call("POST", "v1/programs/\(id)/join") } else { _ = try await Net.call("DELETE", "v1/programs/\(id)/join") }
-                            self.d = try await get("v1/programs/\(id)", WProgramDetail.self)
-                        } catch { self.error = errorText(error) }
-                    }
-                } label: { Text(d.joined == nil ? tr("Начать программу") : tr("Покинуть программу")).frame(maxWidth: .infinity) }
+                Button { if d.joined == nil { toggle() } else { askLeave = true } } label: { Text(d.joined == nil ? tr("Начать программу") : tr("Покинуть программу")).frame(maxWidth: .infinity) }
                     .tint(d.joined == nil ? T.accent : .gray).disabled(busy)
+                    .confirmationDialog(tr("Покинуть программу?"), isPresented: $askLeave, titleVisibility: .visible) {
+                        Button(tr("Покинуть программу"), role: .destructive) { toggle() }.accessibilityIdentifier("prog-leave-ok")
+                        Button(tr("Отмена"), role: .cancel) {}
+                    }
                 if !d.description.isEmpty { Text(d.description).font(.caption2).foregroundStyle(T.dim) }
                 ForEach(d.weeks, id: \.number) { w in
                     Section("\(tr("Неделя")) \(w.number)") {

@@ -25,6 +25,7 @@ extension API {
 }
 
 struct OnboardingView: View {
+    let m: Model
     var onDone: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var qs: [OnbQuestion] = []
@@ -35,6 +36,7 @@ struct OnboardingView: View {
     @State private var birth = Calendar.current.date(byAdding: .year, value: -30, to: Date()) ?? Date()
     @State private var birthSet = false
     @State private var result: OnbResult?
+    @State private var opened: CardTarget?
     @State private var error = ""
     @State private var busy = false
 
@@ -66,7 +68,7 @@ struct OnboardingView: View {
             HStack(spacing: 10) {
                 if i > 0 { Button { i -= 1; error = "" } label: { Text(tr("Назад")).font(.system(size: 16, weight: .bold)).frame(maxWidth: .infinity).frame(height: 50).background(T.surface, in: RoundedRectangle(cornerRadius: 14)) }.accessibilityIdentifier("onb-back") }
                 Button { next(q) } label: {
-                    Text(i == qs.count - 1 ? tr("Подобрать") : tr("Далее")).font(.system(size: 16, weight: .heavy)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 50)
+                    Text(i == qs.count - 1 ? tr("Подобрать") : tr("Далее")).font(.system(size: 16, weight: .heavy)).foregroundStyle(T.onAccent).frame(maxWidth: .infinity).frame(height: 50)
                         .background(T.accent, in: RoundedRectangle(cornerRadius: 14))
                 }.disabled(busy || !answered(q)).opacity(busy || !answered(q) ? 0.5 : 1).accessibilityIdentifier("onb-next")
             }
@@ -142,15 +144,17 @@ struct OnboardingView: View {
                 Text(tr("ПОДОБРАННЫЕ ТРЕНИРОВКИ")).font(.system(size: 11, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
                 if r.workouts.isEmpty { Text(tr("Подходящих тренировок не нашлось")).foregroundStyle(T.textSecondary) }
                 ForEach(r.workouts) { w in
+                    Button { opened = CardTarget(id: w.id, title: w.title) } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(w.title).font(.system(size: 16, weight: .bold))
                         Text(tf("%@ · %@ мин · %@ упр.", w.category, w.minutes, w.exercises) + (w.estimatedCalories.map { tf(" · ~%@ ккал", $0) } ?? "")).font(.system(size: 12)).foregroundStyle(T.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(14)
                     .background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
-                    .accessibilityIdentifier("onb-workout")
+                    }.buttonStyle(.plain).accessibilityIdentifier("onb-workout")
                 }
             }.padding(16)
         }.accessibilityIdentifier("onb-result")
+        .sheet(item: $opened) { WorkoutCardView(target: $0, m: m) }
     }
 }

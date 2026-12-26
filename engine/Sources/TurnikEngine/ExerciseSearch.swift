@@ -11,7 +11,15 @@ public enum ExerciseSearch {
     }
 
     /// Слова строки: нижний регистр, «ё» → «е», только буквы и цифры, синонимы приведены к одному виду.
+    /// Разбор строки запоминается: каталог один и тот же, а поиск идёт по нему на каждую букву.
     public static func words(_ v: String) -> [String] {
+        if let hit = cache.object(forKey: v as NSString) { return hit.words }
+        let w = split(v); cache.setObject(Words(w), forKey: v as NSString); return w
+    }
+    private final class Words { let words: [String]; init(_ w: [String]) { words = w } }
+    nonisolated(unsafe) private static let cache: NSCache<NSString, Words> = { let c = NSCache<NSString, Words>(); c.countLimit = 8000; return c }()   // NSCache сам потокобезопасен
+
+    private static func split(_ v: String) -> [String] {
         let lowered = v.lowercased().replacingOccurrences(of: "ё", with: "е")
         var out: [String] = [], cur = ""
         for ch in lowered {
@@ -38,6 +46,32 @@ public enum ExerciseSearch {
         return words(q).allSatisfy { hit(h, $0) }
     }
 
+    /// Сколько ошибок прощается: от 5 букв одна, от 8 — две. Короче — только точно: «жим» и «тяга» слишком легко спутать.
+    private static func allowedTypos(_ n: Int) -> Int { n >= 8 ? 2 : n >= 5 ? 1 : 0 }
+
+    /// Слово с опечаткой: сравниваем с целым словом и с его началом (запрос могли не дописать).
+    private static func typo(_ hay: [String], _ w: String) -> Bool {
+        let a = Array(w), k = allowedTypos(a.count)
+        guard k > 0 else { return false }
+        return hay.contains { x in
+            let b = Array(x)
+            guard b.count >= 5, b.count >= a.count - k else { return false }
+            // Последняя строка таблицы Левенштейна даёт расстояние до каждого начала слова сразу.
+            var row = Array(0...b.count)
+            for i in 1...a.count {
+                var prev = row[0]; row[0] = i
+                for j in 1...b.count {
+                    let old = row[j]
+                    row[j] = min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] == b[j - 1] ? 0 : 1))
+                    prev = old
+                }
+            }
+            return row[(max(1, a.count - k))...].contains { $0 <= k }
+        }
+    }
+
+    private static func allMatchTypos(_ hay: [String], _ qw: [String]) -> Bool { qw.allSatisfy { hit(hay, $0) || typo(hay, $0) } }
+
     /// Насколько строка подходит запросу; 0 — не подходит. Пустой запрос подходит всему (1).
     public static func score(_ q: String, name: String, alt: String? = nil, desc: String? = nil) -> Int {
         let qw = words(q)
@@ -49,18 +83,28 @@ public enum ExerciseSearch {
         if nameLine.contains(qLine) { return 80 }
         if qw.allSatisfy({ hit(nw, $0) }) { return 70 }
         if let alt, allMatch(alt, q) { return 50 }
+        // С опечаткой, но все слова на месте — выше, чем одно угаданное слово из нескольких.
+        if allMatchTypos(nw, qw) { return 45 }
+        if let alt, allMatchTypos(words(alt), qw) { return 40 }
         if qw.count > 1, qw.contains(where: { hit(nw, $0) }) { return 30 }
         if let desc, allMatch(desc, q) { return 20 }
         return 0
     }
 
+    /// Другое название, по которому нашлось («Отжимания Ганнибала»); nil — нашлось по самому названию. Другие названия — через «;».
+    public static func matchedAlias(_ q: String, name: String, aliases: String?) -> String? {
+        guard !words(q).isEmpty, score(q, name: name) < 70 else { return nil }
+        return (aliases ?? "").split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }
+            .map { ($0, score(q, name: $0)) }.filter { $0.1 >= 40 }.max { $0.1 < $1.1 }?.0
+    }
+
     /// Отфильтрованный и отсортированный список: сначала точные совпадения, затем по названию.
-    public static func filter<T>(_ items: [T], query: String, _ get: (T) -> (name: String, alt: String?, desc: String?)) -> [T] {
+    public static func filter<T>(_ items: [T], query: String, minScore: Int = 1, _ get: (T) -> (name: String, alt: String?, desc: String?)) -> [T] {
         if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return items }
         return items.compactMap { item -> (T, Int, String)? in
             let f = get(item)
             let s = score(query, name: f.name, alt: f.alt, desc: f.desc)
-            return s > 0 ? (item, s, f.name) : nil
+            return s >= max(1, minScore) ? (item, s, f.name) : nil
         }
         .sorted { $0.1 != $1.1 ? $0.1 > $1.1 : $0.2.localizedCompare($1.2) == .orderedAscending }
         .map(\.0)

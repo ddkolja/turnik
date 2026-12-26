@@ -28,6 +28,9 @@ public enum Voice {
         out.append(sideVariant ? "name_side/\(s.voiceId)_\(s.side!.rawValue).m4a" : "name/\(s.voiceId).m4a")
         if let side = s.side, !sideVariant { out.append("word/\(side == .left ? "levaya" : "pravaya").m4a") }
         if s.phase != .main { return out }
+        // «На максимум»: числа в плане нет, человек впишет сам — говорим только название.
+        if s.type == .reps, s.amrap || s.noPlannedReps { return out }
+        if s.countUp { return out }   // бег: сколько выйдет, столько и выйдет
         if s.type == .time {
             let d = max(1, s.duration)
             if d <= 30 {
@@ -56,7 +59,7 @@ extension Voice {
     ///  - заставка первого шага: название в начале; заставка следующих — за 5 с до конца;
     ///  - начало упражнения: название (в приложении — через полсекунды после сигнала);
     ///  - начало отдыха: «отдых»; за 8 с до конца отдыха (у короткого — сразу) — название следующего упражнения.
-    public static func cue(phase: StepPhase, stepIndex: Int, plan: [PlanStep], remaining: Int, entering: Bool) -> [String] {
+    public static func cue(phase: StepPhase, stepIndex: Int, plan: [PlanStep], remaining: Int, entering: Bool, repeats: Bool = false) -> [String] {
         guard plan.indices.contains(stepIndex) else { return [] }
         let s = plan[stepIndex]
         switch phase {
@@ -69,9 +72,46 @@ extension Voice {
             var out: [String] = []
             if entering { out.append("otdyh.mp3") }
             let announceAt = min(8, s.restSec)
-            if announceAt > 0, remaining == announceAt, plan.indices.contains(stepIndex + 1) { out += files(for: plan[stepIndex + 1]) }
+            let next = repeats ? stepIndex : stepIndex + 1   // объём ещё не закрыт — дальше то же упражнение
+            if announceAt > 0, remaining == announceAt, plan.indices.contains(next) { out += files(for: plan[next]) }
             return out
         default: return []
         }
+    }
+}
+
+/// Кто уже назван: название звучит один раз на упражнение, но каждое упражнение названо.
+/// Состояние общее на приложение, поэтому номер шага хранится вместе с тренировкой.
+public struct SpokenNames: Sendable {
+    private var announced = "", lastPhrase = "", workout = ""
+    private var lastAt: TimeInterval = -.infinity
+    private var spoken: Set<String> = []
+    public init() {}
+
+    /// `files` — что сказать сейчас; `named` — упражнение уже названо, фраз-подсказок поверх не нужно.
+    public mutating func next(workout w: String, phase: StepPhase, stepIndex: Int, plan: [PlanStep], remaining: Int,
+                              entering: Bool, byHand: Bool, repeats: Bool = false, now: TimeInterval) -> (files: [String], named: Bool) {
+        var say = Voice.cue(phase: phase, stepIndex: stepIndex, plan: plan, remaining: remaining, entering: entering, repeats: repeats)
+        if entering, phase == .rest, byHand { say.removeAll { $0 == "otdyh.mp3" } }
+        let key = { (i: Int) in "\(w)-\(i)" }
+        var named = false
+        // Назвали на заставке или в конце отдыха — на старте упражнения только сигнал.
+        if phase == .exercise, entering, key(stepIndex) == announced { say = []; named = true }
+        if phase == .intro, !say.isEmpty { announced = key(stepIndex) }
+        if phase == .rest, plan.indices.contains(stepIndex), plan[stepIndex].restSec > 0, remaining == min(8, plan[stepIndex].restSec) {
+            announced = key(repeats ? stepIndex : stepIndex + 1)
+        }
+        // Одну и ту же фразу подряд не повторяем, даже если состояние пришло повторно.
+        let phrase = say.joined(separator: "|")
+        if !phrase.isEmpty {
+            if workout != w { spoken.removeAll(); workout = w }
+            let once = "\(stepIndex)|\(phase)|\(phrase)"
+            if spoken.contains(once) || (phrase == lastPhrase && now - lastAt < 30) {
+                say = []; named = true
+            } else {
+                spoken.insert(once); lastPhrase = phrase; lastAt = now
+            }
+        }
+        return (say, named)
     }
 }

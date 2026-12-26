@@ -42,6 +42,13 @@ final class Publisher: ObservableObject {
         flush(now: true)
     }
 
+    /// Запись уже на сервере (открыли сделанную тренировку): публикация и её видимость — как там.
+    func known(_ w: UUID, visibility: String) {
+        UserDefaults.standard.set(true, forKey: "submitted.\(w.uuidString)")
+        guard drafts[w.uuidString] == nil, !visibility.isEmpty else { return }
+        save(w.uuidString, Draft(visibility: visibility, sent: true))
+    }
+
     /// Человек выбрал видимость, добавил фото или нажал «Опубликовать».
     func publish(_ w: UUID, visibility: String? = nil, media: Data? = nil) {
         var d = draft(w)

@@ -6,7 +6,30 @@ import TurnikEngine
     @StateObject private var model = Model()
     @AppStorage(AppLang.key) private var lang = ""   // смена языка пересобирает весь интерфейс
     @AppStorage(AppTheme.key) private var theme = "SYSTEM"
+    init() { NumberFields.replaceOnFocus() }
     var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(AppTheme.scheme(theme)).tint(T.accent).environment(\.locale, AppLang.locale).id(lang) } }
+}
+
+/// Нажали на поле с числом — старое число выделено, набранное его заменяет.
+/// Раньше курсор вставал перед ним и цифры склеивались: 120 и «55» давали 3600 секунд отдыха.
+@MainActor
+enum NumberFields {
+    static func replaceOnFocus() {
+        NotificationCenter.default.addObserver(forName: UITextField.textDidBeginEditingNotification, object: nil, queue: .main) { n in
+            nonisolated(unsafe) let field = n.object as? UITextField
+            MainActor.assumeIsolated {
+                guard let f = field else { return }
+                switch f.keyboardType {
+                case .numberPad, .decimalPad:
+                    // Касание ставит курсор уже после начала правки — выделяем следом.
+                    DispatchQueue.main.async { f.selectAll(nil) }
+                case .numbersAndPunctuation:   // несколько чисел через пробел: дописывают в конец
+                    DispatchQueue.main.async { f.selectedTextRange = f.textRange(from: f.endOfDocument, to: f.endOfDocument) }
+                default: break
+                }
+            }
+        }
+    }
 }
 
 struct RootView: View {
@@ -16,7 +39,8 @@ struct RootView: View {
     var body: some View {
         content.onReceive(NotificationCenter.default.publisher(for: .turnikUnauthorized)) { _ in loggedIn = false }
             .onOpenURL { Quiet.handle($0) }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in if loggedIn { Task { await Reminders.sync() }; Task { await OfflinePrefetch.run() }; Task { await m.restoreFromServer() } } }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in if loggedIn { Task { await Reminders.sync() }; Task { await CardDrafts.flush() }; Task { await OfflinePrefetch.run() }; Task { _ = try? await ActivitySync.shared.importWeight() }; Task { await m.restoreFromServer() } } }
+            .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await CardDrafts.flush() } }
             .sheet(item: $m.cardTarget) { WorkoutCardView(target: $0, m: m) }
             .task(id: loggedIn) { if loggedIn { await m.restoreFromServer() } }   // вошли заново — вернуть незаконченную тренировку
             .task(id: loggedIn) {   // язык интерфейса — из профиля, как на сайте
@@ -71,7 +95,7 @@ struct LoginView: View {
                     busy = false
                 }
             } label: {
-                Text(busy ? tr("Подождите…") : creating ? tr("Создать аккаунт") : tr("Войти")).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)
+                Text(busy ? tr("Подождите…") : creating ? tr("Создать аккаунт") : tr("Войти")).font(.system(size: 17, weight: .bold)).foregroundStyle(T.onAccent)
                     .frame(maxWidth: .infinity).padding(.vertical, 15).background(T.accent, in: RoundedRectangle(cornerRadius: 12))
             }.disabled(busy || email.isEmpty || password.isEmpty).accessibilityIdentifier("login-button")
             Button(creating ? tr("Уже есть аккаунт? Войти") : tr("Нет аккаунта? Создать")) { creating.toggle(); error = "" }

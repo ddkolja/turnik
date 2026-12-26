@@ -11,12 +11,16 @@ enum Outbox {
     }
     private static func file(_ id: UUID) -> URL { dir.appendingPathComponent("\(id.uuidString).json") }
 
-    static func put(_ id: UUID, _ body: Data) {
+    static func put(_ id: UUID, _ body: Data, replace: Bool = false) {
         let f = file(id)
-        if !FileManager.default.fileExists(atPath: f.path) { try? body.write(to: f, options: .atomic) }
+        if replace || !FileManager.default.fileExists(atPath: f.path) { try? body.write(to: f, options: .atomic) }
     }
     static var pending: [UUID] {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).compactMap { $0.hasSuffix(".json") ? UUID(uuidString: String($0.dropLast(5))) : nil }
+    }
+    /// Какая по счёту запись этой тренировки ждёт отправки (0 — первая, без продолжений).
+    static func revision(_ id: UUID) -> Int {
+        (try? Data(contentsOf: file(id))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }.flatMap { $0["revision"] as? Int } ?? 0
     }
     static func isPending(_ id: UUID) -> Bool { FileManager.default.fileExists(atPath: file(id).path) }
     /// Сервер отказался принимать: сама эта запись уже не уйдёт.

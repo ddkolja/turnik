@@ -30,7 +30,7 @@ struct PhonePause: View {
     private let secondary = Color(red: 0.596, green: 0.596, blue: 0.651)
     private let tertiary = Color(red: 0.604, green: 0.604, blue: 0.647)
 
-    private var plan: [PlanStep] { m.session.plan }
+    private var plan: [PlanStep] { m.plan }
     private var setsMode: Bool { plan.indices.contains(idx) && plan[idx].bySets && plan[idx].phase == .main }
     private var idx: Int { min(m.state.stepIndex, max(0, plan.count - 1)) }
 
@@ -40,6 +40,10 @@ struct PhonePause: View {
             VStack(spacing: 14) {
                 header(sm)
                 resume
+                if m.pulseLost {
+                    Button { haptic(.click); m.retryPulse() } label: { Label(tr("Вернуть пульс"), systemImage: "heart.text.square").font(.system(size: 14, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44) }
+                        .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1.5)).accessibilityIdentifier("pulse-retry")
+                }
                 AutoPauseToggle(bySets: setsMode).padding(.horizontal, 4)
                 if setsMode, m.state.phase == .exercise {
                     Button(tr("Пропустить упражнение")) { m.act(.resumed); m.act(.skipped(reps: 0)) }
@@ -69,7 +73,7 @@ struct PhonePause: View {
             TextField(tr("Сколько сделано"), text: $editText).keyboardType(.numberPad)
             Button(tr("Сохранить")) { if let i = editIndex, let v = Int(editText), v > 0, m.state.results.indices.contains(i) {
                     let n = m.state.results[i].sides   // вписывают всего, храним на сторону
-                    m.act(.resultEdited(index: i, reps: (v + n - 1) / n))
+                    m.act(n == 2 && v > 1 ? .sideRepsSet(index: i, left: (v + 1) / 2, right: v / 2) : .resultEdited(index: i, reps: (v + n - 1) / n))
                 }; editIndex = nil }
             Button(tr("Отмена"), role: .cancel) { editIndex = nil }
         }
@@ -109,13 +113,16 @@ struct PhonePause: View {
         Text(t.uppercased()).font(.system(size: 10.9, weight: .heavy)).tracking(0.9).foregroundStyle(secondary)
     }
 
-    private func count(_ s: PlanStep) -> String { s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.totalReps)" : tr("макс") }
+    /// «По подходам» — весь объём упражнения, а не первая порция.
+    private func count(_ s: PlanStep) -> String { s.bySets && s.type == .reps && (s.targetReps ?? 0) > 0 ? tf("всего %@", s.targetReps ?? 0) : s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.totalReps)" : tr("макс") }
 
     private var wholeWorkout: some View {
         let main = plan.enumerated().filter { $0.element.phase == .main }
         return panel(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
             VStack(alignment: .leading, spacing: 10) {
-                caption(tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("подход"), tr("подхода"), tr("подходов"))))
+                caption(main.contains { $0.element.bySets }
+                    ? tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("упражнение"), tr("упражнения"), tr("упражнений")))
+                    : tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("подход"), tr("подхода"), tr("подходов"))))
                 VStack(spacing: 5) {
                     ForEach(main, id: \.offset) { i, s in
                         let now = i == idx

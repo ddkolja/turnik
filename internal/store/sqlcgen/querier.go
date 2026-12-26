@@ -50,14 +50,18 @@ type Querier interface {
 	DeleteOwnWorkoutItems(ctx context.Context, arg DeleteOwnWorkoutItemsParams) error
 	DeletePost(ctx context.Context, id uuid.UUID) error
 	DeletePostMedia(ctx context.Context, postID uuid.UUID) error
+	DeleteSessionDiagnostics(ctx context.Context, sessionID uuid.UUID) error
+	DeleteSessionEvents(ctx context.Context, sessionID uuid.UUID) error
 	DeleteSessionExercise(ctx context.Context, id uuid.UUID) error
+	DeleteSessionExercises(ctx context.Context, sessionID uuid.UUID) error
 	DeleteUserDevice(ctx context.Context, arg DeleteUserDeviceParams) (int64, error)
 	DeleteUserGym(ctx context.Context, arg DeleteUserGymParams) error
 	DeleteUserHard(ctx context.Context, id uuid.UUID) error
 	DeleteUserRoutine(ctx context.Context, arg DeleteUserRoutineParams) (int64, error)
 	DeleteUserWorkoutVersion(ctx context.Context, arg DeleteUserWorkoutVersionParams) error
+	// Человек переписал саму тренировку: прежние личные числа и состав больше не закрывают её; выбор разминки и заминки остаётся.
+	DropVersionContent(ctx context.Context, arg DropVersionContentParams) error
 	EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error
-	ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error)
 	// Какие из упражнений существуют, активны и доступны пользователю (системные или свои).
 	ExistingActiveExerciseIDs(ctx context.Context, arg ExistingActiveExerciseIDsParams) ([]uuid.UUID, error)
 	FindUserDeviceByName(ctx context.Context, arg FindUserDeviceByNameParams) (uuid.UUID, error)
@@ -89,14 +93,17 @@ type Querier interface {
 	HidePost(ctx context.Context, arg HidePostParams) error
 	InsertSession(ctx context.Context, arg InsertSessionParams) (WorkoutSession, error)
 	InsertSessionDiagnostic(ctx context.Context, arg InsertSessionDiagnosticParams) error
-	InsertSessionEvent(ctx context.Context, arg InsertSessionEventParams) error
-	InsertSessionExercise(ctx context.Context, arg InsertSessionExerciseParams) error
+	// Весь журнал занятия одним запросом (в длинной тренировке это сотни событий).
+	InsertSessionEvents(ctx context.Context, arg InsertSessionEventsParams) error
 	InsertSessionExerciseReturning(ctx context.Context, arg InsertSessionExerciseReturningParams) (uuid.UUID, error)
+	// Все упражнения занятия одним запросом. JSON, а не unnest: у упражнений разное число подходов.
+	InsertSessionExercises(ctx context.Context, arg InsertSessionExercisesParams) error
 	InsertUserDevice(ctx context.Context, arg InsertUserDeviceParams) (InsertUserDeviceRow, error)
 	InsertUserExercise(ctx context.Context, arg InsertUserExerciseParams) (uuid.UUID, error)
 	InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error)
 	InsertWeightEntry(ctx context.Context, arg InsertWeightEntryParams) (uuid.UUID, error)
-	InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemParams) error
+	// Все строки тренировки одним запросом; items — массив объектов JSON в порядке показа.
+	InsertWorkoutItems(ctx context.Context, arg InsertWorkoutItemsParams) error
 	IsAdmin(ctx context.Context, id uuid.UUID) (bool, error)
 	LastSessionsOfWorkout(ctx context.Context, arg LastSessionsOfWorkoutParams) ([]LastSessionsOfWorkoutRow, error)
 	LatestWeightEntry(ctx context.Context, userID uuid.UUID) (LatestWeightEntryRow, error)
@@ -113,6 +120,7 @@ type Querier interface {
 	ListExerciseLegacyIDs(ctx context.Context, dollar_1 []uuid.UUID) ([]ListExerciseLegacyIDsRow, error)
 	// Упражнения по uuid или старому идентификатору (в версиях они названы старыми).
 	ListExerciseSpecsByRef(ctx context.Context, arg ListExerciseSpecsByRefParams) ([]ListExerciseSpecsByRefRow, error)
+	// оборудование собирается один раз на весь список, а не подзапросом на каждое упражнение
 	ListExercisesForUser(ctx context.Context, termUser uuid.UUID) ([]ListExercisesForUserRow, error)
 	ListExercisesOfSessions(ctx context.Context, dollar_1 []uuid.UUID) ([]SessionExercise, error)
 	ListFavoriteExerciseIDs(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
@@ -141,18 +149,25 @@ type Querier interface {
 	ListSessionExercises(ctx context.Context, sessionID uuid.UUID) ([]SessionExercise, error)
 	// Пары «русский текст → английский» из каталога для перевода сайта; без перевода и с русским «английским» — пропускаются.
 	ListTranslations(ctx context.Context) ([]ListTranslationsRow, error)
+	// Какие из упражнений можно ставить в свою тренировку, и их вид.
+	ListUsableExercises(ctx context.Context, arg ListUsableExercisesParams) ([]ListUsableExercisesRow, error)
 	ListUserDevices(ctx context.Context, userID uuid.UUID) ([]ListUserDevicesRow, error)
 	ListUserGymItems(ctx context.Context, dollar_1 []uuid.UUID) ([]UserGymItem, error)
 	ListUserGyms(ctx context.Context, userID uuid.UUID) ([]ListUserGymsRow, error)
 	ListUserPace(ctx context.Context, userID uuid.UUID) ([]ListUserPaceRow, error)
+	ListUserWorkoutVersions(ctx context.Context, arg ListUserWorkoutVersionsParams) ([]ListUserWorkoutVersionsRow, error)
 	ListWeightEntries(ctx context.Context, arg ListWeightEntriesParams) ([]ListWeightEntriesRow, error)
 	ListWorkoutItems(ctx context.Context, arg ListWorkoutItemsParams) ([]ListWorkoutItemsRow, error)
 	ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRowsParams) ([]ListWorkoutPlanRowsRow, error)
-	// Всё, что нужно для поиска и фильтров списка тренировок за один запрос.
+	// Всё, что нужно для поиска и фильтров списка тренировок за один запрос. Вид, круги и число упражнений — из своей версии, если она есть.
+	// Упражнения собираются одной группировкой (agg), а не подзапросами на каждую тренировку.
 	ListWorkoutSearchIndex(ctx context.Context, me uuid.UUID) ([]ListWorkoutSearchIndexRow, error)
+	// Те же правила доступа, что у GetWorkoutForUser, но сразу для нескольких тренировок.
+	ListWorkoutsByIDs(ctx context.Context, arg ListWorkoutsByIDsParams) ([]Workout, error)
 	ListWorkoutsForUser(ctx context.Context, ownerUserID *uuid.UUID) ([]ListWorkoutsForUserRow, error)
 	ListWorkoutsWithExercise(ctx context.Context, arg ListWorkoutsWithExerciseParams) ([]ListWorkoutsWithExerciseRow, error)
 	LockOwnSession(ctx context.Context, arg LockOwnSessionParams) (uuid.UUID, error)
+	LockSessionByClientKey(ctx context.Context, arg LockSessionByClientKeyParams) (WorkoutSession, error)
 	MarkHealthLinked(ctx context.Context, userID uuid.UUID) error
 	NextSessionExercisePosition(ctx context.Context, sessionID uuid.UUID) (int32, error)
 	PersonalRecords(ctx context.Context, arg PersonalRecordsParams) ([]PersonalRecordsRow, error)
@@ -167,6 +182,7 @@ type Querier interface {
 	RemoveFavoriteProgram(ctx context.Context, arg RemoveFavoriteProgramParams) (int64, error)
 	RemoveFavoriteWorkout(ctx context.Context, arg RemoveFavoriteWorkoutParams) (int64, error)
 	RenameUserDevice(ctx context.Context, arg RenameUserDeviceParams) (RenameUserDeviceRow, error)
+	ReplaceSession(ctx context.Context, arg ReplaceSessionParams) (WorkoutSession, error)
 	RevokeUserTokens(ctx context.Context, id uuid.UUID) error
 	RoutineTypeCounts(ctx context.Context) ([]RoutineTypeCountsRow, error)
 	SaveLiveWorkout(ctx context.Context, arg SaveLiveWorkoutParams) error
@@ -176,6 +192,7 @@ type Querier interface {
 	SessionTotals(ctx context.Context, userID uuid.UUID) (SessionTotalsRow, error)
 	SetDefaultCooldown(ctx context.Context, arg SetDefaultCooldownParams) error
 	SetDefaultWarmup(ctx context.Context, arg SetDefaultWarmupParams) error
+	SetSessionXP(ctx context.Context, arg SetSessionXPParams) error
 	// PRIVATE снимает публикацию, остальное ставит дату публикации заново (как в старом приложении).
 	SetWorkoutVisibility(ctx context.Context, arg SetWorkoutVisibilityParams) (int64, error)
 	StartUserProgram(ctx context.Context, arg StartUserProgramParams) error
@@ -189,6 +206,7 @@ type Querier interface {
 	UpdateUserGym(ctx context.Context, arg UpdateUserGymParams) (int64, error)
 	UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryParams) error
 	UpdateWorkoutPost(ctx context.Context, arg UpdateWorkoutPostParams) error
+	// Все присланные дни одним запросом; дни в массиве не должны повторяться.
 	UpsertDailyActivity(ctx context.Context, arg UpsertDailyActivityParams) error
 	UpsertProfile(ctx context.Context, arg UpsertProfileParams) error
 	UpsertReport(ctx context.Context, arg UpsertReportParams) error

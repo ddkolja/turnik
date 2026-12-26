@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/ddkolja/turnik/internal/progress"
+	"github.com/ddkolja/turnik/internal/sessions"
 )
 
 // Экран «Прогресс» целиком (в старом приложении /progress): кольцо дня, календарь, плитки, тепловая карта, серия,
@@ -56,23 +57,23 @@ type progressView struct {
 	} `json:"weight"`
 }
 
-func (a *api) buildProgress(ctx context.Context, uid uuid.UUID, loc *time.Location, now time.Time) (progressView, error) {
+func (a *api) buildProgress(ctx context.Context, uid uuid.UUID, loc *time.Location, now time.Time) (progressView, sessions.Stats, error) {
 	var v progressView
 	st, err := a.Sessions.Stats(ctx, uid, loc, now)
 	if err != nil {
-		return v, err
+		return v, st, err
 	}
 	p, err := a.Profiles.Get(ctx, uid)
 	if err != nil {
-		return v, err
+		return v, st, err
 	}
 	recs, err := a.Sessions.Records(ctx, uid, 4)
 	if err != nil {
-		return v, err
+		return v, st, err
 	}
 	ws, err := a.Profiles.Weights(ctx, uid, 60)
 	if err != nil {
-		return v, err
+		return v, st, err
 	}
 
 	v.Workouts, v.Kcal, v.Hours = int(st.Workouts), int(st.Kcal), fmt.Sprintf("%.1f", float64(st.TotalSec)/3600)
@@ -104,7 +105,7 @@ func (a *api) buildProgress(ctx context.Context, uid uuid.UUID, loc *time.Locati
 		v.Weight.Delta = &d
 	}
 	v.Weight.Chart = weightChart(v.Weight.Entries, v.Weight.TargetKg)
-	return v, nil
+	return v, st, nil
 }
 
 // ChartDot — точка графика веса в координатах SVG 320×120.
@@ -170,7 +171,7 @@ func (a *api) progressAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		loc = l
 	}
-	v, err := a.buildProgress(r.Context(), p.User.ID, loc, a.Now())
+	v, _, err := a.buildProgress(r.Context(), p.User.ID, loc, a.Now())
 	if err != nil {
 		a.profileFail(w, "прогресс", err)
 		return

@@ -43,7 +43,7 @@ struct CatalogRow: View {
             Spacer(minLength: 0)
             Button(action: onFav) {
                 Image(systemName: fav ? "heart.fill" : "heart").font(.system(size: 19))
-                    .foregroundStyle(fav ? T.heart : T.textSecondary).frame(width: 44, height: 44)
+                    .foregroundStyle(fav ? T.heart : T.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(fav ? tr("Убрать из избранного") : tr("В избранное")).accessibilityIdentifier("wfav-\(w.slug)")
         }
         .padding(.vertical, 12).frame(minHeight: 64)
@@ -55,7 +55,7 @@ struct CatalogRow: View {
     private var facts: String {
         var p = ["\(w.durationMinutes) \(tr("мин"))"]
         if w.mainCount > 0 { p.append("\(w.mainCount) \(tr("упр."))") }
-        if w.cycles > 1 { p.append("\(w.cycles) \(plural(w.cycles, tr("круг"), tr("круга"), tr("кругов")))") }
+        if w.cycles > 1, w.workoutType != "SETS_REPS" { p.append("\(w.cycles) \(plural(w.cycles, tr("круг"), tr("круга"), tr("кругов")))") }
         return p.joined(separator: " · ")
     }
 

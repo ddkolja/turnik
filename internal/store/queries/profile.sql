@@ -64,7 +64,9 @@ DELETE FROM body_measurements WHERE id = $1 AND user_id = $2;
 DELETE FROM users WHERE id = $1;
 
 -- name: UpsertDailyActivity :exec
-INSERT INTO daily_activity (user_id, day, steps, calories) VALUES ($1, $2, $3, $4)
+-- Все присланные дни одним запросом; дни в массиве не должны повторяться.
+INSERT INTO daily_activity (user_id, day, steps, calories)
+SELECT sqlc.arg(user_id)::uuid, unnest(sqlc.arg(days)::date[]), unnest(sqlc.arg(steps)::int[]), unnest(sqlc.arg(calories)::int[])
 ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, calories = EXCLUDED.calories, updated_at = now();
 
 -- name: ListDailyActivity :many
@@ -107,5 +109,7 @@ SELECT exercise_id, sec_per_rep, samples FROM user_exercise_pace WHERE user_id =
 
 -- name: UpsertUserPace :exec
 INSERT INTO user_exercise_pace (user_id, exercise_id, sec_per_rep, samples, updated_at)
-SELECT $1, e.id, $3, $4, now() FROM exercises e WHERE e.id = $2
+SELECT sqlc.arg(user_id)::uuid, e.id, t.sec_per_rep, t.samples, now()
+FROM (SELECT unnest(sqlc.arg(ids)::uuid[]) AS id, unnest(sqlc.arg(sec_per_rep)::float8[]) AS sec_per_rep, unnest(sqlc.arg(samples)::int[]) AS samples) t
+JOIN exercises e ON e.id = t.id
 ON CONFLICT (user_id, exercise_id) DO UPDATE SET sec_per_rep = EXCLUDED.sec_per_rep, samples = EXCLUDED.samples, updated_at = now();

@@ -98,11 +98,31 @@ struct PillStyle: ButtonStyle {
     UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
 }
 
+/// Введённое не пропадает молча: смахнуть окно нельзя, «Отмена» спрашивает.
+struct UnsavedGuard: ViewModifier {
+    let changed: Bool
+    @Binding var ask: Bool
+    let close: () -> Void
+    func body(content: Content) -> some View {
+        content.interactiveDismissDisabled(changed)
+            .confirmationDialog(tr("Закрыть без сохранения?"), isPresented: $ask, titleVisibility: .visible) {
+                Button(tr("Не сохранять"), role: .destructive, action: close).accessibilityIdentifier("unsaved-discard")
+                Button(tr("Продолжить правку"), role: .cancel) {}
+            } message: { Text(tr("Всё, что вы поменяли, пропадёт.")) }
+    }
+}
+extension View {
+    func unsavedGuard(_ changed: Bool, ask: Binding<Bool>, close: @escaping () -> Void) -> some View { modifier(UnsavedGuard(changed: changed, ask: ask, close: close)) }
+}
+
 struct SecondsField: View {
     let title: String
     @Binding var value: Int
     var range: ClosedRange<Int> = 0...3600
     var step = 5
+    var unit = tr("с")
+    /// Отдавать число с каждой цифрой, а не когда поле покинули: окно можно закрыть, не убирая клавиатуру.
+    var live = false
     let id: String
     @State private var text = ""
     @FocusState private var focused: Bool
@@ -115,16 +135,18 @@ struct SecondsField: View {
                 .keyboardType(.numberPad).multilineTextAlignment(.center).font(.system(size: 17, weight: .semibold)).monospacedDigit()
                 .frame(width: 64, height: 44).background(T.surface2, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .focused($focused)
-                .onChange(of: text) { _, t in let d = String(t.filter(\.isNumber).prefix(4)); if d != t { text = d } }
+                .onChange(of: text) { _, t in let d = String(t.filter(\.isNumber).prefix(String(range.upperBound).count)); if d != t { text = d }
+                    if live, focused, let n = Int(d), range.contains(n), n != value { value = n } }
                 .onChange(of: focused) { _, f in if !f { commit() } }
                 .accessibilityIdentifier(id).accessibilityLabel(title)
                 .toolbar { ToolbarItemGroup(placement: .keyboard) { if focused { Spacer(); Button(tr("Готово")) { focused = false; hideKeyboard() }.accessibilityIdentifier("seconds-done") } } }
-            Text(tr("с")).foregroundStyle(T.textSecondary)
+            if !unit.isEmpty { Text(unit).foregroundStyle(T.textSecondary) }
             stepButton("plus", step, label: tr("Больше"))
         }
         .frame(minHeight: 44)
         .onAppear { text = String(value) }
-        .onChange(of: value) { _, v in text = String(v); focused = false }
+        .onChange(of: value) { _, v in if Int(text) != v { text = String(v); focused = false } }
+        .onDisappear { if focused { commit() } }
     }
 
     private func clamp(_ n: Int) -> Int { min(range.upperBound, max(range.lowerBound, n)) }
@@ -158,7 +180,7 @@ struct RestPresets: View {
                 ForEach(values, id: \.self) { v in
                     Button { hideKeyboard(); apply(v) } label: { Text(v == 0 ? tr("Без отдыха") : "\(v) " + tr("с")) }
                         .buttonStyle(PillStyle(on: current == v)).frame(minWidth: 64).fixedSize(horizontal: true, vertical: false)
-                        .accessibilityIdentifier("\(idPrefix)-\(v)")
+                        .accessibilityIdentifier("\(idPrefix)-\(v)").accessibilityAddTraits(current == v ? .isSelected : [])
                 }
             }
         }

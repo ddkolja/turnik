@@ -4,18 +4,44 @@ SELECT * FROM workout_sessions WHERE user_id = $1 AND client_key = $2;
 -- name: InsertSession :one
 INSERT INTO workout_sessions (user_id, workout_id, client_key, status, started_at, finished_at, duration_sec,
                               kcal, hr_avg, hr_max, hr_min, hr_offsets, hr_bpm, plan_version, device_origin, title,
-                              warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+                              warmup_done, warmup_name, cooldown_done, cooldown_name, is_practice, revision)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)
 ON CONFLICT (user_id, client_key) WHERE client_key IS NOT NULL DO NOTHING
 RETURNING *;
 
--- name: InsertSessionExercise :exec
-INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped, seconds)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+-- name: LockSessionByClientKey :one
+SELECT * FROM workout_sessions WHERE user_id = $1 AND client_key = $2 FOR UPDATE;
 
--- name: InsertSessionEvent :exec
-INSERT INTO session_events (session_id, seq, event_id, type, at, payload)
-VALUES ($1, $2, $3, $4, $5, $6)
+-- name: ReplaceSession :one
+UPDATE workout_sessions
+SET status = $2, finished_at = $3, duration_sec = $4, kcal = $5, hr_avg = $6, hr_max = $7, hr_min = $8, hr_offsets = $9, hr_bpm = $10,
+    warmup_done = $11, warmup_name = $12, cooldown_done = $13, cooldown_name = $14, revision = $15
+WHERE id = $1
+RETURNING *;
+
+-- name: DeleteSessionExercises :exec
+DELETE FROM session_exercises WHERE session_id = $1;
+
+-- name: DeleteSessionEvents :exec
+DELETE FROM session_events WHERE session_id = $1;
+
+-- name: DeleteSessionDiagnostics :exec
+DELETE FROM session_diagnostics WHERE session_id = $1;
+
+-- name: SetSessionXP :exec
+UPDATE workout_sessions SET xp_awarded = $2 WHERE id = $1;
+
+-- name: InsertSessionExercises :exec
+-- Все упражнения занятия одним запросом. JSON, а не unnest: у упражнений разное число подходов.
+INSERT INTO session_exercises (session_id, position, exercise_id, name, sets, reps, weights, skipped, seconds)
+SELECT sqlc.arg(session_id)::uuid, x.position, x.exercise_id, x.name, x.sets, x.reps, x.weights, x.skipped, x.seconds
+FROM jsonb_to_recordset(sqlc.arg(items)::jsonb)
+  AS x(position int, exercise_id uuid, name text, sets int, reps int[], weights numeric[], skipped boolean, seconds int[]);
+
+-- name: InsertSessionEvents :exec
+-- Весь журнал занятия одним запросом (в длинной тренировке это сотни событий).
+INSERT INTO session_events (session_id, seq, event_id, type, at)
+SELECT sqlc.arg(session_id)::uuid, unnest(sqlc.arg(seqs)::int[]), unnest(sqlc.arg(event_ids)::uuid[]), unnest(sqlc.arg(types)::text[]), unnest(sqlc.arg(ats)::timestamptz[])
 ON CONFLICT (event_id) DO NOTHING;
 
 -- name: InsertSessionDiagnostic :exec
@@ -30,7 +56,8 @@ SELECT * FROM session_exercises WHERE session_id = $1 ORDER BY position;
 -- name: ListFinishedSessions :many
 -- Практики из старого приложения: название набора лежит в notes.
 SELECT s.id, s.workout_id, COALESCE(w.name_ru, s.title, CASE WHEN s.is_practice AND s.device_origin = 'legacy' THEN s.notes END, '')::text AS workout_name, s.started_at, s.duration_sec, s.kcal, s.hr_avg,
-       s.warmup_done, s.warmup_name, s.cooldown_done, s.cooldown_name
+       s.warmup_done, s.warmup_name, s.cooldown_done, s.cooldown_name, COALESCE(s.client_key, '')::text AS client_key,
+       COALESCE((SELECT p.visibility FROM social_posts p WHERE p.user_id = s.user_id AND p.workout_session_id = s.id AND p.post_type = 'WORKOUT_COMPLETED' ORDER BY p.created_at LIMIT 1), '')::text AS post_visibility
 FROM workout_sessions s
 LEFT JOIN workouts w ON w.id = s.workout_id
 WHERE s.user_id = $1 AND s.status = 'finished'

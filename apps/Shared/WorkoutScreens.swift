@@ -18,6 +18,7 @@ struct WorkoutScreenModel {
     var name = ""
     var value = 0                // секунды или повторы
     var isTime = false
+    var countUp = false          // бег: счёт вверх, закончить нажатием
     var restTotal = 0
     /// Часы, отдых и заставка: что готовить — повторы или секунды следующего упражнения; ноль — править нечего.
     var prepValue = 0
@@ -27,6 +28,7 @@ struct WorkoutScreenModel {
     var prepIsTime = false
     var onPrep: ((Int) -> Void)? = nil
     var nextName = ""
+    var nextWeight = 0.0         // на отдыхе: вес следующего упражнения
     var progress = 0.0
     var timeLeft = -1            // у упражнения на повторы — заложенное время, оранжевым над числом
     var setElapsed = 0           // сколько идёт этот подход, без пауз
@@ -42,6 +44,8 @@ struct WorkoutScreenModel {
     var setsWork = false, setsRest = false   // «По подходам»: свои экраны подхода и отдыха
     var portions: [Int] = []     // сделанные порции упражнения на экране
     var eachSide = false         // повторы на каждую сторону одним шагом: крупно показываем сумму
+    var rightValue = 0           // правая сторона (левая — `value`)
+    var onSides: ((Int, Int) -> Void)?   // левая и правая порознь
     var segments: [PlanStep.Phase] = []
     var segmentFill = 0.0        // доля заложенного времени текущего шага
     var inCooldown = false
@@ -76,7 +80,7 @@ struct WorkoutScreenModel {
 extension Model {
     func screenModel() -> WorkoutScreenModel {
         var m = WorkoutScreenModel()
-        let plan = session.plan
+        let plan = self.plan
         guard !plan.isEmpty else { return m }
         let i = min(state.stepIndex, plan.count - 1)
         let s = plan[i]
@@ -97,9 +101,10 @@ extension Model {
         let next: PlanStep? = phase == .intro ? s : (repeating ? s : (i + 1 < plan.count ? plan[i + 1] : nil))
         m.nextName = m.resting ? (next?.name ?? tr("Финиш")) : (i + 1 < plan.count ? plan[i + 1].name : "")
         if m.resting { m.value = remaining }
+        else if s.countUp { m.countUp = true; m.isTime = true; m.value = Int(state.phaseElapsed) }
         else if s.type == .time { m.value = Int((state.phaseRemaining ?? Double(s.duration)).rounded(.up)) }
         else {
-            m.value = reps
+            m.value = reps; m.rightValue = rightReps ?? reps
             if let r = state.phaseRemaining { m.timeLeft = Int(r.rounded(.up)) }
             else if let a = state.phaseAllowance, phase == .exercise { m.timeLeft = max(0, a - Int(state.phaseElapsed)) }   // отсчёт есть всегда; переход по нему — только с авто-отдыхом
         }
@@ -131,7 +136,7 @@ extension Model {
             m.targetGoal = goal; m.targetDone = state.targetDone
             m.targetSets = state.results.prefix(state.revisitIndex ?? state.results.count).filter { $0.id == s.id && !$0.skipped }.count
         }
-        m.recorded = state.revisit.map { $0.reps > 0 ? $0.reps : $0.seconds }
+        m.recorded = state.revisit.map { $0.reps > 0 ? $0.totalReps : $0.seconds }
         if phase == .intro {
             if s.phase == .main {
                 m.phaseSubtitle = s.totalSets > 1 ? "\(s.totalSets) " + plural(s.totalSets, tr("круг"), tr("круга"), tr("кругов")) : ""
@@ -141,6 +146,7 @@ extension Model {
             }
         }
         m.eachSide = s.sides == 2 && !m.resting
+        if m.eachSide { m.onSides = { [weak self] l, r in self?.setSides(left: l, right: r) } }
         m.segments = plan.map(\.phase)
         if phase == .exercise, let r = state.phaseRemaining {
             let total = s.type == .time ? Double(s.duration) : max(r, Double(restTotal))
@@ -152,6 +158,7 @@ extension Model {
         m.canAdjust = phase == .intro
         m.plannedReps = s.reps; m.plannedTime = s.duration; m.plannedSets = s.totalSets
         m.stepWeighted = s.weighted
+        if m.canWeigh { m.onWeight = { [weak self] d in self?.bumpWeight(d) } }
         if phase == .intro {
             let idx = state.stepIndex
             m.onWeight = { [weak self] d in self?.bumpWeight(d) }
@@ -174,6 +181,7 @@ extension Model {
         }
         if m.resting {
             let ni = phase == .intro || repeating ? i : i + 1
+            if plan.indices.contains(ni) { m.nextWeight = weight(at: ni) }
             if plan.indices.contains(ni) {
                 let p = plan[ni]
                 m.prepIsTime = p.type == .time
@@ -193,7 +201,7 @@ extension Model {
         }
         let from = m.resting ? i + 2 : i + 1
         if from < plan.count {
-            m.upcoming = upcomingLabels(plan, from: from, overrides: state.repsOverrides)
+            m.upcoming = upcomingLabels(plan, from: from, overrides: state.repsOverrides, weight: { [weak self] in self?.weight(at: $0) ?? 0 }, sec: tr("с"), kilo: tr("кг"))
         }
         m.watch = watchStatus
         return m
@@ -210,6 +218,7 @@ struct WorkoutView: View {
     @State private var art: [String: ExerciseItem] = [:]
     @State private var swapping = false
     @State private var resumeAfterSwap = false
+    @State private var resumeAfterInfo = false
     @State private var askSkipCooldown = false
     /// Варианты на те же мышцы. Хваты (grip-*) тут не показываем: кнопки под названием легко задеть и подменить
     /// упражнение посреди подхода — хват меняется осознанно, в окне правки.
@@ -220,13 +229,13 @@ struct WorkoutView: View {
     }
     private func pickVariant(_ id: String) {
         let cur = m.screenModel().exerciseId
-        guard let e = art[id], id != cur, m.session.plan.indices.contains(m.state.stepIndex) else { return }
+        guard let e = art[id], id != cur, m.plan.indices.contains(m.state.stepIndex) else { return }
         m.act(.planEdited(.variant(exerciseId: cur, phase: m.state.plan[m.state.stepIndex].phase, with: e.spec)))
     }
     private func showInfo() {
         let id = m.screenModel().exerciseId
         guard !id.isEmpty else { return }
-        if m.state.status == .running { m.act(.paused) }   // как в старом: пока читаешь — пауза
+        if m.state.status == .running { m.act(.paused); resumeAfterInfo = true }   // как в старом: пока читаешь — пауза
         if let e = art[id] { infoEx = e; return }
         Task { if let e = await API.shared.exerciseCatalogCached().first(where: { $0.id == id }) { infoEx = e } }
     }
@@ -246,7 +255,9 @@ struct WorkoutView: View {
                                             onStart: { m.act(.phaseSkipped) },
                                             onPause: { m.act(.paused) },
                                             onStep: { m.bumpReps($0) },
-                                            onSet: { m.setReps($0) })
+                                            onSet: { m.setReps($0) },
+                                            onEdit: { editing = true },
+                                            onWeight: { m.bumpWeight($0) })
                         } else {
                         PhonePlayer(m: m.screenModel(), title: title,
                                     art: art[m.screenModel().shownExerciseId],
@@ -257,6 +268,7 @@ struct WorkoutView: View {
                                     onAdjust: { m.act(.timeAdjusted(seconds: $0)) },
                                     onWeight: { m.bumpWeight($0) },
                                     onBack: { m.act(.stepBack) },
+                                    onNotDone: m.state.revisitIndex.map { i in { m.act(.resultRemoved(index: i)) } },
                                     onRestart: m.state.revisit != nil ? { m.act(.restarted) } : nil,
                                     onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
                                     onEdit: { editing = true },
@@ -291,7 +303,7 @@ struct WorkoutView: View {
         .sheet(isPresented: $swapping, onDismiss: { if resumeAfterSwap, m.state.status == .paused { m.act(.resumed) }; resumeAfterSwap = false }) {
             RoutineSwapSheet(m: m).presentationDetents([.large])
         }
-        .sheet(item: $infoEx) { e in
+        .sheet(item: $infoEx, onDismiss: { if resumeAfterInfo, m.state.status == .paused { m.act(.resumed) }; resumeAfterInfo = false }) { e in
             NavigationStack {
                 ScrollView { ExerciseBody(ex: e).padding(16) }
                     .navigationTitle(e.nameRu).navigationBarTitleDisplayMode(.inline)
@@ -314,6 +326,8 @@ struct WorkoutView: View {
                               onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
                               onPause: { m.act(m.state.status == .paused ? .resumed : .paused) },
                               onBack: { m.act(.stepBack) },
+                              onPulse: m.pulseLost ? { m.retryPulse() } : nil,
+                              onNotDone: m.state.revisitIndex.map { i in { m.act(.resultRemoved(index: i)); m.act(.resumed) } },
                               onRestart: m.state.revisit != nil ? { m.act(.restarted) } : nil,
                               onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
                               onRepsSet: { m.setReps($0) },
@@ -331,6 +345,8 @@ struct WorkoutScreen: View {
     var onNext: () -> Void
     var onPause: () -> Void
     var onBack: (() -> Void)? = nil
+    var onPulse: (() -> Void)? = nil
+    var onNotDone: (() -> Void)? = nil
     var onRestart: (() -> Void)? = nil
     var onRepsStep: ((Int) -> Void)? = nil
     var onRepsSet: ((Int) -> Void)? = nil
@@ -433,6 +449,8 @@ struct WorkoutScreen: View {
     private var pauseScreen: some View {
         return ScrollView {
             VStack(spacing: 8 * ui) {
+                if let onPulse { Button { haptic(.click); onPulse() } label: { Label(tr("Вернуть пульс"), systemImage: "heart.fill").font(.system(size: 13 * ui, weight: .bold)) }.accessibilityIdentifier("pulse-retry") }
+                if let onNotDone { Button { haptic(.click); onNotDone() } label: { Label(tr("Не делал — убрать из записи"), systemImage: "xmark").font(.system(size: 13 * ui, weight: .bold)) }.accessibilityIdentifier("not-done") }
                 #if os(watchOS)
                 NavigationLink { WatchWorkoutSettings(bySets: m.bySets) } label: {
                     HStack(spacing: 5 * ui) {
@@ -614,7 +632,7 @@ struct SummaryScreen: View {
                     Text(m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время")).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
                     Text(mmss(Int(sm.duration))).font(.system(size: 21, weight: .semibold)).tracking(-0.8).monospacedDigit().foregroundStyle(Self.blue)
                         .shadow(color: Self.blue.opacity(0.5), radius: 6).accessibilityIdentifier("summary-duration")
-                    Text("\(sm.main.count) " + tr("упражнений")).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56))
+                    Text("\(sm.main.count) " + plural(sm.main.count, tr("упражнение"), tr("упражнения"), tr("упражнений"))).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56))
                 }
             }
             .frame(width: 76, height: 76).padding(.top, 4)
@@ -692,7 +710,7 @@ struct SummaryScreen: View {
                 if !m.planTitle.isEmpty { Text(m.planTitle).font(.system(size: 15 * ui, weight: .bold)).multilineTextAlignment(.center).lineLimit(2) }
                 HStack(spacing: 4 * ui) {
                     Metric(value: mmss(Int(sm.duration)), label: m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время"), size: 18, id: detailDurationId)
-                    Metric(value: "\(sm.main.count)", label: tr("упражнений"), color: T.good, size: 18)
+                    Metric(value: "\(sm.main.count)", label: plural(sm.main.count, tr("упражнение"), tr("упражнения"), tr("упражнений")), color: T.good, size: 18)
                     Metric(value: m.kcal > 0 ? "\(m.kcal)" : "—", label: tr("ккал"), color: T.time, size: 18)
                 }.card()
                 if let v = m.session.vitals, v.hrAvg > 0 {
@@ -702,7 +720,7 @@ struct SummaryScreen: View {
                     }.card()
                 }
                 if m.pulse.count > 1 { PulseChart(points: m.pulse, height: 70 * ui).card() }
-                Metric(value: "\(sm.main.reduce(0) { $0 + $1.reps })", label: tr("повторов всего"), color: T.good, size: 18, id: "summary-reps").card()
+                if sm.main.contains(where: { $0.reps > 0 }) { Metric(value: "\(sm.main.reduce(0) { $0 + $1.reps })", label: tr("повторов всего"), color: T.good, size: 18, id: "summary-reps").card() }
                 VStack(spacing: 6 * ui) {
                     ForEach(Array(sm.main.enumerated()), id: \.offset) { _, r in
                         HStack {

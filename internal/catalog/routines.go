@@ -105,6 +105,7 @@ type RoutineItem struct {
 	DurationSec int32     `json:"durationSec"`
 	Reps        int32     `json:"reps"`
 	PerSide     bool      `json:"perSide"`
+	RepsOnly    bool      `json:"repsOnly"` // считается только повторами: секунды не показывать
 	Description string    `json:"description"`
 	Tips        string    `json:"tips"`
 	ImageURL    *string   `json:"imageUrl"`
@@ -129,7 +130,7 @@ func (s *Service) routineRows(ctx context.Context, userID, id uuid.UUID) (sqlcge
 		if head, err = q.GetRoutineForUser(ctx, sqlcgen.GetRoutineForUserParams{ID: id, OwnerUserID: &userID}); err != nil {
 			return err
 		}
-		rows, err = q.ListRoutineItems(ctx, sqlcgen.ListRoutineItemsParams{RoutineID: id, TermUser: userID})
+		rows, err = q.ListRoutineItems(ctx, sqlcgen.ListRoutineItemsParams{RoutineIds: []uuid.UUID{id}, TermUser: userID})
 		return err
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -157,7 +158,7 @@ func (s *Service) Routine(ctx context.Context, userID, id uuid.UUID) (RoutineDet
 	d := RoutineDetail{ID: head.ID, Type: head.Type, Name: head.NameRu, TotalSec: head.TotalSec, Own: head.OwnerUserID != nil, Items: []RoutineItem{}}
 	for _, r := range rows {
 		it := RoutineItem{ID: r.ID, ExerciseID: r.ExerciseID, Name: r.NameRu, Type: r.ExerciseType,
-			DurationSec: deref32(&r.DurationSec, deref32(r.DefaultDurationSec, 30)), Reps: deref32(r.DefaultReps, 10), PerSide: r.PerSide,
+			DurationSec: deref32(&r.DurationSec, deref32(r.DefaultDurationSec, 30)), Reps: deref32(r.DefaultReps, 10), PerSide: r.PerSide, RepsOnly: r.RepsOnly,
 			ImageURL: r.AnimationUrl, VideoURL: r.VideoUrl}
 		it.Description = r.DescriptionRu
 		if r.TipsRu != nil {
@@ -190,16 +191,22 @@ func (s *Service) RoutinePlan(ctx context.Context, userID, id uuid.UUID) (PlanIn
 	return s.withLegacy(ctx, p)
 }
 
-// routineItems превращает упражнения набора в строки плана: всё по таймеру, одно подход, отдых rest секунд.
+// routineItems превращает упражнения набора в строки плана: одно подход, отдых rest секунд. Всё по таймеру, кроме упражнений,
+// которые в секундах не измеряются (приседания): они — на повторы.
 func routineItems(rows []sqlcgen.ListRoutineItemsRow, rest int32) []PlanItem {
 	one, tru, tm := int32(1), true, "TIME"
 	out := []PlanItem{}
 	for _, r := range rows {
 		dur := deref32(&r.DurationSec, deref32(r.DefaultDurationSec, 30))
 		perSide, name := r.PerSide, r.NameEn
-		out = append(out, PlanItem{ID: r.ID.String(), DurationSec: &dur, RestSec: &rest, Sets: &one, RestFixed: &tru,
+		it := PlanItem{ID: r.ID.String(), DurationSec: &dur, RestSec: &rest, Sets: &one, RestFixed: &tru,
 			Exercise: ExerciseSpec{ID: r.ExerciseID.String(), NameRu: r.NameRu, NameEn: &name, ExerciseType: &tm,
-				DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &perSide, SideMode: r.SideMode, IsWeighted: &r.IsWeighted}})
+				DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &perSide, SideMode: r.SideMode, IsWeighted: &r.IsWeighted}}
+		if r.RepsOnly {
+			reps, typ := deref32(r.DefaultReps, 10), r.ExerciseType
+			it.Reps, it.DurationSec, it.Exercise.ExerciseType = &reps, nil, &typ
+		}
+		out = append(out, it)
 	}
 	return out
 }

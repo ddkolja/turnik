@@ -63,7 +63,9 @@ struct VitalsTests {
         func v(_ age: TimeInterval) -> Vitals { Vitals(workout: UUID(), heartRate: 140, hrAvg: 130, hrMax: 160, hrMin: 90, kcal: 1, at: now.addingTimeInterval(-age)) }
         #expect(v(10).energyPulse(at: now) == 140)
         #expect(v(59).energyPulse(at: now) == 140)
-        #expect(v(60).energyPulse(at: now) == 0)   // дольше минуты без замера — считаем по упражнению
+        #expect(v(60).energyPulse(at: now) == 130)   // пропуск заполняется средним (владелец, 25.12.2026)
+        #expect(v(599).energyPulse(at: now) == 130)
+        #expect(v(600).energyPulse(at: now) == 0)   // датчика давно нет — считаем по упражнению
     }
 
     @Test("запоздавший старый замер не заменяет новый")

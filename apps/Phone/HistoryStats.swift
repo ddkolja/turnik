@@ -31,6 +31,8 @@ struct HistoryRow: Decodable, Identifiable, Hashable {
     let warmup: PhaseMark?
     let cooldown: PhaseMark?
     let exercises: [HistoryExerciseRow]
+    let clientKey: String?
+    let postVisibility: String?
     /// «✓ Разминка: название · ✓ Заминка: название» — без списка упражнений.
     var phasesLine: String {
         [(warmup, tr("Разминка")), (cooldown, tr("Заминка"))].compactMap { m, t in

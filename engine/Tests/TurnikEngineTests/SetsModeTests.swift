@@ -46,6 +46,20 @@ struct SetsVolumeTests {
         #expect(s.stepIndex == 1 && s.phase == .exercise)
     }
 
+    @Test("объём одним числом: больше, меньше сделанного и после замены")
+    func volumeByNumber() {
+        let p = plan([pull, push])
+        let twenty = [go, ev(2, .stepCompleted(reps: 20), 100)]
+        #expect(run(p, twenty + [ev(3, .planEdited(.setVolume(exerciseId: "pull", phase: .main, total: 300)), 110)], now: 111).plan[0].targetReps == 300)
+        // Уже сделано больше, чем поставили: дальше — следующее упражнение.
+        let s = run(p, twenty + [ev(3, .planEdited(.setVolume(exerciseId: "pull", phase: .main, total: 15)), 110), ev(4, .phaseSkipped, 120)], now: 121)
+        #expect(s.stepIndex == 1)
+        // Замена при вписанном объёме: из 300 сделано 20 — новому остаётся 280.
+        let r = run(p, twenty + [ev(3, .planEdited(.setVolume(exerciseId: "pull", phase: .main, total: 300)), 110),
+                                 ev(4, .planEdited(.replace(exerciseId: "pull", phase: .main, with: ExerciseSpec(id: "x", nameRu: "x", exerciseType: "REPS", defaultReps: 7))), 112)], now: 113)
+        #expect(r.plan.first { $0.exerciseId == "x" }?.targetReps == 280)
+    }
+
     @Test("отдых не кончается сам, отсчёта нет")
     func openRest() {
         let p = plan([pull, push])
@@ -139,12 +153,13 @@ struct FormatSwitchTests {
 struct IdleThreeMinutesTests {
     private func step(_ reps: Int) -> PlanStep { PlanStep(id: "a", name: "a", type: .reps, reps: reps) }
 
-    @Test("ровно после 3 минут без нажатия, длина подхода не важна")
+    @Test("после 3 минут без нажатия; длинному подходу — полтора расчётных времени")
     func circuit() {
-        for reps in [5, 100] {
-            #expect(run([step(reps)], [go], now: intro + 179).idleSuspected == false)
-            #expect(run([step(reps)], [go], now: intro + 181).idleSuspected)
-        }
+        #expect(run([step(5)], [go], now: intro + 179).idleSuspected == false)
+        #expect(run([step(5)], [go], now: intro + 181).idleSuspected)
+        // 100 повторов: расчёт 305 с, предел 457,5 с.
+        #expect(run([step(100)], [go], now: intro + 457).idleSuspected == false)
+        #expect(run([step(100)], [go], now: intro + 458).idleSuspected)
     }
 
     @Test("по подходам 3 минуты считаются от порции, в том числе на отдыхе")
@@ -227,6 +242,53 @@ struct SetsEditsTests {
             let s = run(p, [go, ev(2, .stepCompleted(reps: 50), 100), ev(3, fix, 110), ev(4, .phaseSkipped, 120)], now: 121)
             #expect(s.stepIndex == 0 && s.phase == .exercise)
         }
+    }
+
+    @Test("удалили запись, уже уйдя дальше, — возвращаемся добрать, потом продолжаем с того же места")
+    func removedAfterLeaving() {
+        let row = PlanItem(id: "c", reps: 10, sets: 1, exercise: spec("row"))
+        let p = plan([pull, push, row])
+        let gone: [Event] = [go, ev(2, .stepCompleted(reps: 50), 100), ev(3, .phaseSkipped, 110), ev(4, .stepCompleted(reps: 30), 150), ev(5, .phaseSkipped, 160)]
+        #expect(run(p, gone, now: 161).stepIndex == 2)
+        var evs = gone + [ev(6, .resultRemoved(index: 0), 170)]
+        var s = run(p, evs, now: 171)
+        #expect(s.stepIndex == 0 && s.phase == .rest && s.targetDone == 0)
+        evs += [ev(7, .phaseSkipped, 180), ev(8, .stepCompleted(reps: 50), 230), ev(9, .phaseSkipped, 240)]
+        s = run(p, evs, now: 241)
+        #expect(s.stepIndex == 2 && s.phase == .exercise)   // закрытый «push» второй раз не предлагается
+        #expect(s.results.map(\.reps) == [30, 50])
+    }
+
+    @Test("удалили запись, но объём всё равно набран, — остаёмся где были")
+    func removedExtra() {
+        let p = plan([pull, push])
+        let s = run(p, [go, ev(2, .stepCompleted(reps: 10), 50), ev(3, .phaseSkipped, 60), ev(4, .stepCompleted(reps: 60), 100), ev(5, .phaseSkipped, 110), ev(6, .resultRemoved(index: 0), 120)], now: 121)
+        #expect(s.stepIndex == 1 && s.phase == .exercise)
+    }
+
+    @Test("пропущенное упражнение после возврата снова не предлагается")
+    func skippedStaysSkipped() {
+        let row = PlanItem(id: "c", reps: 10, sets: 1, exercise: spec("row"))
+        let p = plan([pull, push, row])
+        let s = run(p, [go, ev(2, .stepCompleted(reps: 50), 100), ev(3, .phaseSkipped, 110), ev(4, .skipped(reps: 0), 120), ev(5, .resultRemoved(index: 0), 130),
+                        ev(6, .phaseSkipped, 140), ev(7, .stepCompleted(reps: 50), 200), ev(8, .phaseSkipped, 210)], now: 211)
+        #expect(s.stepIndex == 2 && s.phase == .exercise)
+    }
+
+    @Test("начали в «подходах» → круги: кругов столько, сколько подходов, объём цел")
+    func roundsFromSets() {
+        func rounds(_ p: [PlanStep]) -> (Int, [String: Int]) {
+            let s = run(p, [go, edit(2, .setBySets(false), 5)], now: 6)
+            let m = s.plan.filter { $0.phase == .main }
+            return (m.map(\.setIndex).max() ?? 0, Dictionary(grouping: m, by: \.exerciseId).mapValues { $0.reduce(0) { $0 + $1.reps } })
+        }
+        let a = PlanItem(id: "a", reps: 10, sets: 5, exercise: spec("pull")), b = PlanItem(id: "b", reps: 10, sets: 5, exercise: spec("push"))
+        let a2 = PlanItem(id: "a2", reps: 10, sets: 5, exercise: spec("pull")), b2 = PlanItem(id: "b2", reps: 10, sets: 5, exercise: spec("push"))
+        let twice = rounds(plan([a, b, a2, b2]))            // «Неоконченная тренировка»: блок повторяется
+        #expect(twice.0 == 5 && twice.1 == ["pull": 100, "push": 100])
+        let big = PlanItem(id: "x", reps: 10, sets: 1, targetReps: 300, exercise: spec("squat"))
+        let one = rounds(plan([big]))
+        #expect(one.0 == 10 && one.1 == ["squat": 300])
     }
 
     @Test("замена начатого: новому упражнению достаётся остаток объёма, даже если своих повторов у него нет")

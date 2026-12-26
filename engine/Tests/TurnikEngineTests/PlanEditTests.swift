@@ -105,7 +105,7 @@ struct PlanEditTests {
     func repsAndDuration() {
         let s = edited(plan3x3(), .setReps(exerciseId: "c", phase: .main, reps: 25))
         #expect(s.plan.filter { $0.exerciseId == "c" }.allSatisfy { $0.reps == 25 })
-        #expect(edited(plan3x3(), .setReps(exerciseId: "c", phase: .main, reps: 5000)).plan.filter { $0.exerciseId == "c" }.allSatisfy { $0.reps == 999 })
+        #expect(edited(plan3x3(), .setReps(exerciseId: "c", phase: .main, reps: 5000)).plan.filter { $0.exerciseId == "c" }.allSatisfy { $0.reps == 5000 })
     }
 
     @Test("добавить круг: копия последнего перед заминкой, отдых между кругами возвращается")
@@ -196,6 +196,15 @@ struct PlanEditTests {
         let want: [String] = ["a", "n", "b", "c", "a", "n", "b", "c", "a", "n", "b", "c"]
         #expect(main == want)
         #expect(s.plan.filter { $0.exerciseId == "n" }.allSatisfy { $0.reps == 9 && $0.planSec == nil && $0.targetReps == nil })
+    }
+
+    @Test("добавить на отдыхе: упражнение идёт следующим и во всех кругах")
+    func addOnRest() {
+        let spec = ExerciseSpec(id: "n", nameRu: "Новое", exerciseType: "REPS", defaultReps: 9)
+        let s = run(plan3x3(), start + [ev(2, .stepCompleted(reps: 10), 20), ev(3, .planEdited(.add(after: "a", phase: .main, exercise: spec)), 21)], now: 21)
+        let want: [String] = ["a", "n", "b", "c", "a", "n", "b", "c", "a", "n", "b", "c"]
+        #expect(s.plan.filter { $0.phase == .main }.map(\.exerciseId) == want)
+        #expect(s.phase == .rest)
     }
 
     @Test("добавить одностороннее: нечётные повторы округляются до чётных")

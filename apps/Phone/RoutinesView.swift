@@ -11,6 +11,7 @@ struct RoutineExercise: Decodable, Identifiable, Hashable {
     let id: String, name: String, type: String, description: String, tips: String
     let durationSec: Int
     let perSide: Bool
+    let reps: Int?, repsOnly: Bool?   // приседания: повторы вместо секунд
 }
 struct RoutineDetail: Decodable {
     let id: String, type: String, name: String
@@ -86,12 +87,12 @@ struct RoutinesHubView: View {
                 ForEach(Practice.allCases) { p in
                     NavigationLink { PracticeListView(m: m, practice: p) } label: {
                         HStack(spacing: 16) {
-                            Image(systemName: p.icon).font(.system(size: 26)).foregroundStyle(.white).frame(width: 36)
+                            Image(systemName: p.icon).font(.system(size: 26)).foregroundStyle(T.onAccent).frame(width: 36)
                             VStack(alignment: .leading, spacing: 3) {
-                                Text(p.title).font(.system(size: 17, weight: .heavy)).foregroundStyle(.white)
-                                Text(p.count(counts[p.type] ?? 0, voices: counts["VOCAL_VOICES"] ?? 0)).font(.system(size: 13)).foregroundStyle(.white.opacity(0.85))
+                                Text(p.title).font(.system(size: 17, weight: .heavy)).foregroundStyle(T.onAccent)
+                                Text(p.count(counts[p.type] ?? 0, voices: counts["VOCAL_VOICES"] ?? 0)).font(.system(size: 13)).foregroundStyle(T.onAccent.opacity(0.8))
                             }
-                            Spacer(); Image(systemName: "chevron.right").foregroundStyle(.white)
+                            Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.onAccent)
                         }.padding(18).background(LinearGradient(colors: p.colors, startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 18))
                     }.buttonStyle(.plain).accessibilityIdentifier("practice-\(p.rawValue)")
                 }
@@ -221,7 +222,7 @@ struct RoutineDetailView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(it.name).font(.system(size: 16, weight: .bold)).foregroundStyle(T.text)
-                                Text(tf("%@ сек", it.durationSec) + (it.perSide ? tr(" · на каждую сторону") : "")).font(.caption).foregroundStyle(T.textSecondary)
+                                Text((it.repsOnly == true ? "× \(it.reps ?? 10)" : tf("%@ сек", it.durationSec)) + (it.perSide ? tr(" · на каждую сторону") : "")).font(.caption).foregroundStyle(T.textSecondary)
                             }
                             Spacer(); Image(systemName: "chevron.right").foregroundStyle(T.textSecondary)
                         }
@@ -231,7 +232,7 @@ struct RoutineDetailView: View {
                     Task { do { try await startRoutine(m, id: id, title: d.name) } catch { self.error = error.localizedDescription } }
                 } label: {
                     Text(tr("НАЧАТЬ")).font(.system(size: 16, weight: .heavy)).frame(maxWidth: .infinity).padding(.vertical, 6)
-                }.listRowBackground(T.accent).foregroundStyle(.white).disabled(d.items.isEmpty).accessibilityIdentifier("routine-start")
+                }.listRowBackground(T.accent).foregroundStyle(T.onAccent).disabled(d.items.isEmpty).accessibilityIdentifier("routine-start")
                 if d.own == true {
                     Button(role: .destructive) { confirmDelete = true } label: { Text(tr("Удалить набор")).frame(maxWidth: .infinity) }
                         .listRowBackground(T.surface).accessibilityIdentifier("routine-delete")
@@ -252,7 +253,7 @@ struct RoutineDetailView: View {
             NavigationStack {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
-                        if it.perSide { Text(tr("↔ На каждую сторону (лево + право)")).foregroundStyle(.orange).font(.subheadline.bold()) }
+                        if it.perSide { Text(tr("↔ На каждую сторону (лево + право)")).foregroundStyle(T.warnText).font(.subheadline.bold()) }
                         if !it.description.isEmpty { Text(it.description).accessibilityIdentifier("ritem-description") }
                         if !it.tips.isEmpty { Text(it.tips).font(.footnote).foregroundStyle(T.textSecondary) }
                     }.padding(16).frame(maxWidth: .infinity, alignment: .leading)

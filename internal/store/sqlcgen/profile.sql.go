@@ -555,21 +555,23 @@ func (q *Queries) UpdateWeightEntry(ctx context.Context, arg UpdateWeightEntryPa
 }
 
 const upsertDailyActivity = `-- name: UpsertDailyActivity :exec
-INSERT INTO daily_activity (user_id, day, steps, calories) VALUES ($1, $2, $3, $4)
+INSERT INTO daily_activity (user_id, day, steps, calories)
+SELECT $1::uuid, unnest($2::date[]), unnest($3::int[]), unnest($4::int[])
 ON CONFLICT (user_id, day) DO UPDATE SET steps = EXCLUDED.steps, calories = EXCLUDED.calories, updated_at = now()
 `
 
 type UpsertDailyActivityParams struct {
-	UserID   uuid.UUID   `json:"userId"`
-	Day      pgtype.Date `json:"day"`
-	Steps    int32       `json:"steps"`
-	Calories int32       `json:"calories"`
+	UserID   uuid.UUID     `json:"userId"`
+	Days     []pgtype.Date `json:"days"`
+	Steps    []int32       `json:"steps"`
+	Calories []int32       `json:"calories"`
 }
 
+// Все присланные дни одним запросом; дни в массиве не должны повторяться.
 func (q *Queries) UpsertDailyActivity(ctx context.Context, arg UpsertDailyActivityParams) error {
 	_, err := q.db.Exec(ctx, upsertDailyActivity,
 		arg.UserID,
-		arg.Day,
+		arg.Days,
 		arg.Steps,
 		arg.Calories,
 	)
@@ -631,21 +633,23 @@ func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) er
 
 const upsertUserPace = `-- name: UpsertUserPace :exec
 INSERT INTO user_exercise_pace (user_id, exercise_id, sec_per_rep, samples, updated_at)
-SELECT $1, e.id, $3, $4, now() FROM exercises e WHERE e.id = $2
+SELECT $1::uuid, e.id, t.sec_per_rep, t.samples, now()
+FROM (SELECT unnest($2::uuid[]) AS id, unnest($3::float8[]) AS sec_per_rep, unnest($4::int[]) AS samples) t
+JOIN exercises e ON e.id = t.id
 ON CONFLICT (user_id, exercise_id) DO UPDATE SET sec_per_rep = EXCLUDED.sec_per_rep, samples = EXCLUDED.samples, updated_at = now()
 `
 
 type UpsertUserPaceParams struct {
-	UserID    uuid.UUID `json:"userId"`
-	ID        uuid.UUID `json:"id"`
-	SecPerRep float64   `json:"secPerRep"`
-	Samples   int32     `json:"samples"`
+	UserID    uuid.UUID   `json:"userId"`
+	Ids       []uuid.UUID `json:"ids"`
+	SecPerRep []float64   `json:"secPerRep"`
+	Samples   []int32     `json:"samples"`
 }
 
 func (q *Queries) UpsertUserPace(ctx context.Context, arg UpsertUserPaceParams) error {
 	_, err := q.db.Exec(ctx, upsertUserPace,
 		arg.UserID,
-		arg.ID,
+		arg.Ids,
 		arg.SecPerRep,
 		arg.Samples,
 	)

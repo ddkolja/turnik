@@ -166,6 +166,32 @@ func TestWorkoutFormat_StoredAndKept(t *testing.T) {
 	}
 }
 
+// Копия помнит, из чего сделана; чужая личная тренировка связи не даёт, но копия создаётся.
+func TestCreateWorkout_BasedOn(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	src, err := f.svc.CreateWorkout(ctx, f.owner, validInput(t, f))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := validInput(t, f)
+	in.BasedOnID = &src.ID
+	mine, err := f.svc.CreateWorkout(ctx, f.owner, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := f.svc.Card(ctx, f.owner, mine.ID); err != nil || c.BasedOn == nil || c.BasedOn.ID != src.ID {
+		t.Fatalf("связь с исходной: %+v %v", c.BasedOn, err)
+	}
+	alien, err := f.svc.CreateWorkout(ctx, f.other, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := f.svc.Card(ctx, f.other, alien.ID); err != nil || c.BasedOn != nil {
+		t.Fatalf("чужая личная тренировка видна через связь: %+v %v", c.BasedOn, err)
+	}
+}
+
 // В списке упражнений у каждого — его снаряжение (по нему окна выбора прячут то, чего нет на площадке).
 func TestListExercises_Equipment(t *testing.T) {
 	f := setup(t)

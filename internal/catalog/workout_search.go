@@ -156,6 +156,9 @@ func workoutRank(q, mq string, r sqlcgen.ListWorkoutSearchIndexRow) int {
 	if mq == "" && allWordsHit(r.NameRu+" "+r.NameEn+" "+r.SearchText, q) {
 		return 300
 	}
+	if mq == "" && allWordsTypos(searchWords(r.NameRu+" "+r.NameEn+" "+r.SearchText), searchWords(q)) {
+		return 200
+	}
 	if s := SearchScore(q, r.NameRu, r.NameEn, ""); s > 0 {
 		return 100 + s
 	}

@@ -85,7 +85,7 @@ struct PhoneSummary: View {
                             stat("—", tr("пульс"), "heart", S.dim, id: "summary-hr")
                         }
                     }
-                    if !none {
+                    if !none, done.contains(where: { $0.reps > 0 }) {   // одни упражнения на время — повторов нет
                         HStack(alignment: .firstTextBaseline) {
                             Text(tr("повторов всего")).font(.system(size: 14, weight: .semibold)).foregroundStyle(S.dim)
                             Spacer(minLength: 8)

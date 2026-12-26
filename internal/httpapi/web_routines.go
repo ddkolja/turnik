@@ -251,6 +251,9 @@ func (a *api) webRoutine(w http.ResponseWriter, r *http.Request) {
 	var total int32
 	for i, it := range d.Items {
 		lab := fmt.Sprintf("%d сек", it.DurationSec)
+		if it.RepsOnly {
+			lab = fmt.Sprintf("× %d", it.Reps)
+		}
 		total += it.DurationSec
 		items[i] = rtItem{it, lab}
 	}

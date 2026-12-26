@@ -14,33 +14,18 @@ import (
 
 const addPostMedia = `-- name: AddPostMedia :exec
 INSERT INTO post_media (post_id, kind, url, poster_url, width, height, duration_sec, bytes, order_index)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+SELECT $1::uuid, x.kind, x.url, x.poster_url, x.width, x.height, x.duration_sec, x.bytes, x.order_index
+FROM jsonb_to_recordset($2::jsonb)
+  AS x(kind text, url text, poster_url text, width int, height int, duration_sec int, bytes int, order_index int)
 `
 
 type AddPostMediaParams struct {
-	PostID      uuid.UUID `json:"postId"`
-	Kind        string    `json:"kind"`
-	Url         string    `json:"url"`
-	PosterUrl   *string   `json:"posterUrl"`
-	Width       *int32    `json:"width"`
-	Height      *int32    `json:"height"`
-	DurationSec *int32    `json:"durationSec"`
-	Bytes       *int32    `json:"bytes"`
-	OrderIndex  int32     `json:"orderIndex"`
+	PostID uuid.UUID `json:"postId"`
+	Items  []byte    `json:"items"`
 }
 
 func (q *Queries) AddPostMedia(ctx context.Context, arg AddPostMediaParams) error {
-	_, err := q.db.Exec(ctx, addPostMedia,
-		arg.PostID,
-		arg.Kind,
-		arg.Url,
-		arg.PosterUrl,
-		arg.Width,
-		arg.Height,
-		arg.DurationSec,
-		arg.Bytes,
-		arg.OrderIndex,
-	)
+	_, err := q.db.Exec(ctx, addPostMedia, arg.PostID, arg.Items)
 	return err
 }
 

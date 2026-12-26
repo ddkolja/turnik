@@ -120,6 +120,7 @@ enum Wire {
             case .stepBack: d["k"] = "back"
             case .restarted: d["k"] = "restart"
             case .resultEdited(let i, let r): d["k"] = "redit"; d["i"] = i; d["reps"] = r
+            case .sideRepsSet(let i, let l, let r): d["k"] = "sides"; d["i"] = i; d["reps"] = l; d["r2"] = r
             case .resultRemoved(let i): d["k"] = "rdel"; d["i"] = i
             case .plannedRepsSet(let s, let r): d["k"] = "nreps"; d["i"] = s; d["reps"] = r
             case .planEdited(let ed): d["k"] = "pedit"; d["p"] = (try? JSONEncoder().encode(ed)) ?? Data()
@@ -127,12 +128,13 @@ enum Wire {
             case .finished: d["k"] = "finished"
             case .discarded: d["k"] = "discarded"
             case .summaryDismissed: d["k"] = "dismissed"
+            case .reopened: d["k"] = "reopened"
             }
             return d
         }
         switch m {
         case .event(let e): return ["t": "event", "e": ev(e)]
-        case .snapshot(let s): var d: [String: Any] = ["t": "snap", "status": "\(s.status)", "seq": s.lastSeq]; if let w = s.workout { d["w"] = w.uuidString }; return d
+        case .snapshot(let s): var d: [String: Any] = ["t": "snap", "status": "\(s.status)", "seq": s.lastSeq]; if let w = s.workout { d["w"] = w.uuidString }; if s.reopened > 0 { d["re"] = s.reopened }; return d
         case .journalRequest(let a): return ["t": "req", "after": a]
         case .journal(let es): return ["t": "journal", "es": es.map(ev)]
         case .plan(let d): return ["t": "plan", "d": d]
@@ -153,6 +155,7 @@ enum Wire {
             case "back": kind = .stepBack
             case "restart": kind = .restarted
             case "redit": kind = .resultEdited(index: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)
+            case "sides": kind = .sideRepsSet(index: d["i"] as? Int ?? -1, left: d["reps"] as? Int ?? 0, right: d["r2"] as? Int ?? 0)
             case "rdel": kind = .resultRemoved(index: d["i"] as? Int ?? -1)
             case "nreps": kind = .plannedRepsSet(step: d["i"] as? Int ?? -1, reps: d["reps"] as? Int ?? 0)
             case "pedit":
@@ -162,6 +165,7 @@ enum Wire {
             case "finished": kind = .finished
             case "discarded": kind = .discarded
             case "dismissed": kind = .summaryDismissed
+            case "reopened": kind = .reopened
             default: return nil
             }
             return Event(id: id, seq: seq, at: Date(timeIntervalSince1970: at), kind: kind, workout: (d["w"] as? String).flatMap(UUID.init) ?? UUID(uuid: (0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0)), plan: d["f"] as? String)
@@ -175,7 +179,7 @@ enum Wire {
         case "event": return (d["e"] as? [String: Any]).flatMap(ev).map(Message.event)
         case "snap":
             let st: Status = ["idle": .idle, "running": .running, "paused": .paused, "finished": .finished, "discarded": .discarded, "closed": .closed][d["status"] as? String ?? ""] ?? .idle
-            return .snapshot(Snapshot(status: st, lastSeq: d["seq"] as? Int ?? 0, workout: (d["w"] as? String).flatMap(UUID.init(uuidString:))))
+            return .snapshot(Snapshot(status: st, lastSeq: d["seq"] as? Int ?? 0, workout: (d["w"] as? String).flatMap(UUID.init(uuidString:)), reopened: d["re"] as? Int ?? 0))
         case "req": return .journalRequest(afterSeq: d["after"] as? Int ?? 0)
         case "journal": return .journal(((d["es"] as? [[String: Any]]) ?? []).compactMap(ev))
         case "plan": return (d["d"] as? Data).map(Message.plan)

@@ -4,9 +4,9 @@ import Foundation
 // Семантика `||` из JS (ноль и пусто считаются «нет значения») сохранена намеренно.
 
 /// Настоящий бег считается вверх (человек не знает заранее, сколько выйдет). «Бег с высоким
-/// подниманием колен» сюда не входит: это движение на месте.
+/// подниманием колен» сюда не входит: это движение на месте. Номера — из старой базы: новый сервер отдаёт их в legacyId.
 let runUntilStop: Set<String> = [
-    "cmqj65hsz003x597epd91c78c", "cmqj65i3w0041597ecsoi9vuy",
+    "cmqj65hsz003x597epd91c78c", "cmqj65i3w0041597ecsoi9vuy", "cmqj65hyh003z597ernyvjg2j",
     "fx-Trail_Running_Walking", "fx-Jogging_Treadmill", "fx-Running_Treadmill",
 ]
 
@@ -14,13 +14,15 @@ private func orZero(_ v: Int?) -> Int { v ?? 0 }
 /// JS `a || b`: ноль — «пусто».
 private func or(_ a: Int?, _ b: Int) -> Int { (a ?? 0) != 0 ? a! : b }
 
+func runsUntilStop(_ e: ExerciseSpec) -> Bool { runUntilStop.contains(e.legacyId ?? e.id) }
+
 func isMuscleUp(_ e: ExerciseSpec) -> Bool {
     let en = e.nameEn ?? ""
     if en.range(of: #"muscle[\s-]?ups?"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
     return e.nameRu.range(of: #"выход\s+(силой|на\s+две)|силовой\s+выход"#, options: [.regularExpression, .caseInsensitive]) != nil
 }
 
-/// Skin the Cat: в разминке делается один раз, 10 секунд, без подтверждения (T-04).
+/// Skin the Cat: в разминке и заминке делается один раз, 10 секунд, без подтверждения (T-04).
 let skinTheCatSeconds = 10
 func isSkinTheCat(_ e: ExerciseSpec) -> Bool {
     if (e.nameEn ?? "").range(of: #"skin[\s-]?the[\s-]?cat"#, options: [.regularExpression, .caseInsensitive]) != nil { return true }
@@ -51,10 +53,10 @@ func mapStep(_ ex: PlanItem, cycle c: Int, totalSets: Int, phase: PlanStep.Phase
                      duration: or(ex.durationSec, or(d.defaultDurationSec, 30)),
                      reps: planned != 0 ? planned : 10, restSec: restSec,
                      phase: phase, setIndex: c, totalSets: totalSets)
-    if phase == .warmup, isSkinTheCat(d) { s.type = .time; s.duration = skinTheCatSeconds }
+    if phase != .main, isSkinTheCat(d) { s.type = .time; s.duration = skinTheCatSeconds }
     s.amrap = ex.amrap ?? false
     s.targetReps = (ex.targetReps ?? 0) > 0 ? ex.targetReps : nil
-    s.countUp = runUntilStop.contains(d.id)
+    s.countUp = runsUntilStop(d)
     s.perSide = d.perSide ?? false
     s.exerciseId = d.id
     s.voiceId = d.legacyId ?? ""
@@ -200,20 +202,21 @@ public func toWatchSteps(_ steps: [PlanStep], format: String? = nil, leftSuffix:
 
 /// «Дальше» на экране: ближайшие `limit` упражнений с числами. Две стороны одного упражнения — одной строкой:
 /// сумма и по сторонам («30 · 15/15»; по времени — «60 с · 30/30»). `overrides` — повторы, выставленные руками, по номеру шага.
-public func upcomingLabels(_ plan: [PlanStep], from: Int, overrides: [Int: Int] = [:], limit: Int = 3) -> [(name: String, count: String)] {
+public func upcomingLabels(_ plan: [PlanStep], from: Int, overrides: [Int: Int] = [:], limit: Int = 3, weight: (Int) -> Double = { _ in 0 }, sec: String = "с", kilo: String = "кг") -> [(name: String, count: String)] {
     var out: [(name: String, count: String)] = []
     var j = max(0, from)
     func num(_ k: Int) -> Int { plan[k].type == .time ? plan[k].duration : (overrides[k] ?? plan[k].reps) }
     while j < plan.count, out.count < limit {
-        let p = plan[j]
+        let p = plan[j], kg = weight(j)
+        let load = kg > 0 ? " · \(kg == kg.rounded() ? String(Int(kg)) : String(kg)) \(kilo)" : ""
         if p.side == .left, j + 1 < plan.count, plan[j + 1].side == .right, plan[j + 1].exerciseId == p.exerciseId {
             let a = num(j), b = num(j + 1)
-            let sum = p.type == .time ? "\(a + b) с" : "\(a + b)"
-            out.append((p.name, "\(sum) · \(a)/\(b)")); j += 2; continue
+            let sum = p.type == .time ? "\(a + b) \(sec)" : "\(a + b)"
+            out.append((p.name, "\(sum) · \(a)/\(b)" + load)); j += 2; continue
         }
         let n = num(j)
-        let count = p.type == .time ? "\(n) с" : n <= 0 ? "" : p.sides == 2 ? "\(2 * n) · \(n)/\(n)" : "\(n)"
-        out.append((p.name, count)); j += 1
+        let count = p.type == .time ? "\(n) \(sec)" : n <= 0 ? "" : p.sides == 2 ? "\(2 * n) · \(n)/\(n)" : "\(n)"
+        out.append((p.name, count.isEmpty ? String(load.dropFirst(3)) : count + load)); j += 1
     }
     return out
 }

@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -41,6 +42,8 @@ type WorkoutInput struct {
 	Items                  []ItemInput `json:"items"`
 	// Format — тип тренировки; пусто: новая — круговая, у существующей не меняется.
 	Format string `json:"format"`
+	// BasedOnID — из какой тренировки сделана копия; учитывается только при создании.
+	BasedOnID *uuid.UUID `json:"basedOnId"`
 }
 
 // ItemView — строка тренировки для показа и правки.
@@ -82,8 +85,8 @@ func validate(in *WorkoutInput) error {
 	default:
 		return invalid("неизвестный тип тренировки")
 	}
-	if !between(in.Cycles, 1, 20) {
-		return invalid("кругов — от 1 до 20")
+	if !between(in.Cycles, 1, maxVersionCycles) {
+		return invalid("кругов — от 1 до %d", maxVersionCycles)
 	}
 	if !between(in.CycleRestSec, 0, 3600) || !between(in.RestBetweenExerciseSec, 0, 3600) {
 		return invalid("отдых — от 0 до 3600 секунд")
@@ -105,11 +108,11 @@ func validate(in *WorkoutInput) error {
 				return invalid("строка %d: отрицательное число", i+1)
 			}
 		}
-		if it.Sets != nil && !between(*it.Sets, 1, 20) {
-			return invalid("строка %d: подходов — от 1 до 20", i+1)
+		if it.Sets != nil && !between(*it.Sets, 1, maxVersionCycles) {
+			return invalid("строка %d: подходов — от 1 до %d", i+1, maxVersionCycles)
 		}
-		if it.Reps != nil && !between(*it.Reps, 1, 999) {
-			return invalid("строка %d: повторов — от 1 до 999", i+1)
+		if it.Reps != nil && !between(*it.Reps, 1, maxVersionReps) {
+			return invalid("строка %d: повторов — от 1 до %d", i+1, maxVersionReps)
 		}
 		if it.DurationSec != nil && !between(*it.DurationSec, 1, 3600) {
 			return invalid("строка %d: время — от 1 до 3600 секунд", i+1)
@@ -154,21 +157,41 @@ func minutes(in WorkoutInput, typeOf map[uuid.UUID]string) int32 {
 
 func (s *Service) writeItems(ctx context.Context, q *sqlcgen.Queries, userID, workoutID uuid.UUID, in WorkoutInput) (map[uuid.UUID]string, error) {
 	types := map[uuid.UUID]string{}
+	if len(in.Items) == 0 {
+		return types, nil
+	}
+	type row struct {
+		ExerciseID  uuid.UUID `json:"exercise_id"`
+		OrderIndex  int       `json:"order_index"`
+		Sets        *int32    `json:"sets"`
+		Reps        *int32    `json:"reps"`
+		DurationSec *int32    `json:"duration_sec"`
+		RestSec     *int32    `json:"rest_sec"`
+		Phase       string    `json:"phase"`
+	}
+	ids, rows := make([]uuid.UUID, len(in.Items)), make([]row, len(in.Items))
 	for i, it := range in.Items {
-		t, err := q.ExerciseUsable(ctx, sqlcgen.ExerciseUsableParams{ID: it.ExerciseID, OwnerUserID: &userID})
-		if errors.Is(err, pgx.ErrNoRows) {
+		ids[i] = it.ExerciseID
+		rows[i] = row{ExerciseID: it.ExerciseID, OrderIndex: i, Sets: it.Sets, Reps: it.Reps, DurationSec: it.DurationSec, RestSec: it.RestSec, Phase: it.Phase}
+	}
+	usable, err := q.ListUsableExercises(ctx, sqlcgen.ListUsableExercisesParams{Ids: ids, Me: userID})
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range usable {
+		types[u.ID] = u.ExerciseType
+	}
+	for i, id := range ids {
+		if _, ok := types[id]; !ok {
 			return nil, invalid("строка %d: такого упражнения нет", i+1)
 		}
-		if err != nil {
-			return nil, err
-		}
-		types[it.ExerciseID] = t
-		if err := q.InsertWorkoutItem(ctx, sqlcgen.InsertWorkoutItemParams{
-			WorkoutID: workoutID, ExerciseID: it.ExerciseID, OrderIndex: int32(i), Sets: it.Sets, Reps: it.Reps,
-			DurationSec: it.DurationSec, RestSec: it.RestSec, Phase: it.Phase,
-		}); err != nil {
-			return nil, err
-		}
+	}
+	items, err := json.Marshal(rows)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.InsertWorkoutItems(ctx, sqlcgen.InsertWorkoutItemsParams{WorkoutID: workoutID, Items: items}); err != nil {
+		return nil, err
 	}
 	return types, nil
 }
@@ -188,6 +211,7 @@ func (s *Service) CreateWorkout(ctx context.Context, userID uuid.UUID, in Workou
 		w, err := q.InsertUserWorkout(ctx, sqlcgen.InsertUserWorkoutParams{
 			Slug: "u-" + uuid.NewString(), OwnerUserID: &userID, CategoryID: cat, NameRu: in.Name, DescriptionRu: in.Description,
 			DurationMinutes: 0, Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec, Format: in.Format,
+			BasedOn: in.BasedOnID,
 		})
 		if err != nil {
 			return err
@@ -229,7 +253,10 @@ func (s *Service) UpdateWorkout(ctx context.Context, userID, id uuid.UUID, in Wo
 			ID: id, OwnerUserID: &userID, NameRu: in.Name, DescriptionRu: in.Description, DurationMinutes: minutes(in, types),
 			Cycles: in.Cycles, CycleRestSec: in.CycleRestSec, RestBetweenExerciseSec: in.RestBetweenExerciseSec, Format: in.Format,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return q.DropVersionContent(ctx, sqlcgen.DropVersionContentParams{UserID: userID, WorkoutID: id})
 	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return WorkoutDetail{}, ErrNotFound

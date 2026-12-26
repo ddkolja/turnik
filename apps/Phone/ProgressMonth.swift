@@ -96,7 +96,7 @@ struct MonthProgressView: View {
                 .background(n > 0 ? T.accent.opacity(selected ? 1 : 0.7) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(isToday ? T.accent : Color.clear, lineWidth: 1.5))
                 .overlay(alignment: .bottom) { stepsBar(d) }
-        }.buttonStyle(.plain).accessibilityIdentifier("cal-day-\(d)").accessibilityValue(dayValue(d, n))
+        }.buttonStyle(.plain).accessibilityIdentifier("cal-day-\(d)").accessibilityValue(dayValue(d, n)).accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -107,6 +107,11 @@ struct SessionResultView: View {
     @Environment(\.dismiss) private var dismiss
     init(row: HistoryRow) { _current = State(initialValue: row) }
     private var row: HistoryRow { current }
+    private var key: UUID? { row.clientKey.flatMap(UUID.init(uuidString:)) }
+    /// График есть у тренировок, которые вёл этот телефон: на сервер замеры не уходят.
+    private var pulse: [PulsePoint] {
+        key.flatMap { UserDefaults.standard.data(forKey: "pulse.\($0)") }.flatMap { try? JSONDecoder().decode([PulsePoint].self, from: $0) } ?? []
+    }
     private var done: [HistoryExerciseRow] { row.exercises.filter { !($0.skipped ?? false) } }
 
     var body: some View {
@@ -120,6 +125,13 @@ struct SessionResultView: View {
                     stat(tr("ККАЛ"), row.kcal.map { $0 > 0 ? "\($0)" : "—" } ?? "—", "session-kcal")
                     stat(tr("ПУЛЬС"), row.hrAvg.map { "\($0)" } ?? "—", "session-hr")
                 }
+                if let key, let m = Model.live, m.canContinue(key) {
+                    Button { dismiss(); m.continueFinished(key) } label: { Label(tr("Продолжить тренировку"), systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 44) }
+                        .buttonStyle(.borderedProminent).tint(T.accent).accessibilityIdentifier("session-continue")
+                }
+                if pulse.count > 1 {
+                    VStack(alignment: .leading, spacing: 8) { Text(tr("Пульс")).font(.system(size: 15, weight: .bold)); PulseChart(points: pulse, height: 140) }.accessibilityIdentifier("session-pulse")
+                }
                 if row.exercises.isEmpty { Text(tr("Без упражнений основной части")).foregroundStyle(T.textSecondary) }
                 ForEach(Array(row.exercises.enumerated()), id: \.offset) { n, x in
                     HStack(alignment: .firstTextBaseline) {
@@ -129,12 +141,14 @@ struct SessionResultView: View {
                     }.font(.system(size: 15)).padding(.vertical, 4).accessibilityElement(children: .combine).accessibilityIdentifier("session-ex-\(n)")
                     Divider().overlay(T.border)
                 }
+                if let key { PublishBlock(workout: key) }
             }.padding(16)
         }
         .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Тренировка")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Править")) { editing = true }.accessibilityIdentifier("session-edit") } }
+        .task { if let key { Publisher.shared.known(key, visibility: row.postVisibility ?? "") } }
         .sheet(isPresented: $editing) {
-            SessionEditView(row: current, onChanged: { Task { await refresh() } }, onDeleted: { editing = false; dismiss() })
+            SessionEditView(row: current, onChanged: { if let key { UserDefaults.standard.set(true, forKey: "edited.\(key)") }; Task { await refresh() } }, onDeleted: { editing = false; dismiss() })
         }
     }
 

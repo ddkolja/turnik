@@ -1,4 +1,5 @@
 import SwiftUI
+import TurnikEngine
 
 /// Выбор тренировки на часах без телефона: список с поиском (по названию, упражнениям и мышцам — как на телефоне), карточка, старт.
 struct WatchLibrary: View {
@@ -82,9 +83,9 @@ struct WatchCard: View {
     @State private var starting = false
 
     struct Card: Decodable {
-        struct Item: Decodable, Identifiable { struct Ex: Decodable { let nameRu: String }; let id: String; let exercise: Ex; let sets: Int?; let reps: Int?; let durationSec: Int? }
+        struct Item: Decodable, Identifiable { struct Ex: Decodable { let nameRu: String }; let id: String; let exercise: Ex; let sets: Int?; let reps: Int?; let durationSec: Int?; let volume: Int? }
         struct Phase: Decodable { let include: Bool; let selected: String?; let options: [Opt] }
-        struct Opt: Decodable { let id: String; let name: String }
+        struct Opt: Decodable { let id: String; let name: String; let isDefault: Bool? }
         let cycles: Int; let main: [Item]; let warmup: Phase; let cooldown: Phase
         let format: String?; let durationMinutes: Int?; let difficulty: Int?; let description: String?
     }
@@ -125,7 +126,7 @@ struct WatchCard: View {
                         stat("\(rounds)", plural(rounds, tr("круг"), tr("круга"), tr("кругов")))
                         Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
                     }
-                    stat("\(c.main.count)", tr("упр."))
+                    stat("\(Set(c.main.map(\.exercise.nameRu)).count)", tr("упр."))
                     Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
                     stat("\(c.durationMinutes ?? workout.durationMinutes)", tr("мин"))
                 }
@@ -162,12 +163,12 @@ struct WatchCard: View {
             VStack(spacing: 6) {
                 ScrollView {
                     VStack(spacing: 6) {
-                        ForEach(Array(c.main.enumerated()), id: \.element.id) { i, it in
+                        ForEach(Array(consecutiveRuns(c.main) { $0.exercise.nameRu }.enumerated()), id: \.element[0].id) { i, run in
                             HStack(spacing: 6) {
                                 Text("\(i + 1)").font(.system(size: 12, weight: .semibold)).frame(width: 24, height: 24).background(Color(white: 0.15), in: Circle())
-                                Text(it.exercise.nameRu).font(.system(size: 13, weight: .semibold)).tracking(-0.26).lineLimit(1)
+                                Text(run[0].exercise.nameRu).font(.system(size: 13, weight: .semibold)).tracking(-0.26).lineLimit(1)
                                 Spacer(minLength: 2)
-                                Text(line(it, c)).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
+                                Text(line(run, c)).font(.system(size: 10, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
                             }
                             .padding(.leading, 6).padding(.trailing, 8).frame(height: 40)
                             .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.063)], startPoint: .top, endPoint: .bottom), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
@@ -190,8 +191,8 @@ struct WatchCard: View {
     @ViewBuilder private var optionsPage: some View {
         if let c = card {
             List {
-                if !c.warmup.options.isEmpty { Toggle(tr("Разминка"), isOn: $warm).tint(T.accent).accessibilityIdentifier("watch-warm") }
-                if !c.cooldown.options.isEmpty { Toggle(tr("Заминка"), isOn: $cool).tint(T.accent).accessibilityIdentifier("watch-cool") }
+                if !c.warmup.options.isEmpty { Toggle(tr("Разминка"), isOn: remembered($warm, "warmup")).tint(T.accent).accessibilityIdentifier("watch-warm") }
+                if !c.cooldown.options.isEmpty { Toggle(tr("Заминка"), isOn: remembered($cool, "cooldown")).tint(T.accent).accessibilityIdentifier("watch-cool") }
                 Button {
                     let on = !fav
                     fav = on   // сразу отзывается, как на телефоне; ответ сервера уточнит
@@ -199,23 +200,42 @@ struct WatchCard: View {
                     Task { if let v = try? await Net.toggleFavorite(workoutId: workout.id) { fav = v } else { fav = !on } }
                 } label: {
                     Label(workout.nameRu, systemImage: fav ? "heart.fill" : "heart").foregroundStyle(fav ? T.heart : T.dim).lineLimit(1)
-                }.accessibilityIdentifier("watch-fav")
+                }.accessibilityIdentifier("watch-fav").accessibilityLabel(fav ? tr("Убрать из избранного") : tr("В избранное"))
                 if let d = c.description, !d.isEmpty { Text(d).font(.system(size: 10)).foregroundStyle(T.dim).lineLimit(6) }
             }
         }
     }
 
+    /// Выключенная разминка остаётся выключенной и завтра, и на телефоне.
+    private func remembered(_ b: Binding<Bool>, _ phase: String) -> Binding<Bool> {
+        Binding(get: { b.wrappedValue }, set: { on in
+            b.wrappedValue = on
+            let id = workout.id
+            Task { _ = try? await Net.call("PUT", "v1/workouts/\(id)/version", body: JSONSerialization.data(withJSONObject: [phase: ["include": on]])) }
+        })
+    }
+
+    /// Лесенка — одна строка: первая и последняя ступени, а для «подходов» — общий объём.
+    private func line(_ run: [Card.Item], _ c: Card) -> String {
+        guard run.count > 1 else { return line(run[0], c) }
+        if c.format == "SETS_REPS", run.allSatisfy({ ($0.reps ?? 0) > 0 }) {
+            return tf("всего %@", run.reduce(0) { $0 + ($1.volume ?? max($1.sets ?? 1, 1) * max(c.cycles, 1) * ($1.reps ?? 0)) })
+        }
+        return "× \(run.count)"
+    }
+
     private func line(_ it: Card.Item, _ c: Card) -> String {
         let s = max(it.sets ?? 1, 1)
-        if c.format == "SETS_REPS", let r = it.reps, r > 0 { return tf("всего %@", s * max(c.cycles, 1) * r) }
+        if c.format == "SETS_REPS", let r = it.reps, r > 0 { return tf("всего %@", it.volume ?? s * max(c.cycles, 1) * r) }
         let v = (it.durationSec ?? 0) > 0 && (it.reps ?? 0) == 0 ? "\(it.durationSec ?? 0) \(tr("с"))" : "\(it.reps ?? 0)"
         return s > 1 ? "\(s)×\(v)" : v
     }
 
     private func start(_ c: Card) async {
         starting = true; defer { starting = false }
-        let w = (warm && c.warmup.include) ? (c.warmup.selected ?? "none") : "none"
-        let k = (cool && c.cooldown.include) ? (c.cooldown.selected ?? "none") : "none"
+        // Включить можно и то, что на телефоне выключено: набор — выбранный раньше или обычный.
+        func pick(_ on: Bool, _ p: Card.Phase) -> String { on ? p.selected ?? (p.options.first { $0.isDefault == true } ?? p.options.first)?.id ?? "none" : "none" }
+        let w = pick(warm, c.warmup), k = pick(cool, c.cooldown)
         do {
             let d = try await Net.startPlan(id: workout.id, warmup: w, cooldown: k)
             try m.launch(d, title: workout.nameRu) { await start(c) }

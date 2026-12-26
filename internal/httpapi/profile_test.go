@@ -21,6 +21,7 @@ type fakeProfiles struct {
 	weights  []profile.WeightEntry
 	activity []profile.ActivityDay
 	lastTZ   string
+	weightAt time.Time
 }
 
 func (f *fakeProfiles) Get(context.Context, uuid.UUID) (profile.Profile, error) { return f.p, nil }
@@ -31,7 +32,8 @@ func (f *fakeProfiles) Update(_ context.Context, _ uuid.UUID, u profile.Update, 
 	}
 	return p, err
 }
-func (f *fakeProfiles) AddWeight(_ context.Context, _ uuid.UUID, kg float64, _ time.Time, loc *time.Location) (profile.WeightResult, error) {
+func (f *fakeProfiles) AddWeight(_ context.Context, _ uuid.UUID, kg float64, at time.Time, loc *time.Location) (profile.WeightResult, error) {
+	f.weightAt = at
 	f.lastTZ = loc.String()
 	if kg < 20 || kg > 400 {
 		return profile.WeightResult{}, profile.ErrInvalid
@@ -118,6 +120,12 @@ func TestProfileRoutes_Weight(t *testing.T) {
 	}
 	if w := call(h, "POST", "/v1/weight?tz=Europe/Minsk", tok, `{"weightKg":79.4}`); w.Code != 200 || fp.lastTZ != "Europe/Minsk" {
 		t.Fatalf("запись: %d tz=%s", w.Code, fp.lastTZ)
+	}
+	if w := call(h, "POST", "/v1/weight", tok, `{"weightKg":79,"measuredAt":"2020-01-02T03:04:05Z"}`); w.Code != 200 || fp.weightAt.UTC().Format(time.RFC3339) != "2020-01-02T03:04:05Z" {
+		t.Fatalf("время взвешивания: %d %s", w.Code, fp.weightAt)
+	}
+	if w := call(h, "POST", "/v1/weight", tok, `{"weightKg":79,"measuredAt":"2999-01-02T03:04:05Z"}`); w.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("взвешивание из будущего: %d", w.Code)
 	}
 	if w := call(h, "POST", "/v1/weight", tok, `{"weightKg":5}`); w.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("плохой вес: %d", w.Code)

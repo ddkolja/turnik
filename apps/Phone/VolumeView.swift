@@ -6,6 +6,7 @@ import SwiftUI
 private struct VolumeSet: Codable, Equatable { var reps: Int; var at: Double; var restSec: Int }
 private struct VolumeDraft: Codable {
     var exerciseId: String; var name: String; var goal: Int; var sets: [VolumeSet]; var startedAt: Double; var clientKey: String
+    var owner: String?          // чья «Сумма»: после выхода её не должна увидеть другая учётка
 }
 
 struct VolumeView: View {
@@ -26,18 +27,26 @@ struct VolumeView: View {
     @State private var saving = false
     @State private var saved = false
     @State private var error = ""
+    @State private var askDrop = false
 
     private var done: Int { sets.reduce(0) { $0 + $1.reps } }
     private var left: Int { max(0, goal - done) }
     private var lastAt: Date { sets.last.map { Date(timeIntervalSince1970: $0.at) } ?? startedAt }
-    private func clock(_ s: Int) -> String { "\(s / 60):" + String(format: "%02d", max(0, s % 60)) }
+    /// До минуты — секунды, дальше «12:05» и «33:21:01».
+    private func rest(_ s: Int) -> String { s < 60 ? tf("отдых %@ с", max(0, s)) : tf("отдых %@", mmss(s)) }
 
     var body: some View {
         NavigationStack {
             Group { if started { running } else { setup } }
                 .background(T.bg)
                 .navigationTitle(tr("Сумма")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("Закрыть"), action: onClose).accessibilityIdentifier("vol-close") } }
+                .toolbar { ToolbarItem(placement: .topBarLeading) { Button(tr("Закрыть"), action: onClose).accessibilityIdentifier("vol-close") }
+                    if started, !sets.isEmpty, !saved { ToolbarItem(placement: .topBarTrailing) { Button(tr("Удалить"), role: .destructive) { askDrop = true }.accessibilityIdentifier("vol-drop") } }
+                }
+                .confirmationDialog(tr("Удалить начатую «Сумму»?"), isPresented: $askDrop, titleVisibility: .visible) {
+                    Button(tr("Удалить"), role: .destructive) { sets = []; persist(); started = false }.accessibilityIdentifier("vol-drop-ok")
+                    Button(tr("Отмена"), role: .cancel) {}
+                } message: { Text(tr("Набранные подходы пропадут и в историю не попадут.")) }
                 .sheet(isPresented: $picking) { picker }
         }
         .task { await load() }
@@ -69,7 +78,7 @@ struct VolumeView: View {
                 }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border))
                 Button { start() } label: {
                     Text(tr("Начать")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(pickedId.isEmpty ? T.surface : T.accent, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
+                        .background(pickedId.isEmpty ? T.surface : T.accent, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(pickedId.isEmpty ? T.textSecondary : T.onAccent)
                 }.disabled(pickedId.isEmpty).accessibilityIdentifier("vol-start")
             }.padding(16)
         }
@@ -78,7 +87,7 @@ struct VolumeView: View {
     private var picker: some View {
         NavigationStack {
             List(filtered) { e in
-                Button { pickedId = e.id; pickedName = e.nameRu; picking = false } label: { Text(e.nameRu).foregroundStyle(T.text) }
+                Button { pickedId = e.id; pickedName = e.nameRu; picking = false } label: { ExerciseNameLabel(name: e.nameRu, aliases: e.aliases, query: query) }
                     .listRowBackground(T.surface).accessibilityIdentifier("vol-ex-\(e.id)")
             }
             .scrollContentBackground(.hidden).background(T.bg)
@@ -89,8 +98,7 @@ struct VolumeView: View {
         }
     }
     private var filtered: [ExerciseItem] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        return pool.filter { q.isEmpty || $0.nameRu.lowercased().contains(q) }.prefix(120).map { $0 }
+        Array(pool.matching(query).prefix(query.isEmpty ? pool.count : 120))
     }
 
     // MARK: набор подходов
@@ -101,14 +109,14 @@ struct VolumeView: View {
                 HStack {
                     Text(pickedName).font(.subheadline.weight(.heavy)).foregroundStyle(T.textSecondary)
                     Spacer()
-                    Text(clock(Int(now.timeIntervalSince(startedAt)))).font(.subheadline.weight(.heavy).monospacedDigit()).foregroundStyle(T.textSecondary)
+                    Text(mmss(Int(now.timeIntervalSince(startedAt)))).font(.subheadline.weight(.heavy).monospacedDigit()).foregroundStyle(T.textSecondary)
                 }.padding(.horizontal, 16).padding(.top, 8)
                 VStack(spacing: 4) {
                     Text("\(left)").font(.system(size: 84, weight: .heavy)).foregroundStyle(left > 0 ? T.text : T.good)
                         .minimumScaleFactor(0.5).accessibilityIdentifier("vol-left")
                     Text(left > 0 ? tf("осталось из %@", goal) : tf("цель взята: %@", goal)).font(.system(size: 12, weight: .heavy)).foregroundStyle(T.textSecondary)
                     ProgressView(value: Double(min(done, goal)), total: Double(max(1, goal))).tint(T.accent).padding(.vertical, 8)
-                    Text("\(tr("сделано")) \(done) · \(tr("подходов")) \(sets.count) · \(tf("отдых %@ с", Int(now.timeIntervalSince(lastAt))))")
+                    Text("\(tr("сделано")) \(done) · \(tr("подходов")) \(sets.count) · \(rest(Int(now.timeIntervalSince(lastAt))))")
                         .font(.footnote.weight(.semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("vol-stat")
                 }.padding(.horizontal, 16).padding(.top, 8)
                 HStack(spacing: 8) {
@@ -117,7 +125,7 @@ struct VolumeView: View {
                         .onChange(of: draft) { _, v in draft = String(v.filter(\.isNumber).prefix(4)) }.accessibilityIdentifier("vol-draft")
                     Button { add() } label: {
                         Text(tr("Засчитать")).font(.headline).padding(.horizontal, 18).frame(maxHeight: .infinity)
-                            .background(draft.isEmpty ? T.surface : T.accent, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.white)
+                            .background(draft.isEmpty ? T.surface : T.accent, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(draft.isEmpty ? T.textSecondary : T.onAccent)
                     }.disabled(draft.isEmpty || saved).accessibilityIdentifier("vol-add")
                 }.frame(height: 56).padding(.horizontal, 16).padding(.top, 14)
                 Chips(options: quick.map { (String($0), String($0)) }, isOn: { _ in false }, tap: { draft = $0 }, idPrefix: "vol-quick-").padding(.horizontal, 16).padding(.top, 10)
@@ -126,7 +134,7 @@ struct VolumeView: View {
                         HStack {
                             Text("\(tr("Подход")) \(i + 1) — \(s.reps)").font(.subheadline.weight(.bold))
                             Spacer()
-                            Text(tf("отдых %@ с", s.restSec)).font(.caption).foregroundStyle(T.textSecondary)
+                            Text(rest(s.restSec)).font(.caption).foregroundStyle(T.textSecondary)
                         }.listRowBackground(T.surface)
                             .swipeActions { Button(role: .destructive) { remove(i) } label: { Label(tr("Удалить подход"), systemImage: "trash") } }
                     }
@@ -135,7 +143,7 @@ struct VolumeView: View {
                 Button { Task { await save() } } label: {
                     Text(saved ? tr("Записано в историю") : saving ? tr("Сохраняю…") : tr("Закончить и записать")).font(.headline)
                         .frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(saved ? T.good : T.text, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(saved ? Color.white : T.bg)
+                        .background(saved ? T.good : T.text, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(saved ? T.onAccent : T.bg)
                 }.disabled(sets.isEmpty || saving || saved).padding(16).accessibilityIdentifier(saved ? "vol-saved" : "vol-save")
             }
         }
@@ -148,7 +156,7 @@ struct VolumeView: View {
 
     // MARK: действия
     private func load() async {
-        if let d = UserDefaults.standard.data(forKey: Self.draftKey), let v = try? JSONDecoder().decode(VolumeDraft.self, from: d), !v.sets.isEmpty {
+        if let d = UserDefaults.standard.data(forKey: Self.draftKey), let v = try? JSONDecoder().decode(VolumeDraft.self, from: d), !v.sets.isEmpty, v.owner == nil || v.owner == TokenStore.account {
             pickedId = v.exerciseId; pickedName = v.name; goal = v.goal; sets = v.sets
             startedAt = Date(timeIntervalSince1970: v.startedAt); clientKey = v.clientKey; started = true
         }
@@ -166,13 +174,14 @@ struct VolumeView: View {
     private func remove(_ i: Int) { guard !saved, sets.indices.contains(i) else { return }; sets.remove(at: i); persist() }
     private func persist() {
         if sets.isEmpty { UserDefaults.standard.removeObject(forKey: Self.draftKey); return }
-        let d = VolumeDraft(exerciseId: pickedId, name: pickedName, goal: goal, sets: sets, startedAt: startedAt.timeIntervalSince1970, clientKey: clientKey)
+        let d = VolumeDraft(exerciseId: pickedId, name: pickedName, goal: goal, sets: sets, startedAt: startedAt.timeIntervalSince1970, clientKey: clientKey, owner: TokenStore.account)
         if let data = try? JSONEncoder().encode(d) { UserDefaults.standard.set(data, forKey: Self.draftKey) }
     }
     private func save() async {
         guard !sets.isEmpty, !saving, !saved else { return }
         saving = true; error = ""
-        let end = Date(), iso = ISO8601DateFormatter()
+        // Конец — последний подход: забытая и записанная назавтра «Сумма» не должна длиться сутки.
+        let end = max(lastAt, startedAt), iso = ISO8601DateFormatter()
         let body: [String: Any] = [
             "clientKey": clientKey, "status": "finished", "startedAt": iso.string(from: startedAt), "finishedAt": iso.string(from: end),
             "durationSec": max(0, Int(end.timeIntervalSince(startedAt))), "planVersion": 1, "deviceOrigin": "phone",

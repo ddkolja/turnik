@@ -3,22 +3,28 @@ import TurnikEngine
 
 /// Тело POST /v1/sync/sessions: итог из движка + журнал событий.
 enum SubmitBody {
-    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", ""), kcal: Int = 0, title: String = "") -> Data? {
+    static func make(session: Session, state: WorkoutState, workoutId: String?, weights: [Double] = [], phaseNames: (warmup: String, cooldown: String) = ("", ""), kcal: Int = 0, title: String = "", format: String = "") -> Data? {
         let events = session.events
         guard let w = session.currentWorkout,
               let start = events.first(where: { $0.kind == .started })?.at,
-              let end = events.first(where: { $0.kind == .finished })?.at else { return nil }
+              let end = events.last(where: { $0.kind == .finished })?.at else { return nil }
         // Ни одного упражнения основной части не сделано — не пишем (итог так и говорит: «в историю не записано»).
         guard state.results.contains(where: { $0.phase == .main && !$0.skipped }) else { return nil }
         func name(_ k: EventKind) -> String {
             switch k {
             case .started: "started"; case .paused: "paused"; case .resumed: "resumed"; case .stepCompleted: "stepCompleted"; case .phaseSkipped: "phaseSkipped"; case .timeAdjusted: "timeAdjusted"
-            case .stepBack: "stepBack"; case .restarted: "restarted"; case .resultEdited: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"; case .planEdited: "planEdited"; case .skipped: "skipped"
-            case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"
+            case .stepBack: "stepBack"; case .restarted: "restarted"; case .resultEdited: "resultEdited"; case .sideRepsSet: "resultEdited"; case .resultRemoved: "resultRemoved"; case .plannedRepsSet: "plannedRepsSet"; case .planEdited: "planEdited"; case .skipped: "skipped"
+            case .finished: "finished"; case .discarded: "discarded"; case .summaryDismissed: "summaryDismissed"; case .reopened: "reopened"
             }
         }
         /// Правки плана и «пропустить» живут в журнале устройства; на сервер их шлём, когда он их принимает (миграция 20261204000003).
-        func serverUnknown(_ k: EventKind) -> Bool { if case .planEdited = k { return true }; if case .skipped = k { return true }; if case .restarted = k { return true }; return false }
+        func serverUnknown(_ k: EventKind) -> Bool { if case .planEdited = k { return true }; if case .skipped = k { return true }; if case .restarted = k { return true }; return k == .reopened }
+        // Тренировку продолжали: прежний конец для сервера — просто пауза.
+        let lastReopen = events.lastIndex { $0.kind == .reopened } ?? -1
+        let log = events.enumerated().compactMap { n, e -> (Event, String)? in
+            if serverUnknown(e.kind) || (n < lastReopen && e.kind == .summaryDismissed) { return nil }
+            return (e, n < lastReopen && e.kind == .finished ? "paused" : name(e.kind))
+        }
         let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         // Упражнения: только основные, подходы одного упражнения — в одну строку.
         var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:], secs: [String: [Int]] = [:]
@@ -41,9 +47,15 @@ enum SubmitBody {
         var body: [String: Any] = [
             "clientKey": w.uuidString, "status": "finished", "startedAt": iso.string(from: start), "finishedAt": iso.string(from: end),
             "durationSec": Int(state.summary.duration), "planVersion": 1, "deviceOrigin": "phone", "exercises": exercises,
-            "events": events.filter { !serverUnknown($0.kind) }.map { ["id": $0.id.uuidString, "seq": $0.seq, "type": name($0.kind), "at": iso.string(from: $0.at)] },
+            "events": log.map { ["id": $0.0.id.uuidString, "seq": $0.0.seq, "type": $0.1, "at": iso.string(from: $0.0.at)] },
         ]
-        if let workoutId, UUID(uuidString: workoutId) != nil { body["workoutId"] = workoutId }
+        if state.reopened > 0 { body["revision"] = state.reopened }   // продолженная заменяет прежнюю запись
+        if let workoutId, UUID(uuidString: workoutId) != nil {
+            body["workoutId"] = workoutId
+            // Тренировка запоминается так, как сделана.
+            if let v = doneVersion(base: session.basePlan, state: state, format: format, weights: weights),
+               let d = try? JSONEncoder().encode(v), let o = try? JSONSerialization.jsonObject(with: d) { body["version"] = o }
+        }
         // Практика (набор разминки, дыхания, распевок…): в историю — с названием набора, опыт — как за практику.
         if let workoutId, workoutId.hasPrefix("routine-") {
             body["kind"] = "practice"

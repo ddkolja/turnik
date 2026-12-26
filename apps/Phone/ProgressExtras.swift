@@ -157,7 +157,7 @@ struct WeightDiary: View {
                             guard let kg = Double(text.replacingOccurrences(of: ",", with: ".")) else { return }
                             busy = true
                             Task { await onAdd(kg); text = ""; busy = false }
-                        } label: { Text(tr("Записать")).font(.system(size: 14, weight: .heavy)).padding(.horizontal, 16).frame(height: 42).background(T.accent, in: RoundedRectangle(cornerRadius: 12)).foregroundStyle(.white) }
+                        } label: { Text(tr("Записать")).font(.system(size: 14, weight: .heavy)).padding(.horizontal, 16).frame(height: 42).background(T.accent, in: RoundedRectangle(cornerRadius: 12)).foregroundStyle(T.onAccent) }
                             .disabled(busy || text.isEmpty).opacity(busy || text.isEmpty ? 0.5 : 1).accessibilityIdentifier("weight-save")
                     }
                 }
@@ -254,7 +254,7 @@ struct LevelCard: View {
         panel {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 12) {
-                    Text("\(l.level)").font(.system(size: 22, weight: .black)).frame(width: 46, height: 46).background(T.accent, in: Circle()).foregroundStyle(.white)
+                    Text("\(l.level)").font(.system(size: 22, weight: .black)).frame(width: 46, height: 46).background(T.accent, in: Circle()).foregroundStyle(T.onAccent)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(tf("Уровень %@", l.level)).font(.system(size: 16, weight: .heavy)).accessibilityIdentifier("level-title")
                         Text(verbatim: "\(l.xpInLevel) / \(l.xpForNext) XP").font(.system(size: 13)).foregroundStyle(T.textSecondary).accessibilityIdentifier("level-xp")

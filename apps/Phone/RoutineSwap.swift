@@ -10,7 +10,7 @@ struct RoutineSwapSheet: View {
     @State private var loading = ""
 
     private var inWarmup: Bool {
-        m.session.plan.indices.contains(m.state.stepIndex) && m.session.plan[m.state.stepIndex].phase == .warmup
+        m.plan.indices.contains(m.state.stepIndex) && m.plan[m.state.stepIndex].phase == .warmup
     }
 
     var body: some View {

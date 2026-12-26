@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 
 /// Экран «Тренировки»: найти и начать. Верх — разделы одной строкой, ниже фильтры и список с плотными строками.
@@ -11,21 +12,23 @@ struct WorkoutsView: View {
     @State private var askDiscardStale = false
     @State private var exCatalog: [ExerciseItem] = []
     /// Упражнения, чьё название содержит введённое: тап превращает их в фильтр «в тренировке есть это упражнение».
-    private var exerciseHints: [ExerciseItem] {
-        let q = query.lowercased().replacingOccurrences(of: "ё", with: "е").trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { return [] }
-        return exCatalog.filter { !filter.exercises.contains($0.id) && $0.nameRu.lowercased().replacingOccurrences(of: "ё", with: "е").contains(q) }.prefix(4).map { $0 }
+    /// Считаются при смене запроса, а не при каждой перерисовке: во время тренировки экран перерисовывается постоянно.
+    @State private var exerciseHints: [ExerciseItem] = []
+    private func updateHints() {
+        guard query.trimmingCharacters(in: .whitespaces).count >= 2 else { if !exerciseHints.isEmpty { exerciseHints = [] }; return }
+        exerciseHints = Array(exCatalog.filter { !filter.exercises.contains($0.id) }.matching(query, minScore: 40).prefix(4))
     }
     @State private var rows: [WorkoutRow] = []
     @State private var query = ""
     @State private var error = ""
-    @State private var onlyMine = false
+    @AppStorage("workouts.onlyMine") private var onlyMine = false
     @State private var onlyFav = WorkoutFilterState.load().fav
     @State private var favs: Set<String> = []
     @State private var filter = WorkoutFilterState.load()
     @State private var showFilters = false
     @State private var total = 0
     @State private var cats: [FilterOptions.Cat] = []
+    @State private var gear: [String: String] = [:]   // снаряжение: код → название для меток
     @State private var searchTask: Task<Void, Never>?
     @State private var editing: EditTarget?
     @State private var showVolume = false
@@ -48,8 +51,11 @@ struct WorkoutsView: View {
         favs = Set((try? await API.shared.favoriteIDs("workouts")) ?? [])
         if !filtersActive { total = rows.count }
         else if let all = try? await API.shared.searchWorkouts(WorkoutFilterState()) { total = all.count }
-        if cats.isEmpty { cats = (try? await API.shared.filterOptions().categories) ?? [] }
+        if cats.isEmpty, let o = try? await API.shared.filterOptions() { cats = o.categories; gear = Dictionary(o.places.flatMap(\.items).map { ($0.slug, $0.nameRu) }, uniquingKeysWith: { a, _ in a }) }
     }
+
+    /// Связь вернулась или своя версия тренировки изменилась.
+    private static let changed = NotificationCenter.default.publisher(for: .turnikBackOnline).merge(with: NotificationCenter.default.publisher(for: .turnikVersionSaved))
 
     private func debounced(_ ms: UInt64 = 250) {
         searchTask?.cancel()
@@ -106,7 +112,7 @@ struct WorkoutsView: View {
                                     Button { editing = EditTarget(id: w.id) } label: { Label(tr("Изменить"), systemImage: "pencil") }
                                     Button(role: .destructive) { removing = w } label: { Label(tr("Удалить"), systemImage: "trash") }
                                 }
-                                Button { Task { do { try await API.shared.copyWorkout(id: w.id); await reload() } catch { self.error = errorText(error) } } } label: {
+                                Button { Task { do { _ = try await CardDrafts.copy(w.id); await reload() } catch { self.error = errorText(error) } } } label: {
                                     Label(tr("Сделать копию"), systemImage: "plus.square.on.square")
                                 }
                             }
@@ -128,14 +134,14 @@ struct WorkoutsView: View {
                         if !filter.exercises.contains(e.id) { filter.exercises.append(e.id) }
                         filter.exerciseNames[e.id] = e.nameRu
                         query = ""; debounced(0)
-                    } label: { Label(tf("Тренировки с упражнением: %@", e.nameRu), systemImage: "figure.strengthtraining.traditional") }
+                    } label: { Label { ExerciseNameLabel(name: tf("Тренировки с упражнением: %@", e.nameRu), aliases: e.aliases, query: query) } icon: { Image(systemName: "figure.strengthtraining.traditional") } }
                         .accessibilityIdentifier("sug-\(e.id)")
                 }
             }
-            .onChange(of: query) { _, _ in debounced() }
+            .onChange(of: query) { _, _ in updateHints(); debounced() }
             .onChange(of: onlyMine) { _, _ in debounced(0) }
             .onChange(of: onlyFav) { _, v in filter.fav = v; filter.save(); debounced(0) }
-            .onChange(of: filter) { _, f in f.save() }
+            .onChange(of: filter) { _, f in f.save(); updateHints() }
             .navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: $destination) { d in
                 switch d {
@@ -145,7 +151,7 @@ struct WorkoutsView: View {
                 case .routines: RoutinesHubView(m: m)
                 }
             }
-            .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await reload() } }
+            .onReceive(Self.changed) { _ in debounced() }
             .sheet(isPresented: $showFilters) { WorkoutFiltersSheet(state: $filter, found: rows.count) { debounced(0) } }
             .fullScreenCover(isPresented: $showVolume) { VolumeView { showVolume = false } }
             .fullScreenCover(isPresented: $showLog) { LogView { showLog = false } }
@@ -157,7 +163,7 @@ struct WorkoutsView: View {
                 }
                 Button(tr("Отмена"), role: .cancel) { removing = nil }
             } message: { Text(removing?.nameRu ?? "") }
-            .task { await reload(); if exCatalog.isEmpty { exCatalog = (try? await API.shared.exerciseCatalog()) ?? [] } }
+            .task { await reload(); if exCatalog.isEmpty { exCatalog = (try? await API.shared.exerciseCatalog()) ?? []; updateHints() } }
             .refreshable { await reload() }
         }
     }
@@ -199,7 +205,7 @@ struct WorkoutsView: View {
     // MARK: Продолжить свёрнутую тренировку
 
     private var continueCard: some View {
-        let total = m.session.plan.count
+        let total = m.plan.count
         let pos = min(m.state.stepIndex + 1, max(total, 1))
         return Button { m.minimized = false } label: {
             HStack(spacing: 14) {
@@ -306,7 +312,7 @@ struct WorkoutsView: View {
             HStack(spacing: 8) {
                 ForEach(Array(filter.formats).sorted(), id: \.self) { f in tag(formatStyle(f).label) { filter.formats.remove(f); debounced(0) } }
                 ForEach(Array(filter.difficulty).sorted(), id: \.self) { d in tag("\(tr("сложность")) \(d)") { filter.difficulty.remove(d); debounced(0) } }
-                ForEach(Array(filter.equipment).sorted(), id: \.self) { e in tag(e) { filter.equipment.remove(e); debounced(0) } }
+                ForEach(Array(filter.equipment).sorted(), id: \.self) { e in tag(gear[e] ?? tr("Снаряжение")) { filter.equipment.remove(e); debounced(0) } }
                 ForEach(filter.exercises, id: \.self) { id in
                     tag(filter.exerciseNames[id] ?? "…") { filter.exercises.removeAll { $0 == id }; filter.exerciseNames[id] = nil; debounced(0) }
                 }

@@ -3,6 +3,9 @@ import SwiftUI
 import HealthKit
 
 /// Шаги на циферблате часов: сколько пройдено сегодня и сколько до цели. Шаги читаются из «Здоровья», цель — из общей группы приложения.
+/// Виджет живёт отдельно от приложения: язык берёт у часов.
+private let ru = Locale.preferredLanguages.first?.hasPrefix("ru") ?? true
+
 struct StepsEntry: TimelineEntry { let date: Date; let steps: Int; let goal: Int }
 
 struct StepsProvider: TimelineProvider {
@@ -42,7 +45,7 @@ struct StepsWidgetView: View {
         switch family {
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 2) {
-                Label("Шаги", systemImage: "figure.walk").font(.caption2)
+                Label(ru ? "Шаги" : "Steps", systemImage: "figure.walk").font(.caption2)
                 Text("\(e.steps)").font(.title3.weight(.semibold)).monospacedDigit()
                 ProgressView(value: progress)
             }
@@ -60,8 +63,8 @@ struct StepsWidgetView: View {
         StaticConfiguration(kind: "TurnikSteps", provider: StepsProvider()) { e in
             StepsWidgetView(e: e).containerBackground(.black, for: .widget)
         }
-        .configurationDisplayName("Шаги")
-        .description("Шаги за день и цель.")
+        .configurationDisplayName(ru ? "Шаги" : "Steps")
+        .description(ru ? "Шаги за день и цель." : "Steps today and your goal.")
         .supportedFamilies([.accessoryCircular, .accessoryRectangular, .accessoryInline, .accessoryCorner])
     }
 }

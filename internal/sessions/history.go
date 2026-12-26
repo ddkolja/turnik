@@ -35,6 +35,9 @@ type HistoryItem struct {
 	Warmup      Phase             `json:"warmup"`
 	Cooldown    Phase             `json:"cooldown"`
 	Exercises   []HistoryExercise `json:"exercises"`
+	// ClientKey и PostVisibility нужны, чтобы добавить фото к уже сделанной тренировке; пусто — ключа или публикации нет.
+	ClientKey      string `json:"clientKey"`
+	PostVisibility string `json:"postVisibility"`
 }
 
 // History — последние завершённые тренировки пользователя, новые сверху.
@@ -53,7 +56,7 @@ func (s *Service) History(ctx context.Context, userID uuid.UUID, limit int32) ([
 		for i, r := range rows {
 			ids[i], at[r.ID] = r.ID, i
 			out = append(out, HistoryItem{ID: r.ID, WorkoutID: r.WorkoutID, WorkoutName: titlePtr(r.WorkoutName), StartedAt: r.StartedAt.Time,
-				DurationSec: r.DurationSec, Kcal: r.Kcal, HrAvg: r.HrAvg, Exercises: []HistoryExercise{},
+				DurationSec: r.DurationSec, Kcal: r.Kcal, HrAvg: r.HrAvg, ClientKey: r.ClientKey, PostVisibility: r.PostVisibility, Exercises: []HistoryExercise{},
 				Warmup: Phase{Done: r.WarmupDone, Name: deref(r.WarmupName)}, Cooldown: Phase{Done: r.CooldownDone, Name: deref(r.CooldownName)}})
 		}
 		xs, err := q.ListExercisesOfSessions(ctx, ids)

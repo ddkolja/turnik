@@ -242,6 +242,22 @@ func (q *Queries) DeleteUserWorkoutVersion(ctx context.Context, arg DeleteUserWo
 	return err
 }
 
+const dropVersionContent = `-- name: DropVersionContent :exec
+UPDATE user_workout_versions SET data = data - 'cycles' - 'items' - 'exercises' - 'cycleRestSec' - 'format', updated_at = now()
+WHERE user_id = $1 AND workout_id = $2
+`
+
+type DropVersionContentParams struct {
+	UserID    uuid.UUID `json:"userId"`
+	WorkoutID uuid.UUID `json:"workoutId"`
+}
+
+// Человек переписал саму тренировку: прежние личные числа и состав больше не закрывают её; выбор разминки и заминки остаётся.
+func (q *Queries) DropVersionContent(ctx context.Context, arg DropVersionContentParams) error {
+	_, err := q.db.Exec(ctx, dropVersionContent, arg.UserID, arg.WorkoutID)
+	return err
+}
+
 const endOtherActivePrograms = `-- name: EndOtherActivePrograms :exec
 UPDATE user_programs SET status = 'ABANDONED', completed_at = now() WHERE user_id = $1 AND status = 'ACTIVE' AND program_id <> $2
 `
@@ -254,22 +270,6 @@ type EndOtherActiveProgramsParams struct {
 func (q *Queries) EndOtherActivePrograms(ctx context.Context, arg EndOtherActiveProgramsParams) error {
 	_, err := q.db.Exec(ctx, endOtherActivePrograms, arg.UserID, arg.ProgramID)
 	return err
-}
-
-const exerciseUsable = `-- name: ExerciseUsable :one
-SELECT exercise_type FROM exercises WHERE id = $1 AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2)
-`
-
-type ExerciseUsableParams struct {
-	ID          uuid.UUID  `json:"id"`
-	OwnerUserID *uuid.UUID `json:"ownerUserId"`
-}
-
-func (q *Queries) ExerciseUsable(ctx context.Context, arg ExerciseUsableParams) (string, error) {
-	row := q.db.QueryRow(ctx, exerciseUsable, arg.ID, arg.OwnerUserID)
-	var exercise_type string
-	err := row.Scan(&exercise_type)
-	return exercise_type, err
 }
 
 const existingActiveExerciseIDs = `-- name: ExistingActiveExerciseIDs :many
@@ -634,8 +634,11 @@ func (q *Queries) InsertUserExercise(ctx context.Context, arg InsertUserExercise
 
 const insertUserWorkout = `-- name: InsertUserWorkout :one
 INSERT INTO workouts (slug, owner_user_id, category_id, name_ru, name_en, description_ru, difficulty, duration_minutes,
-                      cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, created_by, visibility)
-VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, COALESCE(NULLIF($10::text, ''), 'CIRCUIT'), 'USER', 'PRIVATE')
+                      cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, created_by, visibility, based_on_workout_id)
+VALUES ($1, $2, $3, $4, $4, $5, 3, $6, $7, $8, $9, COALESCE(NULLIF($10::text, ''), 'CIRCUIT'), 'USER', 'PRIVATE',
+        -- Недоступная человеку или удалённая тренировка связи не даёт, но копию не ломает.
+        (SELECT o.id FROM workouts o WHERE o.id = $11::uuid
+           AND (o.owner_user_id IS NULL OR o.owner_user_id = $2 OR o.visibility IN ('PUBLIC', 'CATALOG'))))
 RETURNING id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason
 `
 
@@ -650,6 +653,7 @@ type InsertUserWorkoutParams struct {
 	CycleRestSec           int32      `json:"cycleRestSec"`
 	RestBetweenExerciseSec int32      `json:"restBetweenExerciseSec"`
 	Format                 string     `json:"format"`
+	BasedOn                *uuid.UUID `json:"basedOn"`
 }
 
 func (q *Queries) InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutParams) (Workout, error) {
@@ -664,6 +668,7 @@ func (q *Queries) InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutPa
 		arg.CycleRestSec,
 		arg.RestBetweenExerciseSec,
 		arg.Format,
+		arg.BasedOn,
 	)
 	var i Workout
 	err := row.Scan(
@@ -700,33 +705,21 @@ func (q *Queries) InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutPa
 	return i, err
 }
 
-const insertWorkoutItem = `-- name: InsertWorkoutItem :exec
+const insertWorkoutItems = `-- name: InsertWorkoutItems :exec
 INSERT INTO workout_exercises (workout_id, exercise_id, order_index, sets, reps, duration_sec, rest_sec, phase)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+SELECT $1::uuid, x.exercise_id, x.order_index, x.sets, x.reps, x.duration_sec, x.rest_sec, x.phase
+FROM jsonb_to_recordset($2::jsonb)
+  AS x(exercise_id uuid, order_index int, sets int, reps int, duration_sec int, rest_sec int, phase text)
 `
 
-type InsertWorkoutItemParams struct {
-	WorkoutID   uuid.UUID `json:"workoutId"`
-	ExerciseID  uuid.UUID `json:"exerciseId"`
-	OrderIndex  int32     `json:"orderIndex"`
-	Sets        *int32    `json:"sets"`
-	Reps        *int32    `json:"reps"`
-	DurationSec *int32    `json:"durationSec"`
-	RestSec     *int32    `json:"restSec"`
-	Phase       string    `json:"phase"`
+type InsertWorkoutItemsParams struct {
+	WorkoutID uuid.UUID `json:"workoutId"`
+	Items     []byte    `json:"items"`
 }
 
-func (q *Queries) InsertWorkoutItem(ctx context.Context, arg InsertWorkoutItemParams) error {
-	_, err := q.db.Exec(ctx, insertWorkoutItem,
-		arg.WorkoutID,
-		arg.ExerciseID,
-		arg.OrderIndex,
-		arg.Sets,
-		arg.Reps,
-		arg.DurationSec,
-		arg.RestSec,
-		arg.Phase,
-	)
+// Все строки тренировки одним запросом; items — массив объектов JSON в порядке показа.
+func (q *Queries) InsertWorkoutItems(ctx context.Context, arg InsertWorkoutItemsParams) error {
+	_, err := q.db.Exec(ctx, insertWorkoutItems, arg.WorkoutID, arg.Items)
 	return err
 }
 
@@ -952,7 +945,7 @@ func (q *Queries) ListExerciseLegacyIDs(ctx context.Context, dollar_1 []uuid.UUI
 const listExerciseSpecsByRef = `-- name: ListExerciseSpecsByRef :many
 SELECT e.id, e.legacy_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru,
        CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en,
-       e.exercise_type, e.default_reps, e.default_duration_sec, e.per_side, e.side_mode, e.is_weighted
+       e.exercise_type, e.default_reps, e.default_duration_sec, e.per_side, e.side_mode, e.is_weighted, e.muscle_group_primary
 FROM exercises e
 WHERE (e.legacy_id = ANY($2::text[]) OR e.id::text = ANY($2::text[]))
   AND (e.owner_user_id IS NULL OR e.owner_user_id = $1::uuid)
@@ -974,6 +967,7 @@ type ListExerciseSpecsByRefRow struct {
 	PerSide            bool      `json:"perSide"`
 	SideMode           *string   `json:"sideMode"`
 	IsWeighted         bool      `json:"isWeighted"`
+	MuscleGroupPrimary string    `json:"muscleGroupPrimary"`
 }
 
 // Упражнения по uuid или старому идентификатору (в версиях они названы старыми).
@@ -997,6 +991,7 @@ func (q *Queries) ListExerciseSpecsByRef(ctx context.Context, arg ListExerciseSp
 			&i.PerSide,
 			&i.SideMode,
 			&i.IsWeighted,
+			&i.MuscleGroupPrimary,
 		); err != nil {
 			return nil, err
 		}
@@ -1012,8 +1007,10 @@ const listExercisesForUser = `-- name: ListExercisesForUser :many
 SELECT e.id, e.slug, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.name_ru_alt, e.name_en_alt, e.aliases, e.category, e.muscle_group_primary, e.muscle_groups_secondary, e.difficulty,
        e.exercise_type, e.default_reps, e.default_sets, e.default_duration_sec, e.per_side, e.is_weighted, e.owner_user_id,
        e.description_ru, e.image_urls, e.variant_group, e.variant_label,
-       ARRAY(SELECT q.slug FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id WHERE ee.exercise_id = e.id ORDER BY q.slug)::text[] AS equipment
+       COALESCE(eq.slugs, '{}')::text[] AS equipment, e.legacy_id, e.reps_only
 FROM exercises e
+LEFT JOIN (SELECT ee.exercise_id, array_agg(q.slug ORDER BY q.slug) AS slugs
+           FROM exercise_equipment ee JOIN equipment q ON q.id = ee.equipment_id GROUP BY ee.exercise_id) eq ON eq.exercise_id = e.id
 WHERE e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = $1)
 ORDER BY e.name_ru, e.id
 `
@@ -1042,8 +1039,11 @@ type ListExercisesForUserRow struct {
 	VariantGroup          *string    `json:"variantGroup"`
 	VariantLabel          *string    `json:"variantLabel"`
 	Equipment             []string   `json:"equipment"`
+	LegacyID              *string    `json:"legacyId"`
+	RepsOnly              bool       `json:"repsOnly"`
 }
 
+// оборудование собирается один раз на весь список, а не подзапросом на каждое упражнение
 func (q *Queries) ListExercisesForUser(ctx context.Context, termUser uuid.UUID) ([]ListExercisesForUserRow, error) {
 	rows, err := q.db.Query(ctx, listExercisesForUser, termUser)
 	if err != nil {
@@ -1077,6 +1077,8 @@ func (q *Queries) ListExercisesForUser(ctx context.Context, termUser uuid.UUID) 
 			&i.VariantGroup,
 			&i.VariantLabel,
 			&i.Equipment,
+			&i.LegacyID,
+			&i.RepsOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -1480,9 +1482,10 @@ func (q *Queries) ListQuickWorkouts(ctx context.Context, ownerUserID *uuid.UUID)
 const listRecommendPool = `-- name: ListRecommendPool :many
 SELECT w.id, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.estimated_calories, w.target_muscles,
        c.slug AS category_slug, c.name_ru AS category_ru, c.name_en AS category_en,
-       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id)::int AS exercises
+       COALESCE(n.items, 0)::int AS exercises
 FROM workouts w
 LEFT JOIN workout_categories c ON c.id = w.category_id
+LEFT JOIN (SELECT workout_id, count(*) AS items FROM workout_exercises GROUP BY workout_id) n ON n.workout_id = w.id
 WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1 OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id
 `
@@ -1534,18 +1537,19 @@ func (q *Queries) ListRecommendPool(ctx context.Context, ownerUserID *uuid.UUID)
 }
 
 const listRoutineItems = `-- name: ListRoutineItems :many
-SELECT i.id, i.duration_sec, e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $2::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $2::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
-       e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec
+SELECT i.routine_id, i.id, i.duration_sec, e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
+       e.per_side, e.side_mode, e.is_weighted, e.description_ru, e.tips_ru, e.animation_url, e.video_url, e.video_start_sec, e.video_end_sec, e.reps_only
 FROM routine_items i JOIN exercises e ON e.id = i.exercise_id
-WHERE i.routine_id = $1 ORDER BY i.order_index, i.id
+WHERE i.routine_id = ANY($2::uuid[]) ORDER BY i.routine_id, i.order_index, i.id
 `
 
 type ListRoutineItemsParams struct {
-	RoutineID uuid.UUID `json:"routineId"`
-	TermUser  uuid.UUID `json:"termUser"`
+	TermUser   uuid.UUID   `json:"termUser"`
+	RoutineIds []uuid.UUID `json:"routineIds"`
 }
 
 type ListRoutineItemsRow struct {
+	RoutineID          uuid.UUID `json:"routineId"`
 	ID                 uuid.UUID `json:"id"`
 	DurationSec        int32     `json:"durationSec"`
 	ExerciseID         uuid.UUID `json:"exerciseId"`
@@ -1563,10 +1567,11 @@ type ListRoutineItemsRow struct {
 	VideoUrl           *string   `json:"videoUrl"`
 	VideoStartSec      *int32    `json:"videoStartSec"`
 	VideoEndSec        *int32    `json:"videoEndSec"`
+	RepsOnly           bool      `json:"repsOnly"`
 }
 
 func (q *Queries) ListRoutineItems(ctx context.Context, arg ListRoutineItemsParams) ([]ListRoutineItemsRow, error) {
-	rows, err := q.db.Query(ctx, listRoutineItems, arg.RoutineID, arg.TermUser)
+	rows, err := q.db.Query(ctx, listRoutineItems, arg.TermUser, arg.RoutineIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1575,6 +1580,7 @@ func (q *Queries) ListRoutineItems(ctx context.Context, arg ListRoutineItemsPara
 	for rows.Next() {
 		var i ListRoutineItemsRow
 		if err := rows.Scan(
+			&i.RoutineID,
 			&i.ID,
 			&i.DurationSec,
 			&i.ExerciseID,
@@ -1592,6 +1598,7 @@ func (q *Queries) ListRoutineItems(ctx context.Context, arg ListRoutineItemsPara
 			&i.VideoUrl,
 			&i.VideoStartSec,
 			&i.VideoEndSec,
+			&i.RepsOnly,
 		); err != nil {
 			return nil, err
 		}
@@ -1604,7 +1611,7 @@ func (q *Queries) ListRoutineItems(ctx context.Context, arg ListRoutineItemsPara
 }
 
 const listRoutinePicker = `-- name: ListRoutinePicker :many
-SELECT r.id, r.legacy_id, r.name_ru, r.total_sec, r.is_default,
+SELECT r.id, r.legacy_id, r.name_ru, r.total_sec, r.is_default, COALESCE(r.focus, '')::text AS focus,
        (SELECT count(*) FROM routine_items i WHERE i.routine_id = r.id)::int AS items
 FROM routines r
 WHERE r.type = $1 AND NOT r.is_archived AND (r.owner_user_id IS NULL OR r.owner_user_id = $2)
@@ -1622,6 +1629,7 @@ type ListRoutinePickerRow struct {
 	NameRu    string    `json:"nameRu"`
 	TotalSec  int32     `json:"totalSec"`
 	IsDefault bool      `json:"isDefault"`
+	Focus     string    `json:"focus"`
 	Items     int32     `json:"items"`
 }
 
@@ -1641,6 +1649,7 @@ func (q *Queries) ListRoutinePicker(ctx context.Context, arg ListRoutinePickerPa
 			&i.NameRu,
 			&i.TotalSec,
 			&i.IsDefault,
+			&i.Focus,
 			&i.Items,
 		); err != nil {
 			return nil, err
@@ -1745,6 +1754,42 @@ func (q *Queries) ListTranslations(ctx context.Context) ([]ListTranslationsRow, 
 	return items, nil
 }
 
+const listUsableExercises = `-- name: ListUsableExercises :many
+SELECT id, exercise_type FROM exercises
+WHERE id = ANY($1::uuid[]) AND is_active AND (owner_user_id IS NULL OR owner_user_id = $2::uuid)
+`
+
+type ListUsableExercisesParams struct {
+	Ids []uuid.UUID `json:"ids"`
+	Me  uuid.UUID   `json:"me"`
+}
+
+type ListUsableExercisesRow struct {
+	ID           uuid.UUID `json:"id"`
+	ExerciseType string    `json:"exerciseType"`
+}
+
+// Какие из упражнений можно ставить в свою тренировку, и их вид.
+func (q *Queries) ListUsableExercises(ctx context.Context, arg ListUsableExercisesParams) ([]ListUsableExercisesRow, error) {
+	rows, err := q.db.Query(ctx, listUsableExercises, arg.Ids, arg.Me)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsableExercisesRow
+	for rows.Next() {
+		var i ListUsableExercisesRow
+		if err := rows.Scan(&i.ID, &i.ExerciseType); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserGymItems = `-- name: ListUserGymItems :many
 SELECT gym_id, exercise_id FROM user_gym_items WHERE gym_id = ANY($1::uuid[]) ORDER BY gym_id, exercise_id
 `
@@ -1795,6 +1840,40 @@ func (q *Queries) ListUserGyms(ctx context.Context, userID uuid.UUID) ([]ListUse
 			&i.Kind,
 			&i.IsActive,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listUserWorkoutVersions = `-- name: ListUserWorkoutVersions :many
+SELECT workout_id, data FROM user_workout_versions WHERE user_id = $1::uuid AND workout_id = ANY($2::uuid[])
+`
+
+type ListUserWorkoutVersionsParams struct {
+	Me         uuid.UUID   `json:"me"`
+	WorkoutIds []uuid.UUID `json:"workoutIds"`
+}
+
+type ListUserWorkoutVersionsRow struct {
+	WorkoutID uuid.UUID `json:"workoutId"`
+	Data      []byte    `json:"data"`
+}
+
+func (q *Queries) ListUserWorkoutVersions(ctx context.Context, arg ListUserWorkoutVersionsParams) ([]ListUserWorkoutVersionsRow, error) {
+	rows, err := q.db.Query(ctx, listUserWorkoutVersions, arg.Me, arg.WorkoutIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserWorkoutVersionsRow
+	for rows.Next() {
+		var i ListUserWorkoutVersionsRow
+		if err := rows.Scan(&i.WorkoutID, &i.Data); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1864,21 +1943,22 @@ func (q *Queries) ListWorkoutItems(ctx context.Context, arg ListWorkoutItemsPara
 }
 
 const listWorkoutPlanRows = `-- name: ListWorkoutPlanRows :many
-SELECT we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg,
-       e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $2::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $2::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
-       e.per_side, e.side_mode, e.is_weighted
+SELECT we.workout_id, we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg,
+       e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
+       e.per_side, e.side_mode, e.is_weighted, e.muscle_group_primary
 FROM workout_exercises we
 JOIN exercises e ON e.id = we.exercise_id
-WHERE we.workout_id = $1
-ORDER BY we.order_index, we.id
+WHERE we.workout_id = ANY($2::uuid[])
+ORDER BY we.workout_id, we.order_index, we.id
 `
 
 type ListWorkoutPlanRowsParams struct {
-	WorkoutID uuid.UUID `json:"workoutId"`
-	TermUser  uuid.UUID `json:"termUser"`
+	TermUser   uuid.UUID   `json:"termUser"`
+	WorkoutIds []uuid.UUID `json:"workoutIds"`
 }
 
 type ListWorkoutPlanRowsRow struct {
+	WorkoutID          uuid.UUID `json:"workoutId"`
 	ID                 uuid.UUID `json:"id"`
 	Reps               *int32    `json:"reps"`
 	DurationSec        *int32    `json:"durationSec"`
@@ -1898,10 +1978,11 @@ type ListWorkoutPlanRowsRow struct {
 	PerSide            bool      `json:"perSide"`
 	SideMode           *string   `json:"sideMode"`
 	IsWeighted         bool      `json:"isWeighted"`
+	MuscleGroupPrimary string    `json:"muscleGroupPrimary"`
 }
 
 func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRowsParams) ([]ListWorkoutPlanRowsRow, error) {
-	rows, err := q.db.Query(ctx, listWorkoutPlanRows, arg.WorkoutID, arg.TermUser)
+	rows, err := q.db.Query(ctx, listWorkoutPlanRows, arg.TermUser, arg.WorkoutIds)
 	if err != nil {
 		return nil, err
 	}
@@ -1910,6 +1991,7 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRo
 	for rows.Next() {
 		var i ListWorkoutPlanRowsRow
 		if err := rows.Scan(
+			&i.WorkoutID,
 			&i.ID,
 			&i.Reps,
 			&i.DurationSec,
@@ -1929,6 +2011,7 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRo
 			&i.PerSide,
 			&i.SideMode,
 			&i.IsWeighted,
+			&i.MuscleGroupPrimary,
 		); err != nil {
 			return nil, err
 		}
@@ -1941,16 +2024,43 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRo
 }
 
 const listWorkoutSearchIndex = `-- name: ListWorkoutSearchIndex :many
-SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, w.workout_type, w.category_id, w.owner_user_id, w.visibility,
-       w.image_url, COALESCE(w.description_ru, '')::text AS description_ru, w.cycles,
-       (SELECT count(*) FROM workout_exercises we WHERE we.workout_id = w.id AND we.phase = 'MAIN')::int AS main_count,
+WITH agg AS (
+  SELECT we.workout_id,
+         count(DISTINCT we.exercise_id) FILTER (WHERE we.phase = 'MAIN') AS main_count,
+         string_agg(concat_ws(' ', e.name_ru, e.name_en, e.aliases), ' ' ORDER BY we.order_index, we.id) AS search_text,
+         array_agg(DISTINCT we.exercise_id::text) AS exercise_ids,
+         array_agg(e.muscle_group_primary) FILTER (WHERE we.phase = 'MAIN') AS main_muscles
+  FROM workouts wx
+  JOIN workout_exercises we ON we.workout_id = wx.id
+  JOIN exercises e ON e.id = we.exercise_id
+  WHERE NOT wx.is_archived AND (wx.owner_user_id IS NULL OR wx.owner_user_id = $1::uuid OR wx.visibility = 'CATALOG')
+  GROUP BY we.workout_id
+), gear AS (
+  -- Снаряжение тренировки — это снаряжение упражнений её основной части: поле workouts.equipment_ids почти нигде не заполнено.
+  SELECT we.workout_id, array_agg(DISTINCT q.slug) AS slugs
+  FROM workout_exercises we
+  JOIN exercise_equipment ee ON ee.exercise_id = we.exercise_id
+  JOIN equipment q ON q.id = ee.equipment_id
+  WHERE we.phase = 'MAIN'
+  GROUP BY we.workout_id
+)
+SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, COALESCE(NULLIF(v.data->>'format', ''), w.workout_type)::text AS workout_type, w.category_id, w.owner_user_id, w.visibility,
+       w.image_url, COALESCE(w.description_ru, '')::text AS description_ru,
+       CASE WHEN jsonb_typeof(v.data->'cycles') = 'number' AND (v.data->>'cycles')::numeric >= 1 THEN (v.data->>'cycles')::numeric::int ELSE w.cycles END::int AS cycles,
+       COALESCE(NULLIF((SELECT count(DISTINCT COALESCE(x->'exercise'->>'id', x->>'exerciseId'))
+                          FROM jsonb_array_elements(CASE WHEN jsonb_typeof(v.data->'exercises') = 'array' THEN v.data->'exercises' ELSE '[]' END) x
+                         WHERE COALESCE(x->>'phase', '') IN ('', 'MAIN')), 0),
+                agg.main_count, 0)::int AS main_count,
        (w.owner_user_id IS NOT DISTINCT FROM $1::uuid)::boolean AS own,
        EXISTS (SELECT 1 FROM user_favorite_workouts f WHERE f.workout_id = w.id AND f.user_id = $1::uuid)::boolean AS favorite,
-       COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}')::text[] AS equipment_slugs,
-       COALESCE((SELECT string_agg(e.name_ru || ' ' || e.name_en, ' ') FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id), '')::text AS search_text,
-       COALESCE((SELECT array_agg(DISTINCT we.exercise_id::text) FROM workout_exercises we WHERE we.workout_id = w.id), '{}')::text[] AS exercise_ids,
-       COALESCE((SELECT array_agg(e.muscle_group_primary) FROM workout_exercises we JOIN exercises e ON e.id = we.exercise_id WHERE we.workout_id = w.id AND we.phase = 'MAIN'), '{}')::text[] AS main_muscles
+       (COALESCE((SELECT array_agg(q.slug) FROM equipment q WHERE q.id = ANY (w.equipment_ids)), '{}') || COALESCE(gear.slugs, '{}'))::text[] AS equipment_slugs,
+       COALESCE(agg.search_text, '')::text AS search_text,
+       COALESCE(agg.exercise_ids, '{}')::text[] AS exercise_ids,
+       COALESCE(agg.main_muscles, '{}')::text[] AS main_muscles
 FROM workouts w
+LEFT JOIN agg ON agg.workout_id = w.id
+LEFT JOIN gear ON gear.workout_id = w.id
+LEFT JOIN user_workout_versions v ON v.workout_id = w.id AND v.user_id = $1::uuid
 WHERE NOT w.is_archived AND (w.owner_user_id IS NULL OR w.owner_user_id = $1::uuid OR w.visibility = 'CATALOG')
 ORDER BY w.name_ru, w.id
 `
@@ -1978,7 +2088,8 @@ type ListWorkoutSearchIndexRow struct {
 	MainMuscles     []string   `json:"mainMuscles"`
 }
 
-// Всё, что нужно для поиска и фильтров списка тренировок за один запрос.
+// Всё, что нужно для поиска и фильтров списка тренировок за один запрос. Вид, круги и число упражнений — из своей версии, если она есть.
+// Упражнения собираются одной группировкой (agg), а не подзапросами на каждую тренировку.
 func (q *Queries) ListWorkoutSearchIndex(ctx context.Context, me uuid.UUID) ([]ListWorkoutSearchIndexRow, error) {
 	rows, err := q.db.Query(ctx, listWorkoutSearchIndex, me)
 	if err != nil {
@@ -2009,6 +2120,67 @@ func (q *Queries) ListWorkoutSearchIndex(ctx context.Context, me uuid.UUID) ([]L
 			&i.SearchText,
 			&i.ExerciseIds,
 			&i.MainMuscles,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkoutsByIDs = `-- name: ListWorkoutsByIDs :many
+SELECT id, legacy_id, slug, owner_user_id, category_id, name_ru, name_en, description_ru, description_en, difficulty, duration_minutes, cycles, cycle_rest_sec, rest_between_exercise_sec, workout_type, target_muscles, locations, equipment_ids, estimated_calories, is_light, is_featured, xp_reward, image_url, created_by, visibility, published_at, based_on_workout_id, is_archived, archived_reason FROM workouts
+WHERE id = ANY($1::uuid[]) AND (owner_user_id IS NULL OR owner_user_id = $2::uuid OR visibility IN ('PUBLIC', 'CATALOG'))
+`
+
+type ListWorkoutsByIDsParams struct {
+	Ids []uuid.UUID `json:"ids"`
+	Me  uuid.UUID   `json:"me"`
+}
+
+// Те же правила доступа, что у GetWorkoutForUser, но сразу для нескольких тренировок.
+func (q *Queries) ListWorkoutsByIDs(ctx context.Context, arg ListWorkoutsByIDsParams) ([]Workout, error) {
+	rows, err := q.db.Query(ctx, listWorkoutsByIDs, arg.Ids, arg.Me)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Workout
+	for rows.Next() {
+		var i Workout
+		if err := rows.Scan(
+			&i.ID,
+			&i.LegacyID,
+			&i.Slug,
+			&i.OwnerUserID,
+			&i.CategoryID,
+			&i.NameRu,
+			&i.NameEn,
+			&i.DescriptionRu,
+			&i.DescriptionEn,
+			&i.Difficulty,
+			&i.DurationMinutes,
+			&i.Cycles,
+			&i.CycleRestSec,
+			&i.RestBetweenExerciseSec,
+			&i.WorkoutType,
+			&i.TargetMuscles,
+			&i.Locations,
+			&i.EquipmentIds,
+			&i.EstimatedCalories,
+			&i.IsLight,
+			&i.IsFeatured,
+			&i.XpReward,
+			&i.ImageUrl,
+			&i.CreatedBy,
+			&i.Visibility,
+			&i.PublishedAt,
+			&i.BasedOnWorkoutID,
+			&i.IsArchived,
+			&i.ArchivedReason,
 		); err != nil {
 			return nil, err
 		}

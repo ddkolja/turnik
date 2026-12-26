@@ -86,3 +86,49 @@ import Foundation
         #expect(Voice.cue(phase: .rest, stepIndex: 2, plan: p, remaining: 8, entering: false).isEmpty)
     }
 }
+
+/// Тренировка проигрывается по секундам теми же правилами, что в приложении: каждое упражнение названо, и название не обрывают.
+@Suite("Голос: каждое упражнение названо целиком")
+struct SpokenNamesTests {
+    private func st(_ id: String, _ ph: PlanStep.Phase, _ type: PlanStep.StepType, sec: Int = 20, rest: Int = 0) -> PlanStep {
+        var s = PlanStep(id: id, name: id, type: type, duration: type == .time ? sec : 0, phase: ph); s.voiceId = id; s.reps = 10; s.restSec = rest; return s
+    }
+    /// Что прозвучало: (секунда, фраза). Повторы отмечаются руками на 15-й секунде.
+    private func play(_ plan: [PlanStep], _ names: inout SpokenNames, workout: String) -> [(at: Int, text: String)] {
+        var tl = Timeline(plan: plan, options: RunOptions()); tl.enterStep(0, at: 0)
+        var out: [(Int, String)] = [], last = ""
+        for t in 0..<4000 where tl.phase != .done {
+            tl.advance(to: Double(t))
+            if tl.phase == .exercise, tl.plan[tl.step].type == .reps, Double(t) - tl.phaseStart >= 15 { _ = tl.completeManually(at: Double(t), reps: 10) }
+            if tl.phase == .done { break }
+            let left = tl.duration.map { Int((tl.phaseStart + $0 - Double(t)).rounded(.up)) } ?? 0
+            let k = "\(tl.step)-\(tl.phase)", entering = k != last; last = k
+            let r = names.next(workout: workout, phase: tl.phase, stepIndex: tl.step, plan: plan, remaining: left, entering: entering, byHand: tl.byHand, now: Double(t))
+            if !r.files.isEmpty { out.append((t, r.files.joined(separator: " "))) }
+            else if !r.named, tl.duration != nil, let c = cueName(phase: tl.phase, stepIndex: tl.step, plan: plan, remaining: left, entering: entering), c != "tick" { out.append((t, c)) }
+        }
+        return out
+    }
+    private var plan: [PlanStep] {
+        [st("w1", .warmup, .time), st("w2", .warmup, .reps), st("w3", .warmup, .time, rest: 5), st("w4", .warmup, .time),
+         st("m1", .main, .reps, rest: 30), st("m2", .main, .time, rest: 60), st("m3", .main, .reps),
+         st("c1", .cooldown, .time), st("c2", .cooldown, .time, rest: 10), st("c3", .cooldown, .reps)]
+    }
+
+    @Test("в каждой тренировке подряд названы все упражнения разминки, основной части и заминки, по одному разу") func everyoneNamed() {
+        var names = SpokenNames()
+        for w in ["A", "B"] {
+            let said = play(plan, &names, workout: w)
+            for s in plan { #expect(said.filter { $0.text.contains("name/\(s.voiceId).m4a") }.count == 1, "\(w): \(s.voiceId)") }
+        }
+    }
+    @Test("после названия 4 секунды другой голос молчит") func notCut() {
+        var names = SpokenNames()
+        let said = play(plan, &names, workout: "A")
+        for (a, b) in zip(said, said.dropFirst()) where a.text.contains("name/") { #expect(b.at - a.at >= 4, "«\(a.text)» обрывает «\(b.text)»") }
+    }
+    @Test("объём не закрыт — в отдыхе называется то же упражнение, а не следующее") func repeats() {
+        #expect(Voice.cue(phase: .rest, stepIndex: 4, plan: plan, remaining: 8, entering: false, repeats: true).first == "name/m1.m4a")
+        #expect(Voice.cue(phase: .rest, stepIndex: 4, plan: plan, remaining: 8, entering: false).first == "name/m2.m4a")
+    }
+}

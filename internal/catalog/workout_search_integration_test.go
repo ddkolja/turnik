@@ -69,6 +69,15 @@ func TestSearchWorkouts_QueryExercisesMusclesAndFilters(t *testing.T) {
 	if err := f.pool.QueryRow(ctx, `INSERT INTO equipment (slug, name_ru, name_en, category) VALUES ('bar','Турник','Bar','OUTDOOR') RETURNING id`).Scan(&eq); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := f.pool.Exec(ctx, `INSERT INTO exercise_equipment (exercise_id, equipment_id) VALUES ($1, $2)`, exID(t, f, "pull"), eq); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(catalog.WorkoutFilter{Equipment: []string{"bar"}}); !got["system"] {
+		t.Fatalf("снаряжение упражнений тренировки не учтено: %v", got)
+	}
+	if _, err := f.pool.Exec(ctx, `DELETE FROM exercise_equipment WHERE equipment_id = $1`, eq); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := f.pool.Exec(ctx, `UPDATE workouts SET equipment_ids = ARRAY[$1::uuid] WHERE id = $2`, eq, f.system); err != nil {
 		t.Fatal(err)
 	}

@@ -1,4 +1,5 @@
 import SwiftUI
+import TurnikEngine
 import Charts
 
 /// Разделы часов — те же, что на телефоне: Тренировки, Упражнения, Дневник, Лента, Прогресс, Профиль.
@@ -87,6 +88,11 @@ private struct WExercise: Decodable, Identifiable, Hashable {
     let id: String, nameRu: String, nameEn: String
     let muscleGroupPrimary: String, descriptionRu: String
     let difficulty: Int
+    let aliases: String?
+}
+
+private func muscleName(_ k: String) -> String {
+    ["CHEST": tr("Грудь"), "BACK": tr("Спина"), "SHOULDERS": tr("Плечи"), "ARMS": tr("Руки"), "CORE": tr("Пресс"), "LEGS": tr("Ноги"), "FULL_BODY": tr("Всё тело"), "CARDIO_GROUP": tr("Кардио")][k] ?? k
 }
 
 struct WatchExercises: View {
@@ -95,9 +101,7 @@ struct WatchExercises: View {
     @State private var loaded = false
     @State private var error = ""
     private var rows: [WExercise] {
-        let q = query.trimmingCharacters(in: .whitespaces).lowercased()
-        let src = q.isEmpty ? all : all.filter { $0.nameRu.lowercased().contains(q) || $0.nameEn.lowercased().contains(q) || $0.muscleGroupPrimary.lowercased().contains(q) }
-        return Array(src.prefix(80))
+        Array(ExerciseSearch.filter(all, query: query) { (name: $0.nameRu, alt: [$0.nameEn, $0.aliases].compactMap { $0 }.joined(separator: " "), desc: muscleName($0.muscleGroupPrimary)) }.prefix(80))
     }
     var body: some View {
         List {
@@ -106,7 +110,8 @@ struct WatchExercises: View {
                 NavigationLink { WatchExerciseCard(e: e) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(AppLang.code == "en" ? e.nameEn : e.nameRu).font(.system(size: 15, weight: .semibold)).lineLimit(2)
-                        Text("\(e.muscleGroupPrimary) · \(e.difficulty) ★").font(.caption2).foregroundStyle(T.dim)
+                        if let a = ExerciseSearch.matchedAlias(query, name: e.nameRu, aliases: e.aliases) { Text(a).font(.caption2).foregroundStyle(T.dim) }
+                        Text("\(muscleName(e.muscleGroupPrimary)) · \(e.difficulty) ★").font(.caption2).foregroundStyle(T.dim)
                     }
                 }
             }
@@ -122,7 +127,7 @@ private struct WatchExerciseCard: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
-                Text("\(e.muscleGroupPrimary) · \(e.difficulty) ★").font(.caption).foregroundStyle(T.accent)
+                Text("\(muscleName(e.muscleGroupPrimary)) · \(e.difficulty) ★").font(.caption).foregroundStyle(T.accent)
                 if !e.descriptionRu.isEmpty { Text(e.descriptionRu).font(.footnote) }
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.navigationTitle(AppLang.code == "en" ? e.nameEn : e.nameRu)

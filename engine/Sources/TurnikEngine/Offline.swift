@@ -17,6 +17,32 @@ public func offlineSet(plan: Data, phase: PlanStep.Phase) -> Data? {
     return try? JSONSerialization.data(withJSONObject: set)
 }
 
+/// Ответ сервера «запас пачкой», разобранный на файлы: карточки, планы и наборы разминок и заминок.
+public struct OfflineBundle {
+    public var workouts: [(id: String, card: Data, plan: Data)] = []
+    public var sets: [(id: String, phase: PlanStep.Phase, data: Data)] = []
+}
+
+public func offlineBundle(_ data: Data) -> OfflineBundle {
+    var out = OfflineBundle()
+    guard let o = object(data) else { return out }
+    for w in o["workouts"] as? [[String: Any]] ?? [] {
+        guard let c = w["card"] as? [String: Any], let p = w["plan"] as? [String: Any], let id = c["workoutId"] as? String,
+              let card = try? JSONSerialization.data(withJSONObject: c), let plan = try? JSONSerialization.data(withJSONObject: p) else { continue }
+        out.workouts.append((id, card, plan))
+    }
+    for s in o["sets"] as? [[String: Any]] ?? [] {
+        guard let id = s["id"] as? String, let items = s["items"] as? [[String: Any]], !items.isEmpty,
+              let set = try? JSONSerialization.data(withJSONObject: ["name": s["name"] as? String ?? "", "items": items]) else { continue }
+        switch s["type"] as? String {
+        case "WARMUP": out.sets.append((id, .warmup, set))
+        case "COOLDOWN": out.sets.append((id, .cooldown, set))
+        default: continue
+        }
+    }
+    return out
+}
+
 /// `base` — любой сохранённый план этой тренировки (или её карточка). `warmup` и `cooldown` — наборы, nil — без них.
 /// `card` — карточка с правками человека: круги и список основной части берутся из неё.
 public func offlinePlan(base: Data, warmup: Data?, cooldown: Data?, card: Data? = nil) -> Data? {
@@ -28,7 +54,7 @@ public func offlinePlan(base: Data, warmup: Data?, cooldown: Data?, card: Data? 
             if let full = known[exerciseID(item)] ?? nil { item["exercise"] = full }
             return item
         }
-        if let cycles = c["cycles"] as? Int { plan["cycles"] = cycles }
+        for k in ["cycles", "format", "cycleRestSec", "cycleRestExact"] { if let v = c[k] { plan[k] = v } }
     }
     plan["main"] = main
     let warm = object(warmup), cool = object(cooldown)

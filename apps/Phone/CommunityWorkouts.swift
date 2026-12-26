@@ -37,7 +37,7 @@ struct CommunityWorkoutsView: View {
                             .font(.caption).foregroundStyle(T.textSecondary)
                         HStack(spacing: 8) {
                             Text(w.authorName).font(.caption.weight(.semibold)).foregroundStyle(T.accent)
-                            if w.inCatalog { Text(tr("в каталоге")).font(.caption2.weight(.bold)).foregroundStyle(.green) }
+                            if w.inCatalog { Text(tr("в каталоге")).font(.caption2.weight(.bold)).foregroundStyle(T.textSecondary) }
                         }
                     }
                 }.listRowBackground(T.surface).accessibilityIdentifier("community-\(w.name)")

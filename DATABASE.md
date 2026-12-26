@@ -30,6 +30,11 @@ PostgreSQL. Схема — только в `migrations/` (источник пр�
 - `session_events`: журнал занятия. Расхождение длительности с журналом пишется в `session_diagnostics`.
 - `live_workouts`: одна незаконченная тренировка на человека.
 
+## Запросы
+- Строки пишутся пачкой: один запрос на весь список (`unnest` или `jsonb_to_recordset`), не запрос в цикле. Число запросов сторожит `internal/store/nplus1_integration_test.go`.
+- В списках счётчики и вложенные массивы собираются одной группировкой, а не подзапросом на каждую строку.
+- Лента идёт по `social_posts_feed_idx` (новые сверху, без скрытых).
+
 ## Миграции
 1. Новый файл в `migrations/`, затем `atlas migrate hash --dir file://migrations`.
 2. `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate`.

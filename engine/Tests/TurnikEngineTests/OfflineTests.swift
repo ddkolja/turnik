@@ -51,6 +51,20 @@ struct OfflineTests {
         #expect(p.main[1].exercise.nameRu == "Новое")
     }
 
+    @Test("пачка с сервера раскладывается на карточки, планы и наборы; из них собирается план")
+    func bundle() throws {
+        let plan = String(decoding: base(), as: UTF8.self)
+        let json = "{\"workouts\":[{\"card\":{\"workoutId\":\"w\",\"cycles\":3},\"plan\":\(plan)},{\"card\":{}}],\"sets\":[{\"id\":\"s1\",\"type\":\"WARMUP\",\"name\":\"Разминка\",\"items\":[\(ex("swing"))]},{\"id\":\"s2\",\"type\":\"COOLDOWN\",\"name\":\"Заминка\",\"items\":[\(ex("stretch"))]},{\"id\":\"s3\",\"type\":\"WARMUP\",\"name\":\"Пустая\",\"items\":[]}]}"
+        let b = offlineBundle(Data(json.utf8))
+        #expect(b.workouts.map(\.id) == ["w"] && b.sets.map(\.id) == ["s1", "s2"] && b.sets.map(\.phase) == [.warmup, .cooldown])
+        let d = offlinePlan(base: b.workouts[0].plan, warmup: b.sets[0].data, cooldown: b.sets[1].data)
+        let p = try decode(d)
+        #expect(p.main.count == 2 && p.warmupItems.map(\.id) == ["swing"] && p.cooldownItems.map(\.id) == ["stretch"])
+        #expect(p.warmupItems[0].exercise.legacyId == "old-swing")
+        #expect(try names(d) == ["w": "Разминка", "c": "Заминка"])
+        #expect(offlineBundle(Data("мусор".utf8)).workouts.isEmpty)
+    }
+
     @Test("набор из ответа сервера запоминается вместе с названием; пустой — нет")
     func extract() throws {
         let s = try #require(offlineSet(plan: base(), phase: .warmup))

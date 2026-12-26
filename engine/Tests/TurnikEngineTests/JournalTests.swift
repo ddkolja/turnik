@@ -71,3 +71,20 @@ struct JournalTests {
         #expect(st.status == .paused)
     }
 }
+
+@Suite("Журнал: текущая тренировка")
+struct JournalCurrentTests {
+    @Test("последняя начатая — по времени, события чужих тренировок не попадают, перезапуск даёт то же")
+    func current() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("c-\(UUID()).jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let j = try Journal(url: url), a = UUID(), b = UUID(), t = Date(timeIntervalSince1970: 4_200_000)
+        #expect(j.current == nil)
+        try j.append(Event(id: UUID(), seq: 5, at: t.addingTimeInterval(100), kind: .started, workout: b))
+        try j.append(Event(id: UUID(), seq: 1, at: t, kind: .started, workout: a))          // старое пришло позже
+        try j.append(Event(id: UUID(), seq: 2, at: t.addingTimeInterval(1), kind: .paused, workout: a))
+        try j.append(Event(id: UUID(), seq: 6, at: t.addingTimeInterval(101), kind: .paused, workout: b))
+        #expect(j.current?.workout == b && j.current?.events.map(\.seq) == [5, 6])
+        #expect(try Journal(url: url).current?.events.map(\.seq) == [5, 6])
+    }
+}

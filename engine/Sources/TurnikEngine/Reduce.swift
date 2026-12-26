@@ -52,12 +52,20 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         case (.resultEdited(let i, let reps), .running), (.resultEdited(let i, let reps), .paused):
             tl.editResult(i, reps: reps)
             tl.syncSetsVolume(at: clock(e.at))
+        case (.sideRepsSet(let i, let l, let r), .running), (.sideRepsSet(let i, let l, let r), .paused):
+            tl.setSides(i, left: l, right: r)
         case (.resultRemoved(let i), .running), (.resultRemoved(let i), .paused):
             tl.leaveRevisit(at: clock(e.at))
-            if tl.removeResult(i) { state.completedSteps = max(0, state.completedSteps - 1) }
+            let from = tl.log.indices.contains(i) ? tl.log[i].index : nil
+            if tl.removeResult(i) {
+                state.completedSteps = max(0, state.completedSteps - 1)
+                if let from { tl.reopenVolume(from, at: clock(e.at)) }
+            }
             tl.syncSetsVolume(at: clock(e.at))
         case (.plannedRepsSet(let i, let reps), .running), (.plannedRepsSet(let i, let reps), .paused):
             tl.setPlannedReps(step: i, reps: reps)
+        case (.planEdited(.setWeight(let ex, let kg)), .running), (.planEdited(.setWeight(let ex, let kg)), .paused):
+            tl.setWeight(ex, kg: kg)   // вес не трогает план: возврат к записанному подходу остаётся
         case (.planEdited(let edit), .running), (.planEdited(let edit), .paused):
             tl.leaveRevisit(at: clock(e.at))
             tl.apply(edit, at: clock(e.at))
@@ -72,6 +80,13 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             endAt = e.at
         case (.summaryDismissed, .finished):
             state.status = .closed
+        case (.reopened, .finished), (.reopened, .closed):
+            // План пройден до конца — продолжать нечего.
+            guard !state.finishedByPlan else { break }
+            state.status = .paused
+            if pausedAt == nil { pausedAt = endAt }
+            endAt = nil
+            state.reopened += 1
         default:
             break   // событие не к месту — не меняет состояние
         }
@@ -80,7 +95,8 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
     if let s = startedAt {
         let until = endAt ?? now
         var paused = state.pausedTotal
-        if state.status == .paused, let p = pausedAt { paused += until.timeIntervalSince(p) }
+        // Закончили прямо с паузы: стояние на паузе в длительность не идёт.
+        if let p = pausedAt { paused += max(0, until.timeIntervalSince(p)) }
         state.activeElapsed = max(0, until.timeIntervalSince(s) - paused)
         if state.status == .paused, let p = pausedAt { state.activeElapsed = max(0, p.timeIntervalSince(s) - state.pausedTotal) }
     }
@@ -118,9 +134,11 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
     // во втором круге упражнение уже стоит с тем числом, которое человек реально сделал.
     state.plan = tl.plan.indices.map { tl.effective($0) }
     state.restAll = tl.options.restOverride
+    state.cycleRestAll = tl.options.cycleRestOverride
     state.cycleRestNow = tl.cycleRestAhead()
     state.skippedCount = tl.skippedCount
     state.repsOverrides = tl.overrides
+    state.weights = tl.weights
     state.targetDone = tl.plan.indices.contains(tl.step) ? (tl.accum[tl.plan[tl.step].id] ?? 0) : 0
     state.byHand = tl.byHand
     state.revisit = tl.revisit

@@ -43,16 +43,18 @@ type ExerciseSpec struct {
 }
 
 type PlanItem struct {
-	ID          string       `json:"id"`
-	Reps        *int32       `json:"reps"`
-	DurationSec *int32       `json:"durationSec"`
-	RestSec     *int32       `json:"restSec"`
-	Sets        *int32       `json:"sets"`
-	RestFixed   *bool        `json:"restFixed"`
-	WeightKg    *float64     `json:"weightKg,omitempty"`
-	Amrap       *bool        `json:"amrap"`
-	TargetReps  *int32       `json:"targetReps"`
-	Exercise    ExerciseSpec `json:"exercise"`
+	ID          string   `json:"id"`
+	Reps        *int32   `json:"reps"`
+	DurationSec *int32   `json:"durationSec"`
+	RestSec     *int32   `json:"restSec"`
+	Sets        *int32   `json:"sets"`
+	RestFixed   *bool    `json:"restFixed"`
+	WeightKg    *float64 `json:"weightKg,omitempty"`
+	Amrap       *bool    `json:"amrap"`
+	TargetReps  *int32   `json:"targetReps"`
+	// Volume — общий объём упражнения «по подходам», повторов.
+	Volume   *int32       `json:"volume,omitempty"`
+	Exercise ExerciseSpec `json:"exercise"`
 }
 
 // PlanInput — вход сборки плана на устройстве.
@@ -87,7 +89,7 @@ func (s *Service) Plan(ctx context.Context, userID, workoutID uuid.UUID) (PlanIn
 		if err != nil {
 			return err
 		}
-		rows, err := q.ListWorkoutPlanRows(ctx, sqlcgen.ListWorkoutPlanRowsParams{WorkoutID: workoutID, TermUser: userID})
+		rows, err := q.ListWorkoutPlanRows(ctx, sqlcgen.ListWorkoutPlanRowsParams{WorkoutIds: []uuid.UUID{workoutID}, TermUser: userID})
 		if err != nil {
 			return err
 		}
@@ -203,8 +205,13 @@ func (s *Service) Translations(ctx context.Context) (map[string]string, error) {
 
 // withLegacy проставляет старые идентификаторы упражнений во всех частях плана (для озвучки названий).
 func (s *Service) withLegacy(ctx context.Context, p PlanInput) (PlanInput, error) {
+	return p, s.fillLegacy(ctx, p.Main, p.WarmupItems, p.CooldownItems)
+}
+
+// fillLegacy дописывает старые идентификаторы в строки всех переданных частей одним запросом.
+func (s *Service) fillLegacy(ctx context.Context, parts ...[]PlanItem) error {
 	ids := map[uuid.UUID]struct{}{}
-	for _, part := range [][]PlanItem{p.Main, p.WarmupItems, p.CooldownItems} {
+	for _, part := range parts {
 		for _, it := range part {
 			if id, err := uuid.Parse(it.Exercise.ID); err == nil {
 				ids[id] = struct{}{}
@@ -212,7 +219,7 @@ func (s *Service) withLegacy(ctx context.Context, p PlanInput) (PlanInput, error
 		}
 	}
 	if len(ids) == 0 {
-		return p, nil
+		return nil
 	}
 	list := make([]uuid.UUID, 0, len(ids))
 	for id := range ids {
@@ -229,9 +236,9 @@ func (s *Service) withLegacy(ctx context.Context, p PlanInput) (PlanInput, error
 		return err
 	})
 	if err != nil {
-		return p, fmt.Errorf("старые идентификаторы упражнений: %w", err)
+		return fmt.Errorf("старые идентификаторы упражнений: %w", err)
 	}
-	for _, part := range [][]PlanItem{p.Main, p.WarmupItems, p.CooldownItems} {
+	for _, part := range parts {
 		for i := range part {
 			if l, ok := legacy[part[i].Exercise.ID]; ok {
 				l := l
@@ -239,5 +246,5 @@ func (s *Service) withLegacy(ctx context.Context, p PlanInput) (PlanInput, error
 			}
 		}
 	}
-	return p, nil
+	return nil
 }
