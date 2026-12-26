@@ -1,4 +1,5 @@
 import SwiftUI
+import HealthKit
 import TurnikEngine
 #if os(watchOS)
 import WatchConnectivity
@@ -150,6 +151,21 @@ final class Model: ObservableObject {
     @Published var kcal = 0
     /// Пульс сейчас; 0 — измерения нет.
     @Published var heartRate = 0
+    /// Пульс до первого замера в тренировке: последний из «Здоровья» (часы меряют и вне тренировки). Только для экрана.
+    @Published private var earlierPulse = 0
+    private var earlierPulseAsked = Date.distantPast
+    /// Что показывать: всегда число, без прочерков (владелец, 25 и 26.12.2026).
+    var screenPulse: Int { heartRate > 0 ? heartRate : earlierPulse }
+    private func loadEarlierPulse() {
+        guard heartRate == 0, state.status == .running || state.status == .paused, Date().timeIntervalSince(earlierPulseAsked) > 10 else { return }
+        earlierPulseAsked = Date()
+        Task { @MainActor in
+            let day = HKQuery.predicateForSamples(withStart: Date().addingTimeInterval(-86400), end: nil)
+            let q = HKSampleQueryDescriptor(predicates: [.quantitySample(type: HKQuantityType(.heartRate), predicate: day)], sortDescriptors: [SortDescriptor(\.endDate, order: .reverse)], limit: 1)
+            guard let last = try? await q.result(for: HKHealthStore()).first else { return }
+            earlierPulse = Int(last.quantity.doubleValue(for: HKUnit.count().unitDivided(by: .minute())).rounded())
+        }
+    }
     /// Три статуса часов (P-352); nil — часов нет или это сами часы.
     var watchStatus: WatchStatus?
     private var lastVitalsSend = Date.distantPast
@@ -199,6 +215,7 @@ final class Model: ObservableObject {
             session = Session(plan: Model.samplePlan(), journal: journal)
         }
         wire()
+        restoreVitals()
         #if os(iOS)
         Cues.shared.onSpeak = { [weak self] (f: [String]) in Task { @MainActor in self?.voiceNote = f.joined(separator: " ") } }
         #endif
@@ -370,7 +387,8 @@ final class Model: ObservableObject {
     }
 
     /// Данные тела: телефон берёт из профиля, часы получают с телефона.
-    private var body: BodyProfile {
+    private var body: BodyProfile { Self.bodyProfile }
+    static var bodyProfile: BodyProfile {
         UserDefaults.standard.data(forKey: "body").flatMap { try? JSONDecoder().decode(BodyProfile.self, from: $0) } ?? BodyProfile()
     }
 
@@ -406,6 +424,16 @@ final class Model: ObservableObject {
     }
     #endif
 
+    /// Последний замер идущей тренировки лежит и на диске: перезапуск приложения и новый план его не стирают.
+    private func keepVitals() {
+        guard let v = session.vitals, let d = try? JSONEncoder().encode(v) else { return }
+        UserDefaults.standard.set(d, forKey: "vitals.last")
+    }
+    private func restoreVitals() {
+        guard session.vitals == nil, let d = UserDefaults.standard.data(forKey: "vitals.last"), let v = try? JSONDecoder().decode(Vitals.self, from: d) else { return }
+        session.setVitals(v)   // чужую тренировку отвергнет сам сеанс
+    }
+
     /// Часы открываются в момент нажатия «Начать», не дожидаясь загрузки плана.
     func wakeWatch() { health.wake() }
 
@@ -416,6 +444,7 @@ final class Model: ObservableObject {
         #endif
         let v = Vitals(workout: w, heartRate: hr, hrAvg: avg, hrMax: mx, hrMin: mn, kcal: kcal, at: at)
         session.setVitals(v)
+        keepVitals()
         logPulse("own", v)
         #if os(watchOS)
         let out = Message.vitals(session.vitals ?? v)
@@ -433,6 +462,7 @@ final class Model: ObservableObject {
         if case .vitals(let v) = m { lastRemoteVitals = Date(); logPulse("remote", v) }
         let before = session.currentWorkout
         try? session.receive(m)
+        if case .vitals = m { keepVitals() }
         placeHeldPlan(after: before)
         #if os(iOS)
         // Часы говорят о другой тренировке — значит, начало нашей до них не дошло.
@@ -472,6 +502,7 @@ final class Model: ObservableObject {
         vocalVoice = Model.vocalVoice(planData)
         session = Session(plan: buildPlan(input), options: Model.options(for: input), journal: journal)
         wire()
+        restoreVitals()   // план поменялся — пульс той же тренировки остаётся на экране
         if broadcast {
             link.send(.plan(planData))
             #if os(iOS)
@@ -590,6 +621,7 @@ final class Model: ObservableObject {
         // Калории считаем сами по формуле старого приложения (Keytel по пульсу, иначе MET Айнсворта),
         // а не берём сумму HealthKit: та включает всё, что часы накопили до старта.
         heartRate = session.vitals?.shownPulse ?? 0
+        loadEarlierPulse()
         retryPulseIfLost()
         #if os(iOS)
         watchStatus = link.watch.map { WatchStatus(appInstalled: $0.installed, reachable: $0.reachable, session: health.watchSession, lastSample: session.vitals?.at, now: Date()) }
@@ -737,6 +769,29 @@ final class Model: ObservableObject {
     private var submitting = Set<UUID>()
     private var lastSubmitTry = Date.distantPast
     func retrySubmit() { lastSubmitTry = .distantPast; submitIfFinished() }
+    /// Неотправленную удалили: сама она больше не появится.
+    func dropUnsent(_ w: UUID) {
+        UserDefaults.standard.set(true, forKey: "dropped.\(w)")
+        Outbox.remove(w); unsent = Outbox.unsentCount
+    }
+    /// Отправить одну сейчас; nil — дошла, иначе почему нет.
+    func sendUnsent(_ w: UUID) async -> String? {
+        guard !submitting.contains(w) else { return tr("Уже отправляется") }
+        Outbox.requeue(w); submitting.insert(w)
+        defer { submitting.remove(w); unsent = Outbox.unsentCount }
+        let revision = Outbox.revision(w)
+        switch await Outbox.send(w) {
+        case .sent:
+            UserDefaults.standard.set(true, forKey: "submitted.\(w)")
+            UserDefaults.standard.set(true, forKey: Self.sentKey(w, revision))
+            #if os(iOS)
+            Publisher.shared.submitted(w)
+            #endif
+            return nil
+        case .retryLater(let why): return why
+        case .rejected(let code): return tf("Сервер отказал: %@", code)
+        }
+    }
     private var lastLearned: [String: LearnedPace] = [:]
     private var idleHandled = ""
     /// 3 минуты без нажатия: сигнал и пауза сами, один раз на подход. Выключается в настройках (`AutoPause`).
@@ -759,11 +814,11 @@ final class Model: ObservableObject {
         PaceStore.sync()
         // Только по своему плану: чужой записал бы не ту тренировку.
         if let w = session.currentWorkout, session.planFits, state.status == .finished || state.status == .closed,
-           !UserDefaults.standard.bool(forKey: Self.sentKey(w, state.reopened)), !submitting.contains(w),
+           !UserDefaults.standard.bool(forKey: Self.sentKey(w, state.reopened)), !UserDefaults.standard.bool(forKey: "dropped.\(w)"), !submitting.contains(w),
            !Outbox.isPending(w) || Outbox.revision(w) < state.reopened,
            let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames, kcal: kcal, title: planTitle, format: planInput?.formatCode ?? "") {
             Outbox.put(w, body, replace: state.reopened > 0)
-            unsent = Outbox.pending.count
+            unsent = Outbox.unsentCount
         }
         #if os(iOS)
         Publisher.shared.flush()
@@ -775,7 +830,7 @@ final class Model: ObservableObject {
            let end = session.events.last(where: { $0.kind == .finished })?.at, Date().timeIntervalSince(end) < 60 { return }
         #endif
         let queued = Outbox.pending
-        if unsent != queued.count { unsent = queued.count }
+        if unsent != Outbox.unsentCount { unsent = Outbox.unsentCount }
         let todo = queued.filter { !submitting.contains($0) }
         guard !todo.isEmpty else { return }
         lastSubmitTry = Date()
@@ -783,7 +838,7 @@ final class Model: ObservableObject {
         for w in todo {
             submitting.insert(w)
             Task { @MainActor in
-                defer { submitting.remove(w); unsent = Outbox.pending.count }
+                defer { submitting.remove(w); unsent = Outbox.unsentCount }
                 submitFailed.remove(w)
                 let revision = Outbox.revision(w)
                 switch await Outbox.send(w) {

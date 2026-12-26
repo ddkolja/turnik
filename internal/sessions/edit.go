@@ -22,6 +22,8 @@ const (
 	maxKcal        = 20000
 	maxRep         = 100000
 	maxWeightKg    = 1000
+
+	maxSessionExercises = 500
 )
 
 // SessionPatch — правка шапки сделанной тренировки: дата (конец), длительность, калории.
@@ -218,4 +220,92 @@ func floats(ns []pgtype.Numeric) []float64 {
 		out = append(out, f.Float64)
 	}
 	return out
+}
+
+// Content — сделанная тренировка целиком после правки: когда закончил, сколько длилась, калории и упражнения по порядку.
+type Content struct {
+	FinishedAt  time.Time
+	DurationSec int32
+	Kcal        *int32
+	Exercises   []Exercise
+}
+
+// ReplaceContent заменяет содержание своей тренировки одной транзакцией: либо сохранилось всё, либо ничего.
+// Повтор того же запроса ничего не меняет. Названия клиенту не доверяются: прежние строки сохраняют своё,
+// новые берут его из каталога.
+func (s *Service) ReplaceContent(ctx context.Context, userID, id uuid.UUID, c Content) error {
+	if c.DurationSec < 0 || c.DurationSec > maxDurationSec {
+		return fmt.Errorf("%w: длительность от 0 до %d с", ErrInvalid, maxDurationSec)
+	}
+	if c.Kcal != nil && (*c.Kcal < 0 || *c.Kcal > maxKcal) {
+		return fmt.Errorf("%w: калории от 0 до %d", ErrInvalid, maxKcal)
+	}
+	if c.FinishedAt.IsZero() {
+		return fmt.Errorf("%w: нет времени окончания", ErrInvalid)
+	}
+	if len(c.Exercises) > maxSessionExercises {
+		return fmt.Errorf("%w: упражнений больше %d", ErrInvalid, maxSessionExercises)
+	}
+	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
+		if _, err := q.GetOwnSessionForUpdate(ctx, sqlcgen.GetOwnSessionForUpdateParams{ID: id, UserID: userID}); err != nil {
+			return err
+		}
+		was, err := q.ListSessionExercises(ctx, id)
+		if err != nil {
+			return err
+		}
+		names, loose := map[uuid.UUID]string{}, map[string]bool{}
+		for _, x := range was {
+			if x.ExerciseID != nil {
+				names[*x.ExerciseID] = x.Name
+			} else {
+				loose[x.Name] = true
+			}
+		}
+		list := make([]Exercise, 0, len(c.Exercises))
+		for _, ex := range c.Exercises {
+			switch {
+			case ex.ExerciseID == nil && !loose[ex.Name]:
+				return fmt.Errorf("%w: нужно упражнение", ErrInvalid)
+			case ex.ExerciseID != nil:
+				name, ok := names[*ex.ExerciseID]
+				if !ok {
+					name, err = q.VisibleExerciseName(ctx, sqlcgen.VisibleExerciseNameParams{ID: *ex.ExerciseID, OwnerUserID: &userID})
+					if errors.Is(err, pgx.ErrNoRows) {
+						return fmt.Errorf("%w: нет такого упражнения", ErrInvalid)
+					}
+					if err != nil {
+						return err
+					}
+					names[*ex.ExerciseID] = name
+				}
+				ex.Name = name
+			}
+			if err := checkSets(ex.Name, ex.Reps, ex.Weights); err != nil {
+				return err
+			}
+			for _, sec := range ex.Seconds {
+				if sec < 0 || sec > maxDurationSec {
+					return fmt.Errorf("%w: «%s»: время подхода %d", ErrInvalid, ex.Name, sec)
+				}
+			}
+			if len(ex.Seconds) != len(ex.Reps) {
+				ex.Seconds = nil // число подходов поменялось, прежнее время к ним не привязать
+			}
+			ex.Sets = int32(len(ex.Reps))
+			list = append(list, ex)
+		}
+		if err := q.DeleteSessionExercises(ctx, id); err != nil {
+			return err
+		}
+		if err := insertExercises(ctx, q, id, list); err != nil {
+			return err
+		}
+		return q.UpdateOwnSession(ctx, sqlcgen.UpdateOwnSessionParams{
+			ID: id, UserID: userID, DurationSec: c.DurationSec, Kcal: c.Kcal,
+			StartedAt:  pgtype.Timestamptz{Time: c.FinishedAt.Add(-time.Duration(c.DurationSec) * time.Second), Valid: true},
+			FinishedAt: pgtype.Timestamptz{Time: c.FinishedAt, Valid: true},
+		})
+	})
+	return mapEditErr(err, "правка тренировки целиком")
 }

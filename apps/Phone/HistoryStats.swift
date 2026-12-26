@@ -134,6 +134,7 @@ struct HistoryView: View {
             .task { await load() }
             .refreshable { await load() }
             .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
+            .onReceive(NotificationCenter.default.publisher(for: .turnikHistoryChanged)) { _ in Task { await load() } }
         }
     }
 
@@ -153,7 +154,7 @@ struct HistoryView: View {
                 if let h = r.hrAvg { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
             }.font(.system(size: 13)).foregroundStyle(T.textSecondary)
             if !r.phasesLine.isEmpty { Text(r.phasesLine).font(.system(size: 12)).foregroundStyle(T.textSecondary) }
-            Divider().overlay(T.border)
+            if !r.exercises.isEmpty { Divider().overlay(T.border) }
             ForEach(r.exercises, id: \.self) { x in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(x.name).fontWeight(.semibold)
@@ -164,7 +165,7 @@ struct HistoryView: View {
                     }.foregroundStyle(T.textSecondary).monospacedDigit()
                 }.font(.system(size: 14))
             }
-            if r.exercises.isEmpty { Text(tr("Без упражнений основной части")).font(.caption).foregroundStyle(T.textSecondary) }
+            if r.exercises.isEmpty, r.workoutId != nil { Text(tr("Без упражнений основной части")).font(.caption).foregroundStyle(T.textSecondary) }
         }.padding(14).frame(maxWidth: .infinity, alignment: .leading).designCard(radius: 18)
     }
 
@@ -227,6 +228,7 @@ struct StatsView: View {
             .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Прогресс")).toolbar(.hidden, for: .navigationBar)
             .task { await load() }.refreshable { await load() }
             .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await load() } }
+            .onReceive(NotificationCenter.default.publisher(for: .turnikHistoryChanged)) { _ in Task { await load() } }
         }
     }
 

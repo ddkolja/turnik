@@ -81,8 +81,6 @@ struct PhoneSummary: View {
                         stat(m.kcal > 0 ? "\(m.kcal)" : "—", tr("ккал"), "flame", S.warn, id: "summary-kcal")
                         if let v = m.session.vitals, v.hrAvg > 0 {
                             stat("\(v.hrAvg) / \(v.hrMax)", tr("пульс средний / макс."), "heart.fill", S.heart, id: "summary-hr")
-                        } else {
-                            stat("—", tr("пульс"), "heart", S.dim, id: "summary-hr")
                         }
                     }
                     if !none, done.contains(where: { $0.reps > 0 }) {   // одни упражнения на время — повторов нет

@@ -34,6 +34,7 @@ struct MainTabs: View {
     @ObservedObject var m: Model
     var onLogout: () -> Void
     @State private var tab: MainTab = .workouts
+    @State private var showUnsent = false
     @ObservedObject private var connection = Connection.shared
 
     var body: some View {
@@ -51,6 +52,7 @@ struct MainTabs: View {
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
             bar
         }.background(T.bg.ignoresSafeArea())
+        .sheet(isPresented: $showUnsent) { UnsentView(m: m) }
         .onReceive(NotificationCenter.default.publisher(for: .turnikOpenProfile)) { _ in tab = .profile }
     }
 
@@ -60,11 +62,14 @@ struct MainTabs: View {
             if connection.offline {
                 Label(tr("Нет сети, показано сохранённое. Изменения не сохраняются"), systemImage: "wifi.slash")
             }
-            if m.unsent > 0 { Text(tf("Не отправлено тренировок: %@", m.unsent)) }
+            if m.unsent > 0 {
+                Button { showUnsent = true } label: { Label(tf("Не отправлено тренировок: %@. Посмотреть", m.unsent), systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 32).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).accessibilityIdentifier("unsent-open")
+            }
         }
         .font(.footnote.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(.black)
         .padding(.horizontal, 12).padding(.vertical, 6).frame(maxWidth: .infinity).background(Color.orange)
-        .accessibilityElement(children: .combine).accessibilityIdentifier("offline-strip")
+        .accessibilityElement(children: .contain).accessibilityIdentifier("offline-strip")
     }
 
     private var bar: some View {

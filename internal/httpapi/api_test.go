@@ -64,12 +64,13 @@ func (fakeAccounts) RegisterEmail(_ context.Context, name, email, password strin
 }
 
 type fakeSessions struct {
-	seen  map[string]bool
-	calls []string // что вызывали при правке сделанной тренировки
-	patch sessions.SessionPatch
-	exp   sessions.ExercisePatch
-	added sessions.Exercise
-	last  sessions.Submission // последняя принятая отправка
+	seen    map[string]bool
+	calls   []string // что вызывали при правке сделанной тренировки
+	patch   sessions.SessionPatch
+	content sessions.Content
+	exp     sessions.ExercisePatch
+	added   sessions.Exercise
+	last    sessions.Submission // последняя принятая отправка
 }
 
 func (f *fakeSessions) Submit(_ context.Context, _ uuid.UUID, in sessions.Submission) (sessions.Result, error) {
@@ -240,6 +241,9 @@ func (brokenSessions) Submit(context.Context, uuid.UUID, sessions.Submission) (s
 
 var errBroken = errors.New("сбой")
 
+func (brokenSessions) ReplaceContent(context.Context, uuid.UUID, uuid.UUID, sessions.Content) error {
+	return errBroken
+}
 func (brokenSessions) UpdateSession(context.Context, uuid.UUID, uuid.UUID, sessions.SessionPatch) error {
 	return errBroken
 }

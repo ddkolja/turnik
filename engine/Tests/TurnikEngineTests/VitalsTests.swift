@@ -100,3 +100,20 @@ struct SetTimeTests {
         #expect(s.state().results.first?.seconds == 35)
     }
 }
+
+/// Замер переживает новый план и перезапуск: его сохраняют и отдают новому сеансу той же тренировки; чужой не принимается.
+@Test func vitalsSurviveSessionRebuild() throws {
+    let j = Journal.open(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jsonl"))
+    let first = Session(plan: [], journal: j)
+    try first.perform(.started)
+    let w = try #require(first.currentWorkout), at = Date(timeIntervalSince1970: 1_800_000_000)
+    first.setVitals(Vitals(workout: w, heartRate: 131, hrAvg: 120, hrMax: 150, hrMin: 80, kcal: 40, at: at))
+    let saved = try JSONEncoder().encode(try #require(first.vitals))
+    let second = Session(plan: [], journal: j)
+    #expect(second.vitals == nil)
+    second.setVitals(try JSONDecoder().decode(Vitals.self, from: saved))
+    #expect(second.vitals?.shownPulse == 131 && second.vitals?.at == at)
+    try second.perform(.discarded); try second.perform(.started)
+    second.setVitals(try JSONDecoder().decode(Vitals.self, from: saved))
+    #expect(second.vitals == nil)
+}

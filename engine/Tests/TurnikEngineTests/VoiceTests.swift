@@ -12,26 +12,45 @@ import Foundation
     @Test func noVoiceIdMeansSilence() { #expect(Voice.files(for: step(.reps, voice: "")).isEmpty) }
 
     @Test func repsUseWordAndCorrectForm() {
-        #expect(Voice.files(for: step(.reps, reps: 1)) == ["name/ex1.m4a", "numword/1.m4a", "unit/povtor.m4a"])
-        #expect(Voice.files(for: step(.reps, reps: 3)) == ["name/ex1.m4a", "numword/3.m4a", "unit/povtora.m4a"])
-        #expect(Voice.files(for: step(.reps, reps: 11)) == ["name/ex1.m4a", "numword/11.m4a", "unit/povtorov.m4a"])
-        #expect(Voice.files(for: step(.reps, reps: 21)) == ["name/ex1.m4a", "numword/21.m4a", "unit/povtor.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 1)) == ["name/ex1.m4a", "num/1.m4a", "unit/povtor.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 3)) == ["name/ex1.m4a", "num/3.m4a", "unit/povtora.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 11)) == ["name/ex1.m4a", "num/11.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 21)) == ["name/ex1.m4a", "num/21.m4a", "unit/povtor.m4a"])
     }
 
-    @Test func bigRepsUseWholeRecordingAndHugeAreSilentNumber() {
-        #expect(Voice.files(for: step(.reps, reps: 45)) == ["name/ex1.m4a", "reps/45.m4a"])
-        #expect(Voice.files(for: step(.reps, reps: 151)) == ["name/ex1.m4a"])
+    @Test func bigNumbersAreComposed() {
+        #expect(Voice.files(for: step(.reps, reps: 45)) == ["name/ex1.m4a", "num/45.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 100)) == ["name/ex1.m4a", "num/100.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 300)) == ["name/ex1.m4a", "num/300.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 151)) == ["name/ex1.m4a", "num/100.m4a", "num/51.m4a", "unit/povtor.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 1325)) == ["name/ex1.m4a", "num/1000.m4a", "num/300.m4a", "num/25.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 2000)) == ["name/ex1.m4a"])
     }
 
     @Test func perSideRepsAndSideWord() {
-        #expect(Voice.files(for: step(.reps, reps: 8, side: .left, perSide: true)) == ["name/ex1.m4a", "word/levaya.m4a", "reps_side/8.m4a"])
-        #expect(Voice.files(for: step(.reps, reps: 8, side: .right, perSide: true)) == ["name/ex1.m4a", "word/pravaya.m4a", "reps_side/8.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 8, perSide: true)) == ["name/ex1.m4a", "num/8.m4a", "unit/povtorov.m4a", "unit/na-storonu.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 8, side: .left, perSide: true)) == ["name/ex1.m4a", "word/levaya.m4a", "num/8.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 8, side: .right, perSide: true)) == ["name/ex1.m4a", "word/pravaya.m4a", "num/8.m4a", "unit/povtorov.m4a"])
     }
 
-    @Test func timeSecondsWordsThenNearestRecording() {
-        #expect(Voice.files(for: step(.time, dur: 20)) == ["name/ex1.m4a", "numword/20.m4a", "unit/sekund.m4a"])
-        #expect(Voice.files(for: step(.time, dur: 22)) == ["name/ex1.m4a", "numword/22.m4a", "unit/sekundy.m4a"])
-        #expect(Voice.files(for: step(.time, dur: 44)) == ["name/ex1.m4a", "secs/45.m4a"])
+    @Test func secondsAreExactAndFeminine() {
+        #expect(Voice.files(for: step(.time, dur: 20)) == ["name/ex1.m4a", "num/20.m4a", "unit/sekund.m4a"])
+        #expect(Voice.files(for: step(.time, dur: 1)) == ["name/ex1.m4a", "numsec/1.m4a", "unit/sekunda.m4a"])
+        #expect(Voice.files(for: step(.time, dur: 22)) == ["name/ex1.m4a", "numsec/22.m4a", "unit/sekundy.m4a"])
+        #expect(Voice.files(for: step(.time, dur: 12)) == ["name/ex1.m4a", "num/12.m4a", "unit/sekund.m4a"])
+        #expect(Voice.files(for: step(.time, dur: 44)) == ["name/ex1.m4a", "num/44.m4a", "unit/sekundy.m4a"])
+        #expect(Voice.files(for: step(.time, dur: 300)) == ["name/ex1.m4a", "num/300.m4a", "unit/sekund.m4a"])
+    }
+
+    /// Каждый файл, который может назвать голос, лежит в приложении.
+    @Test func everyNumberIsRecorded() {
+        let voice = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../apps/Phone/Voice").standardized
+        var need: Set<String> = ["otdyh.mp3", "word/levaya.m4a", "word/pravaya.m4a"]
+        for n in 1..<2000 {
+            for s in [step(.reps, reps: n, perSide: true), step(.time, dur: n)] { need.formUnion(Voice.files(for: s).dropFirst()) }
+        }
+        for id in Voice.sideVariantIds { need.formUnion(["name_side/\(id)_L.m4a", "name_side/\(id)_R.m4a"]) }
+        #expect(need.filter { !FileManager.default.fileExists(atPath: voice.appendingPathComponent($0).path) }.sorted() == [])
     }
 
     @Test func warmupAndCooldownSayOnlyName() {
@@ -41,7 +60,7 @@ import Foundation
 
     @Test func sideVariantIsInTheName() {
         let id = "cmqmmhg3s00080ipcytlao26a"
-        #expect(Voice.files(for: step(.reps, reps: 5, side: .left, voice: id)) == ["name_side/\(id)_L.m4a", "numword/5.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.files(for: step(.reps, reps: 5, side: .left, voice: id)) == ["name_side/\(id)_L.m4a", "num/5.m4a", "unit/povtorov.m4a"])
     }
 
     @Test func legacyIdFlowsFromServerPlanToStep() throws {
@@ -63,7 +82,7 @@ import Foundation
 
     @Test func firstIntroNamesAtStartLaterIntroAtFiveSeconds() {
         let p = plan3()
-        #expect(Voice.cue(phase: .intro, stepIndex: 0, plan: p, remaining: 15, entering: true) == ["name/a.m4a", "numword/10.m4a", "unit/povtorov.m4a"])
+        #expect(Voice.cue(phase: .intro, stepIndex: 0, plan: p, remaining: 15, entering: true) == ["name/a.m4a", "num/10.m4a", "unit/povtorov.m4a"])
         #expect(Voice.cue(phase: .intro, stepIndex: 0, plan: p, remaining: 14, entering: false).isEmpty)
         #expect(Voice.cue(phase: .intro, stepIndex: 1, plan: p, remaining: 15, entering: true).isEmpty)
         #expect(Voice.cue(phase: .intro, stepIndex: 1, plan: p, remaining: 5, entering: false).first == "name/b.m4a")
@@ -81,7 +100,7 @@ import Foundation
         #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: p, remaining: 8, entering: false).first == "name/b.m4a")
         #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: p, remaining: 9, entering: false).isEmpty)
         // короткий отдых 5 с: «отдых» и сразу название следующего
-        #expect(Voice.cue(phase: .rest, stepIndex: 1, plan: p, remaining: 5, entering: true) == ["otdyh.mp3", "name/c.m4a", "numword/3.m4a", "unit/povtora.m4a"])
+        #expect(Voice.cue(phase: .rest, stepIndex: 1, plan: p, remaining: 5, entering: true) == ["otdyh.mp3", "name/c.m4a", "num/3.m4a", "unit/povtora.m4a"])
         // после последнего шага называть нечего
         #expect(Voice.cue(phase: .rest, stepIndex: 2, plan: p, remaining: 8, entering: false).isEmpty)
     }

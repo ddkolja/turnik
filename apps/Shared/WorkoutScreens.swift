@@ -120,7 +120,7 @@ extension Model {
                 + (VocalScore.staccato(s.voiceId) ? tr("стаккато (отрывисто)") : tr("легато (плавно)"))
         }
         m.windowSec = planInput?.windowSec ?? 0
-        m.heartRate = heartRate; m.kcal = kcal
+        m.heartRate = screenPulse; m.kcal = kcal
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
         let shown = m.resting ? (next ?? s) : s
         m.shownExerciseId = shown.exerciseId
@@ -503,7 +503,7 @@ struct WorkoutScreen: View {
         }
         return VStack(spacing: 6) {
             HStack(spacing: 6) {
-                card(m.heartRate > 0 ? "\(m.heartRate)" : "—", tr("пульс"), Color(red: 1, green: 0.48, blue: 0.43))
+                if m.heartRate > 0 { card("\(m.heartRate)", tr("пульс"), Color(red: 1, green: 0.48, blue: 0.43)) }
                 card(m.kcal > 0 ? "\(m.kcal)" : "—", tr("ккал"), Color(red: 1, green: 0.70, blue: 0.25))
             }
             HStack(spacing: 6) {

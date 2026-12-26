@@ -179,7 +179,7 @@ struct PhonePlayer: View {
         }
     }
 
-    /// Пульс и калории с часов или из «Здоровья»: показываются, как только пришли данные.
+    /// Пульс и калории с часов или из «Здоровья»: пульс — всегда число, до первого замера последнее из «Здоровья».
     @ViewBuilder private var vitalsLine: some View {
         if m.heartRate > 0 || m.kcal > 0 {
             HStack(spacing: 20) {

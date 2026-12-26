@@ -18,6 +18,22 @@ enum Outbox {
     static var pending: [UUID] {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).compactMap { $0.hasSuffix(".json") ? UUID(uuidString: String($0.dropLast(5))) : nil }
     }
+    private static var failedDir: URL { dir.appendingPathComponent("failed", isDirectory: true) }
+    /// Сервер отказал: сами не уходят, но человек может посмотреть, отправить ещё раз или удалить.
+    static var rejected: [UUID] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: failedDir.path)) ?? []).compactMap { $0.hasSuffix(".json") ? UUID(uuidString: String($0.dropLast(5))) : nil }
+    }
+    static var unsentCount: Int { Set(pending + rejected).count }
+    static func body(_ id: UUID) -> Data? { (try? Data(contentsOf: file(id))) ?? (try? Data(contentsOf: failedDir.appendingPathComponent("\(id.uuidString).json"))) }
+    /// Вернуть отвергнутую в очередь.
+    static func requeue(_ id: UUID) {
+        let f = failedDir.appendingPathComponent("\(id.uuidString).json")
+        if FileManager.default.fileExists(atPath: file(id).path) { try? FileManager.default.removeItem(at: f) } else { try? FileManager.default.moveItem(at: f, to: file(id)) }
+    }
+    static func remove(_ id: UUID) {
+        try? FileManager.default.removeItem(at: file(id))
+        try? FileManager.default.removeItem(at: failedDir.appendingPathComponent("\(id.uuidString).json"))
+    }
     /// Какая по счёту запись этой тренировки ждёт отправки (0 — первая, без продолжений).
     static func revision(_ id: UUID) -> Int {
         (try? Data(contentsOf: file(id))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }.flatMap { $0["revision"] as? Int } ?? 0
@@ -38,6 +54,7 @@ enum Outbox {
         } catch let e as Net.Failure where (400..<500).contains(e.status) && ![401, 408, 429].contains(e.status) {
             let bad = dir.appendingPathComponent("failed", isDirectory: true)
             try? FileManager.default.createDirectory(at: bad, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: bad.appendingPathComponent("\(id.uuidString).json"))
             try? FileManager.default.moveItem(at: file(id), to: bad.appendingPathComponent("\(id.uuidString).json"))
             return .rejected(e.status)
         } catch {

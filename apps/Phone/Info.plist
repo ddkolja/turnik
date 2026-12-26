@@ -41,7 +41,7 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Фото к тренировке для ленты</string>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Пульс и калории тренировки</string>
+	<string>Пульс, калории, шаги, вес и тренировки из других приложений — чтобы они были в дневнике</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Запись тренировки в Здоровье</string>
 	<key>TurnikServerURL</key>

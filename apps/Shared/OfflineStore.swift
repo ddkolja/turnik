@@ -21,6 +21,7 @@ enum OfflineStore {
     }
     static func clear() {
         try? FileManager.default.removeItem(at: root)
+        UserDefaults.standard.removeObject(forKey: "health.workouts.sent")
         UserDefaults.standard.removeObject(forKey: "health.weight.sentAt")   // у другой учётки свой дневник веса
         // Неотправленные правки карточек — той же учётки.
         try? FileManager.default.removeItem(at: FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("card-drafts", isDirectory: true))

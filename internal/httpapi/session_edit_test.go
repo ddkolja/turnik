@@ -27,6 +27,13 @@ func (f *fakeSessions) UpdateSession(_ context.Context, _, id uuid.UUID, p sessi
 	}
 	return nil
 }
+func (f *fakeSessions) ReplaceContent(_ context.Context, _, id uuid.UUID, c sessions.Content) error {
+	f.calls, f.content = append(f.calls, "replace "+id.String()), c
+	if id.String() != sessOK {
+		return sessions.ErrNotFound
+	}
+	return nil
+}
 func (f *fakeSessions) DeleteSession(_ context.Context, _, id uuid.UUID) error {
 	f.calls = append(f.calls, "delete "+id.String())
 	if id.String() != sessOK {
@@ -140,5 +147,23 @@ func TestSessionEditRoutes_StorageFailureIs500(t *testing.T) {
 		if w := call(h, c.method, c.path, tok, c.body); w.Code != http.StatusInternalServerError || strings.Contains(w.Body.String(), "сбой") {
 			t.Errorf("%s %s: %d %s", c.method, c.path, w.Code, w.Body)
 		}
+	}
+}
+
+// Правка целиком: список упражнений обязателен (забытое поле не стирает тренировку), порядок и числа доходят как есть.
+func TestReplaceSession(t *testing.T) {
+	h, fs, tok := sessionEditServer(t)
+	if w := call(h, "PUT", "/v1/sessions/"+sessOK, tok, `{"finishedAt":"2026-12-26T10:00:00Z","durationSec":600}`); w.Code != 422 || len(fs.calls) != 0 {
+		t.Fatalf("без упражнений: %d %v", w.Code, fs.calls)
+	}
+	body := `{"finishedAt":"2026-12-26T10:00:00Z","durationSec":600,"kcal":90,"exercises":[{"name":"Б","reps":[5,4]},{"name":"А","reps":[],"skipped":true}]}`
+	if w := call(h, "PUT", "/v1/sessions/"+sessOK, tok, body); w.Code != 200 || len(fs.content.Exercises) != 2 || fs.content.Exercises[0].Name != "Б" || !fs.content.Exercises[1].Skipped {
+		t.Fatalf("правка: %d %+v", w.Code, fs.content)
+	}
+	if w := call(h, "PUT", "/v1/sessions/"+exRowOK, tok, body); w.Code != 404 {
+		t.Fatalf("чужая: %d", w.Code)
+	}
+	if w := call(h, "PUT", "/v1/sessions/"+sessOK, "", body); w.Code != 401 {
+		t.Fatalf("без входа: %d", w.Code)
 	}
 }

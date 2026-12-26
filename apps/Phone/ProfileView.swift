@@ -359,7 +359,7 @@ struct ProfileView: View {
             Divider().overlay(T.border)
             Row(icon: "apple.logo", title: "Apple") { Badge(text: p.appleLinked ? tr("Подключено") : tr("Не подключён"), on: p.appleLinked) }.accessibilityIdentifier("integration-apple")
             Divider().overlay(T.border)
-            Button { Task { await ActivitySync.shared.connect(); await load() } } label: {
+            Button { Task { await ActivitySync.shared.connect(); await HealthWorkouts.shared.sync(ask: true); await load() } } label: {
                 Row(icon: "heart.fill", title: "Apple Health", tint: .red) { Badge(text: p.healthLinked ? tr("Подключено") : tr("Подключить"), on: p.healthLinked) }
             }.buttonStyle(.plain).accessibilityIdentifier("integration-health")
             Divider().overlay(T.border)

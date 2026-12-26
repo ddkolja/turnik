@@ -13,7 +13,7 @@ public enum Message: Sendable, Equatable {
 }
 
 /// Показатели Health за идущую тренировку. Ноль — измерения нет.
-public struct Vitals: Sendable, Equatable {
+public struct Vitals: Sendable, Equatable, Codable {
     public let workout: UUID
     public let heartRate: Int
     public let hrAvg: Int, hrMax: Int, hrMin: Int

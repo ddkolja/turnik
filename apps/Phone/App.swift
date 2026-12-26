@@ -6,7 +6,7 @@ import TurnikEngine
     @StateObject private var model = Model()
     @AppStorage(AppLang.key) private var lang = ""   // смена языка пересобирает весь интерфейс
     @AppStorage(AppTheme.key) private var theme = "SYSTEM"
-    init() { NumberFields.replaceOnFocus() }
+    init() { NumberFields.replaceOnFocus(); HealthWorkouts.shared.observe() }
     var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(AppTheme.scheme(theme)).tint(T.accent).environment(\.locale, AppLang.locale).id(lang) } }
 }
 
@@ -39,7 +39,7 @@ struct RootView: View {
     var body: some View {
         content.onReceive(NotificationCenter.default.publisher(for: .turnikUnauthorized)) { _ in loggedIn = false }
             .onOpenURL { Quiet.handle($0) }
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in if loggedIn { Task { await Reminders.sync() }; Task { await CardDrafts.flush() }; Task { await OfflinePrefetch.run() }; Task { _ = try? await ActivitySync.shared.importWeight() }; Task { await m.restoreFromServer() } } }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in if loggedIn { Task { await HealthWorkouts.shared.opened(playing: ![.idle, .closed, .discarded].contains(m.state.status)); await Reminders.sync() }; Task { await CardDrafts.flush() }; Task { await OfflinePrefetch.run() }; Task { _ = try? await ActivitySync.shared.importWeight() }; Task { await m.restoreFromServer() } } }
             .onReceive(NotificationCenter.default.publisher(for: .turnikBackOnline)) { _ in Task { await CardDrafts.flush() } }
             .sheet(item: $m.cardTarget) { WorkoutCardView(target: $0, m: m) }
             .task(id: loggedIn) { if loggedIn { await m.restoreFromServer() } }   // вошли заново — вернуть незаконченную тренировку

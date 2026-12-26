@@ -4,11 +4,10 @@ import Foundation
 /// Правила перенесены из PlayerClient.tsx (`exerciseAudioSeq`):
 ///  - название упражнения; у «на каждую сторону» после него «левая» / «правая»;
 ///  - в разминке и заминке — только название (счёт в ухо мешает);
-///  - упражнение по времени: до 30 с — число словом + «секунда/секунды/секунд», дальше ближайшая цельная фраза;
-///  - повторы: «на сторону» — запись 1…60, до 30 — число словом + «повтор/повтора/повторов», до 150 — цельная запись, больше — число не озвучиваем.
+///  - упражнение по времени: число + «секунда/секунды/секунд» («двадцать одна секунда»);
+///  - повторы: число + «повтор/повтора/повторов», у «на каждую сторону» ещё эти слова;
+///  - число складывается из записей: 1…100 и сотни до 1000 («триста» + «двадцать пять»); 2000 и больше не озвучиваем.
 public enum Voice {
-    /// Длительности, для которых есть цельная запись «N секунд».
-    static let secsSet = [5, 8, 10, 15, 18, 20, 22, 25, 30, 32, 35, 40, 45, 50, 60, 90, 120]
     /// Упражнения, у которых сторона записана в самом названии («…левая» / «…правая»).
     static let sideVariantIds: Set<String> = ["cmqmmhg3s00080ipcytlao26a"]
 
@@ -19,6 +18,19 @@ public enum Voice {
         if b == 1 { return one }
         if (2...4).contains(b) { return few }
         return many
+    }
+
+    /// Записи числа подряд: 1300 → «тысяча», «триста». `feminine` — для секунд: «одна», «две».
+    static func number(_ n: Int, feminine: Bool = false) -> [String] {
+        guard (1..<2000).contains(n) else { return [] }
+        var out: [String] = [], rest = n
+        if rest >= 1000 { out.append("num/1000.m4a"); rest -= 1000 }
+        if rest > 100 { out.append("num/\(rest / 100 * 100).m4a"); rest %= 100 }
+        if rest > 0 {
+            let last = rest % 10, own = feminine && (last == 1 || last == 2) && rest != 11 && rest != 12
+            out.append("\(own ? "numsec" : "num")/\(rest).m4a")
+        }
+        return out
     }
 
     public static func files(for s: PlanStep) -> [String] {
@@ -32,23 +44,12 @@ public enum Voice {
         if s.type == .reps, s.amrap || s.noPlannedReps { return out }
         if s.countUp { return out }   // бег: сколько выйдет, столько и выйдет
         if s.type == .time {
-            let d = max(1, s.duration)
-            if d <= 30 {
-                out.append("numword/\(d).m4a")
-                out.append("unit/\(form(d, "sekunda", "sekundy", "sekund")).m4a")
-            } else if let near = secsSet.min(by: { abs($0 - d) < abs($1 - d) }) {
-                out.append("secs/\(near).m4a")
-            }
+            let d = max(1, s.duration), n = number(d, feminine: true)
+            if !n.isEmpty { out += n + ["unit/\(form(d, "sekunda", "sekundy", "sekund")).m4a"] }
         } else {
-            let r = max(1, s.reps)
-            if s.perSide {
-                if r <= 60 { out.append("reps_side/\(r).m4a") }
-            } else if r <= 30 {
-                out.append("numword/\(r).m4a")
-                out.append("unit/\(form(r, "povtor", "povtora", "povtorov")).m4a")
-            } else if r <= 150 {
-                out.append("reps/\(r).m4a")
-            }
+            let r = max(1, s.reps), n = number(r)
+            if !n.isEmpty { out += n + ["unit/\(form(r, "povtor", "povtora", "povtorov")).m4a"] }
+            if s.perSide, s.side == nil, !n.isEmpty { out.append("unit/na-storonu.m4a") }
         }
         return out
     }

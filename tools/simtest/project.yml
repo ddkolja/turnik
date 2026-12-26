@@ -4,6 +4,20 @@ options:
   deploymentTarget:
     iOS: "17.0"
 targets:
+  RideWriter:
+    type: application
+    platform: iOS
+    sources: [RideWriter]
+    entitlements: {path: RideWriter/RideWriter.entitlements, properties: {com.apple.developer.healthkit: true}}
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_NSHealthShareUsageDescription: Поездка записывается в Здоровье для проверки приложения
+        INFOPLIST_KEY_NSHealthUpdateUsageDescription: Поездка записывается в Здоровье для проверки приложения
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turniksim.ridewriter
+        SWIFT_VERSION: "6.0"
+        CODE_SIGN_IDENTITY: "-"
   TurnikSimUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -28,6 +42,8 @@ targets:
         SWIFT_VERSION: "6.0"
         CODE_SIGNING_ALLOWED: NO
 schemes:
+  RideWriter:
+    build: {targets: {RideWriter: all}}
   TurnikWatchSimUITests:
     build: {targets: {TurnikWatchSimUITests: all}}
     test: {targets: [TurnikWatchSimUITests]}

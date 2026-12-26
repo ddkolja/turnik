@@ -73,6 +73,7 @@ type Sessions interface {
 	Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (sessions.Stats, error)
 	Records(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.Record, error)
 	WorkoutStats(ctx context.Context, userID, workoutID uuid.UUID) (sessions.WorkoutStats, error)
+	ReplaceContent(ctx context.Context, userID, id uuid.UUID, c sessions.Content) error
 	UpdateSession(ctx context.Context, userID, id uuid.UUID, p sessions.SessionPatch) error
 	DeleteSession(ctx context.Context, userID, id uuid.UUID) error
 	UpdateExercise(ctx context.Context, userID, sessionID, exID uuid.UUID, p sessions.ExercisePatch) error
@@ -233,6 +234,7 @@ func New(d Deps) http.Handler {
 			r.With(a.authenticated).Put("/live", a.saveLive)
 			r.With(a.authenticated).Delete("/live", a.deleteLive)
 		}
+		r.With(a.authenticated).Put("/sessions/{id}", a.replaceSession)
 		r.With(a.authenticated).Patch("/sessions/{id}", a.patchSession)
 		r.With(a.authenticated).Delete("/sessions/{id}", a.deleteSession)
 		r.With(a.authenticated).Post("/sessions/{id}/exercises", a.addSessionExercise)

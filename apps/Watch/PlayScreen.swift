@@ -172,8 +172,12 @@ struct WatchPlayScreen: View {
         let same = m.segments.enumerated().filter { $0.element == phase }.map(\.offset)
         let pos = (same.firstIndex(of: i) ?? 0) + 1
         return HStack(spacing: 5) {
+            if m.heartRate > 0 {
+                Image(systemName: "heart.fill").font(.system(size: 9)).foregroundStyle(Color(red: 1, green: 0.35, blue: 0.31))
+                Text("\(m.heartRate)").font(.system(size: 10, weight: .semibold)).monospacedDigit()
+            }
             Circle().fill(stageTint).frame(width: 6, height: 6)
-            Text("\(m.phaseLabel) · \(pos)/\(max(1, same.count))").font(.system(size: 9, weight: .semibold)).tracking(0.9).foregroundStyle(stageTint).lineLimit(1)
+            Text("\(pos)/\(max(1, same.count))").font(.system(size: 9, weight: .semibold)).tracking(0.9).foregroundStyle(stageTint).lineLimit(1)
         }
         .fixedSize().accessibilityElement(children: .combine).accessibilityLabel(m.phaseLabel).accessibilityIdentifier("status")
     }
@@ -278,8 +282,9 @@ struct WatchPlayScreen: View {
         if m.targetGoal > 0 { parts.append(tf("%@ из %@", m.targetDone, m.targetGoal)) }
         parts.append(mmss(m.elapsed))
         let counting = m.timeLeft >= 0 && !m.isTime
-        // 40–41 мм: со сторонами или весом точка и колечко отнимали место у самого числа.
-        let narrow = WKInterfaceDevice.current().screenBounds.width < 180 && (m.eachSide || m.canWeigh)
+        // 40–41 мм со сторонами или весом и 42 мм со сторонами: точка и колечко отнимали место у самого числа.
+        let width = WKInterfaceDevice.current().screenBounds.width
+        let narrow = m.eachSide ? width < 190 : width < 180 && m.canWeigh
         return HStack(spacing: 6) {
             if !m.sideLabel.isEmpty { sideBadge }
             if m.eachSide {
@@ -544,19 +549,20 @@ struct WatchVitalsPill: View {
     let heartRate: Int
     let kcal: Int
     let label: String
+    private var pulse: Bool { heartRate > 0 }
     var body: some View {
         HStack(spacing: 4) {
-            if heartRate > 0 {
+            if pulse {
                 HStack(spacing: 3) { Image(systemName: "heart.fill").font(.system(size: 9)).foregroundStyle(Color(red: 1, green: 0.35, blue: 0.31)); Text("\(heartRate)") }
             }
-            if heartRate > 0 && kcal > 0 { Capsule().fill(Color.white.opacity(0.22)).frame(width: 1, height: 9) }
+            if pulse && kcal > 0 { Capsule().fill(Color.white.opacity(0.22)).frame(width: 1, height: 9) }
             if kcal > 0 {
                 HStack(spacing: 3) { Image(systemName: "flame.fill").font(.system(size: 9)).foregroundStyle(Color(red: 1, green: 0.62, blue: 0.04)); Text(tf("%@ ккал", kcal)) }
             }
         }
         .font(.system(size: 10, weight: .semibold)).monospacedDigit().lineLimit(1).fixedSize()
         .foregroundStyle(Color(red: 0.93, green: 0.93, blue: 0.94))
-        .padding(.horizontal, heartRate > 0 || kcal > 0 ? 7 : 0).frame(height: 18)
+        .padding(.horizontal, pulse || kcal > 0 ? 7 : 0).frame(height: 18)
         .background(Color(red: 0.09, green: 0.09, blue: 0.10), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.05), lineWidth: 1))
         .accessibilityElement(children: .combine).accessibilityLabel(label).accessibilityIdentifier("status")

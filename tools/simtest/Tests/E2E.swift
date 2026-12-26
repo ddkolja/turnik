@@ -304,7 +304,7 @@ final class E2EPhone: XCTestCase {
         out("PHONE voice warmup=\(vn.label)")
         for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(700_000) } }
         out("PHONE voice before-main status=\(a.staticTexts["status"].label) step=\(a.staticTexts["step"].label)")
-        expectation(for: NSPredicate(format: "label CONTAINS 'numword/' OR label CONTAINS 'reps'"), evaluatedWith: vn); waitForExpectations(timeout: 30)
+        expectation(for: NSPredicate(format: "label CONTAINS 'num/'"), evaluatedWith: vn); waitForExpectations(timeout: 30)
         out("PHONE voice main=\(vn.label)")
         a.buttons["pause"].tap()
         let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5))
@@ -1322,8 +1322,8 @@ final class E2EPhone: XCTestCase {
         edit()
         let del = a.buttons["se-delete-0"]; XCTAssertTrue(del.waitForExistence(timeout: 5)); del.tap()
         let delOk = a.buttons["se-delete-ok"]; XCTAssertTrue(delOk.waitForExistence(timeout: 5), "удаляет без вопроса"); delOk.firstMatch.tap(); sleep(2)
-        a.buttons["se-close"].tap()
-        XCTAssertTrue(a.staticTexts["Без упражнений основной части"].waitForExistence(timeout: 8), "упражнение не убралось")
+        a.buttons["se-save"].tap(); sleep(3)
+        XCTAssertFalse(a.descendants(matching: .any)["session-ex-0"].exists, "упражнение не убралось")
         edit()
         let all = a.buttons["se-delete-session"]; for _ in 0..<6 where !all.isHittable { a.swipeUp() }
         all.tap()

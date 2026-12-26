@@ -132,7 +132,7 @@ struct SessionResultView: View {
                 if pulse.count > 1 {
                     VStack(alignment: .leading, spacing: 8) { Text(tr("Пульс")).font(.system(size: 15, weight: .bold)); PulseChart(points: pulse, height: 140) }.accessibilityIdentifier("session-pulse")
                 }
-                if row.exercises.isEmpty { Text(tr("Без упражнений основной части")).foregroundStyle(T.textSecondary) }
+                if row.exercises.isEmpty, row.workoutId != nil { Text(tr("Без упражнений основной части")).foregroundStyle(T.textSecondary) }
                 ForEach(Array(row.exercises.enumerated()), id: \.offset) { n, x in
                     HStack(alignment: .firstTextBaseline) {
                         Text(x.name).foregroundStyle((x.skipped ?? false) ? T.textSecondary : T.text).strikethrough(x.skipped ?? false)

@@ -1,4 +1,4 @@
-h1:etsmSfAB2RyhwP+gI4Bg2qp1kXNF9CSuK5w6Tkcng5Y=
+h1:62ivZgA5Bw2ybUuV0ivqV6HVZwpUIYIb/S8dlWLp2S8=
 20261202000001_accounts.sql h1:+RQyyAZaK024s6fMoGo4HOJP4R5p/AzNN2hhhBEEB7w=
 20261203000002_sessions.sql h1:GxX4NWMoqTT9C0IixOw2bf2oNb7hXimoG5rudip1Mzc=
 20261203000003_catalog_profile.sql h1:5WvLiNbwB2RIIPIfyFZU1VSUebQ1AVgSd/nL3w3p97w=
@@ -26,3 +26,6 @@ h1:etsmSfAB2RyhwP+gI4Bg2qp1kXNF9CSuK5w6Tkcng5Y=
 20261225000006_unique_exercise_names.sql h1:iVeLA42kBRgRzZEtGlfVqGviOmdPkLTMumdRiEaS85Y=
 20261225000007_sides_even.sql h1:ROO5YZEmd9Len6oGxVWZrYxOxwoxEC/0Frni1aePTIQ=
 20261226000001_sprints_are_time.sql h1:sVr6b3OEqskLv5/vlUCuUCpVKBvH8g66K500wjbtUlg=
+20261226000002_russian_dips.sql h1:ER/YfnthXYlu1SKCP56CQf57t1ZCszp/6RQT/QECFFE=
+20261226000003_slow_exercises.sql h1:Ug0s0YX2+6DQ2SAO9ANBkNf1y8TqvL4jQrK3x6qb054=
+20261226000004_calf_names.sql h1:TD7+OMkGJlId7BQaAb98eh3BLmXte+RMApHjTWDZQds=

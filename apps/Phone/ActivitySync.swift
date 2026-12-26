@@ -36,6 +36,13 @@ final class ActivitySync: ObservableObject {
         return status == .unnecessary
     }
 
+    /// «Здоровье» уже подключали — шаги или вес.
+    func connected() async -> Bool {
+        guard Self.available else { return false }
+        if await asked() { return true }
+        return (try? await store.statusForAuthorizationRequest(toShare: [], read: [HKQuantityType(.bodyMass)])) == .unnecessary
+    }
+
     /// Прочитать 120 дней из «Здоровья», отправить, затем забрать с сервера для календаря.
     func refresh() async {
         if await asked() { await push() }
