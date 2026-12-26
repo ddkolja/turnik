@@ -2,8 +2,9 @@
 package sessions
 
 import (
+	"cmp"
 	"errors"
-	"sort"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -22,22 +23,37 @@ var (
 	errNoFinish = errors.New("в журнале нет события finished")
 )
 
-// ActiveDuration считает чистое время тренировки по журналу: от started до finished без пауз.
-// Порядок задаёт seq; повтор seq игнорируется (как в движке).
-func ActiveDuration(events []Event) (time.Duration, error) {
-	sorted := append([]Event(nil), events...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].Seq < sorted[j].Seq })
+// ordered — журнал по порядку и с номерами без повторов. Телефон и часы нумеруют события каждый сам,
+// поэтому у нажатий на обоих устройствах номера совпадают; порядок тогда решает время (как в движке).
+// Повтор одного и того же события (тот же id) отбрасывается.
+func ordered(events []Event) []Event {
+	sorted := slices.Clone(events)
+	slices.SortStableFunc(sorted, func(a, b Event) int {
+		return cmp.Or(cmp.Compare(a.Seq, b.Seq), a.At.Compare(b.At))
+	})
+	seen := map[uuid.UUID]bool{}
+	out := sorted[:0]
+	for _, e := range sorted {
+		if e.ID != uuid.Nil && seen[e.ID] {
+			continue
+		}
+		seen[e.ID] = true
+		if n := len(out); n > 0 && e.Seq <= out[n-1].Seq {
+			e.Seq = out[n-1].Seq + 1
+		}
+		out = append(out, e)
+	}
+	return out
+}
 
+// ActiveDuration считает чистое время тренировки по журналу: от started до finished без пауз.
+// Порядок задаёт seq, при равных — время (как в движке).
+func ActiveDuration(events []Event) (time.Duration, error) {
 	var (
 		started, paused, ended time.Time
 		pausedTotal            time.Duration
-		seen                   = map[int]bool{}
 	)
-	for _, e := range sorted {
-		if seen[e.Seq] {
-			continue
-		}
-		seen[e.Seq] = true
+	for _, e := range ordered(events) {
 		switch e.Type {
 		case "started":
 			if started.IsZero() {

@@ -220,7 +220,7 @@ func insertEvents(ctx context.Context, q *sqlcgen.Queries, session uuid.UUID, li
 		return nil
 	}
 	p := sqlcgen.InsertSessionEventsParams{SessionID: session}
-	for _, e := range list {
+	for _, e := range ordered(list) {
 		p.Seqs = append(p.Seqs, int32(e.Seq))
 		p.EventIds = append(p.EventIds, e.ID)
 		p.Types = append(p.Types, e.Type)
