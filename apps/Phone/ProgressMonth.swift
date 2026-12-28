@@ -133,14 +133,7 @@ struct SessionResultView: View {
                     VStack(alignment: .leading, spacing: 8) { Text(tr("Пульс")).font(.system(size: 15, weight: .bold)); PulseChart(points: pulse, height: 140) }.accessibilityIdentifier("session-pulse")
                 }
                 if row.exercises.isEmpty, row.workoutId != nil { Text(tr("Без упражнений основной части")).foregroundStyle(T.textSecondary) }
-                ForEach(Array(row.exercises.enumerated()), id: \.offset) { n, x in
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(x.name).foregroundStyle((x.skipped ?? false) ? T.textSecondary : T.text).strikethrough(x.skipped ?? false)
-                        Spacer()
-                        Text((x.skipped ?? false) ? tr("пропущено") : line(x)).foregroundStyle(T.textSecondary).monospacedDigit()
-                    }.font(.system(size: 15)).padding(.vertical, 4).accessibilityElement(children: .combine).accessibilityIdentifier("session-ex-\(n)")
-                    Divider().overlay(T.border)
-                }
+                DoneRoundsView(row: current) { if let key { UserDefaults.standard.set(true, forKey: "edited.\(key)") }; Task { await refresh() } }
                 if let key { PublishBlock(workout: key) }
             }.padding(16)
         }
@@ -162,11 +155,5 @@ struct SessionResultView: View {
             Text(v).font(.system(size: 22, weight: .black)).monospacedDigit().accessibilityIdentifier(id)
             Text(t).font(.system(size: 10, weight: .heavy)).tracking(1).foregroundStyle(T.textSecondary)
         }.frame(maxWidth: .infinity).padding(.vertical, 12).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border, lineWidth: 1))
-    }
-
-    private func line(_ x: HistoryExerciseRow) -> String {
-        let reps = x.reps.map(String.init).joined(separator: " · ")
-        guard let top = x.weights.filter({ $0 > 0 }).max() else { return reps }
-        return reps + " · " + (top.rounded() == top ? "\(Int(top))" : String(format: "%.1f", top)) + tr(" кг")
     }
 }

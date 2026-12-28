@@ -68,6 +68,7 @@
 		7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
 		80D2C4667725BC627DDB969E /* UnsentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8851600081763A60AC90E862 /* UnsentView.swift */; };
 		837C19E6D7609E451A44FA28 /* StepsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8CD14CBB4D6425933E4CF45 /* StepsWidget.swift */; };
+		850CB3FF64E281EDDFED1353 /* DoneRoundsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C298A32CED91A416416EB65E /* DoneRoundsView.swift */; };
 		87707BED20B4B3F437285E09 /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392A61FCE85E47FEFAA0A013 /* Outbox.swift */; };
 		89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */; };
 		8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
@@ -278,6 +279,7 @@
 		BC249D88B57D88E40A407F40 /* PlayScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayScreen.swift; sourceTree = "<group>"; };
 		BDDE8385D82A23ED31C3049B /* StepsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepsView.swift; sourceTree = "<group>"; };
 		C00DBC66581D175AB919467A /* Piano */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Piano; path = Phone/Piano; sourceTree = SOURCE_ROOT; };
+		C298A32CED91A416416EB65E /* DoneRoundsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DoneRoundsView.swift; sourceTree = "<group>"; };
 		CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = I18n.swift; sourceTree = "<group>"; };
 		CD864137A7DC4E30DDE44D4E /* ProgressExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProgressExtras.swift; sourceTree = "<group>"; };
 		D28918655964D002A079BB05 /* App.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App.swift; sourceTree = "<group>"; };
@@ -419,6 +421,7 @@
 				E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */,
 				D33E583FED38A5B735C926DA /* DesignKit.swift */,
 				8FFF54F7D795F16C9F7A3807 /* DevicesView.swift */,
+				C298A32CED91A416416EB65E /* DoneRoundsView.swift */,
 				2F31466E399AD4BA5674E5F5 /* ExerciseEditSheet.swift */,
 				6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */,
 				3891252BC791973B12A57C0D /* FavoritesView.swift */,
@@ -675,6 +678,7 @@
 				3BFDFB5F983E8FC268ACEAE3 /* DesignKit.swift in Sources */,
 				579C3469D92215D107105213 /* DevicesView.swift in Sources */,
 				0B25BBE6122BF5404003324C /* Diag.swift in Sources */,
+				850CB3FF64E281EDDFED1353 /* DoneRoundsView.swift in Sources */,
 				A9A05F29AE07D4D3B2C15DF6 /* ExerciseEditSheet.swift in Sources */,
 				9CA0B9B607F95F0907D69B52 /* ExercisesView.swift in Sources */,
 				E0FCDF7DD103140F1C40CB35 /* FavoritesView.swift in Sources */,

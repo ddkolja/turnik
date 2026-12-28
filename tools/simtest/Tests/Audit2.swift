@@ -28,13 +28,7 @@ extension Audit {
             for l in ["session-close", "BackButton"] where a.buttons[l].exists { a.buttons[l].tap(); break }; if a.buttons["session-edit"].exists { a.swipeDown(velocity: .fast) }; sleep(1)
         }
         dump(a, "session"); note("И2-фото", reveal(a, a.buttons["publish-photo"]), "кнопка фото в сделанной тренировке"); for _ in 0..<4 { a.swipeDown() }; note("З6-запись", nil, "экран записи: \(screenText(a).prefix(300))"); let e = a.buttons["session-edit"]; _ = e.waitForExistence(timeout: 5); e.tap()
-        let f0 = a.textFields["se-reps-0"], f1 = a.textFields["se-reps-1"]
-        guard f0.waitForExistence(timeout: 6) else { note("И1", nil, "нет строк"); return }
-        guard reveal(a, f1) else { note("И1-две строки", nil, "в записи одна строка"); return }
-        let was1 = f1.value as? String ?? ""; f1.tap(); f1.typeText(" 9"); let typed = f1.value as? String ?? ""
-        let s = a.buttons["se-save"]; reveal(a, s); s.tap(); sleep(3)
-        let closed = !a.buttons["se-close"].exists; if closed { let e2 = a.buttons["session-edit"]; _ = e2.waitForExistence(timeout: 5); e2.tap(); _ = f0.waitForExistence(timeout: 5); reveal(a, f1) }
-        note("И1-две строки", (f1.value as? String ?? "") == typed, "вписал «\(typed)» во вторую (было «\(was1)»), сохранил первую: окно закрылось=\(closed), во второй теперь «\(f1.value as? String ?? "")»")
+        note("И1-шапка записи", a.textFields["se-min"].waitForExistence(timeout: 6), "минуты и калории"); a.buttons["se-close"].tap()
     }
     // Упражнения: «Комплексы» и избранное
     func test22ComplexesAndFavorites() {

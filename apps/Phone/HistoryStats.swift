@@ -161,7 +161,7 @@ struct HistoryView: View {
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 1) {
                         Text(line(x))
-                        if let s = x.seconds, !s.isEmpty { Text(tf("%@ с", s.map(String.init).joined(separator: " · "))).font(.system(size: 12)) }
+                        if let s = x.seconds?.filter({ $0 > 0 }), !s.isEmpty { Text(tf("%@ с", s.map(String.init).joined(separator: " · "))).font(.system(size: 12)) }
                     }.foregroundStyle(T.textSecondary).monospacedDigit()
                 }.font(.system(size: 14))
             }
@@ -189,7 +189,7 @@ struct HistoryView: View {
     }
 
     private func line(_ x: HistoryExerciseRow) -> String {
-        let reps = x.reps.map(String.init).joined(separator: " · ")
+        let reps = x.reps.enumerated().filter { $0.element > 0 || (x.seconds?.indices.contains($0.offset) == true && x.seconds![$0.offset] > 0) }.map { String($0.element) }.joined(separator: " · ")
         let kg = x.weights.filter { $0 > 0 }
         guard let top = kg.max() else { return reps }
         return reps + " · " + (top.rounded() == top ? "\(Int(top))" : String(format: "%.1f", top)) + tr(" кг")

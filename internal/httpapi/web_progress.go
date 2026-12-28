@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -175,15 +176,11 @@ func (a *api) webSession(w http.ResponseWriter, r *http.Request) {
 				x.Line = "пропущено"
 			} else {
 				s.Done++
-				parts := make([]string, len(e.Reps))
 				top := 0.0
-				for i, v := range e.Reps {
-					parts[i] = fmt.Sprint(v)
-				}
 				for _, kg := range e.Weights {
 					top = max(top, kg)
 				}
-				x.Line = strings.Join(parts, " · ")
+				x.Line = setsLine(e.Reps)
 				if top > 0 {
 					x.Line += fmt.Sprintf(" · %g кг", top)
 				}
@@ -221,4 +218,15 @@ func (a *api) sessionPool(r *http.Request, uid uuid.UUID) template.JS {
 	sort.Slice(pool, func(i, j int) bool { return pool[i].Name < pool[j].Name })
 	b, _ := json.Marshal(pool)
 	return template.JS(b)
+}
+
+// setsLine — «10 · 12 · 8»; пустые круги (ноль рядом с ненулевыми) пропускаются.
+func setsLine(reps []int32) string {
+	var parts []string
+	for _, v := range reps {
+		if v > 0 || slices.Max(reps) == 0 {
+			parts = append(parts, fmt.Sprint(v))
+		}
+	}
+	return strings.Join(parts, " · ")
 }

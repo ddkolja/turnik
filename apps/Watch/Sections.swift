@@ -217,9 +217,10 @@ private struct WatchSessionCard: View {
     }
     /// «3×10» — подходы на повторы; если подходов нет, показываем повторы как есть.
     private func setLine(_ x: WSessionExercise) -> String {
-        guard !x.reps.isEmpty else { return "—" }
-        let r = x.reps.map(String.init).joined(separator: "·")
-        return x.sets > 1 ? "\(x.sets)×\(r)" : r
+        let done = x.reps.filter { $0 > 0 }   // ноль — в этом круге упражнение не делали
+        guard !done.isEmpty else { return "—" }
+        let r = done.map(String.init).joined(separator: "·")
+        return done.count > 1 ? "\(done.count)×\(r)" : r
     }
 }
 

@@ -24,34 +24,48 @@ extension Audit {
         }
     }
 
+    /// Перед прогоном скрипт заводит запись «QA круги»: подтягивания 10·10·10 и отжимания 20·20·20.
     func testT67Edit() {
         continueAfterFailure = true
         var a = enter(); allowHealth(a); a.buttons["tab-diary"].firstMatch.tap(); sleep(3)
-        let rows = by(a, "history-open-"); guard rows.firstMatch.waitForExistence(timeout: 8) else { note("правка", nil, "нет записей"); return }
-        let id = rows.firstMatch.identifier; rows.firstMatch.tap(); sleep(2); a.buttons["session-edit"].tap(); sleep(5)
-        let k0 = Int(value(a, "se-kcal")) ?? 0
-        put(a, "se-reps-0", "100 100"); let k1 = Int(value(a, "se-kcal")) ?? 0
-        note("калории вверх", k1 > k0, "\(k0) → \(k1)")
-        put(a, "se-reps-0", "1"); let k2 = Int(value(a, "se-kcal")) ?? 0
-        note("калории вниз", k2 < k1, "\(k1) → \(k2)")
-        // добавить
-        put(a, "se-add-reps", "12 11"); let add = a.buttons["se-add"]; reveal(a, add); add.tap(); sleep(2)
+        let rows = by(a, "history-open-"); guard rows.firstMatch.waitForExistence(timeout: 8) else { XCTFail("нет записей"); return }
+        let id = rows.firstMatch.identifier; rows.firstMatch.tap(); sleep(3)
+        let title = a.staticTexts["done-round"]
+        func row(_ n: Int) -> String { let r = a.buttons["done-row-\(n)"]; return r.waitForExistence(timeout: 6) ? r.label : "" }
+        func openRow(_ n: Int) { let r = a.buttons["done-row-\(n)"]; reveal(a, r); r.tap(); _ = a.buttons["done-ok"].waitForExistence(timeout: 6) }
+        func go(_ b: String) { let x = a.buttons[b]; reveal(a, x); x.tap(); sleep(1) }
+        func kcal() -> Int { Int(a.staticTexts["session-kcal"].label) ?? 0 }
+        reveal(a, title); XCTAssertEqual(title.label, "Круг 1 из 3"); XCTAssertTrue(row(0).contains("10"), row(0))
+        // 12 вместо 10 — только в первом круге
+        openRow(0); a.buttons["done-plus"].tap(); a.buttons["done-plus"].tap(); a.buttons["done-ok"].tap(); sleep(3)
+        XCTAssertTrue(row(0).contains("12"), row(0))
+        go("done-next"); XCTAssertEqual(title.label, "Круг 2 из 3"); XCTAssertTrue(row(0).contains("10") && !row(0).contains("12"), row(0))
+        // вес ко второму упражнению во втором круге
+        openRow(1); let kg = a.textFields["done-kg"]; kg.tap(); kg.typeText("7"); a.buttons["done-ok"].tap(); sleep(3)
+        XCTAssertTrue(row(1).contains("+7"), row(1))
+        // замена только в этом круге
+        let was = row(0); openRow(0); a.buttons["done-replace"].tap(); let one = a.buttons["done-replace-one"].firstMatch; XCTAssertTrue(one.waitForExistence(timeout: 4)); one.tap(); sleep(2)
         let s = a.searchFields.firstMatch; _ = s.waitForExistence(timeout: 4); s.tap(); s.typeText("планка"); sleep(1)
-        let e = by(a, "se-ex-").firstMatch; let name = e.label; e.tap(); sleep(2)
-        let n = a.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'se-reps-'")).count
-        note("добавлено", a.staticTexts.matching(NSPredicate(format: "label ==[c] %@", name)).firstMatch.exists || n > 0, "«\(name)», полей на экране \(n)")
-        // порядок
-        let down = a.buttons["se-down-0"]; reveal(a, down); down.tap(); sleep(1)
-        note("порядок", value(a, "se-reps-1") == "1", "вторым стало «\(value(a, "se-reps-1"))»")
-        // замена
-        let rep = a.buttons["se-replace-0"]; reveal(a, rep); rep.tap(); sleep(2)
-        let e2 = by(a, "se-ex-").firstMatch; _ = e2.waitForExistence(timeout: 4); let name2 = e2.label; e2.tap(); sleep(2)
-        let k3 = value(a, "se-kcal"); a.buttons["se-save"].tap(); sleep(4)
-        note("сохранилось", !a.buttons["se-save"].exists, any(a, "se-error").exists ? any(a, "se-error").label : "")
-        a = relaunch(); a.buttons["tab-diary"].firstMatch.tap(); sleep(3); let r = a.buttons[id]; _ = r.waitForExistence(timeout: 8); r.tap(); sleep(2)
-        let t = texts(a)
-        note("после перезапуска", t.contains(name2) && any(a, "session-kcal").label.contains(k3), "замена «\(name2)», ккал \(k3): \(any(a, "session-kcal").label)")
-        note("фото и лента", reveal(a, a.buttons["publish-photo"]), "кнопка в записи")
+        let e = by(a, "se-ex-").firstMatch; let name = e.label.components(separatedBy: ",")[0]; e.tap(); sleep(3)
+        XCTAssertTrue(row(0).contains(name), "после замены: \(row(0)), ждали «\(name)», было \(was)")
+        go("done-prev"); XCTAssertTrue(!row(0).contains(name), "замена задела первый круг: \(row(0))")
+        // добавить и убрать из круга
+        let before = by(a, "done-row-").count; go("done-add")
+        let s2 = a.searchFields.firstMatch; _ = s2.waitForExistence(timeout: 4); s2.tap(); s2.typeText("приседания"); sleep(1); by(a, "se-ex-").firstMatch.tap()
+        XCTAssertTrue(a.buttons["done-ok"].waitForExistence(timeout: 8), "после добавления не открылась строка"); a.buttons["done-ok"].tap(); sleep(3)
+        XCTAssertEqual(by(a, "done-row-").count, before + 1)
+        openRow(before); let rm = a.buttons["done-remove"]; reveal(a, rm); rm.tap(); let ok = a.buttons["done-remove-ok"].firstMatch; XCTAssertTrue(ok.waitForExistence(timeout: 4)); ok.tap(); sleep(3)
+        XCTAssertEqual(by(a, "done-row-").count, before)
+        XCTAssertFalse(a.staticTexts["done-error"].exists, a.staticTexts["done-error"].exists ? a.staticTexts["done-error"].label : "")
+        dump(a, "done_rounds")
+        // переживает перезапуск
+        let k = kcal(); a = relaunch(); a.buttons["tab-diary"].firstMatch.tap(); sleep(3); let r = a.buttons[id]; _ = r.waitForExistence(timeout: 8); r.tap(); sleep(3)
+        XCTAssertTrue(row(0).contains("12"), "после перезапуска: \(row(0))"); XCTAssertEqual(kcal(), k)
+        go("done-next"); XCTAssertTrue(row(0).contains(name) && row(1).contains("+7"), "\(row(0)) | \(row(1))")
+        // шапка правится отдельно и ничего в кругах не портит
+        a.buttons["session-edit"].tap(); put(a, "se-min", "30"); a.buttons["se-save"].tap(); sleep(4)
+        XCTAssertTrue(row(0).contains(name), "после правки шапки: \(row(0))")
+        XCTAssertTrue(reveal(a, a.buttons["publish-photo"]), "нет кнопки фото")
     }
 
     /// Перед прогоном скрипт кладёт в outbox/failed две записи: целую «QA целая» и битую «QA битая».

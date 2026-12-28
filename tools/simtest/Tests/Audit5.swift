@@ -95,8 +95,7 @@ extension Audit {
         let a = enter(); a.buttons["tab-diary"].tap(); let rows = by(a, "history-open-"); guard rows.firstMatch.waitForExistence(timeout: 8) else { note("правка записи", nil, "дневник пуст"); return }
         for i in 0..<min(8, rows.count) { let x = rows.element(boundBy: i); reveal(a, x); x.tap(); sleep(2); if !texts(a).contains("Без упражнений") { break }; a.buttons["BackButton"].tap(); sleep(1) }
         let ed = a.buttons["session-edit"]; guard press(a, ed, "запись-изменить", wait: 2) else { return }; dump(a, "se5")
-        note("кн-se-when", any(a, "se-when").exists ? true : nil, "дата видна=\(any(a, "se-when").exists)"); let r = a.buttons["se-replace-0"]; if press(a, r, "se-replace-0", wait: 3) { let c = label(a, "Закрыть"); note("кн-замена-Закрыть", c.exists, "список упражнений: \(by(a, "se-ex-").count)"); if c.exists { c.tap(); sleep(1) } }
-        fill(a, "se-add-reps", "12 10 8"); if press(a, a.buttons["se-add"], "se-add", wait: 3) { let e = by(a, "se-ex-").firstMatch; if press(a, e, "se-ex-x", wait: 3) { note("И1-добавить упражнение", texts(a).contains("12"), String(texts(a).suffix(200))) } }
+        note("кн-se-when", any(a, "se-when").exists ? true : nil, "дата видна=\(any(a, "se-when").exists)")
         if a.buttons["se-close"].exists { press(a, a.buttons["se-close"], "se-close") }
     }
     func test78Volume() {

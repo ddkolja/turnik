@@ -48,12 +48,6 @@ extension Audit {
         let s0 = a.staticTexts["step"].label; a.buttons["pause"].tap(); sleep(1); press(a, a.buttons["sets-skip"], "sets-skip", wait: 2); note("В8-пропуск в подходах", a.staticTexts["step"].label != s0, "\(s0) → \(a.staticTexts["step"].label)"); quit(a)
         card(a); pick(a, format: "Круговая"); a.buttons["card-more"].tap(); sleep(1); press(a, a.buttons["card-reset"], "card-reset"); let y = label(a, "Вернуть оригинал"); if y.exists, y.isHittable { y.tap(); sleep(2) }; if a.buttons["card-close"].exists { a.buttons["card-close"].tap() }
     }
-    func test96SessionAdd() {
-        continueAfterFailure = true
-        let a = enter(); a.buttons["tab-diary"].tap(); let rows = by(a, "history-open-"); guard rows.firstMatch.waitForExistence(timeout: 8) else { return }; rows.firstMatch.tap(); sleep(2); a.buttons["session-edit"].tap(); sleep(2)
-        let f = a.textFields["se-add-reps"]; for _ in 0..<6 where !(f.exists && f.isHittable) { a.swipeUp(velocity: .slow); sleep(1) }; dump(a, "se6"); guard f.exists else { note("кн-se-add-reps", nil, "не дошёл до поля"); return }
-        f.tap(); f.typeText("12 10 8"); note("кн-se-add-reps", (f.value as? String ?? "").contains("12"), "\(f.value ?? "")"); a.typeText("\n"); let b = a.buttons["se-add"]; if b.exists { b.tap(); sleep(3); let e = by(a, "se-ex-").firstMatch; note("кн-se-add", e.exists, "список открылся=\(e.exists)"); if e.exists { let t = e.label; e.tap(); sleep(4); note("И1-добавить упражнение", texts(a).contains(String(t.prefix(12))) , "«\(t)» — окно правки открыто=\(a.buttons["se-close"].exists)") } }
-    }
 
     /// Б6: «Авто-отдых» включён посреди упражнения — по концу отсчёта должен начаться отдых. Берём короткий подход.
     func test97AutoRestLive() {

@@ -72,9 +72,7 @@ extension Audit {
         let a = enter(); a.buttons["tab-diary"].tap(); let rows = by(a, "history-open-"); guard rows.firstMatch.waitForExistence(timeout: 8) else { note("И1-запись", nil, "дневник пуст"); return }
         for i in 0..<min(8, rows.count) { let x = rows.element(boundBy: i); reveal(a, x); x.tap(); sleep(2); if !texts(a).contains("Без упражнений") { break }; a.buttons["BackButton"].tap(); sleep(1) }
         note("З6-график пульса в записи", texts(a).lowercased().contains("пульс"), String(screenText(a).suffix(260))); note("И3-продолжить законченную", a.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'продолжить'")).count > 0 ? true : nil, "кнопка «Продолжить» в записи"); a.buttons["session-edit"].tap(); sleep(2)
-        press(a, a.buttons["se-replace-0"], "se-replace-0", wait: 2); let x = by(a, "se-ex-").firstMatch; note("И1-выбор замены", x.exists, "список упражнений"); let c = a.buttons.matching(NSPredicate(format: "label == 'Закрыть'")).allElementsBoundByIndex.last; c?.tap(); sleep(1)   // до ввода чисел: потом клавиатура закрывает кнопку
-        let sk = a.switches["se-skip-0"]; if reveal(a, sk) { let v = "\(sk.value ?? "")"; sk.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap(); sleep(1); note("кн-se-skip-0", "\(sk.value ?? "")" != v, "\(v) → \(sk.value ?? "")") }; fill(a, "se-kg-0", "5"); fill(a, "se-kcal", "99"); 
-        if a.buttons["se-delete-0"].exists { let d = a.buttons["se-delete-0"]; reveal(a, d); let m = a.textFields.count; d.tap(); let q = asked(a); sleep(2); note("И1-«Убрать» с вопросом", q, q ? "спросило" : "строка удалена сразу, полей было \(m), стало \(a.textFields.count)") }
+        fill(a, "se-kcal", "99")
     }
     func test66Misc() {
         var a = enter(); a.buttons["workout-add"].tap(); let v = a.buttons["workout-volume"]; _ = v.waitForExistence(timeout: 4); v.tap(); sleep(2); press(a, a.buttons["vol-pick"], "vol-pick", wait: 2); let e = by(a, "vol-ex-").firstMatch; if e.exists { e.tap(); sleep(1) }; for id in ["vol-plus", "vol-minus"] { press(a, a.buttons[id], id) }

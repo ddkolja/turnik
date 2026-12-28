@@ -27,21 +27,20 @@ enum SubmitBody {
         }
         let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         // Упражнения: только основные, подходы одного упражнения — в одну строку.
-        var order: [String] = [], reps: [String: [Int]] = [:], names: [String: String] = [:], kg: [String: [Double]] = [:], secs: [String: [Int]] = [:]
-        var skippedIds = Set<String>()
+        var order: [String] = [], sets: [String: [RecordedSet]] = [:], names: [String: String] = [:]
         for (n, r) in state.results.enumerated() where r.phase == .main {
-            if reps[r.id] == nil { order.append(r.id); names[r.id] = r.name }
-            if r.skipped { skippedIds.insert(r.id); continue }   // пропущенный подход в повторы не идёт
-            reps[r.id, default: []].append(r.totalReps)   // обе стороны вместе
-            secs[r.id, default: []].append(r.seconds)   // фактическое время подхода без пауз
-            kg[r.id, default: []].append(n < weights.count ? weights[n] : 0)
+            if sets[r.id] == nil { order.append(r.id); names[r.id] = r.name }
+            // повторы — обе стороны вместе, секунды — фактическое время подхода без пауз
+            sets[r.id, default: []].append(RecordedSet(reps: r.totalReps, seconds: r.seconds, kg: n < weights.count ? weights[n] : 0, skipped: r.skipped))
         }
         let exercises: [[String: Any]] = order.map { id in
-            var d: [String: Any] = ["name": names[id] ?? "", "sets": reps[id]?.count ?? 0, "reps": reps[id] ?? []]
-            if let s = secs[id], !s.isEmpty { d["seconds"] = s }
-            if let w = kg[id], w.contains(where: { $0 > 0 }) { d["weights"] = w }
-            if let ex = session.plan.first(where: { $0.id == id })?.exerciseId, UUID(uuidString: ex) != nil { d["exerciseId"] = ex }
-            if skippedIds.contains(id), (reps[id] ?? []).isEmpty { d["skipped"] = true }   // пропущено целиком
+            let ex = session.plan.first(where: { $0.id == id })?.exerciseId
+            let l = DoneLine.recorded(id: id, exerciseId: ex, name: names[id] ?? "", sets: sets[id] ?? [])
+            var d: [String: Any] = ["name": l.name, "sets": (sets[id] ?? []).filter { !$0.skipped }.count, "reps": l.reps]
+            if !l.seconds.isEmpty { d["seconds"] = l.seconds }
+            if l.weights.contains(where: { $0 > 0 }) { d["weights"] = l.weights }
+            if let ex, UUID(uuidString: ex) != nil { d["exerciseId"] = ex }
+            if l.skipped { d["skipped"] = true }   // пропущено целиком
             return d
         }
         var body: [String: Any] = [

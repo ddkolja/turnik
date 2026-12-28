@@ -1413,24 +1413,16 @@ final class E2EPhone: XCTestCase {
             f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: max(n, 1)) + text)
             out("PHONE field \(f.identifier) value=\(f.value as? String ?? "?")")
         }
-        edit()
-        let reps = a.textFields["se-reps-0"]; XCTAssertTrue(reps.waitForExistence(timeout: 5), "нет поля повторов")
-        replace(reps, "20 15")
-        a.buttons["se-save"].tap()
-        let ex = a.descendants(matching: .any)["session-ex-0"]
-        XCTAssertTrue(ex.waitForExistence(timeout: 8)); sleep(1)
-        out("PHONE after reps: \(ex.label)")
-        XCTAssertTrue(ex.label.contains("20 · 15"), "повторы не обновились: \(ex.label)")
+        // упражнения правятся на самом экране, по кругам
+        let ex = a.buttons["done-row-0"]
+        XCTAssertTrue(ex.waitForExistence(timeout: 8), "нет строки упражнения"); ex.tap()
+        let amount = a.textFields["done-amount"]; XCTAssertTrue(amount.waitForExistence(timeout: 5)); replace(amount, "25")
+        a.buttons["done-ok"].tap(); sleep(3)
+        XCTAssertTrue(ex.label.contains("25"), "повторы не обновились: \(ex.label)")
         edit()
         let min = a.textFields["se-min"]; XCTAssertTrue(min.waitForExistence(timeout: 5)); replace(min, "55")
         a.buttons["se-save"].tap(); sleep(2)
-        out("PHONE head error shown=\(a.staticTexts["Не получилось сохранить"].exists)")
         XCTAssertEqual(a.staticTexts["session-time"].label, "55:00", "минуты не обновились")
-        edit()
-        let del = a.buttons["se-delete-0"]; XCTAssertTrue(del.waitForExistence(timeout: 5)); del.tap()
-        let delOk = a.buttons["se-delete-ok"]; XCTAssertTrue(delOk.waitForExistence(timeout: 5), "удаляет без вопроса"); delOk.firstMatch.tap(); sleep(2)
-        a.buttons["se-save"].tap(); sleep(3)
-        XCTAssertFalse(a.descendants(matching: .any)["session-ex-0"].exists, "упражнение не убралось")
         edit()
         let all = a.buttons["se-delete-session"]; for _ in 0..<6 where !all.isHittable { a.swipeUp() }
         all.tap()
@@ -1974,7 +1966,7 @@ final class E2EPhone: XCTestCase {
         let goal = a.staticTexts["ring-goal"]
         if !goal.waitForExistence(timeout: 10) { out("PHONE dump: \(a.staticTexts.allElementsBoundByIndex.map { $0.label + "#" + $0.identifier }.joined(separator: " | "))") }
         XCTAssertTrue(goal.exists, "нет кольца дня")
-        XCTAssertEqual(goal.label, "цель 20 мин")
+        XCTAssertEqual(goal.label, "цель 15 мин")
         out("PHONE ring=\(a.staticTexts["ring-minutes"].label) workouts=\(a.staticTexts["stat-workouts"].label) time=\(a.staticTexts["stat-time"].label)")
         func reach(_ e: XCUIElement) { for _ in 0..<10 where !e.exists || !e.isHittable { a.swipeUp() } }
         let input = a.textFields["weight-input"]; reach(input); XCTAssertTrue(input.exists, "нет поля веса")
@@ -2060,7 +2052,7 @@ final class E2EPhone: XCTestCase {
         out("PHONE session=\(name.label) time=\(a.staticTexts["session-time"].label) kcal=\(a.staticTexts["session-kcal"].label) hr=\(a.staticTexts["session-hr"].label)")
         XCTAssertEqual(name.label, "QA Месяц А"); XCTAssertEqual(a.staticTexts["session-time"].label, "10:00")
         XCTAssertEqual(a.staticTexts["session-count"].label, "1", "пропущенное упражнение в счёт не идёт")
-        XCTAssertTrue(a.descendants(matching: .any)["session-ex-0"].exists && a.descendants(matching: .any)["session-ex-1"].exists, "нет упражнений в результате")
+        XCTAssertTrue(a.descendants(matching: .any)["done-row-0"].exists && a.descendants(matching: .any)["done-row-1"].exists, "нет упражнений в результате")
         a.navigationBars.buttons.firstMatch.tap()
         for _ in 0..<8 where !prev.isHittable { a.swipeDown() }
         prev.tap()

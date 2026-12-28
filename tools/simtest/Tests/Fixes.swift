@@ -123,12 +123,12 @@ extension Audit {
         row.tap(); sleep(2)
         let photo = a.buttons["publish-photo"]; note("И2 фото", reveal(a, photo), "кнопка в сделанной тренировке")
         a.buttons["session-edit"].tap(); sleep(2)
-        setNumber(a, "se-min", "77"); let k = a.textFields["se-kg-0"]; reveal(a, k); setNumber(a, "se-kg-0", "5")
+        setNumber(a, "se-min", "77"); setNumber(a, "se-kcal", "99")
         a.buttons["se-close"].tap(); sleep(1); note("И1 вопрос", a.buttons["unsaved-discard"].exists, "закрыл с правками")
         let stay = a.buttons["Продолжить правку"]; if stay.exists { stay.tap() } else { a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.1)).tap() }; sleep(1)
         a.buttons["se-save"].tap(); sleep(4); a.buttons["session-edit"].tap(); sleep(2)
-        let min = a.textFields["se-min"].value as? String ?? "", kg = a.textFields["se-kg-0"]; reveal(a, kg)
-        note("И1 обе правки", min == "77" && (kg.value as? String ?? "").contains("5"), "минут \(min), вес \(kg.value ?? "")")
+        let min = a.textFields["se-min"].value as? String ?? "", k = a.textFields["se-kcal"].value as? String ?? ""
+        note("И1 обе правки", min == "77" && k == "99", "минут \(min), ккал \(k)")
     }
     /// 6: правка без сети не теряется. Сервер гасит и поднимает скрипт fix_offline.sh.
     func testFix08Offline() {
@@ -215,7 +215,7 @@ extension Audit {
         }
         func top() -> (String, [String]) {
             a.buttons["tab-diary"].firstMatch.tap(); sleep(3); let r = a.buttons["history-open-0"]; _ = r.waitForExistence(timeout: 8); r.tap(); sleep(2)
-            let d = a.staticTexts["session-date"].label, x = a.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'session-ex-'")).allElementsBoundByIndex.map(\.label)
+            let d = a.staticTexts["session-date"].label, x = a.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'done-row-'")).allElementsBoundByIndex.map(\.label)
             return (d, x)
         }
         sleep(4); set(); finish(); a = relaunch()

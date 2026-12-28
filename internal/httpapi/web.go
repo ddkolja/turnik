@@ -471,11 +471,7 @@ func (a *api) webHistory(w http.ResponseWriter, r *http.Request) {
 			row.HrAvg = int(*x.HrAvg)
 		}
 		for _, e := range x.Exercises {
-			parts := make([]string, len(e.Reps))
-			for i, v := range e.Reps {
-				parts[i] = fmt.Sprint(v)
-			}
-			line := strings.Join(parts, " · ")
+			line := setsLine(e.Reps)
 			top := 0.0
 			for _, kg := range e.Weights {
 				top = max(top, kg)
