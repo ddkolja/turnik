@@ -307,7 +307,7 @@ struct ProfileView: View {
                     HStack(spacing: 4) {
                         ForEach([4, 5, 6, 7], id: \.self) { g in
                             Button { save(["weeklyGoal": g]) } label: {
-                                Text("\(g)").font(.system(size: 15, weight: .heavy)).frame(width: 40, height: 44)
+                                Text("\(g)").font(.system(size: 15, weight: .heavy)).frame(width: 44, height: 44)
                                     .background(p.weeklyGoal == g ? T.accent : Color.clear, in: RoundedRectangle(cornerRadius: 12))
                                     .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.weeklyGoal == g ? T.accent : T.border, lineWidth: 1.5))
                                     .foregroundStyle(p.weeklyGoal == g ? T.onAccent : T.text)
@@ -680,7 +680,7 @@ struct BodyDataView: View {
 struct StepsRow: View {
     @ObservedObject private var activity = ActivitySync.shared
     var body: some View {
-        let today = activity.days[ActivitySync.key(Date())]?.steps ?? 0
+        let today = activity.day(ActivitySync.key(Date())).steps
         Row(icon: "figure.walk", title: tr("Шаги сегодня"), tint: .green) {
             HStack(spacing: 6) {
                 Text("\(today) / \(activity.stepGoal)").font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary).monospacedDigit()

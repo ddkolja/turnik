@@ -433,7 +433,9 @@ struct PhonePlayer: View {
                 Text("\(m.value)").font(.display(compact ? 70 : 88)).padding(.bottom, 2).accessibilityIdentifier("rest-value")
             }.frame(width: 250, height: compact ? 130 : 150)
             Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД"))).font(.system(size: 13, weight: .bold)).tracking(2).foregroundStyle(P.gray)
-            HStack(spacing: 14) { adjustRest(tr("−15 с"), -15, id: "rest-minus"); adjustRest(tr("+15 с"), 15, id: "rest-plus") }.padding(.top, 6)
+            if onAdjust != nil {
+                HStack(spacing: 14) { adjustRest(tr("−15 с"), -15, id: "rest-minus"); adjustRest(tr("+15 с"), 15, id: "rest-plus") }.padding(.top, 6)
+            }
             if !m.nextName.isEmpty { nextCard.padding(.top, 8) }
             if let art, !art.imageUrls.isEmpty {
                 HStack(alignment: .top, spacing: 14) {

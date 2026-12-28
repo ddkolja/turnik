@@ -20,7 +20,7 @@ extension Audit {
         sleep(1); note("кн-\(id)-\(cancel)", asked ? e.exists : nil, asked ? "вопрос с «\(cancel)», после отказа всё на месте=\(e.exists)" : "вопроса с «\(cancel)» нет")
     }
     func seconds(_ a: XCUIApplication, _ id: String, _ v: String) {
-        let f = a.textFields[id]; guard f.waitForExistence(timeout: 3), reveal(a, f) else { note("кн-\(id)", nil, "поля нет"); return }
+        let f = a.textFields.matching(identifier: id).firstMatch; guard f.waitForExistence(timeout: 3), reveal(a, f) else { note("кн-\(id)", nil, "поля нет"); return }
         f.tap(); let old = f.value as? String ?? ""; f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 1) + v)
         let d = a.buttons["seconds-done"].firstMatch; if d.exists, d.isHittable { d.tap() }; sleep(1); note("кн-\(id)", (f.value as? String ?? "").contains(v), "\(old) → \(f.value as? String ?? "")")
     }
@@ -45,7 +45,7 @@ extension Audit {
             for id in ["pe-remove-recorded"] where a.buttons[id].exists { note("кн-pe-remove-recorded", true, "спросило про записанное"); let k = label(a, "Оставить записанное"); if k.exists { k.tap(); sleep(1); note("кн-Оставить записанное", true, "вопрос закрылся") } }
             note("кн-смахнуть и убрать", by(a, "pe-item-").count < n, "было \(n), стало \(by(a, "pe-item-").count)") } else { note("кн-pe-item", nil, "нет строк упражнений: \(texts(a).suffix(200))") }
         seconds(a, "pe-global-rest", "25"); seconds(a, "pe-cycle-rest", "55"); press(a, a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pe-global-' AND identifier != 'pe-global-rest'")).firstMatch, "pe-global-x")
-        step(a, "pe-rounds"); refuse(a, a.buttons["pe-restore"], "pe-restore"); a.buttons["pe-cancel"].tap(); sleep(1); let k = label(a, "Продолжить правку"); note("кн-Продолжить правку", k.exists, k.exists ? "крестик спросил" : "крестик закрыл без вопроса"); if k.exists { k.tap(); sleep(1) }
+        step(a, "pe-rounds"); refuse(a, a.buttons["pe-restore"], "pe-restore"); a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.9)).tap(); sleep(1); a.buttons["pe-cancel"].tap(); sleep(1); let asks = a.buttons["pe-cancel-ok"].firstMatch.exists; note("крестик спрашивает", asks, "вопрос об отмене правок=\(asks)"); a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.9)).tap(); sleep(1)   // на iOS 26 «Продолжить» — нажатие мимо окна
         a.buttons["pe-cancel"].tap(); sleep(1); let ok = a.buttons["pe-cancel-ok"].firstMatch; if ok.exists { ok.tap(); sleep(2); note("А6-отменить правки", !a.buttons["pe-cancel"].exists, "после «Отменить правки» окно закрыто") }
         quit(a)
     }
@@ -55,13 +55,13 @@ extension Audit {
         let add = a.buttons["editor-add-MAIN"]; reveal(a, add); add.tap(); sleep(3); let x = label(a, "Закрыть"); note("кн-выбор-Закрыть", x.exists, "кнопка есть=\(x.exists)"); if x.exists { x.tap(); sleep(1) }
         reveal(a, add); add.tap(); sleep(3); let p = picks(a).element(boundBy: 0); if p.waitForExistence(timeout: 8) { p.tap() }; sleep(1); reveal(a, add); add.tap(); sleep(3); let q = picks(a).element(boundBy: 2); if q.waitForExistence(timeout: 8) { q.tap() }; sleep(1); dump(a, "editor5")
         seconds(a, "editor-cycle-rest", "75"); seconds(a, "editor-between", "20"); seconds(a, "ex-rest", "35"); for i in 1..<min(4, max(1, a.steppers.count)) { let s = a.steppers.element(boundBy: i); if s.exists, reveal(a, s) { let b = texts(a); s.buttons.element(boundBy: 1).tap(); sleep(1); note("кн-редактор-счётчик-\(i)", texts(a) != b, "\(s.label) \(s.value ?? "")") } }
-        let f = a.buttons["editor-format"]; if reveal(a, f) { f.tap(); sleep(1); let o = label(a, "По подходам"); let o2 = o.exists ? o : label(a, "Подходы"); if o2.exists { o2.tap(); sleep(1) }; note("кн-editor-format", o2.exists, "формат: \(f.label) \(f.value ?? "")"); note("Редактор: «Кругов» у подходов", !a.steppers["editor-cycles"].exists, "счётчик кругов виден=\(a.steppers["editor-cycles"].exists)") } else { note("кн-editor-format", nil, "не найден") }
+        let f = a.buttons["editor-format"]; if reveal(a, f) { f.tap(); sleep(1); let o = label(a, "По подходам"); let o2 = o.exists ? o : label(a, "Подходы"); let had = o2.exists; if had { o2.tap(); sleep(1) }; note("кн-editor-format", had, "формат: \(f.label) \(f.value ?? "")"); note("Редактор: «Кругов» у подходов", !a.steppers["editor-cycles"].exists, "счётчик кругов виден=\(a.steppers["editor-cycles"].exists)") } else { note("кн-editor-format", nil, "не найден") }
         let cancel = label(a, "Отмена"); if cancel.exists { cancel.tap(); let s = asked(a); note("Редактор: «Отмена» с вопросом", s, s ? "спросило" : "всё введённое пропало молча") }
     }
     func test73List() {
         continueAfterFailure = true
         let a = enter(); find(a, "Дьявольский микс"); let r = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workout-mbw'")).firstMatch; _ = r.waitForExistence(timeout: 8)
-        func shown() -> [String] { a.buttons.allElementsBoundByIndex.filter { $0.isHittable && $0.identifier.isEmpty }.map(\.label) }
+        func shown() -> [String] { a.buttons.allElementsBoundByIndex.filter { $0.identifier.isEmpty && $0.isHittable }.map(\.label) }
         r.swipeRight(velocity: .slow); sleep(1); let l = shown(); note("Список: смахнуть вправо", nil, "\(l.suffix(4))"); a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).tap(); sleep(1)
         r.swipeLeft(velocity: .slow); sleep(1); note("Список: смахнуть влево", nil, "\(shown().suffix(4))"); let h = a.buttons.matching(NSPredicate(format: "label CONTAINS 'збранн'")).allElementsBoundByIndex.first { $0.isHittable && $0.identifier.isEmpty }; if let h { let t = h.label; h.tap(); sleep(2); note("кн-смахнуть-избранное", true, "нажата «\(t)»") }
         _ = relaunch(); let chips = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cat-' OR identifier BEGINSWITH 'fmt-' OR identifier BEGINSWITH 'chip-'")); note("Список: чипы", nil, chips.allElementsBoundByIndex.prefix(8).map { "\($0.identifier)/\($0.label)" }.joined(separator: ", ")); dump(a, "list5")

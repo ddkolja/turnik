@@ -2,16 +2,17 @@ import SwiftUI
 import TurnikEngine
 import Charts
 
-/// Разделы часов — те же, что на телефоне: Тренировки, Упражнения, Дневник, Лента, Прогресс, Профиль.
+/// Разделы часов — те же, что на телефоне: Тренировки, Упражнения, Дневник, Лента, Прогресс, Профиль —
+/// и отдельно «Шаги»: это не тренировка.
 /// Корень — список разделов: на часах это надёжнее страниц, которые на устройстве сливались в один экран.
-/// В отладочной сборке первый раздел задаётся ключом `-section N` (0…5) — так тесты открывают нужный экран.
+/// В отладочной сборке первый раздел задаётся ключом `-section N` (0…6) — так тесты открывают нужный экран.
 struct WatchHome: View {
     @ObservedObject var m: Model
     @State private var section = WatchHome.initialSectionValue
     static var initialSection: Int {
         #if DEBUG
         let a = ProcessInfo.processInfo.arguments
-        if let i = a.firstIndex(of: "-section"), i + 1 < a.count, let n = Int(a[i + 1]), (0...5).contains(n) { return n }
+        if let i = a.firstIndex(of: "-section"), i + 1 < a.count, let n = Int(a[i + 1]), (0...6).contains(n) { return n }
         #endif
         return 0
     }
@@ -24,6 +25,7 @@ struct WatchHome: View {
             NavigationStack { WatchDiary() }.tag(WatchSection.diary)
             NavigationStack { WatchFeed() }.tag(WatchSection.feed)
             NavigationStack { WatchProgress() }.tag(WatchSection.progress)
+            NavigationStack { WatchSteps() }.tag(WatchSection.steps)
             NavigationStack { WatchProfile() }.tag(WatchSection.profile)
         }
         .tabViewStyle(.page(indexDisplayMode: .automatic))
@@ -31,7 +33,7 @@ struct WatchHome: View {
 }
 
 enum WatchSection: Int, CaseIterable, Identifiable, Hashable {
-    case library = 0, exercises, diary, feed, progress, profile
+    case library = 0, exercises, diary, feed, progress, profile, steps
     var id: Int { rawValue }
     var title: String {
         switch self {
@@ -41,6 +43,7 @@ enum WatchSection: Int, CaseIterable, Identifiable, Hashable {
         case .feed: tr("Лента")
         case .progress: tr("Прогресс")
         case .profile: tr("Профиль")
+        case .steps: tr("Шаги")
         }
     }
     var icon: String {
@@ -51,6 +54,7 @@ enum WatchSection: Int, CaseIterable, Identifiable, Hashable {
         case .feed: "person.2"
         case .progress: "chart.line.uptrend.xyaxis"
         case .profile: "person.crop.circle"
+        case .steps: "figure.walk"
         }
     }
 }

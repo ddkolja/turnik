@@ -18,9 +18,17 @@ final class HealthWorkouts {
         set { UserDefaults.standard.set(newValue.map(\.uuidString), forKey: sentKey) }
     }
 
-    private static let distances: [HKQuantityTypeIdentifier] = [.distanceCycling, .distanceWalkingRunning, .distanceSwimming]
-    private var types: Set<HKObjectType> {
-        Set([HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate)] + Self.distances.map { HKQuantityType($0) })
+    private static let baseDistances: [HKQuantityTypeIdentifier] = [.distanceCycling, .distanceWalkingRunning, .distanceSwimming]
+    /// Расстояния по видам спорта: лыжи, гребля, коньки, сплав (кроме горных лыж — с iOS 18).
+    private static var distances: [HKQuantityTypeIdentifier] {
+        var d = baseDistances + [.distanceDownhillSnowSports]
+        if #available(iOS 18.0, *) { d += [.distanceCrossCountrySkiing, .distanceRowing, .distanceSkatingSports, .distancePaddleSports] }
+        return d
+    }
+    static var wantedTypes: Set<HKObjectType> { readTypes(distances) }
+
+    private static func readTypes(_ distances: [HKQuantityTypeIdentifier]) -> Set<HKObjectType> {
+        Set([HKObjectType.workoutType(), HKQuantityType(.activeEnergyBurned), HKQuantityType(.heartRate)] + distances.map { HKQuantityType($0) })
     }
     private var available: Bool {
         #if DEBUG
@@ -55,9 +63,13 @@ final class HealthWorkouts {
     func sync(ask: Bool) async {
         guard available, !busy, TokenStore.token != nil else { return }
         busy = true; defer { busy = false }
-        let status = try? await store.statusForAuthorizationRequest(toShare: [], read: types)
+        // Доступ судим по прежнему набору: новые расстояния не должны останавливать фоновое чтение у тех, кто уже разрешил.
+        let status = try? await store.statusForAuthorizationRequest(toShare: [], read: Self.readTypes(Self.baseDistances))
+        let wanted = Self.wantedTypes
         if status != .unnecessary {
-            guard ask, (try? await store.requestAuthorization(toShare: [], read: types)) != nil else { Diag.log("health workouts: no access asked=\(ask) status=\(status?.rawValue ?? -1)"); return }
+            guard ask, (try? await store.requestAuthorization(toShare: [], read: wanted)) != nil else { Diag.log("health workouts: no access asked=\(ask) status=\(status?.rawValue ?? -1)"); return }
+        } else if ask {
+            try? await store.requestAuthorization(toShare: [], read: wanted)   // система спросит только то, чего ещё не спрашивала
         }
         observe()
         let from = Calendar.current.date(byAdding: .day, value: -120, to: Date()) ?? Date()

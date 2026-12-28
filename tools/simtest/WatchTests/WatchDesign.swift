@@ -25,7 +25,7 @@ final class WatchDesign: XCTestCase {
     func testStart() {
         let a = app(true)
         let rows = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'"))
-        for _ in 0..<4 where rows.count == 0 { a.swipeUp(); sleep(1) }
+        for _ in 0..<12 where rows.count == 0 { XCUIDevice.shared.rotateDigitalCrown(delta: 0.6); sleep(1) }
         XCTAssertGreaterThan(rows.count, 0, "нет строк")
         rows.element(boundBy: 0).tap(); sleep(3)
         let warm = a.descendants(matching: .any)["watch-warm"]

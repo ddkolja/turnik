@@ -13,10 +13,13 @@ struct WorkoutFilterState: Equatable, Codable {
     /// Упражнения: в тренировке должны быть все выбранные. Имена хранятся рядом, чтобы теги подписывались сразу после запуска.
     var exercises: [String] = []
     var exerciseNames: [String: String] = [:]
+    /// Порядок (short, long, easy, hard) и время (15, 30, 45, long). Необязательные: у сохранённых раньше фильтров их нет.
+    var sort: String?
+    var duration: String?
 
     /// Сколько условий выбрано в окне фильтров (поиск и «Мои/Избранное» на верхней строке не считаются).
-    var count: Int { difficulty.count + equipment.count + categories.count + formats.count + exercises.count }
-    mutating func clear() { difficulty = []; equipment = []; categories = []; formats = []; exercises = []; exerciseNames = [:] }
+    var count: Int { difficulty.count + equipment.count + categories.count + formats.count + exercises.count + (sort == nil ? 0 : 1) + (duration == nil ? 0 : 1) }
+    mutating func clear() { difficulty = []; equipment = []; categories = []; formats = []; exercises = []; exerciseNames = [:]; sort = nil; duration = nil }
 
     // Фильтры сохраняются между запусками, пока не сбросишь (в старом приложении — turnik_wfilters). Поиск не сохраняется.
     private static let key = "turnik_wfilters"
@@ -49,6 +52,8 @@ extension API {
         add("cat", f.categories.sorted().joined(separator: ","))
         add("format", f.formats.sorted().joined(separator: ","))
         add("ex", f.exercises.joined(separator: ","))
+        add("sort", f.sort ?? "")
+        add("dur", f.duration ?? "")
         if f.mine { parts.append("mine=1") }
         if f.fav { parts.append("fav=1") }
         let path = "v1/workouts/search" + (parts.isEmpty ? "" : "?" + parts.joined(separator: "&"))
@@ -61,12 +66,42 @@ extension API {
             if !q.isEmpty { all = ExerciseSearch.filter(all, query: q) { (name: $0.nameRu, alt: nil, desc: nil) } }
             if f.mine { all = all.filter(\.own) }
             if f.fav { let ids = Set((try? await favoriteIDs("workouts")) ?? []); all = all.filter { ids.contains($0.id) } }
+            all = WorkoutOrder.apply(all, duration: f.duration, sort: f.sort)
             return all
         }
     }
 
     func filterOptions() async throws -> FilterOptions {
         try JSONDecoder().decode(FilterOptions.self, from: try await get("v1/workouts/filters"))
+    }
+}
+
+/// Порядок и время списка тренировок — то же, что считает сервер; без сети считаем сами.
+enum WorkoutOrder {
+    static let sorts: [(String, String)] = [("short", "Сначала короткие"), ("long", "Сначала длинные"), ("easy", "Сначала простые"), ("hard", "Сначала сложные")]
+    static let durations: [(String, String)] = [("15", "до 15 мин"), ("30", "до 30 мин"), ("45", "до 45 мин"), ("long", "дольше 45 мин")]
+
+    static func apply(_ rows: [WorkoutRow], duration: String?, sort: String?) -> [WorkoutRow] {
+        let limited = rows.filter { r in
+            switch duration {
+            case "long": r.durationMinutes > 45
+            case let d?: r.durationMinutes <= (Int(d) ?? .max)
+            case nil: true
+            }
+        }
+        let key: ((WorkoutRow) -> (Int, Int))? = switch sort {
+        case "short": { ($0.durationMinutes, 0) }
+        case "long": { (-$0.durationMinutes, 0) }
+        case "easy": { ($0.difficulty, $0.durationMinutes) }
+        case "hard": { (-$0.difficulty, $0.durationMinutes) }
+        default: nil
+        }
+        guard let key else { return limited }
+        // Равные остаются в прежнем порядке.
+        return limited.enumerated().sorted { a, b in
+            let x = key(a.element), y = key(b.element)
+            return (x.0, x.1, a.offset) < (y.0, y.1, b.offset)
+        }.map(\.element)
     }
 }
 
@@ -119,6 +154,16 @@ struct WorkoutFiltersSheet: View {
     var body: some View {
         NavigationStack {
             List {
+                Section(tr("Порядок")) {
+                    flow {
+                        ForEach(WorkoutOrder.sorts, id: \.0) { s in chip(tr(s.1), state.sort == s.0) { state.sort = state.sort == s.0 ? nil : s.0; onChange() } }
+                    }
+                }
+                Section(tr("Время")) {
+                    flow {
+                        ForEach(WorkoutOrder.durations, id: \.0) { d in chip(tr(d.1), state.duration == d.0) { state.duration = state.duration == d.0 ? nil : d.0; onChange() } }
+                    }
+                }
                 Section(tr("По упражнениям")) { exercisePicker }
                 Section(tr("Сложность")) {
                     flow {

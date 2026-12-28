@@ -24,7 +24,7 @@ final class WatchSections: XCTestCase {
     func testLibraryRows() {
         let a = launch(0)
         let rows = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'"))
-        for _ in 0..<4 where rows.count == 0 { a.swipeUp(); sleep(1) }
+        for _ in 0..<12 where rows.count == 0 { XCUIDevice.shared.rotateDigitalCrown(delta: 0.6); sleep(1) }
         dump(a, "LIBRARY")
         out("WATCH rows=\(rows.count) first='\(rows.count > 0 ? rows.element(boundBy: 0).label : "-")'")
         XCTAssertGreaterThan(rows.count, 0, "нет строк тренировок")
@@ -41,16 +41,19 @@ final class WatchSections: XCTestCase {
     func testCard() {
         let a = launch(0)
         let rows = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'"))
-        for _ in 0..<4 where rows.count == 0 { a.swipeUp(); sleep(1) }
+        for _ in 0..<12 where rows.count == 0 { XCUIDevice.shared.rotateDigitalCrown(delta: 0.6); sleep(1) }
         XCTAssertGreaterThan(rows.count, 0, "нет строк тренировок")
         rows.element(boundBy: 0).tap(); sleep(3)
         dump(a, "CARD")
+        a.swipeUp(); sleep(1); a.swipeUp(); sleep(1)   // сердечко и переключатели — на третьей странице карточки
         let fav = a.buttons["watch-fav"]
+        for _ in 0..<4 where !(fav.exists && fav.isHittable) { a.coordinate(withNormalizedOffset: .init(dx: 0.04, dy: 0.7)).press(forDuration: 0.05, thenDragTo: a.coordinate(withNormalizedOffset: .init(dx: 0.04, dy: 0.45))); sleep(1) }
         XCTAssertTrue(fav.waitForExistence(timeout: 10), "нет сердечка на карточке")
         out("WATCH card fav before=\(fav.label)")
         fav.tap(); sleep(2)
         out("WATCH card fav after=\(a.buttons["watch-fav"].label)")
-        XCTAssertTrue(a.buttons["watch-start"].exists, "нет кнопки старта")
+        for _ in 0..<6 where !a.buttons["watch-start"].exists { a.swipeDown(); sleep(1) }
+        XCTAssertTrue(a.buttons["watch-start"].waitForExistence(timeout: 5), "нет кнопки старта")
     }
 
     /// Дневник: список тренировок и карточка с подходами.
@@ -87,15 +90,17 @@ final class WatchSections: XCTestCase {
     func testSignals() {
         let a = launch(0)
         let rows = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'"))
-        for _ in 0..<4 where rows.count == 0 { a.swipeUp(); sleep(1) }
+        for _ in 0..<12 where rows.count == 0 { XCUIDevice.shared.rotateDigitalCrown(delta: 0.6); sleep(1) }
         XCTAssertGreaterThan(rows.count, 0, "нет строк тренировок")
         rows.element(boundBy: 0).tap(); sleep(3)
         // Разминку выключаем: сигналы идут на заставке основной части (последние 3 секунды из 15).
-        let warm = a.descendants(matching: .any)["watch-warm"]
-        if warm.exists {
+        a.swipeUp(); sleep(1); a.swipeUp(); sleep(1)
+        let warm = a.switches["watch-warm"]
+        if warm.waitForExistence(timeout: 3) {
             print("WARM value='\(warm.value as? String ?? "?")' type=\(warm.elementType.rawValue)")
             if (warm.value as? String) == "1" { warm.tap(); sleep(1) }
         }
+        a.swipeDown(); sleep(1); a.swipeDown(); sleep(1)
         let start = a.buttons["watch-start"]
         XCTAssertTrue(start.waitForExistence(timeout: 10), "нет «Старт»")
         start.tap()
@@ -121,12 +126,13 @@ final class WatchSections: XCTestCase {
     func testSound() {
         let a = launch(5)
         let row = a.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Звук'")).firstMatch
-        if !row.exists { for _ in 0..<3 { a.swipeUp(); sleep(1); if row.exists { break } } }
+        for _ in 0..<12 where !row.exists { XCUIDevice.shared.rotateDigitalCrown(delta: 0.6); sleep(1) }
         dump(a, "PROFILE-BEFORE-SOUND")
         XCTAssertTrue(row.waitForExistence(timeout: 8), "в профиле нет строки «Звук»")
         row.tap(); sleep(3)
         dump(a, "SOUND")
         let test = a.descendants(matching: .any).matching(NSPredicate(format: "label == 'Проверить сигнал'")).firstMatch
+        for _ in 0..<6 where !(test.exists && test.isHittable) { a.swipeUp(); sleep(1) }
         XCTAssertTrue(test.waitForExistence(timeout: 8), "нет кнопки «Проверить сигнал»")
         test.tap(); sleep(2)
         dump(a, "AFTER-TEST")

@@ -4,6 +4,7 @@ package catalog_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/ddkolja/turnik/internal/catalog"
@@ -121,5 +122,56 @@ func TestWorkoutFilterOptions_GroupsEquipmentAndCategories(t *testing.T) {
 	}
 	if len(places["OUTDOOR"]) != 1 || places["OUTDOOR"][0] != "bar" || len(places["HOME"]) != 1 || len(places["GYM"]) != 1 {
 		t.Fatalf("оборудование по месту: %+v", places)
+	}
+}
+
+// Порядок по времени и сложности, слова о времени и сложности в строке поиска.
+func TestSearchWorkouts_SortAndWords(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for id, v := range map[any][2]int{f.system: {10, 1}, f.mine: {40, 5}} {
+		if _, err := f.pool.Exec(ctx, `UPDATE workouts SET duration_minutes = $1, difficulty = $2 WHERE id = $3`, v[0], v[1], id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.pool.Exec(ctx, `UPDATE workouts SET duration_minutes = 60, difficulty = 3 WHERE id <> $1 AND id <> $2`, f.system, f.mine); err != nil {
+		t.Fatal(err)
+	}
+	names := func(fl catalog.WorkoutFilter) string {
+		rows, err := f.svc.SearchWorkouts(ctx, f.owner, fl)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, r := range rows {
+			out = append(out, r.NameRu)
+		}
+		return strings.Join(out, ",")
+	}
+	all := names(catalog.WorkoutFilter{Sort: "short"})
+	third := strings.TrimPrefix(all, "system,mine,")
+	if third == all {
+		t.Fatalf("сначала короткие: %q", all)
+	}
+	cases := []struct {
+		name string
+		f    catalog.WorkoutFilter
+		want string
+	}{
+		{"сначала длинные", catalog.WorkoutFilter{Sort: "long"}, third + ",mine,system"},
+		{"сначала простые", catalog.WorkoutFilter{Sort: "easy"}, "system," + third + ",mine"},
+		{"сначала сложные", catalog.WorkoutFilter{Sort: "hard"}, "mine," + third + ",system"},
+		{"до 15 минут", catalog.WorkoutFilter{Duration: "15"}, "system"},
+		{"до 30 минут", catalog.WorkoutFilter{Duration: "30"}, "system"},
+		{"до 45 минут", catalog.WorkoutFilter{Duration: "45", Sort: "long"}, "mine,system"},
+		{"дольше 45", catalog.WorkoutFilter{Duration: "long"}, third},
+		{"поиск «15 минут»", catalog.WorkoutFilter{Q: "15 минут"}, "system"},
+		{"поиск «сложная»", catalog.WorkoutFilter{Q: "сложная"}, "mine"},
+		{"порядок важнее совпадения", catalog.WorkoutFilter{Q: "45 минут", Sort: "short"}, "system,mine"},
+	}
+	for _, c := range cases {
+		if got := names(c.f); got != c.want {
+			t.Errorf("%s: %q, ждали %q", c.name, got, c.want)
+		}
 	}
 }

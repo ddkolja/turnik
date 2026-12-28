@@ -217,7 +217,7 @@ struct ExercisesView: View {
                 Spacer(minLength: 4)
                 Button { Task { await toggleFav(ex.id) } } label: {
                     Image(systemName: favs.contains(ex.id) ? "heart.fill" : "heart").font(.system(size: 19)).foregroundStyle(favs.contains(ex.id) ? T.heart : T.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle())
-                }.buttonStyle(.plain).accessibilityLabel(tr("В избранное")).accessibilityIdentifier("fav-\(ex.id)")
+                }.buttonStyle(.plain).accessibilityLabel(favs.contains(ex.id) ? tr("Убрать из избранного") : tr("В избранное")).accessibilityIdentifier("fav-\(ex.id)")
                 Image(systemName: "chevron.down").rotationEffect(.degrees(open ? 180 : 0)).foregroundStyle(T.textSecondary)
             }
             .padding(12).contentShape(Rectangle()).onTapGesture { withAnimation(.easeOut(duration: 0.2)) { expanded = open ? nil : ex.id } }

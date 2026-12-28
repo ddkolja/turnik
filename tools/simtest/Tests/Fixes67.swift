@@ -10,8 +10,8 @@ extension Audit {
     private func value(_ a: XCUIApplication, _ id: String) -> String { let f = a.textFields[id]; reveal(a, f); return f.value as? String ?? "" }
 
     /// Системное окно доступа к «Здоровью»: включить всё и разрешить; в iOS 27 ещё выбор срока.
-    func allowHealth(_ a: XCUIApplication) {
-        let head = a.navigationBars["Доступ"]; guard head.waitForExistence(timeout: 8) else { return }
+    func allowHealth(_ a: XCUIApplication, wait: TimeInterval = 8) {
+        let head = a.navigationBars["Доступ"]; guard head.waitForExistence(timeout: wait) else { return }
         let all = a.cells["UIA.Health.AuthSheet.AllCategoryButton"].firstMatch
         if all.exists, !a.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Отменить выбор'")).firstMatch.exists { all.tap(); sleep(1) }
         for step in 0..<3 {
@@ -79,9 +79,10 @@ extension Audit {
         let st = w.staticTexts["ride-state"]; for _ in 0..<10 where st.label == "…" { sleep(1) }
         guard st.label == "записано" else { dump(w, "ride_writer"); note("поездка записана в «Здоровье»", nil, st.label); return }
         let a = enter(); allowHealth(a); dump(a, "ride_app"); a.buttons["tab-profile"].tap(); sleep(4); dump(a, "ride_profile"); let r = a.buttons["integration-health"]; reveal(a, r); r.tap(); sleep(4)
-        for _ in 0..<2 { allowHealth(a) }
-        a.buttons["tab-diary"].firstMatch.tap(); sleep(5); dump(a, "ride_diary")
-        note("поездка в дневнике", nil, String(texts(a).prefix(900)))
+        for _ in 0..<2 { allowHealth(a, wait: 40) }   // второй лист (тренировки) на загруженной машине идёт долго
+        sleep(10); a.buttons["tab-diary"].firstMatch.tap(); sleep(5); dump(a, "ride_diary")
+        note("поездка в дневнике", texts(a).contains("Велосипед"), String(texts(a).prefix(900)))
+        XCTAssertTrue(texts(a).contains("Велосипед"), "поездка из «Здоровья» не появилась в дневнике")
     }
 }
 

@@ -283,6 +283,24 @@ struct AdjustTimeTests {
         #expect(run(p, evs, now: 5).phaseRemaining == 35)
     }
 
+    @Test("без автоперехода «±10 с» меняют отсчёт подхода на повторы")
+    func manualAllowance() {
+        let manual = [repsStep("m"), repsStep("n")]
+        let base = start + [ev(2, .phaseSkipped, 0)]
+        let a = run(manual, base, now: 5).phaseAllowance!
+        let plus = base + [ev(3, .timeAdjusted(seconds: 10), 5)]
+        #expect(run(manual, plus, now: 5).phaseAllowance == a + 10)
+        #expect(run(manual, plus, now: 5).phaseRemaining == nil)   // сам дальше не уходит
+        #expect(run(manual, base + [ev(3, .timeAdjusted(seconds: -10), 5)], now: 5).phaseAllowance == a - 10)
+        // Время вышло — «+10» даёт десять секунд от нажатия.
+        #expect(run(manual, base + [ev(3, .timeAdjusted(seconds: 10), Double(a + 20))], now: Double(a + 20)).phaseAllowance == a + 30)
+        // Ниже уже прошедшего не уходит.
+        #expect(run(manual, base + [ev(3, .timeAdjusted(seconds: -999), 5)], now: 5).phaseAllowance == 6)
+        // Следующее упражнение считается заново.
+        let next = plus + [ev(4, .stepCompleted(reps: 10), 8)]
+        #expect(run(manual, next, now: 8).phaseAllowance == run(manual, base + [ev(3, .stepCompleted(reps: 10), 8)], now: 8).phaseAllowance)
+    }
+
     @Test("на заставке, на паузе и в упражнении без таймера подгонка не действует")
     func ignored() {
         let p = [timeStep("a", sec: 30)]

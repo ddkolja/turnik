@@ -265,7 +265,7 @@ struct WorkoutView: View {
                                     onPause: { m.act(.paused) },
                                     onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
                                     onRepsSet: { m.setReps($0) },
-                                    onAdjust: { m.act(.timeAdjusted(seconds: $0)) },
+                                    onAdjust: m.state.phase == .intro ? nil : { m.act(.timeAdjusted(seconds: $0)) },   // на заставке движок не подгоняет
                                     onWeight: { m.bumpWeight($0) },
                                     onBack: { m.act(.stepBack) },
                                     onNotDone: m.state.revisitIndex.map { i in { m.act(.resultRemoved(index: i)) } },
@@ -317,6 +317,10 @@ struct WorkoutView: View {
         #endif
         #if DEBUG && os(iOS)
         .overlay(alignment: .bottom) { DebugFooter(m: m) }
+        #endif
+        #if DEBUG && os(watchOS)
+        // Звук в эмуляторе не слышен: последний сигнал виден проверке, на экране строки нет.
+        .overlay(alignment: .bottom) { Text(m.voiceNote).font(.system(size: 2)).lineLimit(1).opacity(0.02).allowsHitTesting(false).accessibilityIdentifier("voice-note") }
         #endif
     }
 

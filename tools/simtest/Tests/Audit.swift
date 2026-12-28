@@ -74,7 +74,10 @@ final class Audit: XCTestCase {
         return e.exists && e.isHittable
     }
     func firstItem(_ a: XCUIApplication) -> XCUIElement { let f = items(a).firstMatch; reveal(a, f); return f }
-    func bumpValue(_ a: XCUIApplication, times: Int = 1) { let v = a.steppers["ee-value"]; _ = v.waitForExistence(timeout: 5); for _ in 0..<times { v.buttons.element(boundBy: 1).tap() } }
+    func bumpValue(_ a: XCUIApplication, times: Int = 1) {   // «по подходам» вместо повторов подхода правится общий объём
+        let one = a.buttons["ee-value-plus"], v = one.waitForExistence(timeout: 5) ? one : a.buttons["ee-volume-plus"]; for _ in 0..<times { v.tap() } }
+    /// Переключить тренировку на «По подходам».
+    func bySets(_ a: XCUIApplication) { let s = a.buttons["По подходам"].firstMatch; _ = s.waitForExistence(timeout: 4); reveal(a, s); s.tap(); sleep(1) }
 
     func test001PauseBottom() {
         let a = enter(); card(a); begin(a); a.buttons["pause"].tap(); sleep(2); let d = a.buttons["discard"], w = a.windows.firstMatch.frame
@@ -103,7 +106,7 @@ final class Audit: XCTestCase {
         firstItem(a).tap(); bumpValue(a, times: 3)
         let nav = a.navigationBars.element(boundBy: a.navigationBars.count - 1)
         nav.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.2)).press(forDuration: 0.1, thenDragTo: a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.98))); sleep(2)
-        let closed = !a.steppers["ee-value"].exists
+        let closed = !a.textFields["ee-value"].exists
         note("А1-смахнуть", closed ? firstItem(a).label != before : nil, "окно закрылось=\(closed); было \(before), стало \(firstItem(a).label)")
         if !closed { a.buttons["ee-done"].tap() }
         a.buttons["card-close"].tap()
@@ -118,18 +121,18 @@ final class Audit: XCTestCase {
         let ok = pick.waitForExistence(timeout: 8); dump(a, "picker")
         if ok { pick.tap(); sleep(2) }
         note("А1-заменить", ok ? firstItem(a).label != name0 : nil, "было \(name0), стало \(a.buttons["card-start"].exists ? firstItem(a).label : "окно выбора не закрылось")")
-        let more = a.buttons["card-more"]; if more.exists { more.tap(); note("А1-порядок", a.buttons["card-reorder"].waitForExistence(timeout: 3) ? true : false, "«Порядок» есть, но только внутри меню «⋯»"); if a.buttons["card-reorder"].exists { a.buttons["card-reorder"].tap() } }
+        let order = a.buttons["card-reorder"]; reveal(a, order); note("А1-порядок", order.exists, "кнопка «Порядок» в разделе"); if order.exists { order.tap(); sleep(1); order.tap(); sleep(1) }
         note("А1-число упражнений", n0 > 0, "строк видно: \(n0)")
     }
     // «Вернуть оригинал» и формат; что показывает список
     func test04FormatAndReset() {
         let a = enter(); card(a, reset: true)
         let row0 = "—"
-        let p = a.buttons["card-format"]; reveal(a, p)
+        let p = a.buttons["По подходам"].firstMatch; reveal(a, p)
         guard p.exists else { note("Б1-выбор", false, "нет выбора вида"); return }
-        p.tap(); let s = a.buttons["Подходы"].firstMatch; _ = s.waitForExistence(timeout: 4); sleep(1); s.tap(); sleep(1)
-        let chosen = p.label + " " + (p.value as? String ?? "")
-        note("Б1-выбор", chosen.contains("Подходы"), "выбрано: \(chosen)")
+        bySets(a)
+        let chosen = p.isSelected ? "По подходам" : "По кругам"
+        note("Б1-выбор", p.isSelected, "выбрано: \(chosen)")
         let line = firstItem(a).label
         note("Б1-строка", line.contains("всего"), "строка упражнения: \(line)")
         firstItem(a).tap()
@@ -140,7 +143,7 @@ final class Audit: XCTestCase {
         note("Б1-список", !row.label.contains("круг"), "строка списка при моих «Подходах»: \(row.label) \(row0)")
         card(a)
         reveal(a, p)
-        note("Б1-запомнился", (p.label + (p.value as? String ?? "")).contains("Подходы"), "после переоткрытия: \(p.label) \(p.value as? String ?? "")")
+        note("Б1-запомнился", p.isSelected, "после переоткрытия: \(p.label) \(p.value as? String ?? "")")
         p.tap(); let first = a.buttons["Круговая"].firstMatch; if first.waitForExistence(timeout: 2) { sleep(1); first.tap() } else { dump(a, "format_menu"); a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.05)).tap() }
         sleep(1); if a.buttons["card-close"].exists { a.buttons["card-close"].tap() }
     }
@@ -184,7 +187,7 @@ final class Audit: XCTestCase {
         note("А2-кнопка на отдыхе", e2.exists && e2.isHittable, "«Изменить» на отдыхе")
         if e2.exists { e2.tap() } else { a.buttons["pause"].tap(); let w = a.buttons["edit-workout"]; if w.waitForExistence(timeout: 4) { reveal(a, w); w.tap() } }
         if a.buttons["pe-done"].waitForExistence(timeout: 5) { dump(a, "editor_rest")
-            note("А2-добавить на отдыхе", a.buttons["pe-add-current"].exists, "«Добавить упражнение» в окне правки на отдыхе")
+            note("А2-добавить на отдыхе", a.buttons["pe-add-rest"].exists || a.buttons["pe-add-current"].exists, "«Добавить упражнение» в окне правки на отдыхе")
             a.buttons["pe-done"].tap() } else { dump(a, "noeditor"); note("А2-добавить на отдыхе", nil, "окно правки не открылось") }
         sleep(1); quit(a)
     }
@@ -211,22 +214,21 @@ final class Audit: XCTestCase {
     // Б1: порции в «подходах», остаток, правка на подходе и отдыхе, убитое приложение
     func test08Sets() {
         var a = enter(); card(a, reset: true)
-        let p = a.buttons["card-format"]; reveal(a, p)
-        p.tap(); let s = a.buttons["Подходы"].firstMatch; _ = s.waitForExistence(timeout: 4); sleep(1); s.tap(); sleep(1)
+        bySets(a)
         begin(a)
         let left = a.staticTexts["target-left"]
         guard left.waitForExistence(timeout: 5) else { dump(a, "sets"); note("Б1-порции", false, "нет строки «осталось»: \(screenText(a))"); quit(a); return }
         let l0 = left.label, step0 = a.staticTexts["step"].label
-        note("А2-изменить на подходе", a.buttons["edit-plan"].exists || a.buttons["edit-workout"].exists, "кнопка «Изменить» на экране подхода")
+        note("А2-изменить на подходе", a.buttons["sets-edit"].exists, "кнопка «Изменить» на экране подхода")
         for _ in 0..<5 { a.buttons["reps-plus"].tap() }; a.buttons["next"].tap(); sleep(2)
         note("Б1-порции", left.label != l0, "\(l0) → \(left.label), сделано \(a.staticTexts["portions"].label)")
-        note("А2-изменить на отдыхе в подходах", a.buttons["edit-plan"].exists || a.buttons["edit-workout"].exists, "кнопка «Изменить» на отдыхе")
+        note("А2-изменить на отдыхе в подходах", a.buttons["sets-edit"].exists, "кнопка «Изменить» на отдыхе")
         let l1 = left.label; a.terminate(); a = app(); a.launch(); sleep(5); dump(a, "after_kill")
         note("Б3-убили приложение", left.exists && left.label == l1, "было «\(l1)», после запуска: \(left.exists ? left.label : String(screenText(a).prefix(200)))")
         if a.buttons["continue-workout"].exists { a.buttons["continue-workout"].tap(); sleep(2) }
         note("Б3-упражнение", a.staticTexts["step"].exists ? a.staticTexts["step"].label == step0 : nil, "\(step0)")
         quit(a)
-        card(a); reveal(a, p); p.tap(); let c = a.buttons["Круговая"].firstMatch; if c.waitForExistence(timeout: 3) { sleep(1); c.tap(); sleep(1) }
+        card(a); pick(a, format: "Круговая")
         a.buttons["card-close"].tap()
     }
     // К1, 2Б: одни и те же запросы во всех местах с поиском
@@ -235,23 +237,23 @@ final class Audit: XCTestCase {
         f.tap(); let v = f.value as? String ?? ""; f.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v.count + 1)); f.typeText(q); sleep(1)
     }
     func hits(_ r: XCUIElementQuery) -> String { let n = r.count; return "\(n) найдено" + (n > 0 ? ", первое «\(r.element(boundBy: 0).label)»" : "") }
-    func good(_ s: String) -> Bool { s.contains("Разгибания на трицепс с весом тела") || s.contains("узким хватом") }
+    func good(_ q: String, _ s: String) -> Bool { q == "французский жим" ? s.contains("Французский жим") : s.contains("Разгибания на трицепс с весом тела") || s.contains("узким хватом") }
     func test09SearchPicker() {
         let a = enter(); card(a, reset: true); let add = a.buttons["card-add"]; reveal(a, add); add.tap(); sleep(3)
         let f = a.searchFields.allElementsBoundByIndex.count > 1 ? a.searchFields.element(boundBy: a.searchFields.count - 1) : a.searchFields.firstMatch   // под окном лежит поле списка
         _ = f.waitForExistence(timeout: 8); sleep(2)
-        for q in queries { retype(a, f, q); let h = hits(picks(a)); note("К1-добавить упражнение: \(q)", good(h), h) }
+        for q in queries { retype(a, f, q); let h = hits(picks(a)); note("К1-добавить упражнение: \(q)", good(q, h), h) }
     }
     func test10SearchExercises() {
         let a = relaunch(); a.buttons["tab-exercises"].tap(); let f = a.textFields["ex-search"]; _ = f.waitForExistence(timeout: 10); sleep(2)
         for q in queries { retype(a, f, q); let r = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'fav-'")); dump(a, "ex"); let names = screenText(a)
-            note("К1-упражнения: \(q)", good(names), "карточек \(r.count), счётчик \(a.staticTexts["ex-count"].label)") }
+            note("К1-упражнения: \(q)", good(q, names), "карточек \(r.count), счётчик \(a.staticTexts["ex-count"].label)") }
     }
     func test11SearchLog() {
         let a = relaunch(); a.buttons["workout-add"].tap(); let l = a.buttons["workout-log"]; _ = l.waitForExistence(timeout: 4); l.tap()
         let b = a.buttons["log-add-ex"]; if b.waitForExistence(timeout: 6) { b.tap(); sleep(3) }
         let n = a.searchFields.count, f = n > 1 ? a.searchFields.element(boundBy: n - 1) : a.searchFields.firstMatch; guard f.waitForExistence(timeout: 6) else { dump(a, "log"); note("К1-внести", nil, "поле поиска не найдено"); return }; sleep(2)
-        for q in queries { retype(a, f, q); let h = hits(a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'log-ex-'"))); note("К1-внести: \(q)", good(h), h) }
+        for q in queries { retype(a, f, q); let h = hits(a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'log-ex-'"))); note("К1-внести: \(q)", good(q, h), h) }
     }
     func test12SearchWorkouts() {
         let a = relaunch(); let f = a.searchFields.firstMatch; _ = f.waitForExistence(timeout: 10)

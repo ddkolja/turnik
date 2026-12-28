@@ -82,6 +82,27 @@ struct WorkoutsView: View {
         return tf("%@ из %@", rows.count, total)
     }
 
+    /// Подсказки по упражнениям — полосой над найденным: системные .searchSuggestions ложились поверх тренировок и не давали нажать.
+    private var hintStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(exerciseHints) { e in
+                    Button {
+                        if !filter.exercises.contains(e.id) { filter.exercises.append(e.id) }
+                        filter.exerciseNames[e.id] = e.nameRu
+                        query = ""; debounced(0)
+                    } label: {
+                        ExerciseNameLabel(name: tf("Тренировки с упражнением: %@", e.nameRu), aliases: e.aliases, query: query)
+                            .font(.footnote.weight(.semibold)).lineLimit(1).fixedSize()
+                            .padding(.horizontal, 12).frame(minHeight: 44)
+                            .background(T.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                    .buttonStyle(.plain).accessibilityIdentifier("sug-\(e.id)")
+                }
+            }.padding(.horizontal, 16).padding(.vertical, 4)
+        }
+    }
+
     // MARK: Экран
 
     var body: some View {
@@ -92,6 +113,7 @@ struct WorkoutsView: View {
                 sectionsStrip.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
                 filterBar.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
                 countRow.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8)).listRowSeparator(.hidden)
+                if !exerciseHints.isEmpty { hintStrip.listRowBackground(Color.clear).listRowInsets(EdgeInsets()).listRowSeparator(.hidden) }
                 Section {
                     ForEach(rows) { w in
                         Button { start(w) } label: { CatalogRow(w: w, fav: favs.contains(w.id)) { toggleFav(w.id) } }
@@ -128,16 +150,6 @@ struct WorkoutsView: View {
             .scrollContentBackground(.hidden).background(T.bg)
             .overlay { overlayState }
             .searchable(text: $query, prompt: tr("Название, упражнение или мышцы"))
-            .searchSuggestions {
-                ForEach(exerciseHints) { e in
-                    Button {
-                        if !filter.exercises.contains(e.id) { filter.exercises.append(e.id) }
-                        filter.exerciseNames[e.id] = e.nameRu
-                        query = ""; debounced(0)
-                    } label: { Label { ExerciseNameLabel(name: tf("Тренировки с упражнением: %@", e.nameRu), aliases: e.aliases, query: query) } icon: { Image(systemName: "figure.strengthtraining.traditional") } }
-                        .accessibilityIdentifier("sug-\(e.id)")
-                }
-            }
             .onChange(of: query) { _, _ in updateHints(); debounced() }
             .onChange(of: onlyMine) { _, _ in debounced(0) }
             .onChange(of: onlyFav) { _, v in filter.fav = v; filter.save(); debounced(0) }
@@ -294,7 +306,7 @@ struct WorkoutsView: View {
                     }
                 }.padding(.horizontal, 16)
             }
-            if filter.difficulty.count + filter.equipment.count + filter.formats.count + filter.exercises.count > 0 { activeTags }
+            if filter.difficulty.count + filter.equipment.count + filter.formats.count + filter.exercises.count > 0 || filter.sort != nil || filter.duration != nil { activeTags }
         }
     }
 
@@ -310,6 +322,8 @@ struct WorkoutsView: View {
     private var activeTags: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                if let s = WorkoutOrder.sorts.first(where: { $0.0 == filter.sort }) { tag(tr(s.1)) { filter.sort = nil; debounced(0) } }
+                if let d = WorkoutOrder.durations.first(where: { $0.0 == filter.duration }) { tag(tr(d.1)) { filter.duration = nil; debounced(0) } }
                 ForEach(Array(filter.formats).sorted(), id: \.self) { f in tag(formatStyle(f).label) { filter.formats.remove(f); debounced(0) } }
                 ForEach(Array(filter.difficulty).sorted(), id: \.self) { d in tag("\(tr("сложность")) \(d)") { filter.difficulty.remove(d); debounced(0) } }
                 ForEach(Array(filter.equipment).sorted(), id: \.self) { e in tag(gear[e] ?? tr("Снаряжение")) { filter.equipment.remove(e); debounced(0) } }

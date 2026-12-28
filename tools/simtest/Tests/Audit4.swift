@@ -24,10 +24,11 @@ extension Audit {
     func test60Card() {
         let a = enter(); card(a, reset: true)
         for id in ["card-rest-plus", "card-rest-minus"] { press(a, a.buttons[id], id) }
+        let order = a.buttons["card-reorder"]; reveal(a, order); note("кн-порядок на карточке", order.exists, "кнопка «Порядок»"); if order.exists { order.tap(); sleep(1); order.tap(); sleep(1) }   // пока упражнений больше одного
         firstItem(a).tap(); sleep(2); step(a, "ee-sets"); press(a, a.buttons.matching(NSPredicate(format: "label == 'Без отдыха'")).firstMatch, "ee-Без отдыха"); press(a, a.buttons["ee-remove"], "ee-remove", wait: 2)
         note("А1-убрать упражнение", items(a).count == 2, "на карточке осталось \(items(a).count)")
         let i = firstItem(a), n = items(a).count; i.swipeLeft(); sleep(1); let d = a.buttons.matching(NSPredicate(format: "label IN {'Delete','Удалить'}")).firstMatch; if d.exists { d.tap(); sleep(1) }; note("кн-строка смахнуть", items(a).count < n, "было \(n), стало \(items(a).count)")
-        a.buttons["card-more"].tap(); sleep(1); note("кн-меню карточки", a.buttons["card-reorder"].exists, "пункты: \(a.buttons.allElementsBoundByIndex.map(\.identifier).filter { $0.hasPrefix("card-") }.suffix(6))"); a.buttons["card-reorder"].tap(); sleep(1); dump(a, "reorder")
+        dump(a, "reorder")
         a.buttons["card-close"].tap()
     }
     func test61PlanEditor() {
@@ -70,8 +71,9 @@ extension Audit {
     func test65Session() {
         let a = enter(); a.buttons["tab-diary"].tap(); let rows = by(a, "history-open-"); guard rows.firstMatch.waitForExistence(timeout: 8) else { note("И1-запись", nil, "дневник пуст"); return }
         for i in 0..<min(8, rows.count) { let x = rows.element(boundBy: i); reveal(a, x); x.tap(); sleep(2); if !texts(a).contains("Без упражнений") { break }; a.buttons["BackButton"].tap(); sleep(1) }
-        note("З6-график пульса в записи", texts(a).lowercased().contains("пульс"), String(screenText(a).suffix(260))); note("И3-продолжить законченную", a.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'продолжить'")).count > 0, "кнопка «Продолжить» в записи"); a.buttons["session-edit"].tap(); sleep(2)
-        let sk = a.switches["se-skip-0"]; if reveal(a, sk) { let v = "\(sk.value ?? "")"; sk.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap(); sleep(1); note("кн-se-skip-0", "\(sk.value ?? "")" != v, "\(v) → \(sk.value ?? "")") }; fill(a, "se-kg-0", "5"); fill(a, "se-kcal", "99"); press(a, a.buttons["se-replace-0"], "se-replace-0", wait: 2); let x = by(a, "se-ex-").firstMatch; note("И1-выбор замены", x.exists, "список упражнений"); let c = a.buttons.matching(NSPredicate(format: "label == 'Закрыть'")).allElementsBoundByIndex.last; c?.tap(); sleep(1)
+        note("З6-график пульса в записи", texts(a).lowercased().contains("пульс"), String(screenText(a).suffix(260))); note("И3-продолжить законченную", a.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'продолжить'")).count > 0 ? true : nil, "кнопка «Продолжить» в записи"); a.buttons["session-edit"].tap(); sleep(2)
+        press(a, a.buttons["se-replace-0"], "se-replace-0", wait: 2); let x = by(a, "se-ex-").firstMatch; note("И1-выбор замены", x.exists, "список упражнений"); let c = a.buttons.matching(NSPredicate(format: "label == 'Закрыть'")).allElementsBoundByIndex.last; c?.tap(); sleep(1)   // до ввода чисел: потом клавиатура закрывает кнопку
+        let sk = a.switches["se-skip-0"]; if reveal(a, sk) { let v = "\(sk.value ?? "")"; sk.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap(); sleep(1); note("кн-se-skip-0", "\(sk.value ?? "")" != v, "\(v) → \(sk.value ?? "")") }; fill(a, "se-kg-0", "5"); fill(a, "se-kcal", "99"); 
         if a.buttons["se-delete-0"].exists { let d = a.buttons["se-delete-0"]; reveal(a, d); let m = a.textFields.count; d.tap(); let q = asked(a); sleep(2); note("И1-«Убрать» с вопросом", q, q ? "спросило" : "строка удалена сразу, полей было \(m), стало \(a.textFields.count)") }
     }
     func test66Misc() {

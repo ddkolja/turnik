@@ -38,9 +38,9 @@ extension Audit {
         continueAfterFailure = true
         let a = enter(); find(a, "Дьявольский микс"); let r = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workout-mbw'")).firstMatch; _ = r.waitForExistence(timeout: 8); if a.keyboards.firstMatch.exists { a.typeText("\n"); sleep(1) }
         func side() -> [String] { ["Избранное", "В избранное", "Убрать из избранного", "Изменить", "Удалить", "Сделать свою версию"].filter { a.buttons[$0].exists } }
-        r.swipeRight(velocity: .slow); sleep(1); let one = side(); note("Список: смахнуть вправо", nil, "\(one)"); if let x = one.first(where: { $0.contains("збранн") }) { a.buttons[x].firstMatch.tap(); sleep(2); note("кн-смахнуть-избранное", true, "«\(x)»") }
+        r.swipeRight(velocity: .slow); sleep(1); let one = side(); note("Список: смахнуть вправо", nil, "\(one)"); if let x = one.first(where: { $0 == "В избранное" || $0 == "Убрать из избранного" }) { a.buttons[x].firstMatch.tap(); sleep(2); note("кн-смахнуть-избранное", true, "«\(x)»") }
         r.swipeLeft(velocity: .slow); sleep(1); note("Список: смахнуть влево", nil, "\(side())"); r.press(forDuration: 1.2); sleep(1); note("Список: долгое нажатие", nil, "\(side())"); a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.03)).tap()
-        _ = relaunch(); a.buttons["tab-diary"].tap(); sleep(2); let f = any(a, "diary-all-favorites"); reveal(a, f); f.tap(); sleep(3); let w = by(a, "favrow-").firstMatch; if w.exists { press(a, w, "favrow-x", wait: 3); note("Избранное: открыть тренировку", a.buttons["card-start"].exists, "карточка=\(a.buttons["card-start"].exists)") } else { note("кн-favrow-x", nil, "избранных тренировок нет") }
+        _ = relaunch(); a.buttons["tab-diary"].tap(); sleep(2); let f = any(a, "diary-all-favorites"); for _ in 0..<60 where !f.exists { a.swipeUp(velocity: .fast) }; reveal(a, f); f.tap(); sleep(3); let w = by(a, "favrow-").firstMatch; if w.exists { press(a, w, "favrow-x", wait: 3); note("Избранное: открыть тренировку", a.buttons["card-start"].exists, "карточка=\(a.buttons["card-start"].exists)") } else { note("кн-favrow-x", nil, "избранных тренировок нет") }
     }
     func test95PauseSets() {
         continueAfterFailure = true

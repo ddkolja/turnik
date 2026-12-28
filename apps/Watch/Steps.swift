@@ -66,6 +66,8 @@ final class StepsModel: ObservableObject {
             return Day(id: k, date: d, steps: Int((steps[k] ?? 0).rounded()), kcal: Int((kcal[k] ?? 0).rounded()))
         }
         push()
+        let group = UserDefaults(suiteName: "group.net.dieza.turnik")   // число для виджета, когда «Здоровье» закрыто
+        group?.set(today, forKey: "stepsToday"); group?.set(Date(), forKey: "stepsAt")
         if Date().timeIntervalSince(lastReload) > 300 { lastReload = Date(); WidgetCenter.shared.reloadAllTimelines() }
     }
     private var lastReload = Date.distantPast

@@ -15,6 +15,8 @@ struct Timeline {
     var step = 0
     var phaseStart: TimeInterval = 0
     var duration: TimeInterval?
+    /// Отсчёт текущего подхода, подогнанный «±» там, где переход по нему выключен (`duration` нет).
+    var manualAllowance: Int?
     /// Выученный темп по упражнениям (адаптивный режим): начинается с того, что запомнили прошлые занятия.
     var learned: [String: LearnedPace] = [:]
     /// На этом упражнении уже ставили паузу после долгого ожидания: подозрение не повторяем, темп не учим.
@@ -88,7 +90,7 @@ struct Timeline {
     var allowance: Int? {
         guard phase == .exercise, plan.indices.contains(step), !plan[step].countUp,
               !(plan[step].bySets && plan[step].type == .reps) else { return nil }
-        return planSeconds(effective(step))
+        return manualAllowance ?? planSeconds(effective(step))
     }
 
     /// Уходит ли упражнение само по истечении времени.
@@ -182,7 +184,7 @@ struct Timeline {
     }
 
     mutating func enterExercise(_ i: Int, at t: TimeInterval) {
-        step = i; phase = .exercise; phaseStart = t; repeating = false; idleCleared = false
+        step = i; phase = .exercise; phaseStart = t; repeating = false; idleCleared = false; manualAllowance = nil
         duration = movesByItself(plan[i]) ? TimeInterval(planSeconds(effective(i))) : nil
     }
 
@@ -265,7 +267,7 @@ struct Timeline {
     /// «По подходам» — всегда три минуты от последнего нажатия.
     var idleAfter: TimeInterval {
         guard plan.indices.contains(step), phase == .exercise, plan[step].type == .reps, !plan[step].bySets else { return Self.idleLimit }
-        return max(Self.idleLimit, Double(planSeconds(effective(step))) * 1.5)
+        return max(Self.idleLimit, Double(max(planSeconds(effective(step)), manualAllowance ?? 0)) * 1.5)
     }
 
     func idleSuspected(elapsed: TimeInterval) -> Bool {
@@ -310,8 +312,12 @@ struct Timeline {
 
     /// Подгонка длительности отдыха или упражнения с таймером. Остаток не опускается ниже секунды.
     mutating func adjustTime(by delta: Int, at t: TimeInterval) {
-        guard phase == .rest || phase == .exercise, let d = duration else { return }
         let elapsed = t - phaseStart
+        guard phase == .rest || phase == .exercise, let d = duration else {
+            // Подход без автоперехода: меняется только показанный отсчёт. Вышло время — добавка считается от нажатия.
+            if let a = allowance, delta > 0 || Int(elapsed) < a { manualAllowance = max(Int(elapsed) + 1, max(a, Int(elapsed)) + delta) }
+            return
+        }
         duration = max(elapsed + 1, d + TimeInterval(delta))
         if phase == .rest, plan.indices.contains(step), !plan[step].exerciseId.isEmpty { restMemory[plan[step].exerciseId] = Int((duration ?? 0).rounded()) }
     }

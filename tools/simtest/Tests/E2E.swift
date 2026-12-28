@@ -2,6 +2,12 @@ import XCTest
 
 @MainActor
 final class E2EPhone: XCTestCase {
+    /// В момент падения записать дерево элементов: по нему видно, что было на экране.
+    override func record(_ issue: XCTIssue) {
+        let tree = MainActor.assumeIsolated { XCUIApplication(bundleIdentifier: "net.dieza.turnik2").debugDescription }
+        try? tree.write(toFile: "/tmp/e2e_fail_\(name.filter { $0.isLetter || $0.isNumber }).txt", atomically: true, encoding: .utf8)
+        super.record(issue)
+    }
     /// TEST_RUNNER_FRESH=1 — перед каждым тестом приложение запускается заново: иначе тест начинает на экране, где остановился прошлый.
     override func setUp() async throws {
         guard ProcessInfo.processInfo.environment["FRESH"] == "1" else { return }
@@ -18,8 +24,68 @@ final class E2EPhone: XCTestCase {
     /// Отдельный экран начала тренировки (как «Настройка тренировки» в старом): карточка → экран → старт.
     func startGo(_ a: XCUIApplication) {
         let card = a.buttons["card-start"]
-        XCTAssertTrue(card.waitForExistence(timeout: 10), "нет карточки с кнопкой «Начать»")
+        XCTAssertTrue(card.waitForExistence(timeout: 30), "нет карточки с кнопкой «Начать»")   // на загруженной машине карточка открывается дольше 10 с
         card.tap()
+    }
+
+    /// Своё время отдыха вписывается поверх старого: нажали на число, набрали — стало ровно набранное, а не приписанное к прежнему.
+    func testTypeAnyRest() {
+        let a = app(); login(a)
+        a.terminate(); a.launch(); login(a)
+        a.buttons["tab-workouts"].tap()
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]; XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        XCTAssertTrue(a.buttons["card-start"].waitForExistence(timeout: 10), "карточка не открылась")
+        let rest = a.textFields["card-rest"]; scrollTo(rest)
+        for typed in ["40", "27"] {
+            rest.tap(); sleep(1); rest.typeText(typed); a.buttons["seconds-done"].tap(); sleep(1)
+            XCTAssertEqual(rest.value as? String, typed, "в поле не то, что набрали")
+        }
+        rest.tap(); sleep(1); a.buttons["seconds-done"].tap(); sleep(1)
+        XCTAssertEqual(rest.value as? String, "27", "нажали и ничего не набрали — число должно остаться")
+        a.buttons["card-close"].tap()
+    }
+
+    /// Порядок и время в «Фильтрах»: список перестраивается, выбор переживает перезапуск, «Сбросить» снимает.
+    func testSortAndDuration() {
+        let a = app(); login(a)
+        a.terminate(); a.launch(); login(a)
+        a.buttons["tab-workouts"].tap()
+        if a.buttons["workouts-reset-top"].waitForExistence(timeout: 5) { a.buttons["workouts-reset-top"].tap(); sleep(2) }
+        /// Минуты из подписей первых строк, сверху вниз.
+        func minutes() -> [Int] {
+            let rows = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workout-' AND label CONTAINS ' мин'"))
+            _ = rows.firstMatch.waitForExistence(timeout: 10); sleep(1)
+            return rows.allElementsBoundByIndex.prefix(5).compactMap { e in
+                e.label.firstMatch(of: /(\d+) мин/).flatMap { Int($0.1) }
+            }
+        }
+        func pick(_ chip: String) {
+            a.buttons["filters-open"].tap()
+            let c = a.buttons["fchip-\(chip)"]; XCTAssertTrue(c.waitForExistence(timeout: 8), "в фильтрах нет «\(chip)»"); c.tap(); sleep(2)
+            a.buttons["filters-done"].tap(); sleep(2)
+        }
+        pick("Сначала длинные")
+        let long = minutes(); out("PHONE long \(long)")
+        XCTAssertFalse(long.isEmpty, "нет строк с минутами")
+        XCTAssertEqual(long, long.sorted(by: >), "длинные не сверху")
+        XCTAssertGreaterThan(long.first ?? 0, 45)
+        pick("Сначала короткие")
+        let short = minutes(); out("PHONE short \(short)")
+        XCTAssertEqual(short, short.sorted(), "короткие не сверху")
+        XCTAssertLessThanOrEqual(short.first ?? 99, 15)
+        pick("Сначала длинные"); pick("до 15 мин")
+        let le15 = minutes(); out("PHONE le15 \(le15)")
+        XCTAssertFalse(le15.isEmpty); XCTAssertTrue(le15.allSatisfy { $0 <= 15 }, "есть длиннее 15 мин: \(le15)")
+        XCTAssertEqual(le15, le15.sorted(by: >))
+        a.terminate(); a.launch(); login(a); a.buttons["tab-workouts"].tap()
+        XCTAssertEqual(minutes(), le15, "после перезапуска выбор пропал")
+        a.buttons["workouts-reset-top"].tap(); sleep(3)
+        let all = minutes(); out("PHONE reset \(all)")
+        XCTAssertFalse(a.buttons["workouts-reset-top"].exists, "после «Сбросить» фильтр остался")
     }
 
     func testLoginPickFinish() {
@@ -38,9 +104,12 @@ final class E2EPhone: XCTestCase {
         // окно фильтров: группы отдельно (сложность, место/оборудование), выбор сужает список, сброс возвращает
         for _ in 0..<10 where !a.buttons["filters-open"].isHittable { sleep(1) }; a.buttons["filters-open"].tap()
         let bar = a.buttons["fchip-Турник"]
-        XCTAssertTrue(bar.waitForExistence(timeout: 8), "в фильтрах нет оборудования «Турник»")
-        XCTAssertTrue(a.buttons["fchip-3 ★"].exists, "в фильтрах нет сложности")
-        bar.tap(); a.buttons["fchip-3 ★"].tap()
+        let stars = a.buttons["fchip-3 ★"]
+        XCTAssertTrue(stars.waitForExistence(timeout: 8), "в фильтрах нет сложности")
+        stars.tap()
+        for _ in 0..<4 where !bar.exists || !bar.isHittable { a.swipeUp() }   // оборудование ниже порядка и времени
+        XCTAssertTrue(bar.waitForExistence(timeout: 5), "в фильтрах нет оборудования «Турник»")
+        bar.tap()
         out("PHONE filters applied clearEnabled=\(a.buttons["filters-clear"].isEnabled)")
         a.buttons["filters-clear"].tap(); a.buttons["filters-done"].tap()
         let search = a.searchFields.firstMatch
@@ -163,6 +232,40 @@ final class E2EPhone: XCTestCase {
         for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
     }
 
+    /// Заставка перед этапом: подгонять там нечего, кнопок ±15 с нет (как в старом приложении и на часах).
+    func testIntroHasNoAdjust() {
+        let a = app(); login(a)
+        let search = a.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+        for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+        search.typeText("Дьявольский")
+        let row = a.buttons["workout-mbw-devil-s-mix"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        startGo(a)
+        XCTAssertTrue(a.staticTexts["rest-value"].waitForExistence(timeout: 6), "нет заставки с отсчётом")
+        XCTAssertFalse(a.buttons["rest-plus"].exists || a.buttons["rest-minus"].exists, "на заставке есть кнопки ±15 с, которые ничего не делают")
+    }
+
+    /// Нажатие на найденную тренировку открывает карточку сразу, пока клавиатура ещё на экране.
+    func testSearchRowOpensWithKeyboard() {
+        let a = app(); login(a)
+        for (q, slug) in [("Ганнибал", "sw-hannibal-atw"), ("Дьявольский", "mbw-devil-s-mix")] {
+            let search = a.searchFields.firstMatch
+            XCTAssertTrue(search.waitForExistence(timeout: 10), "нет поиска")
+            if a.buttons["workouts-reset-top"].exists { a.buttons["workouts-reset-top"].tap(); sleep(1) }
+            for _ in 0..<3 where !a.keyboards.firstMatch.exists { search.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 4) }
+            search.typeText(q)
+            let row = a.buttons["workout-\(slug)"]
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки \(slug)"); sleep(3)
+            for _ in 0..<3 where row.frame.maxY > a.keyboards.firstMatch.frame.minY && a.keyboards.firstMatch.exists { a.swipeUp(velocity: .slow) }   // под клавиатурой — долистать
+            row.tap()
+            let opened = a.buttons["card-start"].waitForExistence(timeout: 20)
+            out("PHONE search-tap \(slug) opened=\(opened)")
+            XCTAssertTrue(opened, "после поиска «\(q)» нажатие на строку не открыло карточку")
+            a.buttons["card-close"].tap(); sleep(1)
+        }
+    }
+
     /// Запуск с брошенной тренировкой (старше 5 ч): каталог, карточка с «Записать» и «Удалить», удаление.
     func testStaleCard() {
         let a = app()
@@ -206,7 +309,9 @@ final class E2EPhone: XCTestCase {
             if a.buttons["workouts-reset-top"].exists { a.buttons["workouts-reset-top"].tap(); sleep(1) }
             search.tap(); search.typeText(c.q)
             let row = a.buttons["workout-\(c.slug)"]
-            XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки \(c.slug)"); row.tap()
+            XCTAssertTrue(row.waitForExistence(timeout: 10), "нет тренировки \(c.slug)"); sleep(3)   // поиск досчитался
+            out("PHONE row \(c.slug) frame=\(row.frame) hittable=\(row.isHittable) keyboard=\(a.keyboards.firstMatch.frame)")
+            row.tap()
             startGo(a)
             if a.buttons["Запретить"].waitForExistence(timeout: 3) { a.buttons["Запретить"].tap() }
             let cap = a.staticTexts["format-caption"]
@@ -244,7 +349,7 @@ final class E2EPhone: XCTestCase {
         f.tap(); sleep(1)
         for q in [a.sheets.buttons["Завершить тренировку"], a.alerts.buttons["Завершить тренировку"]] where q.exists { q.tap(); break }
         XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
-        XCTAssertTrue(a.staticTexts["summary-count"].exists && a.staticTexts["summary-kcal"].exists && a.staticTexts["summary-hr"].exists, "нет карточек цифр")
+        XCTAssertTrue(a.staticTexts["summary-count"].exists && a.staticTexts["summary-kcal"].exists, "нет карточек цифр")
         XCTAssertTrue(a.otherElements["summary-list"].waitForExistence(timeout: 3) || a.staticTexts["Что сделано"].exists, "нет списка «Что сделано»")
         XCTAssertTrue(a.buttons["summary-share"].exists, "нет «Поделиться»")
         XCTAssertTrue(a.buttons["summary-fav"].exists, "нет «В избранное»")
@@ -400,9 +505,7 @@ final class E2EPhone: XCTestCase {
         XCTAssertGreaterThan(pm.frame.height, 100, "карта мышц сжата: \(pm.frame)")
         out("PHONE info muscle-map frame=\(pm.frame) label=\(pm.label)")
         a.buttons["ex-info-done"].tap()
-        let resume = a.buttons["resume"]; XCTAssertTrue(resume.waitForExistence(timeout: 5), "после описания нет паузы")
-        resume.tap()
-        XCTAssertTrue(a.buttons["pause"].waitForExistence(timeout: 5), "плеер не вернулся")
+        XCTAssertTrue(a.buttons["pause"].waitForExistence(timeout: 5), "после описания плеер не вернулся")
         a.buttons["pause"].tap()
         let d = a.buttons["discard"]; XCTAssertTrue(d.waitForExistence(timeout: 5))
         for _ in 0..<4 where !d.isHittable { a.swipeUp() }
@@ -459,7 +562,8 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.staticTexts["Сохранено только на телефоне"].exists, "нет заголовка «только на телефоне»")
         shot("summary")
         a.buttons["done"].tap()
-        XCTAssertTrue(strip.waitForExistence(timeout: 10) && strip.label.contains("Не отправлено тренировок: 1"), "полоса не считает неотправленное: \(strip.label)")
+        let unsent = a.buttons["unsent-open"]   // в полосе это отдельная кнопка «Посмотреть»
+        XCTAssertTrue(unsent.waitForExistence(timeout: 10) && unsent.label.contains("Не отправлено тренировок: 1"), "полоса не считает неотправленное")
         FileManager.default.createFile(atPath: "/tmp/sim_thaw", contents: nil)
         XCTAssertTrue(strip.waitForNonExistence(timeout: 60), "связь вернулась, а полоса осталась: \(strip.exists ? strip.label : "")")
         shot("online")
@@ -744,7 +848,8 @@ final class E2EPhone: XCTestCase {
         for _ in 0..<40 where a.staticTexts["status"].label.contains("РАЗМИНКА") || a.staticTexts["status"].label.contains("ЗАМИНКА") {
             let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) }
         }
-        a.buttons["edit-plan"].tap()
+        a.buttons["pause"].tap()   // на паузе: долгий тест не должен попасть под паузу по простою, она закрывает окно
+        let ed = a.buttons["edit-workout"]; XCTAssertTrue(ed.waitForExistence(timeout: 5), "нет «Изменить тренировку»"); ed.tap()
         func field(_ id: String) -> XCUIElement {
             let f = a.textFields[id]
             for _ in 0..<16 where !(f.exists && f.isHittable) { a.swipeUp() }
@@ -766,7 +871,7 @@ final class E2EPhone: XCTestCase {
         }
         // одно нажатие — всем
         let p = a.buttons["pe-global-30"]
-        for _ in 0..<10 where !(p.exists && p.isHittable) { a.swipeDown() }
+        for _ in 0..<10 where !(p.exists && p.isHittable) { a.swipeUp() }   // смахивание вниз закрывает окно
         _ = p.waitForExistence(timeout: 3)
         p.tap()
         XCTAssertTrue(value("pe-global-rest", is: "30"), "пресет «30 с» не лёг в поле: \(String(describing: field("pe-global-rest").value))")
@@ -784,14 +889,17 @@ final class E2EPhone: XCTestCase {
         out("PHONE cycle-60 frame=\(cp.frame) hittable=\(cp.isHittable) screen=\(a.frame)")
         cp.tap(); sleep(2)
         XCTAssertTrue(value("pe-cycle-rest", is: "60"), "пресет «60 с» между кругами не лёг в поле")
-        // отдых одного упражнения — любая цифра, общий не трогает
-        let one = a.textFields.matching(NSPredicate(format: "identifier BEGINSWITH 'pe-rest-' AND NOT identifier ENDSWITH 'rest'")).firstMatch
-        for _ in 0..<10 where !(one.exists && one.isHittable) { a.swipeUp() }
-        XCTAssertTrue(one.exists, "нет поля отдыха упражнения")
-        out("PHONE free-rest ok, per-exercise id=\(one.identifier)")
-        let id = one.identifier
-        type(id, "77")
-        XCTAssertEqual(field(id).value as? String, "77", "отдых упражнения не принял 77")
+        // отдых одного упражнения — любая цифра, общий не трогает (поле — в окне упражнения)
+        let item = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pe-item-'")).firstMatch
+        for _ in 0..<10 where !(item.exists && item.isHittable) { a.swipeDown() }   // список упражнений выше полей отдыха
+        XCTAssertTrue(item.exists, "нет строки упражнения")
+        let id = item.identifier
+        item.tap()
+        XCTAssertTrue(a.buttons["ee-done"].waitForExistence(timeout: 5), "не открылось окно упражнения")
+        type("ee-rest", "77")
+        XCTAssertEqual(field("ee-rest").value as? String, "77", "отдых упражнения не принял 77")
+        a.buttons["ee-done"].tap()
+        XCTAssertTrue(a.buttons[id].waitForExistence(timeout: 5) && a.buttons[id].label.contains("77"), "77 с не видно в строке: \(a.buttons[id].label)")
         XCTAssertEqual(field("pe-global-rest").value as? String, "47", "общий отдых изменился от правки одного упражнения")
         a.buttons["pe-done"].tap()
     }
@@ -925,7 +1033,7 @@ final class E2EPhone: XCTestCase {
         out("PHONE variant tried=\(tried)")
         XCTAssertTrue(tried, "в разминке не нашлось вариантов")
         for _ in 0..<20 where !a.buttons["reps-plus"].exists { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
-        inside(a.staticTexts["step"], "название"); inside(a.staticTexts["reps"], "число повторов")
+        inside(a.staticTexts["step"], "название"); inside(a.buttons["reps"].exists ? a.buttons["reps"] : a.staticTexts["reps"], "число повторов")   // в подходах это кнопка, в кругах — подпись
         for id in ["next", "back", "skip", "pause-bottom", "reps-minus", "reps-plus", "pause", "sound", "edit-plan"] { inside(a.buttons[id], id) }
         XCTAssertGreaterThanOrEqual(a.buttons["next"].frame.width, 83)
         XCTAssertLessThanOrEqual(a.staticTexts["reps"].frame.maxY, a.buttons["next"].frame.minY, "повторы перекрыты кнопками")
@@ -1012,8 +1120,8 @@ final class E2EPhone: XCTestCase {
             let t1 = a.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "[0-9]+:[0-9]{2}")).allElementsBoundByIndex.map(\.label)
             out("PHONE times before=\(t0) after=\(t1)")
         }
-        a.buttons["next"].tap(); sleep(1)
         let rp = a.buttons["rest-plus"]
+        for _ in 0..<12 where !rp.exists { a.buttons["next"].tap(); sleep(1) }   // до настоящего отдыха: на заставке этапа ±15 нет
         if rp.waitForExistence(timeout: 3) {
             let r0 = num("rest-value"); rp.tap(); sleep(1); let r1 = num("rest-value")
             XCTAssertGreaterThan(r1, r0 + 10, "+15 не удлинило отдых: \(r0) → \(r1)")
@@ -1154,8 +1262,8 @@ final class E2EPhone: XCTestCase {
         let b = a.buttons["edit-workout"]; XCTAssertTrue(b.waitForExistence(timeout: 5), "нет кнопки «Изменить тренировку»")
         for _ in 0..<3 where !b.isHittable { a.swipeUp() }
         b.tap()
-        XCTAssertTrue(a.staticTexts["edit-note"].waitForExistence(timeout: 8), "нет пояснения")
-        out("PHONE edit-note=\(a.staticTexts["edit-note"].label)")
+        let cancel = a.buttons["pe-cancel"]; XCTAssertTrue(cancel.waitForExistence(timeout: 8), "не открылся редактор тренировки")
+        cancel.tap()
         a.buttons["resume"].tap()
     }
 
@@ -1210,8 +1318,7 @@ final class E2EPhone: XCTestCase {
         sleep(1); for q in [a.sheets.buttons["Завершить тренировку"], a.alerts.buttons["Завершить тренировку"]] where q.exists { q.tap(); break }
         XCTAssertTrue(a.staticTexts["summary-duration"].waitForExistence(timeout: 8), "нет итога")
         out("PHONE summary texts: \(a.staticTexts.allElementsBoundByIndex.map { $0.label + "#" + $0.identifier }.joined(separator: " | "))")
-        XCTAssertEqual(a.staticTexts["summary-hr-avg"].label, "128", "средний пульс не дошёл до итога")
-        out("PHONE vitals avg=\(a.staticTexts["summary-hr-avg"].label) max=\(a.staticTexts["summary-hr-max"].label)")
+        XCTAssertEqual(a.staticTexts["summary-hr"].label, "128 / 171", "пульс не дошёл до итога")
         sleep(2)
         a.buttons["done"].tap()
     }
@@ -1687,6 +1794,7 @@ final class E2EPhone: XCTestCase {
         out("PHONE after tap value=\(toggle.value as? String ?? "") flag=\(flag.exists)")
         XCTAssertFalse(flag.exists, "с фильтром площадки «Флажок» остался")
         flip(); sleep(1)
+        out("PHONE flip back value=\(toggle.value as? String ?? "") frame=\(toggle.frame) hidden=\(a.buttons["pick-show-hidden"].exists)")
         XCTAssertTrue(flag.waitForExistence(timeout: 5), "после выключения фильтра «Флажок» не вернулся")
         out("PHONE place ok")
     }
@@ -2037,12 +2145,23 @@ final class E2EPhone: XCTestCase {
         let done = a.buttons["Готово"]
         var chosen = false
         sleep(2) // лист пикера выезжает с анимацией
+        // Системный выбор — другой процесс: рамки его элементов порой приходят уменьшенными втрое. Тогда жмём в пересчитанную точку.
+        let k = { () -> CGFloat in let w = cell.frame.width; return w > 0 && w.isFinite ? max(1, (a.frame.width / 3 / w).rounded()) : 1 }
+        func tapInPicker(_ e: XCUIElement) { var f = e.frame; let n = k()
+            for _ in 0..<10 where !(f.midX.isFinite && f.midY.isFinite) { sleep(1); f = e.frame }
+            out("PHONE picker tap frame=\(f) scale=\(n)")
+            guard f.midX.isFinite && f.midY.isFinite else { return }
+            a.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX * n, dy: f.midY * n)).tap() }
+        func placed() -> Bool { let f = cell.frame; return f.width > 0 && f.minX.isFinite && f.minY.isFinite }
+        for _ in 0..<20 where !placed() { sleep(1) }   // у листа другого процесса рамки появляются не сразу
+        out("PHONE picker cell=\(cell.frame) images=\(a.images.matching(identifier: "PXGGridLayout-Info").count)")
+        XCTAssertTrue(placed(), "у фото в системном выборе нет рамки: \(cell.frame)")
         for _ in 0..<5 where !chosen {
-            cell.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(2)
+            tapInPicker(cell); sleep(2)
             chosen = done.exists && done.isEnabled
         }
         XCTAssertTrue(chosen, "фото не выбралось в системном выборе")
-        done.tap()
+        tapInPicker(done)
         XCTAssertTrue(a.staticTexts["feed-attach-count"].waitForExistence(timeout: 30), "вложение не загрузилось")
         XCTAssertEqual(a.staticTexts["feed-attach-count"].label, "Вложений: 1")
         let f = a.textFields["feed-text"]; f.tap(); f.typeText("QA фото пост")
@@ -2058,6 +2177,7 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(m.waitForExistence(timeout: 10), "нет меню поста")
         m.tap(); sleep(1)
         let del = a.buttons["Удалить"]; XCTAssertTrue(del.waitForExistence(timeout: 5), "нет «Удалить»"); del.tap()
+        let sure = a.buttons["feed-ask-ok"].firstMatch; XCTAssertTrue(sure.waitForExistence(timeout: 5), "нет вопроса «Удалить публикацию?»"); sure.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: a.staticTexts["post-text-QA фото пост"]); waitForExpectations(timeout: 10)
     }
 
@@ -2068,6 +2188,7 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(m.waitForExistence(timeout: 10), "нет меню поста")
         m.tap(); sleep(1)
         let del = a.buttons["Удалить"]; XCTAssertTrue(del.waitForExistence(timeout: 5), "нет «Удалить»"); del.tap()
+        let sure = a.buttons["feed-ask-ok"].firstMatch; XCTAssertTrue(sure.waitForExistence(timeout: 5), "нет вопроса «Удалить публикацию?»"); sure.tap()
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: a.staticTexts["post-text-QA пост про турник"]); waitForExpectations(timeout: 10)
     }

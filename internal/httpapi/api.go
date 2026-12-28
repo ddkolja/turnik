@@ -718,7 +718,8 @@ func (a *api) workoutFilters(w http.ResponseWriter, r *http.Request) {
 func (a *api) workoutSearch(w http.ResponseWriter, r *http.Request) {
 	p := r.Context().Value(principalKey).(principal)
 	f := catalog.WorkoutFilter{Q: r.URL.Query().Get("q"), Formats: csv(r, "format"), Equipment: csv(r, "equip"), Exercises: csv(r, "ex"),
-		Favorites: r.URL.Query().Get("fav") == "1", MineOnly: r.URL.Query().Get("mine") == "1"}
+		Favorites: r.URL.Query().Get("fav") == "1", MineOnly: r.URL.Query().Get("mine") == "1",
+		Sort: r.URL.Query().Get("sort"), Duration: r.URL.Query().Get("dur")}
 	for _, v := range csv(r, "cat") {
 		id, err := uuid.Parse(v)
 		if err != nil {

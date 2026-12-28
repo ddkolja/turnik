@@ -67,6 +67,7 @@
 		76257CA1AD120ADA1C9417FA /* WorkoutPrefs.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAFBB8C953C94700E3C2CB14 /* WorkoutPrefs.swift */; };
 		7DA6362C2D284D613DEE4A2F /* tick.wav in Resources */ = {isa = PBXBuildFile; fileRef = A5370C77CE29AFCC4CF11998 /* tick.wav */; };
 		80D2C4667725BC627DDB969E /* UnsentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8851600081763A60AC90E862 /* UnsentView.swift */; };
+		837C19E6D7609E451A44FA28 /* StepsWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8CD14CBB4D6425933E4CF45 /* StepsWidget.swift */; };
 		87707BED20B4B3F437285E09 /* Outbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 392A61FCE85E47FEFAA0A013 /* Outbox.swift */; };
 		89EB36252E8423B57B666815 /* ComplexesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7197090C6BFDCD2C2143E0D /* ComplexesView.swift */; };
 		8C836A31B1245591C5303E3A /* PhonePause.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06698FB56E71D46CB41C5F90 /* PhonePause.swift */; };
@@ -83,6 +84,7 @@
 		9E665B7D4E00F99844C398C3 /* Health.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D2CB8B0837106AF903B0D1 /* Health.swift */; };
 		A098F964D4538909E0DE41A7 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A095391EF2D7E60A12E3D35 /* Theme.swift */; };
 		A2FC2CA4A823B629EBC90806 /* Piano in Resources */ = {isa = PBXBuildFile; fileRef = C00DBC66581D175AB919467A /* Piano */; };
+		A37254FB745A33B7318FF8D1 /* go.wav in Resources */ = {isa = PBXBuildFile; fileRef = 7E69EE90F2DB5C5BE589590F /* go.wav */; };
 		A4BAC0F500D30CDEE3BCACEC /* Library.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04A9ED6641E9CE720DC17826 /* Library.swift */; };
 		A73BA6F947156B2258406B48 /* SetsScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11276A1C4A0BBBAB65E802D5 /* SetsScreens.swift */; };
 		A965A162DDD7A0C9DEA4C253 /* LiveSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EDF6903E40403858D90EA96 /* LiveSync.swift */; };
@@ -95,6 +97,7 @@
 		AEB4DB7356105D5B1B3242A1 /* Connection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60FA34F892281C0C12293E63 /* Connection.swift */; };
 		AFE03B8CFD3468EAD256AF0D /* num2.m4a in Resources */ = {isa = PBXBuildFile; fileRef = BA129C7D851D9D0A06EBEC3C /* num2.m4a */; };
 		B0F7D6E6AC76B62F3D8FB705 /* I18n.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCF4B9E3CEAC0E6320BD2DF8 /* I18n.swift */; };
+		B3FF444CF67F5C21095F6F44 /* TurnikWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5FF8CA7A39BC2BC3F680A974 /* TurnikWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		B7758AA2770C9F3A5B1E075E /* num4.m4a in Resources */ = {isa = PBXBuildFile; fileRef = B416D9D4EB8E0FC58BAEDB2C /* num4.m4a */; };
 		B99C2441ED6AD43CD18A986D /* Health.swift in Sources */ = {isa = PBXBuildFile; fileRef = 918A6B510F153D39A3FACBB5 /* Health.swift */; };
 		BB5EF41BDCC47CF89AEB80B6 /* WorkoutLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = D89C83A4F0C4A2AEC473DF07 /* WorkoutLog.swift */; };
@@ -137,6 +140,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		0836AEAD24E0EA6F491DAFD7 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A168987FC4084739E29ACD67 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = C6415F914F3CBAD7BE6E3B42;
+			remoteInfo = TurnikWidgets;
+		};
 		7DCC8040CB9D21CB436A3F7D /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = A168987FC4084739E29ACD67 /* Project object */;
@@ -163,6 +173,17 @@
 				BFC9AD707A8ED3DD3F5BD087 /* TurnikWatch.app in Embed Watch Content */,
 			);
 			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2E118528F0C798D33DAFA39F /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				B3FF444CF67F5C21095F6F44 /* TurnikWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B12C1A50DC95E08D388DD446 /* Embed Foundation Extensions */ = {
@@ -215,6 +236,7 @@
 		57FB1C06504471BEF3DFA1B5 /* PlanEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanEditor.swift; sourceTree = "<group>"; };
 		5881C295F2B24C24BAA975E2 /* Steps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Steps.swift; sourceTree = "<group>"; };
 		58EF783D1A1CDA7E26765A27 /* en.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = en.json; sourceTree = "<group>"; };
+		5FF8CA7A39BC2BC3F680A974 /* TurnikWidgets.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = TurnikWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		60FA34F892281C0C12293E63 /* Connection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Connection.swift; sourceTree = "<group>"; };
 		6243CAFBE71F54B09F440CEC /* Cues.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cues.swift; sourceTree = "<group>"; };
 		6A5C93AD30273E0DCBBCC7A9 /* ExercisesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExercisesView.swift; sourceTree = "<group>"; };
@@ -340,6 +362,7 @@
 				1CA4347A0D70B3B475535A30 /* Turnik.app */,
 				4066EF6CB0D183A9E0DA16F3 /* TurnikWatch.app */,
 				F29F37BF3648ACC7D5C31400 /* TurnikWatchWidgets.appex */,
+				5FF8CA7A39BC2BC3F680A974 /* TurnikWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -495,12 +518,14 @@
 				9F3F303F438BC7FF3F734D3C /* Sources */,
 				6FCE52CFE9DE65014FC79A69 /* Resources */,
 				004B8B2C44A9CCCE5DD93A94 /* Frameworks */,
+				2E118528F0C798D33DAFA39F /* Embed Foundation Extensions */,
 				230339EAAE88C8CDED57764F /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				9AC7BF48F73226C445A1E3B8 /* PBXTargetDependency */,
+				AE94E4B0E1907FA8D50283EC /* PBXTargetDependency */,
 			);
 			name = Turnik;
 			packageProductDependencies = (
@@ -509,6 +534,23 @@
 			productName = Turnik;
 			productReference = 1CA4347A0D70B3B475535A30 /* Turnik.app */;
 			productType = "com.apple.product-type.application";
+		};
+		C6415F914F3CBAD7BE6E3B42 /* TurnikWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FDEFBA64EE878A6182DFD2D1 /* Build configuration list for PBXNativeTarget "TurnikWidgets" */;
+			buildPhases = (
+				AA385AB5169F713A7FD8BB7F /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = TurnikWidgets;
+			packageProductDependencies = (
+			);
+			productName = TurnikWidgets;
+			productReference = 5FF8CA7A39BC2BC3F680A974 /* TurnikWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 		EEB58DD441C0B694EFE51B40 /* TurnikWatch */ = {
 			isa = PBXNativeTarget;
@@ -563,6 +605,7 @@
 				6F3D66590454F2FDC38E759B /* Turnik */,
 				EEB58DD441C0B694EFE51B40 /* TurnikWatch */,
 				6C6B69440A8D344A5D4F1B55 /* TurnikWatchWidgets */,
+				C6415F914F3CBAD7BE6E3B42 /* TurnikWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -600,6 +643,7 @@
 			files = (
 				AE99BC0F1A19603BEBF77496 /* Assets.xcassets in Resources */,
 				4865A7F3D64F35F9836B8E80 /* en.json in Resources */,
+				A37254FB745A33B7318FF8D1 /* go.wav in Resources */,
 				2F2E82006DFE65B333269B1E /* tick.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -729,6 +773,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		AA385AB5169F713A7FD8BB7F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				837C19E6D7609E451A44FA28 /* StepsWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -736,6 +788,11 @@
 			isa = PBXTargetDependency;
 			target = EEB58DD441C0B694EFE51B40 /* TurnikWatch */;
 			targetProxy = FCF4B4734C1F532ED69BA4B9 /* PBXContainerItemProxy */;
+		};
+		AE94E4B0E1907FA8D50283EC /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = C6415F914F3CBAD7BE6E3B42 /* TurnikWidgets */;
+			targetProxy = 0836AEAD24E0EA6F491DAFD7 /* PBXContainerItemProxy */;
 		};
 		C9F6CA149FA3BD215CBFA352 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -814,7 +871,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -839,7 +896,7 @@
 				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Widget/Info.plist;
@@ -865,7 +922,7 @@
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
@@ -889,7 +946,7 @@
 				CODE_SIGN_ENTITLEMENTS = Phone/Turnik.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				DEVELOPMENT_TEAM = 3849YNV3QZ;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Phone/Info.plist;
@@ -909,12 +966,36 @@
 			};
 			name = Release;
 		};
+		8D8E7EB3258FBD3A2935965E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 42;
+				DEVELOPMENT_TEAM = 3849YNV3QZ;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turnik.widgets;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		A21FFE86041787339A12DA2B /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Widget/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -932,13 +1013,35 @@
 			};
 			name = Debug;
 		};
+		B2F0AEBE8131A7D1734DEA0C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = Widget/Widget.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CURRENT_PROJECT_VERSION = 42;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Widget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 2.0.1;
+				PRODUCT_BUNDLE_IDENTIFIER = net.dieza.turnik2.widgets;
+				SDKROOT = iphoneos;
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
 		B94CCF4753D7ED1FE6B32E21 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_ENTITLEMENTS = Watch/TurnikWatch.entitlements;
 				CODE_SIGN_IDENTITY = "-";
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 42;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Watch/Info.plist;
 				MARKETING_VERSION = 2.0.1;
@@ -1045,6 +1148,15 @@
 			buildConfigurations = (
 				200A8F8BE07F3B446954960E /* Debug */,
 				7BD29E647D2F24F2DFC0C70D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		FDEFBA64EE878A6182DFD2D1 /* Build configuration list for PBXNativeTarget "TurnikWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B2F0AEBE8131A7D1734DEA0C /* Debug */,
+				8D8E7EB3258FBD3A2935965E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

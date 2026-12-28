@@ -53,7 +53,7 @@ extension Audit {
         let a = enter(); a.buttons["tab-exercises"].tap(); sleep(3); if !a.buttons["ex-add"].exists { dump(a, "exlist") }
         press(a, by(a, "ex-mg-").element(boundBy: 1), "ex-mg", wait: 2)
         a.buttons["ex-add"].tap(); sleep(2); let n = "Проверка \(Int(Date().timeIntervalSince1970) % 100000)"; fill(a, "new-ex-name", n); a.typeText("\n")
-        for t in ["REPS", "TIME"] { press(a, a.buttons["new-type-\(t)"], "new-type-\(t)") }
+        for t in ["TIME", "REPS"] { press(a, a.buttons["new-type-\(t)"], "new-type-\(t)") }
         for f in a.textFields.allElementsBoundByIndex where f.identifier != "new-ex-name" { if reveal(a, f) { let b = f.value as? String ?? ""; f.tap(); f.typeText("5"); note("кн-поле «\(f.placeholderValue ?? f.label)»", (f.value as? String ?? "") != b, "\(b) → \(f.value ?? "")") } }
         let s = a.steppers.firstMatch; if s.exists, reveal(a, s) { let b = texts(a); s.buttons.element(boundBy: 1).tap(); sleep(1); note("кн-сложность", texts(a) != b, "") }
         dump(a, "newex"); press(a, a.buttons["new-ex-save"], "new-ex-save", wait: 3); note("своё упражнение создано", !a.buttons["new-ex-save"].exists, any(a, "new-ex-error").exists ? any(a, "new-ex-error").label : "окно закрылось")

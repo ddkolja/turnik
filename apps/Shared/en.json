@@ -966,6 +966,11 @@
   "шагов сегодня": "steps today",
   "Цель на день": "Daily goal",
   "По дням": "By day",
+  "Период": "Period",
+  "Месяц": "Month",
+  "этажей": "floors",
+  "активных ккал": "active kcal",
+  "км": "km",
   "шагов на тренировке": "steps this workout",
   "за день: %@ из %@": "today: %@ of %@",
   "Повторы на сторону": "Reps per side",
@@ -1065,5 +1070,13 @@
   "нужно войти на телефоне": "sign in on the phone",
   "ошибка сервера": "server error",
   "сигналы": "signals",
-  "ч": "h"
+  "ч": "h",
+  "Сначала короткие": "Shortest first",
+  "Сначала длинные": "Longest first",
+  "Сначала простые": "Easiest first",
+  "Сначала сложные": "Hardest first",
+  "до 15 мин": "up to 15 min",
+  "до 30 мин": "up to 30 min",
+  "до 45 мин": "up to 45 min",
+  "дольше 45 мин": "over 45 min"
 }

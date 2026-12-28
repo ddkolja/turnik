@@ -145,7 +145,7 @@ extension Timeline {
         options.autoRest = on
         guard phase == .exercise, plan.indices.contains(step) else { return }
         if !movesByItself(plan[step]) { duration = nil }
-        else if duration == nil { duration = t - phaseStart + TimeInterval(planSeconds(effective(step))) }
+        else if duration == nil { duration = t - phaseStart + TimeInterval(manualAllowance ?? planSeconds(effective(step))) }
     }
 
     /// Отдых между левой и правой стороной — с текущего шага и дальше; пройденные не трогаем.

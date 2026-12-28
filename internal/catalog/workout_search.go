@@ -22,6 +22,8 @@ type WorkoutFilter struct {
 	Exercises  []string // id упражнений; в тренировке должны быть все выбранные
 	Favorites  bool
 	MineOnly   bool
+	Sort       string // short, long, easy, hard; пусто — по совпадению с запросом
+	Duration   string // 15, 30, 45 — не дольше стольких минут; long — дольше 45
 }
 
 // WorkoutHit — строка списка тренировок.
@@ -45,9 +47,9 @@ type WorkoutHit struct {
 }
 
 var muscleLabelsRU = map[string]string{
-	"CORE": "пресс кор корпус живот abs core", "LEGS": "ноги квадрицепс бёдра ягодицы legs", "BACK": "спина широчайшие back",
+	"CORE": "пресс кор корпус живот abs core", "LEGS": "ноги квадрицепс бёдра ягодицы попа попу legs", "BACK": "спина широчайшие back",
 	"CHEST": "грудь грудные chest", "SHOULDERS": "плечи дельты shoulders", "ARMS": "руки бицепс трицепс arms",
-	"CARDIO_GROUP": "кардио выносливость cardio", "FULL_BODY": "всё тело фулбади full body",
+	"CARDIO_GROUP": "кардио выносливость похудение похудеть cardio", "FULL_BODY": "всё тело фулбади full body",
 }
 
 var muscleKeys = []string{"CORE", "LEGS", "BACK", "CHEST", "SHOULDERS", "ARMS", "CARDIO_GROUP", "FULL_BODY"}
@@ -84,26 +86,34 @@ func MuscleQuery(q string) string {
 // выдача отсортирована по тому, насколько точно подошло.
 func (s *Service) SearchWorkouts(ctx context.Context, userID uuid.UUID, f WorkoutFilter) ([]WorkoutHit, error) {
 	var rows []sqlcgen.ListWorkoutSearchIndexRow
+	categories := map[uuid.UUID]string{}
 	err := s.store.InTx(ctx, func(q *sqlcgen.Queries) error {
 		var err error
-		rows, err = q.ListWorkoutSearchIndex(ctx, userID)
+		if rows, err = q.ListWorkoutSearchIndex(ctx, userID); err != nil {
+			return err
+		}
+		cats, err := q.ListFilterCategories(ctx)
+		for _, c := range cats {
+			categories[c.ID] = c.NameRu
+		}
 		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("список тренировок: %w", err)
 	}
 	q := strings.TrimSpace(f.Q)
-	mq := MuscleQuery(q)
+	limit := durationLimit(f.Duration)
 	type ranked struct {
 		hit  WorkoutHit
 		rank int
 	}
-	var out []ranked
+	var kept []sqlcgen.ListWorkoutSearchIndexRow
 	for _, r := range rows {
 		if (f.Favorites && !r.Favorite) || (f.MineOnly && !r.Own) ||
 			(len(f.Categories) > 0 && !slices.Contains(f.Categories, r.CategoryID)) ||
 			(len(f.Difficulty) > 0 && !slices.Contains(f.Difficulty, r.Difficulty)) ||
-			(len(f.Formats) > 0 && !slices.Contains(f.Formats, r.WorkoutType)) {
+			(len(f.Formats) > 0 && !slices.Contains(f.Formats, r.WorkoutType)) ||
+			!limit.fits(r.DurationMinutes, r.Difficulty, r.WorkoutType) {
 			continue
 		}
 		if len(f.Equipment) > 0 && !slices.ContainsFunc(f.Equipment, func(e string) bool { return slices.Contains(r.EquipmentSlugs, e) }) {
@@ -113,13 +123,19 @@ func (s *Service) SearchWorkouts(ctx context.Context, userID uuid.UUID, f Workou
 		for _, e := range f.Exercises {
 			all = all && slices.Contains(r.ExerciseIds, e)
 		}
-		if !all {
-			continue
+		if all {
+			kept = append(kept, r)
 		}
+	}
+	var ranks []int
+	if q != "" {
+		ranks = rankRows(q, kept, categories)
+	}
+	var out []ranked
+	for i, r := range kept {
 		rank := 1
-		if q != "" {
-			rank = workoutRank(q, mq, r)
-			if rank == 0 {
+		if ranks != nil {
+			if rank = ranks[i]; rank == 0 {
 				continue
 			}
 		}
@@ -134,14 +150,71 @@ func (s *Service) SearchWorkouts(ctx context.Context, userID uuid.UUID, f Workou
 	for i, o := range out {
 		hits[i] = o.hit
 	}
+	sortWorkouts(hits, f.Sort)
 	return hits, nil
 }
 
-// workoutRank: название → мышца (доля основной части) → упражнение внутри → слова запроса; 0 — не подходит.
-func workoutRank(q, mq string, r sqlcgen.ListWorkoutSearchIndexRow) int {
-	if s := SearchScore(q, r.NameRu, r.NameEn, ""); s >= 70 {
-		return 1000 + s
+// Насколько надёжно совпадение: все слова как есть, все слова с опечаткой, только часть слов.
+const (
+	matchFull = iota
+	matchTypo
+	matchPart
+	matchTiers
+)
+
+// rankRows — насколько каждая строка подходит запросу (0 — не подходит). Берётся только самый надёжный уровень,
+// на котором нашлось хоть что-то: иначе верно набранный запрос подмешивает похожее и совпавшее наполовину.
+func rankRows(q string, rows []sqlcgen.ListWorkoutSearchIndexRow, categories map[uuid.UUID]string) []int {
+	in := parseIntent(q)
+	mq := MuscleQuery(in.rest)
+	category := categoryQuery(q, categories)
+	var tiers [matchTiers][]int
+	for t := range tiers {
+		tiers[t] = make([]int, len(rows))
 	}
+	found := [matchTiers]bool{}
+	for i, r := range rows {
+		rank, tier := 0, matchFull
+		// Название, совпавшее целиком («Лёгкий день», «Быстрые отжимания»), показываем и без учёта условий.
+		switch name := SearchScore(q, r.NameRu, r.NameEn, ""); {
+		case name >= 70:
+			rank = 1000 + name
+		case category != uuid.Nil:
+			if r.CategoryID == category {
+				rank = 600
+			}
+		case !in.fits(r.DurationMinutes, r.Difficulty, r.WorkoutType):
+		case in.empty():
+			rank, tier = workoutRank(q, mq, r)
+		case in.rest != "":
+			rank, tier = workoutRank(in.rest, mq, r)
+		default:
+			rank = 500
+		}
+		tiers[tier][i] = rank
+		found[tier] = found[tier] || rank > 0
+	}
+	for t := range tiers {
+		if found[t] {
+			return tiers[t]
+		}
+	}
+	return tiers[matchFull]
+}
+
+// categoryQuery: запрос — это название категории («растяжка», «кардио»).
+func categoryQuery(q string, categories map[uuid.UUID]string) uuid.UUID {
+	words := searchWords(q)
+	for id, name := range categories {
+		if slices.EqualFunc(words, searchWords(name), func(a, b string) bool { return sameStem([]rune(a), []rune(b)) }) {
+			return id
+		}
+	}
+	return uuid.Nil
+}
+
+// workoutRank: мышца (доля основной части) → упражнение внутри → слова запроса; 0 — не подходит. Второе — насколько надёжно.
+func workoutRank(q, mq string, r sqlcgen.ListWorkoutSearchIndexRow) (int, int) {
 	if mq != "" && len(r.MainMuscles) > 0 {
 		n := 0
 		for _, m := range r.MainMuscles {
@@ -150,19 +223,25 @@ func workoutRank(q, mq string, r sqlcgen.ListWorkoutSearchIndexRow) int {
 			}
 		}
 		if share := float64(n) / float64(len(r.MainMuscles)); share >= 0.3 {
-			return 500 + int(share*100)
+			return 500 + int(share*100), matchFull
 		}
 	}
-	if mq == "" && allWordsHit(r.NameRu+" "+r.NameEn+" "+r.SearchText, q) {
-		return 300
+	text := r.NameRu + " " + r.NameEn + " " + r.SearchText
+	if mq == "" && allWordsHit(text, q) {
+		return 300, matchFull
 	}
-	if mq == "" && allWordsTypos(searchWords(r.NameRu+" "+r.NameEn+" "+r.SearchText), searchWords(q)) {
-		return 200
+	if mq == "" && allWordsTypos(searchWords(text), searchWords(q)) {
+		return 200, matchTypo
 	}
-	if s := SearchScore(q, r.NameRu, r.NameEn, ""); s > 0 {
-		return 100 + s
+	switch s := SearchScore(q, r.NameRu, r.NameEn, ""); {
+	case s == 45 || s == 40:
+		return 100 + s, matchTypo
+	case s == 30:
+		return 100 + s, matchPart
+	case s > 0:
+		return 100 + s, matchFull
 	}
-	return 0
+	return 0, matchFull
 }
 
 // FilterOptions — что показать на экране фильтров тренировок.

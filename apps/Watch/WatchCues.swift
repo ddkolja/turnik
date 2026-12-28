@@ -3,7 +3,7 @@ import AVFoundation
 import WatchKit
 import TurnikEngine
 
-/// Сигналы тренировки на часах. Голоса на часах нет — только бипы отсчёта (те же `tick.wav`, что играет
+/// Сигналы тренировки на часах. Голоса на часах нет — только бипы отсчёта (те же `tick.wav` и `go.wav`, что играет
 /// телефон): последние секунды отдыха, заставки и упражнений с заложенным временем.
 /// Выключаются и регулируются тем же экраном «Звук», что и на телефоне (`soundOn`, `signalsOn`, `signalVol`).
 @MainActor
@@ -12,7 +12,6 @@ final class WatchCues {
     private var player: AVAudioPlayer?
     /// Отдельный плеер на каждый сигнал: с одним общим «go» после «tick» звучал бы тик — файл не тот.
     private var players: [String: AVAudioPlayer] = [:]
-    private var fileMissing = false
     private var audioReady = false
     /// Звук в фоне (экран погас, телефон заблокирован): без активной сессии AVAudioSession watchOS глушит плеер.
     private func activateAudio() {
@@ -89,13 +88,12 @@ final class WatchCues {
             try? s.setActive(true)
             configured = true
         }
-        if players[name] == nil && !fileMissing {
+        if players[name] == nil {
             activateAudio()
             if let url = Bundle.main.url(forResource: name, withExtension: "wav"), let p = try? AVAudioPlayer(contentsOf: url) {
                 p.prepareToPlay()
                 players[name] = p
             } else {
-                fileMissing = true
                 return done("нет файла \(name).wav")
             }
         }

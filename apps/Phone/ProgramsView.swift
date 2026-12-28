@@ -58,7 +58,7 @@ struct ProgramsView: View {
                         Button { Task { await toggle(p.id) } } label: {
                             Image(systemName: favs.contains(p.id) ? "heart.fill" : "heart").foregroundStyle(favs.contains(p.id) ? Color(red: 1, green: 0.28, blue: 0.34) : .white)
                                 .frame(width: 36, height: 36).background(.black.opacity(0.35), in: Circle())
-                        }.buttonStyle(.plain).accessibilityLabel(tr("В избранное")).accessibilityIdentifier("pfav-\(p.name)").padding(12)
+                        }.buttonStyle(.plain).accessibilityLabel(favs.contains(p.id) ? tr("Убрать из избранного") : tr("В избранное")).accessibilityIdentifier("pfav-\(p.name)").padding(12)
                     }
                 }
                 if loaded && list.isEmpty && error.isEmpty { Text(tr("Программ пока нет")).foregroundStyle(T.textSecondary) }
@@ -158,7 +158,7 @@ struct ProgramDetailView: View {
     }
 
     private func badge(_ t: String) -> some View {
-        Text(t).font(.system(size: 12, weight: .bold)).padding(.horizontal, 10).padding(.vertical, 4).background(T.accent.opacity(0.18), in: Capsule()).foregroundStyle(T.accent)
+        Text(t).font(.system(size: 12, weight: .bold)).padding(.horizontal, 10).padding(.vertical, 4).background(T.accent.opacity(0.18), in: Capsule()).foregroundStyle(T.accentText)
     }
 
     @ViewBuilder private func cta(_ d: ProgramDetail) -> some View {

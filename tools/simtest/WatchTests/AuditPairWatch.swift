@@ -66,7 +66,7 @@ final class AuditPairWatch: XCTestCase {
     /// Разделы каталога, лента, профиль: открывается ли и есть ли выход.
     func testSections() {
         continueAfterFailure = true
-        for id in ["watch-nav-steps", "watch-nav-programs", "watch-nav-routines", "watch-nav-complexes", "watch-nav-users"] {
+        for id in ["watch-nav-programs", "watch-nav-routines", "watch-nav-complexes", "watch-nav-users"] {
             let a = XCUIApplication(bundleIdentifier: "net.dieza.turnik2.watchkitapp"); a.terminate(); a.launch(); sleep(4); let b = any(a, id)
             guard scrollTo(a, b, 5) else { note("часы-\(id)", nil, "не найден"); continue }; b.tap(); sleep(3); let first = see(a), back = a.buttons["BackButton"].exists; let r = a.cells.firstMatch; var inner = ""; if id != "watch-nav-steps", r.exists, r.isHittable { r.tap(); sleep(3); inner = see(a) }
             note("часы-\(id)", back && !first.hasPrefix("Turnik"), "\(first.prefix(120)) → \(inner.prefix(160))")
@@ -113,7 +113,7 @@ final class AuditPairWatch: XCTestCase {
         continueAfterFailure = true
         func open(_ section: String) -> XCUIApplication { let a = XCUIApplication(bundleIdentifier: "net.dieza.turnik2.watchkitapp"); a.terminate(); a.launchArguments = ["-section", section]; a.launch(); sleep(5); clearPrompts(); return a }
         func search(_ a: XCUIApplication, _ q: String) -> Bool {
-            let f = a.textFields["Поиск"]; if !f.exists { a.swipeDown(); sleep(1) }
+            let f = a.textFields["Поиск"]; for _ in 0..<4 where !f.waitForExistence(timeout: 3) { a.swipeDown(); sleep(1) }
             guard f.exists else { return false }; f.tap(); sleep(3); a.typeText(q); sleep(2)
 a.buttons["Поиск"].firstMatch.tap(); sleep(5); return true
         }
@@ -121,7 +121,7 @@ a.buttons["Поиск"].firstMatch.tap(); sleep(5); return true
         a = open("0"); guard search(a, "Дьявольский") else { note("сд3 часы", nil, "поле поиска не найдено: \(see(a))"); return }
         let row = a.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'watch-workout-'")).firstMatch; guard scrollTo(a, row, 6) else { note("сд3 часы", nil, "строка не найдена: \(see(a))"); return }
         note("сд3 список часов", nil, row.label); row.tap(); sleep(5); var t = labels(a)
-        for _ in 0..<6 where !t.contains(where: { $0.contains("300") }) { XCUIDevice.shared.rotateDigitalCrown(delta: 0.6); sleep(1); t = labels(a) }
+        for _ in 0..<3 where !t.contains(where: { $0.contains("всего 300") }) { a.swipeUp(); sleep(1); t = labels(a) }   // план — на второй странице карточки
         note("сд3 часы", t.contains { $0.contains("300") }, "\(t.prefix(20))")
     }
 }
