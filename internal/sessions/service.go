@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/ddkolja/turnik/internal/progress"
@@ -182,6 +183,11 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 		res = Result{Session: row, Created: created}
 		return nil
 	})
+	// Значение, не прошедшее проверку базы, не пройдёт её и при повторе: это отказ, а не сбой.
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == "23514" {
+		return Result{}, fmt.Errorf("%w: недопустимое значение (%s)", ErrInvalid, pg.ConstraintName)
+	}
 	return res, err
 }
 

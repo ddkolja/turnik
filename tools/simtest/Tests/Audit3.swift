@@ -74,7 +74,7 @@ extension Audit {
         // без сети: карточка, список, поиск
         for (tab, n) in [("tab-workouts", "Тренировки"), ("tab-exercises", "Упражнения"), ("tab-diary", "Дневник"), ("tab-feed", "Лента"), ("tab-progress", "Прогресс"), ("tab-profile", "Профиль")] { a.buttons[tab].tap(); sleep(3); note("7-без сети \(n)", nil, String(screenText(a).prefix(260))) }
         a.buttons["tab-workouts"].tap(); let l = by(a, "post-like-"); _ = l
-        card(a); a.buttons["card-start"].tap(); note("7-старт без сети", a.staticTexts["step"].waitForExistence(timeout: 12) || a.buttons["pause"].exists, String(screenText(a).suffix(200))); if playing(a) { quit(a) }
+        card(a); a.buttons["card-start"].tap(); let off = a.alerts.buttons["Тренироваться без сети"]; if off.waitForExistence(timeout: 8) { off.tap(); sleep(2) }; dump(a, "offline_start"); note("7-старт без сети", a.staticTexts["step"].waitForExistence(timeout: 12) || a.buttons["pause"].exists, String(screenText(a).suffix(200))); if playing(a) { quit(a) }
         a.terminate(); fm.createFile(atPath: "/tmp/audit_off_done", contents: nil)
     }
 }

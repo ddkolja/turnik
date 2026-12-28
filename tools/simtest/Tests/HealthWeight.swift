@@ -19,12 +19,8 @@ extension Audit {
     func testH1Weight() {
         continueAfterFailure = true
         guard addWeight("83") else { return }
-        let a = enter(); a.buttons["tab-profile"].tap(); sleep(2); let r = a.buttons["integration-scales"]; reveal(a, r); r.tap(); sleep(4)
-        for id in ["com.apple.HealthPrivacyService", "com.apple.springboard"] { let s = XCUIApplication(bundleIdentifier: id); let on = s.descendants(matching: .any).matching(NSPredicate(format: "identifier CONTAINS 'AllCategoryButton' OR label IN {'Включить все','Turn On All'}")).firstMatch; if on.exists { on.tap(); sleep(1); let ok = s.buttons.matching(NSPredicate(format: "label IN {'Разрешить','Allow'}")).firstMatch; if ok.exists { ok.tap(); sleep(3) } } }
-        let al = any(a, "UIA.Health.Allow.Button"); if al.waitForExistence(timeout: 3) { al.tap(); sleep(3) }
-        // iOS 27: второй шаг — за какой срок делиться; «Разрешить» оживает после выбора.
-        let ok = a.buttons["Разрешить"].firstMatch
-        if ok.waitForExistence(timeout: 3) { for y in [0.52, 0.56, 0.60, 0.64] where !ok.isEnabled { a.coordinate(withNormalizedOffset: .init(dx: 0.4, dy: y)).tap(); sleep(1) }; dump(a, "weight0"); if ok.isEnabled { ok.tap(); sleep(5) } }
+        let a = enter(); a.buttons["tab-profile"].tap(); sleep(2); let r = a.buttons["integration-scales"]; dump(a, "weight_profile"); reveal(a, r); r.tap(); sleep(4)
+        for _ in 0..<3 { allowHealth(a, wait: 20) }   // окон может быть несколько подряд: тренировки, затем вес
         dump(a, "weight1"); note("Вес: после доступа", texts(a).contains("83"), String(texts(a).suffix(200)))
         XCUIDevice.shared.press(.home); guard addWeight("82") else { return }
         a.activate(); sleep(6); a.buttons["tab-progress"].tap(); sleep(4); let w = any(a, "weight-latest"); reveal(a, w); note("Вес пришёл сам", w.label.contains("82"), w.label)
