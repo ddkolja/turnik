@@ -9,7 +9,7 @@ const (
 	// XPPerLevel — сколько опыта в одном уровне (как в старом приложении).
 	XPPerLevel = 1000
 	// DailyGoalMinutes — цель кольца «Сегодня».
-	DailyGoalMinutes = 20
+	DailyGoalMinutes = 15
 )
 
 // Heatmap — 12 колонок-недель по 7 дней (Пн..Вс); значение — число тренировок за день, не больше 3.

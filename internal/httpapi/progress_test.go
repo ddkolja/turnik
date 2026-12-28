@@ -52,7 +52,7 @@ func TestProgressAPI(t *testing.T) {
 	if err := json.Unmarshal(r.Body.Bytes(), &d); err != nil {
 		t.Fatal(err)
 	}
-	if d.Workouts != 7 || d.Kcal != 640 || d.Hours != "2.0" || d.TodayMinutes != 10 || d.GoalMinutes != 20 {
+	if d.Workouts != 7 || d.Kcal != 640 || d.Hours != "2.0" || d.TodayMinutes != 10 || d.GoalMinutes != 15 {
 		t.Fatalf("плитки: %+v", d)
 	}
 	if len(d.Heatmap) != 12 || len(d.Heatmap[0]) != 7 {
@@ -83,7 +83,7 @@ func TestWebStatsHasOldProgressBlocks(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("%d", w.Code)
 	}
-	for _, want := range []string{"Сегодня", "цель 20 мин", "Активность", "Серия", "Лучшая серия", "Личные рекорды", "Подтягивания", "Уровень 3", "350 / 1000 XP", "Дневник веса", `name="weightKg"`, `name="next" value="/stats"`} {
+	for _, want := range []string{"Сегодня", "цель 15 мин", "Активность", "Серия", "Лучшая серия", "Личные рекорды", "Подтягивания", "Уровень 3", "350 / 1000 XP", "Дневник веса", `name="weightKg"`, `name="next" value="/stats"`} {
 		if !strings.Contains(b, want) {
 			t.Errorf("на странице нет %q", want)
 		}

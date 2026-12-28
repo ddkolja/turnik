@@ -75,7 +75,7 @@ final class HealthWorkouts {
         let from = Calendar.current.date(byAdding: .day, value: -120, to: Date()) ?? Date()
         let all = await read(since: from).filter { !Self.own($0.sourceRevision.source.bundleIdentifier) }   // свои тренировки уже в дневнике
         guard !all.isEmpty, let rows = try? await API.shared.history() else { Diag.log("health workouts: found=\(all.count), nothing to do"); return }   // без дневника не узнать, что уже записано
-        let found = all.map { OutsideWorkout(id: $0.uuid, start: $0.startDate, end: $0.endDate, seconds: Int($0.duration.rounded())) }
+        let found = all.map { OutsideWorkout(id: $0.uuid, start: $0.startDate, end: $0.endDate, seconds: Int($0.duration.rounded()), gym: Self.gym.contains($0.workoutActivityType)) }
         // То, что уже на сервере (например, приложение переставили), второй раз не считается.
         let onServer = Set(rows.compactMap { $0.clientKey.flatMap(UUID.init(uuidString:)) })
         let taken = rows.map { (start: $0.startedAt, end: $0.startedAt.addingTimeInterval(Double($0.durationSec))) }
@@ -88,6 +88,8 @@ final class HealthWorkouts {
         Diag.log("health workouts: found=\(all.count) diary=\(rows.count) added=\(added)")
         if added { NotificationCenter.default.post(name: .turnikHistoryChanged, object: nil) }
     }
+
+    private static let gym: Set<HKWorkoutActivityType> = [.traditionalStrengthTraining, .functionalStrengthTraining, .highIntensityIntervalTraining, .coreTraining, .crossTraining]
 
     /// Записано самим Turnik: телефон, часы, отладочная сборка.
     private static func own(_ bundle: String) -> Bool { ["net.dieza.turnik", "net.dieza.turnik2"].contains { bundle == $0 || bundle.hasPrefix($0 + ".") } }

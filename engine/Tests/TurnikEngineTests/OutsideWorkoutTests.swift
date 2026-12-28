@@ -25,4 +25,16 @@ import Testing
         #expect(outsideToSave([w(2, 41), next], sent: [], taken: taken) == [next])
     }
     @Test func accidentalStartIsIgnored() { #expect(outsideToSave([w(0, 0.5)], sent: [], taken: []).isEmpty) }
+    /// Минутный подход посреди полуторачасовой поездки не выбрасывает поездку из дневника.
+    @Test func shortOwnWorkoutDoesNotHideLongRide() {
+        let ride = w(0, 90)
+        let taken = [(start: t.addingTimeInterval(30 * 60), end: t.addingTimeInterval(31 * 60))]
+        #expect(outsideToSave([ride], sent: [], taken: taken) == [ride])
+    }
+    /// Силовую часы пишут поверх занятия в Turnik (с разминкой и сборами) — второй раз она не берётся.
+    @Test func strengthAroundOwnWorkoutIsTheSameOne() {
+        let gym = OutsideWorkout(id: UUID(), start: t, end: t.addingTimeInterval(40 * 60), seconds: 40 * 60, gym: true)
+        let taken = [(start: t.addingTimeInterval(10 * 60), end: t.addingTimeInterval(20 * 60))]
+        #expect(outsideToSave([gym], sent: [], taken: taken).isEmpty)
+    }
 }
