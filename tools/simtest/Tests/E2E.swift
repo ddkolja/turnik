@@ -227,6 +227,9 @@ final class E2EPhone: XCTestCase {
         search.typeText("Дьявольский")
         let row = a.buttons["workout-mbw-devil-s-mix"]
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
+        // без разминки: дальше сценарии ждут засчитанный подход основной части, а шаги разминки в «Сделано» не входят
+        let warm = a.switches["card-warmup-toggle"]; scrollTo(warm)
+        if warm.exists, warm.value as? String == "1" { warm.switches.firstMatch.tap(); sleep(1) }
         startGo(a)
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         for _ in 0..<2 { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); usleep(500_000) } }
@@ -1559,7 +1562,7 @@ final class E2EPhone: XCTestCase {
         a.buttons["cat-all"].tap()
         a.buttons["tab-diary"].tap()
         let row = a.buttons["diary-fav-\(slug)"]
-        for _ in 0..<12 where !row.exists { a.swipeUp() }
+        for _ in 0..<60 where !row.exists { a.swipeUp(velocity: .fast) }   // избранное ниже всей истории
         XCTAssertTrue(row.exists, "в «Дневнике» нет избранной тренировки")
         out("PHONE diary favorite row visible")
     }
@@ -1617,7 +1620,7 @@ final class E2EPhone: XCTestCase {
         let a = app(); login(a)
         a.buttons["tab-diary"].tap()
         let all = a.buttons["diary-all-favorites"]
-        for _ in 0..<12 where !all.exists || !all.isHittable { a.swipeUp() }
+        for _ in 0..<60 where !all.exists || !all.isHittable { a.swipeUp(velocity: all.exists ? .slow : .fast) }   // избранное ниже всей истории
         XCTAssertTrue(all.exists, "нет перехода «Всё избранное»"); all.tap()
         XCTAssertTrue(a.segmentedControls["fav-tabs"].waitForExistence(timeout: 8) || a.buttons["Тренировки 1"].waitForExistence(timeout: 3), "нет вкладок избранного")
         out("PHONE fav tabs=\(a.buttons.allElementsBoundByIndex.map { $0.label }.filter { $0.contains(" 1") || $0.contains(" 0") }.joined(separator: "|"))")
