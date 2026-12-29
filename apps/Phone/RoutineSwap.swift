@@ -36,6 +36,10 @@ struct RoutineSwapSheet: View {
 
     private func section(_ title: String, _ phase: PlanStep.Phase, _ options: [CardOption]) -> some View {
         Section(title) {
+            if m.plan.indices.contains(m.state.stepIndex), m.plan[m.state.stepIndex...].contains(where: { $0.phase == phase }) {
+                Button(phase == .warmup ? tr("Без разминки") : tr("Без заминки")) { m.act(.planEdited(.removePhase(phase))); dismiss() }
+                    .disabled(!loading.isEmpty).accessibilityIdentifier("swap-\(phase.rawValue)-none")
+            }
             ForEach(options) { o in
                 Button { Task { await pick(o, phase) } } label: {
                     HStack {

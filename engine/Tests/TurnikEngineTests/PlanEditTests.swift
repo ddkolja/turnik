@@ -65,6 +65,15 @@ struct PlanEditTests {
         #expect(s.plan.allSatisfy { $0.phase != .warmup }); #expect(s.phase == .intro); #expect(s.plan[s.stepIndex].phase == .main)
     }
 
+    @Test("убрать заминку, стоя в ней: тренировка заканчивается, а не возвращается к основной части")
+    func removeCooldownInside() {
+        let p = buildPlan(PlanInput(main: [item("a", reps: 5, rest: 0)], cycles: 1, cycleRestSec: 0, cooldownItems: [item("c", reps: 5, rest: 0)]))
+        let evs = start + [ev(2, .phaseSkipped, 1), ev(3, .stepCompleted(reps: 5), 2), ev(4, .phaseSkipped, 3)]
+        #expect(run(p, evs, now: 3).plan[run(p, evs, now: 3).stepIndex].phase == .cooldown)
+        let s = run(p, evs + [ev(5, .planEdited(.removePhase(.cooldown)), 4)], now: 4)
+        #expect(s.phase == .done); #expect(s.results.filter { $0.phase == .main }.count == 1)
+    }
+
     @Test("поменять местами: порядок меняется в каждом оставшемся круге")
     func swapAB() {
         let s = edited(plan3x3(), .swap(a: "a", b: "b", phase: .main))

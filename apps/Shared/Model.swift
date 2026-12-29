@@ -812,6 +812,9 @@ final class Model: ObservableObject {
     }
     private func submitIfFinished() {
         PaceStore.sync()
+        #if os(iOS)
+        Publisher.shared.holding = state.status == .finished ? session.currentWorkout : nil
+        #endif
         // Только по своему плану: чужой записал бы не ту тренировку.
         if let w = session.currentWorkout, session.planFits, state.status == .finished || state.status == .closed,
            !UserDefaults.standard.bool(forKey: Self.sentKey(w, state.reopened)), !UserDefaults.standard.bool(forKey: "dropped.\(w)"), !submitting.contains(w),

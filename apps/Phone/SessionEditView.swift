@@ -1,8 +1,8 @@
 import SwiftUI
 import TurnikEngine
 
-// Правка шапки сделанной тренировки (когда закончил, минуты, калории) и удаление всей записи.
-// Упражнения правятся на самом экране тренировки, по кругам (DoneRoundsView).
+// Правка сделанной тренировки: шапка (когда закончил, минуты, калории), упражнения по кругам — тот же DoneRoundsView,
+// что и на экране тренировки (сохраняется сразу), и удаление всей записи.
 
 struct SessionEditView: View {
     let row: HistoryRow
@@ -42,6 +42,13 @@ struct SessionEditView: View {
                     HStack { Text(tr("Ккал")); Spacer(); TextField("", text: $kcal).keyboardType(.numberPad).multilineTextAlignment(.trailing).frame(width: 90).accessibilityIdentifier("se-kcal") }
                 }
                 Section {
+                    // Отдельным экраном, а не строкой этой формы: окно упражнения, открытое из строки формы, не принимало нажатий.
+                    NavigationLink(tr("Упражнения")) {
+                        ScrollView { DoneRoundsView(row: row, onChanged: onChanged).padding(16) }
+                            .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Упражнения")).navigationBarTitleDisplayMode(.inline)
+                    }.accessibilityIdentifier("se-exercises")
+                }
+                Section {
                     Button(tr("Удалить тренировку"), role: .destructive) { confirmDelete = true }.accessibilityIdentifier("se-delete-session")
                 }
             }
@@ -58,6 +65,12 @@ struct SessionEditView: View {
             .onAppear { if savedHead.isEmpty { savedHead = head; kcalShown = kcal } }
             .onChange(of: kcal) { _, v in if v != kcalShown { kcalByHand = true } }
             .onChange(of: minutes) { _, _ in recount() }
+            // Поправили круг — сервер уже хранит новые калории: «Сохранить» шапки не должно вернуть старые.
+            .onChange(of: row.kcal) { _, v in
+                guard !kcalByHand else { return }
+                kcalShown = v.map(String.init) ?? ""; kcal = kcalShown
+                savedHead = savedHead.split(separator: "|", omittingEmptySubsequences: false).dropLast().joined(separator: "|") + "|" + kcalShown
+            }
             .task { await loadPool() }
         }
     }

@@ -555,7 +555,9 @@ struct WorkoutCardView: View {
     @ViewBuilder private func phaseSection(_ title: String, id: String, binding: Binding<CardPhase>) -> some View {
         let p = binding.wrappedValue
         Section(title) {
-            if p.options.isEmpty {
+            if !WorkoutPrefs.bool(id == "warmup" ? WorkoutPrefs.warmupOn : WorkoutPrefs.cooldownOn) {
+                Text(tr("Выключено в настройках тренировки")).foregroundStyle(T.textSecondary).accessibilityIdentifier("card-\(id)-off")
+            } else if p.options.isEmpty {
                 Text(tr("Нет наборов")).foregroundStyle(T.textSecondary)
             } else {
                 Toggle(tr("Включить"), isOn: binding.include).tint(T.accent).accessibilityIdentifier("card-\(id)-toggle")
@@ -633,16 +635,17 @@ struct WorkoutCardView: View {
         guard let c = card else { return }
         starting = true; defer { starting = false }
         m.wakeWatch()
-        func pick(_ p: CardPhase) -> String { (!p.include || p.selected == nil) ? "none" : p.selected! }
+        func pick(_ p: CardPhase, _ on: String) -> String { (!p.include || p.selected == nil) ? "none" : WorkoutPrefs.routine(p.selected!, on) }
+        let warm = pick(c.warmup, WorkoutPrefs.warmupOn), cool = pick(c.cooldown, WorkoutPrefs.cooldownOn)
         do {
             saving?.cancel()
             if CardDrafts.read(target.id) != nil { saveNote = .saving; await saveNow() }
             let d: Data
             if CardDrafts.read(target.id) != nil {   // правки не дошли: занимаемся по тому, что на карточке
-                guard let local = OfflineStore.plan(workout: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown), card: c.editJSON) else { throw OfflineStore.NotSaved() }
+                guard let local = OfflineStore.plan(workout: target.id, warmup: warm, cooldown: cool, card: c.editJSON) else { throw OfflineStore.NotSaved() }
                 d = local
             } else {
-                d = try await API.shared.startPlanData(id: target.id, warmup: pick(c.warmup), cooldown: pick(c.cooldown), card: c.editJSON)
+                d = try await API.shared.startPlanData(id: target.id, warmup: warm, cooldown: cool, card: c.editJSON)
             }
             try m.launch(d, title: target.title) { await start() }
         } catch { self.error = error.localizedDescription }

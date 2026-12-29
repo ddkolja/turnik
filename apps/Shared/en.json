@@ -1,4 +1,5 @@
 {
+  "Опубликуем после «Готово».": "Posts after you tap Done.",
   "Не отправлено тренировок: %@. Посмотреть": "Workouts not sent: %@. View",
   "Всё отправлено": "Everything is sent",
   "Отправляю…": "Sending\u2026",
@@ -1086,5 +1087,9 @@
   "Убрать: %@ %@": "Remove: %@ %@",
   "Где заменить?": "Replace where?",
   "Только здесь: %@ %@": "Only here: %@ %@",
-  "Везде": "Everywhere"
+  "Везде": "Everywhere",
+  "Выключенная убирается из идущей тренировки и не добавляется в следующие.": "Turned off: removed from the current workout and not added to the next ones.",
+  "Выключено в настройках тренировки": "Turned off in workout settings",
+  "Без разминки": "No warm-up",
+  "Без заминки": "No cool-down"
 }

@@ -166,7 +166,14 @@ final class Audit: XCTestCase {
         let st = a.staticTexts["status"], tl = a.staticTexts["target-left"]
         for _ in 0..<40 where !tl.exists && !(st.exists && st.label.contains("КРУГ")) { if a.buttons["next"].exists { a.buttons["next"].tap() }; usleep(600_000) }
     }
-    func screenText(_ a: XCUIApplication) -> String { a.staticTexts.allElementsBoundByIndex.prefix(25).map(\.label).filter { !$0.isEmpty }.joined(separator: " · ") }
+    /// Одним снимком: по номерам элементы читать нельзя, пока экран сменяется.
+    func screenText(_ a: XCUIApplication) -> String {
+        guard let root = try? a.snapshot() else { return "" }
+        var out: [String] = []
+        func walk(_ e: XCUIElementSnapshot) { if e.elementType == .staticText, !e.label.isEmpty { out.append(e.label) }; e.children.forEach(walk) }
+        walk(root)
+        return out.prefix(25).joined(separator: " · ")
+    }
 
     // А2: «Изменить тренировку» на упражнении и на отдыхе
     func test06EditDuringWorkout() {

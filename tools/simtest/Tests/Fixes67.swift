@@ -109,3 +109,56 @@ extension Audit {
         quit(a)
     }
 }
+
+/// T-72 (владелец 29.12): упражнения сделанной тренировки правятся и из окна «Править»; разминка и заминка отключаются.
+extension Audit {
+    /// Перед прогоном скрипт заводит запись «QA круги».
+    func testT72EditFromPravit() {
+        continueAfterFailure = false
+        let a = enter(); allowHealth(a); a.buttons["tab-diary"].firstMatch.tap(); sleep(3)
+        let rec = by(a, "history-open-").firstMatch; XCTAssertTrue(rec.waitForExistence(timeout: 8), "нет записей"); rec.tap(); sleep(3)
+        a.buttons["session-edit"].tap(); XCTAssertTrue(a.buttons["se-close"].waitForExistence(timeout: 6))
+        let link = a.buttons["se-exercises"]; XCTAssertTrue(link.waitForExistence(timeout: 4), "в окне «Править» нет упражнений"); link.tap(); sleep(2)
+        // в дереве может остаться и строка экрана под окном: окно — последняя
+        let rows = a.buttons.matching(identifier: "done-row-0"); XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 6), "строк нет")
+        let row = rows.element(boundBy: rows.count - 1)
+        row.tap(); XCTAssertTrue(a.buttons["done-ok"].waitForExistence(timeout: 6), "строка не открылась"); sleep(1)
+        a.buttons["done-plus"].tap(); a.buttons["done-ok"].tap(); sleep(3)
+        XCTAssertTrue(row.label.contains("11"), row.label)
+        a.navigationBars.buttons["BackButton"].firstMatch.tap(); sleep(1)
+        a.buttons["se-close"].tap(); sleep(2)
+        XCTAssertFalse(a.buttons["se-close"].exists, "окно не закрылось: правка круга не должна считаться несохранённой")
+        XCTAssertTrue(a.buttons["done-row-0"].label.contains("11"), a.buttons["done-row-0"].label)
+    }
+
+    func testT72CooldownOff() {
+        continueAfterFailure = false
+        let a = enter(); card(a, reset: true)
+        for id in ["card-warmup-toggle", "card-cooldown-toggle"] {
+            let t = a.switches[id]; reveal(a, t); if (t.value as? String) == "0" { t.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap(); sleep(1) }
+        }
+        // свой старт: общий `begin` выключает разминку, а она здесь нужна
+        func start() { let b = a.buttons["card-start"]; reveal(a, b); b.tap() }
+        func pausePlayer() { let p = a.buttons["pause"]; XCTAssertTrue(p.waitForExistence(timeout: 40), "нет паузы"); p.tap(); sleep(1) }
+        start(); pausePlayer()
+        func press(_ id: String) { let b = a.buttons[id]; _ = b.waitForExistence(timeout: 6); reveal(a, b); b.tap(); sleep(2) }
+        func none(_ phase: String) -> XCUIElement { a.buttons.matching(NSPredicate(format: "identifier ==[c] %@", "swap-\(phase)-none")).firstMatch }
+        // строка «Без разминки» в окне «Разминка и заминка»
+        press("pause-routines"); XCTAssertTrue(none("warmup").waitForExistence(timeout: 8), "нет «Без разминки»"); none("warmup").tap(); sleep(2)
+        if a.buttons["pause"].exists { a.buttons["pause"].tap(); sleep(1) }
+        press("edit-workout"); XCTAssertFalse(a.buttons["pe-rm-warmup"].exists, "разминка осталась"); XCTAssertTrue(a.buttons["pe-rm-cooldown"].exists, "заминки не было")
+        a.swipeDown(velocity: .fast); sleep(2)
+        // выключатель в настройках убирает заминку из идущей тренировки
+        press("sound-settings"); let s = a.switches["snd-cooldown"]; XCTAssertTrue(s.waitForExistence(timeout: 6), "в настройках нет «Заминки»")
+        s.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap(); sleep(1); XCTAssertEqual(s.value as? String, "0"); a.buttons["snd-done"].tap(); sleep(2)
+        press("edit-workout"); XCTAssertFalse(a.buttons["pe-rm-cooldown"].exists, "заминка осталась после выключения"); a.swipeDown(velocity: .fast); sleep(2)
+        quit(a)
+        // и не берётся в следующую
+        card(a); let off = a.staticTexts["card-cooldown-off"]; reveal(a, off); XCTAssertTrue(off.exists, "карточка не говорит, что заминка выключена")
+        start(); pausePlayer()
+        press("edit-workout"); XCTAssertFalse(a.buttons["pe-rm-cooldown"].exists, "новая тренировка началась с заминкой"); a.swipeDown(velocity: .fast); sleep(2)
+        // вернуть как было
+        press("sound-settings"); let s2 = a.switches["snd-cooldown"]; _ = s2.waitForExistence(timeout: 6); s2.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap(); sleep(1); a.buttons["snd-done"].tap(); sleep(1)
+        quit(a)
+    }
+}

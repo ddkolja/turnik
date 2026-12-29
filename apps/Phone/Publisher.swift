@@ -22,6 +22,11 @@ final class Publisher: ObservableObject {
     @Published private(set) var drafts: [String: Draft]
     @Published private(set) var notes: [String: String] = [:]
     private var busy = false
+    /// Тренировка с открытым итогом: пока не нажали «Готово», сама в ленту не уходит.
+    var holding: UUID? { didSet { if oldValue != holding { objectWillChange.send(); if oldValue != nil { flush(now: true) } } } }
+    /// Нажали «Опубликовать» прямо на итоге — эту отправляем, не дожидаясь «Готово».
+    private var released: Set<UUID> = []
+    func isHeld(_ w: UUID) -> Bool { holding == w && !released.contains(w) }
     private var lastTry = Date.distantPast
 
     private init() {
@@ -49,11 +54,20 @@ final class Publisher: ObservableObject {
         save(w.uuidString, Draft(visibility: visibility, sent: true))
     }
 
-    /// Человек выбрал видимость, добавил фото или нажал «Опубликовать».
-    func publish(_ w: UUID, visibility: String? = nil, media: Data? = nil) {
+    /// Выбрал видимость или добавил фото: меняется черновик. Уже опубликованное отправляется заново.
+    func change(_ w: UUID, visibility: String? = nil, media: Data? = nil) {
         var d = draft(w)
         if let visibility { d.visibility = visibility }
         if let media { d.media = media }
+        if d.sent { d.wanted = true; d.sent = false }
+        save(w.uuidString, d)
+        flush(now: true)
+    }
+
+    /// Нажал «Опубликовать».
+    func publish(_ w: UUID) {
+        released.insert(w)
+        var d = draft(w)
         d.wanted = true; d.sent = false
         save(w.uuidString, d)
         flush(now: true)
@@ -61,7 +75,8 @@ final class Publisher: ObservableObject {
 
     func flush(now: Bool = false) {
         guard !busy, now || Date().timeIntervalSince(lastTry) > 20 else { return }
-        let todo = drafts.filter { $0.value.wanted && !$0.value.sent && UserDefaults.standard.bool(forKey: "submitted.\($0.key)") }
+        let held = holding.flatMap { isHeld($0) ? $0.uuidString : nil }
+        let todo = drafts.filter { $0.value.wanted && !$0.value.sent && $0.key != held && UserDefaults.standard.bool(forKey: "submitted.\($0.key)") }
         guard !todo.isEmpty else { return }
         busy = true; lastTry = Date()
         Task {
@@ -129,7 +144,7 @@ struct PublishBlock: View {
         let d = p.draft(workout)
         VStack(alignment: .leading, spacing: 12) {
             Text(tr("Лента")).font(.subheadline.weight(.bold)).foregroundStyle(.secondary)
-            Picker(tr("Кто видит"), selection: Binding(get: { d.visibility }, set: { p.publish(workout, visibility: $0) })) { VisibilityOptions() }.pickerStyle(.segmented).accessibilityIdentifier("publish-visibility")
+            Picker(tr("Кто видит"), selection: Binding(get: { d.visibility }, set: { p.change(workout, visibility: $0) })) { VisibilityOptions() }.pickerStyle(.segmented).accessibilityIdentifier("publish-visibility")
             if let preview {
                 Image(uiImage: preview).resizable().scaledToFill().frame(maxWidth: .infinity).frame(height: 180)
                     .clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityLabel(tr("Фото тренировки"))
@@ -146,6 +161,7 @@ struct PublishBlock: View {
             else if !failure.isEmpty { Text(failure).font(.footnote).foregroundStyle(.orange) }
             else if let n = p.notes[workout.uuidString] { Text(tf("В ленту не ушло: %@", n)).font(.footnote).foregroundStyle(.orange) }
             else if d.sent { Label(tr("Опубликовано"), systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(.green).accessibilityIdentifier("publish-done") }
+            else if p.isHeld(workout), d.wanted || Publisher.auto { Text(tr("Опубликуем после «Готово».")).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("publish-after-done") }
             else if d.wanted { Text(tr("Опубликуем, как только тренировка сохранится на сервере.")).font(.footnote).foregroundStyle(.secondary) }
             else { Button { p.publish(workout) } label: { Label(tr("Опубликовать"), systemImage: "paperplane").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.borderedProminent).accessibilityIdentifier("publish-now") }
             PublishDefaults().font(.footnote)
@@ -167,7 +183,7 @@ struct PublishBlock: View {
         do {
             guard let jpeg = image.jpegData(compressionQuality: 0.85) else { return }
             try jpeg.write(to: url)
-            p.publish(workout, media: try await API.shared.upload(file: url, mime: "image/jpeg"))
+            p.change(workout, media: try await API.shared.upload(file: url, mime: "image/jpeg"))
         } catch { failure = error.localizedDescription; preview = nil }
     }
 }

@@ -57,7 +57,8 @@ extension Timeline {
             let next = plan.enumerated().filter { !($0.offset >= from && $0.element.phase == ph) }.map(\.element)
             guard !next.isEmpty else { return }
             plan = next; dropOverridesAhead()
-            if hitCurrent { step = min(step, plan.count - 1); reenter(at: t, exercise: false) }
+            // Впереди ничего не осталось (убрали заминку, стоя в ней) — тренировка закончена.
+            if hitCurrent { reenter(at: t, exercise: false) }
         case .setRoutine(let ph, let items): setRoutine(ph, items, at: t)
 
         case .setRest(let ex, let ph, let sec):

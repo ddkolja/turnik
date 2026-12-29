@@ -23,6 +23,7 @@ extension Audit {
         for _ in 0..<3 { allowHealth(a, wait: 20) }   // окон может быть несколько подряд: тренировки, затем вес
         dump(a, "weight1"); note("Вес: после доступа", texts(a).contains("83"), String(texts(a).suffix(200)))
         XCUIDevice.shared.press(.home); guard addWeight("82") else { return }
-        a.activate(); sleep(6); a.buttons["tab-progress"].tap(); sleep(4); let w = any(a, "weight-latest"); reveal(a, w); note("Вес пришёл сам", w.label.contains("82"), w.label)
+        a.activate(); sleep(3); for _ in 0..<2 { allowHealth(a, wait: 20) }   // при возвращении «Здоровье» может спросить ещё раз — про остальные данные
+        sleep(3); a.buttons["tab-progress"].tap(); sleep(4); let w = any(a, "weight-latest"); let shown = reveal(a, w); dump(a, "weight_progress"); XCTAssertTrue(shown && w.exists, "в «Прогрессе» нет последнего веса"); note("Вес пришёл сам", w.label.contains("82"), w.label)
     }
 }

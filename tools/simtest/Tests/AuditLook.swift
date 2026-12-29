@@ -16,6 +16,8 @@ extension Audit {
         var rus = Set<String>(), bad = [String](), cut = [String](), n = 0
         func walk(_ e: XCUIElementSnapshot, _ dis: Bool) {
             let dis = dis || !e.isEnabled, t = e.label
+            // идущая тренировка накрывает список тренировок: его строки остаются в дереве, но не видны
+            if screen.hasSuffix("плеер") || screen.hasSuffix("пауза"), e.identifier.hasPrefix("workout-"), e.identifier != "workout-log-open" { return }
             if !t.isEmpty, e.elementType != .application, t.range(of: "[А-Яа-яЁё]", options: .regularExpression) != nil { rus.insert(t.prefix(50) + (e.identifier.isEmpty ? "" : " [\(e.identifier)]")) }
             let f = e.frame
             if e.elementType == .staticText, !t.isEmpty, f.width > 3, f.height > 3 {

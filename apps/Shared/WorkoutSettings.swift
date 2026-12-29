@@ -24,6 +24,10 @@ struct WorkoutSettings: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    PrefToggle(title: tr("Разминка"), key: WorkoutPrefs.warmupOn, id: "snd-warmup")
+                    PrefToggle(title: tr("Заминка"), key: WorkoutPrefs.cooldownOn, id: "snd-cooldown")
+                } footer: { Text(tr("Выключенная убирается из идущей тренировки и не добавляется в следующие.")) }
                 Section(tr("Автопауза через 3 минуты")) {
                     PrefToggle(title: tr("В круговой и других форматах"), key: WorkoutPrefs.autoPause, id: "snd-autopause")
                     PrefToggle(title: tr("«По подходам»"), key: WorkoutPrefs.autoPauseSets, id: "snd-autopause-sets")

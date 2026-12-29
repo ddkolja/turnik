@@ -102,14 +102,34 @@ extension Audit {
         continueAfterFailure = true
         let a = enter(); a.buttons["workout-add"].tap(); let v = a.buttons["workout-volume"]; guard press(a, v, "Сумма", wait: 2) else { dump(a, "novolume"); return }
         press(a, a.buttons["vol-pick"], "vol-pick", wait: 2); let c = label(a, "Закрыть"); note("кн-сумма-выбор-Закрыть", c.exists, "\(c.exists)"); if c.exists { c.tap(); sleep(1) }; dump(a, "vol5")
-        press(a, a.buttons["vol-start"], "vol-start"); fill(a, "vol-draft", "15"); press(a, a.buttons["vol-add"], "vol-add"); let row = a.cells.containing(NSPredicate(format: "label CONTAINS '15'")).firstMatch
+        // «Начать» включается только после выбора упражнения
+        a.buttons["vol-pick"].tap(); sleep(2); let one = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vol-ex-'")).firstMatch; if one.waitForExistence(timeout: 5) { one.tap(); sleep(1) }
+        let go = a.buttons["vol-start"]; if go.waitForExistence(timeout: 4), go.isHittable, go.isEnabled { go.tap(); sleep(2); note("кн-vol-start", a.textFields["vol-draft"].exists, "поле подхода") } else { note("кн-vol-start", nil, "не нажать: есть=\(go.exists)") }; fill(a, "vol-draft", "15"); press(a, a.buttons["vol-add"], "vol-add"); let row = a.cells.containing(NSPredicate(format: "label CONTAINS '15'")).firstMatch
         if row.exists { row.swipeLeft(); sleep(1); let d = label(a, "Удалить подход"); let d2 = d.exists ? d : label(a, "Удалить"); if d2.exists { d2.tap(); sleep(1); note("кн-vol-удалить подход", true, "нажато") } else { note("кн-vol-удалить подход", nil, "кнопка при смахивании не найдена") } }
     }
+    /// Владелец 29.12.2026: выбор «кто видит» только выбирает, пост уходит после «Готово».
+    func testPublishOnDone() {
+        let a = enter(); card(a, reset: true); begin(a); a.buttons["next"].tap(); sleep(2); a.buttons["pause"].tap(); sleep(1); reveal(a, a.buttons["finish"]); a.buttons["finish"].tap(); sleep(1); label(a, "Завершить тренировку").tap()
+        XCTAssertTrue(a.buttons["done"].waitForExistence(timeout: 10)); sleep(8)
+        let sent = any(a, "publish-done")
+        XCTAssertFalse(sent.exists, "пост ушёл до «Готово»")
+        let only = a.segmentedControls["publish-visibility"].buttons["Только я"]; XCTAssertTrue(reveal(a, only)); only.tap(); sleep(6)
+        XCTAssertTrue(only.isSelected, "выбор не запомнился")
+        XCTAssertFalse(sent.exists, "касание переключателя отправило пост")
+        a.buttons["done"].tap(); sleep(8)
+        a.buttons["tab-diary"].tap(); sleep(3)
+        let row = a.buttons.matching(NSPredicate(format: "label CONTAINS 'Дьявольский'")).firstMatch; XCTAssertTrue(reveal(a, row)); row.tap(); sleep(3)
+        XCTAssertTrue(reveal(a, sent), "после «Готово» пост не ушёл")
+        XCTAssertTrue(a.segmentedControls["publish-visibility"].buttons["Только я"].isSelected, "ушло не с той видимостью")
+    }
+
     func test79Publish() {
         continueAfterFailure = true
         let a = enter(); card(a, reset: true); begin(a); a.buttons["next"].tap(); sleep(2); a.buttons["pause"].tap(); sleep(1); reveal(a, a.buttons["finish"]); a.buttons["finish"].tap(); sleep(1); label(a, "Завершить тренировку").tap(); _ = a.buttons["done"].waitForExistence(timeout: 10); sleep(3); dump(a, "sum5")
         press(a, a.buttons["summary-fav"], "summary-fav"); press(a, any(a, "summary-share"), "summary-share", wait: 2); let x = a.buttons.matching(NSPredicate(format: "identifier == 'header.closeButton' OR label IN {'Close','Закрыть'}")).firstMatch; if x.exists { x.tap() } else { a.swipeDown(velocity: .fast) }; sleep(1)
-        press(a, a.buttons["publish-visibility"].exists ? a.buttons["publish-visibility"] : any(a, "publish-visibility"), "publish-visibility"); a.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.02)).tap(); sleep(1); note("кн-publish-photo", any(a, "publish-photo").exists ? true : nil, "есть=\(any(a, "publish-photo").exists)")
+        // переключатель из трёх: нажать невыбранный вариант и проверить, что выбор переехал
+        let only = a.segmentedControls["publish-visibility"].buttons["Только я"]; if reveal(a, only) { let was = only.isSelected; only.tap(); sleep(1); note("кн-publish-visibility", !was && only.isSelected, "было выбрано=\(was), стало=\(only.isSelected)") } else { note("кн-publish-visibility", nil, "не найдена на экране") }
+        note("кн-publish-photo", any(a, "publish-photo").exists ? true : nil, "есть=\(any(a, "publish-photo").exists)")
         press(a, a.buttons["publish-now"], "publish-now", wait: 4); note("З7-публикация", nil, String(screenText(a).suffix(200))); if a.buttons["done"].exists { reveal(a, a.buttons["done"]); a.buttons["done"].tap(); sleep(2) }
         a.buttons["tab-feed"].tap(); sleep(3); note("З7-в ленте", texts(a).contains("Дьявольский"), String(screenText(a).prefix(200)))
     }

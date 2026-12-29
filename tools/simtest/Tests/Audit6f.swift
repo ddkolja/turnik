@@ -86,10 +86,10 @@ extension Audit {
         let a = enter(); let n = a.buttons["nav-routines"]; reveal(a, n); n.tap(); sleep(2); a.buttons["practice-warmup"].tap(); sleep(2); a.buttons["rb-open"].tap(); sleep(2); fill(a, "rb-name", "Мой набор"); a.typeText("\n")
         for i in 0..<2 { let b = a.buttons["rb-add"]; reveal(a, b); b.tap(); sleep(2); let p = picks(a).element(boundBy: i); _ = p.waitForExistence(timeout: 6); p.tap(); sleep(1) }
         if let e = a.buttons.matching(NSPredicate(format: "label IN {'Изменить','Edit'}")).allElementsBoundByIndex.first(where: { $0.isHittable && $0.frame.minY > 700 }) { e.tap(); sleep(2) }
-        let q = a.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'")); func order() -> [String] { q.allElementsBoundByIndex.sorted { $0.frame.minY < $1.frame.minY }.map(\.label) }
-        let before = order(); guard before.count > 1 else { note("кн-набор: перетащить", nil, "ручек \(before.count)"); dump(a, "f_rb9"); return }
+        let q = a.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Reorder'")); func order() -> [String] { a.staticTexts.matching(NSPredicate(format: "identifier BEGINSWITH 'rb-item-'")).allElementsBoundByIndex.map { (y: $0.frame.minY, n: $0.label) }.sorted { $0.y < $1.y }.map(\.n) }
+        _ = q.element(boundBy: 1).waitForExistence(timeout: 5); let before = order(); guard before.count > 1 else { note("кн-набор: перетащить", nil, "ручек \(before.count)"); dump(a, "f_rb9"); return }
         q.element(boundBy: 1).press(forDuration: 1.0, thenDragTo: q.element(boundBy: 0)); sleep(2); dump(a, "f_rb9")
-        note("кн-набор: перетащить", order() != before, "\(before) → \(order())")
+        let after = order(); note("кн-набор: перетащить", after != before, "\(before) → \(after)")
     }
     func testF9Tips() {
         continueAfterFailure = true

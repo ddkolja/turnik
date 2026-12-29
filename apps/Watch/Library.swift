@@ -190,8 +190,8 @@ struct WatchCard: View {
     @ViewBuilder private var optionsPage: some View {
         if let c = card {
             List {
-                if !c.warmup.options.isEmpty { Toggle(tr("Разминка"), isOn: remembered($warm, "warmup")).tint(T.accent).accessibilityIdentifier("watch-warm") }
-                if !c.cooldown.options.isEmpty { Toggle(tr("Заминка"), isOn: remembered($cool, "cooldown")).tint(T.accent).accessibilityIdentifier("watch-cool") }
+                if !c.warmup.options.isEmpty, WorkoutPrefs.bool(WorkoutPrefs.warmupOn) { Toggle(tr("Разминка"), isOn: remembered($warm, "warmup")).tint(T.accent).accessibilityIdentifier("watch-warm") }
+                if !c.cooldown.options.isEmpty, WorkoutPrefs.bool(WorkoutPrefs.cooldownOn) { Toggle(tr("Заминка"), isOn: remembered($cool, "cooldown")).tint(T.accent).accessibilityIdentifier("watch-cool") }
                 Button {
                     let on = !fav
                     fav = on   // сразу отзывается, как на телефоне; ответ сервера уточнит
@@ -234,7 +234,7 @@ struct WatchCard: View {
         starting = true; defer { starting = false }
         // Включить можно и то, что на телефоне выключено: набор — выбранный раньше или обычный.
         func pick(_ on: Bool, _ p: Card.Phase) -> String { on ? p.selected ?? (p.options.first { $0.isDefault == true } ?? p.options.first)?.id ?? "none" : "none" }
-        let w = pick(warm, c.warmup), k = pick(cool, c.cooldown)
+        let w = WorkoutPrefs.routine(pick(warm, c.warmup), WorkoutPrefs.warmupOn), k = WorkoutPrefs.routine(pick(cool, c.cooldown), WorkoutPrefs.cooldownOn)
         do {
             let d = try await Net.startPlan(id: workout.id, warmup: w, cooldown: k)
             try m.launch(d, title: workout.nameRu) { await start(c) }
