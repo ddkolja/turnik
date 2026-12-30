@@ -37,7 +37,7 @@ struct CatalogRow: View {
                     HStack(spacing: 3) {
                         ForEach(1...5, id: \.self) { d in Circle().fill(d <= w.difficulty ? T.accent : T.border).frame(width: 6, height: 6) }
                     }.accessibilityHidden(true)
-                    if w.own { Text(tr("моя")).font(.caption2.weight(.heavy)).foregroundStyle(T.accent) }
+                    if w.own { Text(tr("моя")).font(.caption2.weight(.heavy)).foregroundStyle(T.accentText) }
                 }
             }
             Spacer(minLength: 0)

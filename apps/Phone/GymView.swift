@@ -55,7 +55,7 @@ struct GymView: View {
                         Button(role: .destructive) { removing = p } label: { Image(systemName: "trash").padding(8).background(T.surface, in: Circle()).overlay(Circle().stroke(T.border)) }.buttonStyle(.borderless).accessibilityIdentifier("gym-del-\(p.name)")
                     }
                     if p.isActive {
-                        Text(tr("Сейчас занимаюсь здесь")).font(.system(size: 13, weight: .heavy)).foregroundStyle(T.accent).accessibilityIdentifier("gym-active-\(p.name)")
+                        Text(tr("Сейчас занимаюсь здесь")).font(.system(size: 13, weight: .heavy)).foregroundStyle(T.accentText).accessibilityIdentifier("gym-active-\(p.name)")
                     } else {
                         Button { Task { await run { try await API.shared.activateGym(p.id) } } } label: { pill(tr("Занимаюсь здесь")).frame(maxWidth: .infinity) }.buttonStyle(.borderless).accessibilityIdentifier("gym-use-\(p.name)")
                     }
@@ -78,7 +78,7 @@ struct GymView: View {
 
     private func pill(_ t: String) -> some View {
         Text(t).font(.system(size: 13, weight: .bold)).padding(.horizontal, 12).padding(.vertical, 8)
-            .background(T.surface, in: Capsule()).overlay(Capsule().stroke(T.border)).foregroundStyle(T.accent)
+            .background(T.surface, in: Capsule()).overlay(Capsule().stroke(T.border)).foregroundStyle(T.accentText)
     }
 
     private func load() async {

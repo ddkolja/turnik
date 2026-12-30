@@ -158,12 +158,12 @@ struct PublishBlock: View {
                     .buttonStyle(.bordered).accessibilityIdentifier("publish-photo")
             }.disabled(uploading)
             if uploading { ProgressView() }
-            else if !failure.isEmpty { Text(failure).font(.footnote).foregroundStyle(.orange) }
-            else if let n = p.notes[workout.uuidString] { Text(tf("В ленту не ушло: %@", n)).font(.footnote).foregroundStyle(.orange) }
+            else if !failure.isEmpty { Text(failure).font(.footnote).foregroundStyle(T.accentText) }
+            else if let n = p.notes[workout.uuidString] { Text(tf("В ленту не ушло: %@", n)).font(.footnote).foregroundStyle(T.accentText) }
             else if d.sent { Label(tr("Опубликовано"), systemImage: "checkmark.circle.fill").font(.footnote.weight(.semibold)).foregroundStyle(.green).accessibilityIdentifier("publish-done") }
             else if p.isHeld(workout), d.wanted || Publisher.auto { Text(tr("Опубликуем после «Готово».")).font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("publish-after-done") }
             else if d.wanted { Text(tr("Опубликуем, как только тренировка сохранится на сервере.")).font(.footnote).foregroundStyle(.secondary) }
-            else { Button { p.publish(workout) } label: { Label(tr("Опубликовать"), systemImage: "paperplane").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.borderedProminent).accessibilityIdentifier("publish-now") }
+            else { Button { p.publish(workout) } label: { Label(tr("Опубликовать"), systemImage: "paperplane").frame(maxWidth: .infinity, minHeight: 44) }.buttonStyle(.borderedProminent).tint(T.accent).accessibilityIdentifier("publish-now") }
             PublishDefaults().font(.footnote)
         }
         .onChange(of: picked) { _, item in

@@ -34,7 +34,7 @@ struct ExerciseEditSheet: View {
                         HStack(spacing: 8) {
                             ForEach([50, 100, 200, 300], id: \.self) { v in
                                 Button("\(v)") { hideKeyboard(); volume.wrappedValue = v }
-                                    .buttonStyle(.bordered).tint(volume.wrappedValue == v ? T.accent : T.textSecondary).font(.footnote.weight(.semibold)).accessibilityIdentifier("ee-volume-\(v)")
+                                    .buttonStyle(.bordered).tint(volume.wrappedValue == v ? T.accentText : T.textSecondary).font(.footnote.weight(.semibold)).accessibilityIdentifier("ee-volume-\(v)")
                             }
                         }
                     } else {
@@ -47,7 +47,7 @@ struct ExerciseEditSheet: View {
                     HStack(spacing: 8) {
                         ForEach([0, 15, 30, 60], id: \.self) { v in
                             Button(v == 0 ? tr("Без отдыха") : "\(v) " + tr("с")) { rest = v }
-                                .buttonStyle(.bordered).tint(rest == v ? T.accent : T.textSecondary).font(.footnote.weight(.semibold))
+                                .buttonStyle(.bordered).tint(rest == v ? T.accentText : T.textSecondary).font(.footnote.weight(.semibold))
                         }
                     }
                     }

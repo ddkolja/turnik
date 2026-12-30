@@ -323,7 +323,7 @@ struct ProfileView: View {
                 Row(icon: "mappin.and.ellipse", title: tr("Мои площадки")) { Image(systemName: "chevron.right").foregroundStyle(T.textSecondary) }.contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityIdentifier("profile-gyms")
             Divider().overlay(T.border)
-            VStack(spacing: 8) { PublishDefaults() }.tint(T.accent).padding(.horizontal, 14).padding(.vertical, 10)
+            VStack(spacing: 8) { PublishDefaults() }.tint(T.accentText).padding(.horizontal, 14).padding(.vertical, 10)
             Divider().overlay(T.border)
             ReminderSettings().tint(T.accent).padding(.horizontal, 14).padding(.vertical, 10)
             Divider().overlay(T.border)
@@ -403,7 +403,7 @@ struct AvatarView: View {
     var body: some View {
         Group {
             if let img = Self.image(url) { Image(uiImage: img).resizable().scaledToFill() }
-            else { Text(String(name.prefix(1)).uppercased()).font(.system(size: size * 0.42, weight: .heavy)).frame(maxWidth: .infinity, maxHeight: .infinity).background(T.accent.opacity(0.25)).foregroundStyle(T.accent) }
+            else { Text(String(name.prefix(1)).uppercased()).font(.system(size: size * 0.42, weight: .heavy)).frame(maxWidth: .infinity, maxHeight: .infinity).background(T.accent.opacity(0.25)).foregroundStyle(T.accentText) }
         }.frame(width: size, height: size).clipShape(Circle()).overlay(Circle().stroke(T.border, lineWidth: 1))
     }
     static func image(_ dataURL: String?) -> UIImage? {
@@ -446,7 +446,7 @@ struct ProfileEditor: View {
                 Section(tr("Фотография")) {
                     HStack(spacing: 14) {
                         AvatarView(url: avatar, name: name.isEmpty ? p.displayName : name, size: 64)
-                        PhotosPicker(selection: $photo, matching: .images) { Text(avatar == nil ? tr("Выбрать фото") : tr("Заменить")).foregroundStyle(T.accent).bold() }.accessibilityIdentifier("edit-photo")
+                        PhotosPicker(selection: $photo, matching: .images) { Text(avatar == nil ? tr("Выбрать фото") : tr("Заменить")).foregroundStyle(T.accentText).bold() }.accessibilityIdentifier("edit-photo")
                         if avatar != nil { Button(tr("Убрать")) { avatar = nil; avatarChanged = true }.foregroundStyle(.red) }
                     }
                 }

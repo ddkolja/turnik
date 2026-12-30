@@ -108,7 +108,7 @@ struct WeekCard: View {
                                 .foregroundStyle(now ? T.text : T.textSecondary).lineLimit(1).minimumScaleFactor(0.6)
                             RoundedRectangle(cornerRadius: 6).fill(now && d.seconds > 0 ? T.accent : d.seconds > 0 ? T.textSecondary.opacity(0.55) : T.border)
                                 .frame(maxWidth: 32).frame(height: Swift.max(6, CGFloat(d.seconds) / CGFloat(top) * 110))
-                            Text(weekday(d)).font(.system(size: 13, weight: now ? .heavy : .semibold)).foregroundStyle(now ? T.accent : T.textSecondary)
+                            Text(weekday(d)).font(.system(size: 13, weight: now ? .heavy : .semibold)).foregroundStyle(now ? T.accentText : T.textSecondary)
                         }.frame(maxWidth: .infinity).accessibilityElement(children: .ignore)
                             .accessibilityLabel(weekday(d)).accessibilityValue(tf("%@ мин", min))
                     }
@@ -143,8 +143,8 @@ struct WeightDiary: View {
                         let asc = Array(w.entries.reversed())
                         Chart {
                             ForEach(Array(asc.enumerated()), id: \.offset) { i, e in
-                                if asc.count > 1 { LineMark(x: .value("№", i), y: .value(tr("кг"), e.kg)).foregroundStyle(T.accent) }
-                                PointMark(x: .value("№", i), y: .value(tr("кг"), e.kg)).foregroundStyle(T.accent)
+                                if asc.count > 1 { LineMark(x: .value("№", i), y: .value(tr("кг"), e.kg)).foregroundStyle(T.accentText) }
+                                PointMark(x: .value("№", i), y: .value(tr("кг"), e.kg)).foregroundStyle(T.accentText)
                             }
                             if let t = w.targetKg { RuleMark(y: .value(tr("цель"), t)).foregroundStyle(Color.green.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4])) }
                         }

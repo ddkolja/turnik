@@ -86,7 +86,7 @@ struct PillStyle: ButtonStyle {
             .padding(.horizontal, 6).frame(maxWidth: .infinity, minHeight: 44)
             .background(on ? T.accent.opacity(0.18) : T.surface, in: Capsule())
             .overlay(Capsule().stroke(on ? T.accent : T.border, lineWidth: 1.5))
-            .foregroundStyle(on ? T.accent : T.text)
+            .foregroundStyle(on ? T.accentText : T.text)
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

@@ -49,6 +49,7 @@ enum T {
     static let border = Color(red: 0.165, green: 0.165, blue: 0.212)
     static let textSecondary = Color(red: 0.596, green: 0.596, blue: 0.651)
     static let text = Color.white
+    static let accentText = accent
     #endif
 }
 

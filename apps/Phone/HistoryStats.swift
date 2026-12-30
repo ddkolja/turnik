@@ -150,7 +150,7 @@ struct HistoryView: View {
             FlowLayout(spacing: 14) {
                 Text(Self.dateFmt.string(from: r.startedAt))
                 Label(durationText(r.durationSec), systemImage: "clock")
-                if let k = r.kcal { Label(tf("%@ ккал", k), systemImage: "flame.fill").foregroundStyle(T.accent) }
+                if let k = r.kcal { Label(tf("%@ ккал", k), systemImage: "flame.fill").foregroundStyle(T.accentText) }
                 if let h = r.hrAvg { Label("\(h)", systemImage: "heart.fill").foregroundStyle(T.heart) }
             }.font(.system(size: 13)).foregroundStyle(T.textSecondary)
             if !r.phasesLine.isEmpty { Text(r.phasesLine).font(.system(size: 12)).foregroundStyle(T.textSecondary) }

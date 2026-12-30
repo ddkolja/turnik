@@ -47,6 +47,7 @@ for r in csv.DictReader(open(inv), delimiter="\t"):
         hit = said = None
         if tag and len(re.sub(r'\\\(.*?\)+', '', tag)) >= 3: p = pattern(tag); hit = next((t for x, t in pressed.items() if p.match(x)), None); said = next((n for x, n in noted.items() if p.match(x)), None)
         if not hit and cap: hit = pressed.get(cap)
+        if not said and cap and r["устройство"] == "Watch": said = noted.get(cap)   # на часах проверка называет кнопку подписью, если метки нет
         why = v[1] if v else "нажатия этой кнопки не было ни в одном прошедшем прогоне"
         if said: v = (said[0], "нажата: " + said[1])
         else: v = ("работает", "нажата, прошёл " + hit) if hit and r["устройство"] != "Watch" else ("не проверено", why)

@@ -13,14 +13,14 @@ extension Audit {
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: W, height: H))
         guard let root = try? a.snapshot() else { return }
         let k = Double(W) / Double(root.frame.width), sw = root.frame.width, sh = root.frame.height
-        var rus = Set<String>(), bad = [String](), cut = [String](), n = 0
+        var rus = Set<String>(), bad = [String](), cut = [String](), orange = [String](), n = 0
         func walk(_ e: XCUIElementSnapshot, _ dis: Bool) {
             let dis = dis || !e.isEnabled, t = e.label
             // идущая тренировка накрывает список тренировок: его строки остаются в дереве, но не видны
             if screen.hasSuffix("плеер") || screen.hasSuffix("пауза"), e.identifier.hasPrefix("workout-"), e.identifier != "workout-log-open" { return }
             if !t.isEmpty, e.elementType != .application, t.range(of: "[А-Яа-яЁё]", options: .regularExpression) != nil { rus.insert(t.prefix(50) + (e.identifier.isEmpty ? "" : " [\(e.identifier)]")) }
             let f = e.frame
-            if e.elementType == .staticText, !t.isEmpty, f.width > 3, f.height > 3 {
+            if e.elementType == .staticText || e.elementType == .button, !t.isEmpty, f.width > 3, f.height > 3 {
                 if f.minX < -1 || f.maxX > sw + 1 { if f.minY >= 0, f.maxY <= sh { cut.append("\(t.prefix(30)) \(Int(f.minX))…\(Int(f.maxX))") } }
                 if f.minX >= 0, f.maxX <= sw, f.minY >= 60, f.maxY <= sh - 90 {
                     var hist = [Int: Int](); let x0 = Int(f.minX * k), x1 = Int(f.maxX * k), y0 = Int(f.minY * k), y1 = Int(f.maxY * k)
@@ -28,7 +28,12 @@ extension Audit {
                     func l(_ c: Int) -> Double { lum(Double((c >> 10) & 31) / 31, Double((c >> 5) & 31) / 31, Double(c & 31) / 31) }
                     if let bg = hist.max(by: { $0.value < $1.value })?.key {
                         let b = l(bg), best = hist.filter { $0.value >= 3 }.map { let v = l($0.key); return (max(v, b) + 0.05) / (min(v, b) + 0.05) }.max() ?? 1
-                        n += 1; if best < 2.5 { bad.append("\(t.prefix(30)) \(String(format: "%.1f", best))\(dis ? " (неактивно)" : "")") }
+                        n += 1
+                        // оранжевый текст: самый далёкий от фона цвет рамки — оранжевый; мелкому тексту нужно 4,5
+                        let far = hist.filter { $0.value >= 3 }.max { abs(l($0.key) - b) < abs(l($1.key) - b) }?.key ?? bg
+                        let (r, g, bl) = ((far >> 10) & 31, (far >> 5) & 31, far & 31)
+                        if r > g + 5, g >= bl, r > bl + 10, best < 4.5 { orange.append("\(t.prefix(30)) \(String(format: "%.1f", best))\(dis ? " (неактивно)" : "")") }
+                        if e.elementType == .staticText, best < 2.5 { bad.append("\(t.prefix(30)) \(String(format: "%.1f", best))\(dis ? " (неактивно)" : "")") }
                     }
                 }
             }
@@ -36,6 +41,7 @@ extension Audit {
         }
         walk(root, false)
         note("вид \(screen)", bad.filter { !$0.contains("неактивно") }.isEmpty && cut.isEmpty, "текстов \(n); бледные: \(bad.prefix(8)); за краем: \(cut.prefix(5))")
+        note("оранжевый \(screen)", orange.filter { !$0.contains("неактивно") }.isEmpty, "\(orange)")
         try? ("## \(screen)\n" + rus.sorted().joined(separator: "\n") + "\n").data(using: .utf8).map { d in
             let u = URL(fileURLWithPath: "/tmp/audit_look_\(screen.replacingOccurrences(of: " ", with: "_")).txt"); try d.write(to: u) }
     }

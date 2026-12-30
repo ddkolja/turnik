@@ -206,7 +206,7 @@ struct ExercisesView: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 6) {
                         Text(ex.nameRu).font(.system(size: 16, weight: .bold)).multilineTextAlignment(.leading)
-                        if ex.ownerUserId != nil { Text(tr("МОЁ")).font(.system(size: 10, weight: .bold)).foregroundStyle(T.accent).padding(.horizontal, 6).padding(.vertical, 2).background(T.accent.opacity(0.15), in: Capsule()) }
+                        if ex.ownerUserId != nil { Text(tr("МОЁ")).font(.system(size: 10, weight: .bold)).foregroundStyle(T.accentText).padding(.horizontal, 6).padding(.vertical, 2).background(T.accent.opacity(0.15), in: Capsule()) }
                     }
                     if let a = ExerciseSearch.matchedAlias(query, name: ex.nameRu, aliases: ex.aliases) { Text(a).font(.system(size: 13)).foregroundStyle(T.textSecondary) }
                     HStack(spacing: 8) {
@@ -264,13 +264,13 @@ struct ExerciseBody: View {
                 }
             }
             if let v = info?.videoUrl, let u = URL(string: v) {
-                SwiftUI.Link(destination: u) { Label(tr("Смотреть ролик"), systemImage: "play.circle.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(T.accent) }
+                SwiftUI.Link(destination: u) { Label(tr("Смотреть ролик"), systemImage: "play.circle.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(T.accentText) }
             }
             if let a = ex.aliases, !a.isEmpty { Text(tf("Ещё называют: %@", a.replacingOccurrences(of: ";", with: ","))).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("ex-aliases") }
             Text(ex.descriptionRu).font(.system(size: 14)).foregroundStyle(T.textSecondary).accessibilityIdentifier("ex-description")
             if let tips = info?.tipsRu, !tips.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Label(tr("СОВЕТ ТРЕНЕРА"), systemImage: "lightbulb").font(.system(size: 11, weight: .bold)).foregroundStyle(T.accent)
+                    Label(tr("СОВЕТ ТРЕНЕРА"), systemImage: "lightbulb").font(.system(size: 11, weight: .bold)).foregroundStyle(T.accentText)
                     Text(tips).font(.system(size: 14)).foregroundStyle(T.textSecondary)
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(12).background(T.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10)).accessibilityIdentifier("ex-tips")
             }

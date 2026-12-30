@@ -81,7 +81,7 @@ struct MainTabs: View {
                         Text(t.title).font(.system(size: 9.5, weight: .semibold)).tracking(-0.2).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity, minHeight: 62)
-                    .foregroundStyle(tab == t ? T.accent : T.textSecondary)
+                    .foregroundStyle(tab == t ? T.accentText : T.textSecondary)
                     .overlay(alignment: .top) { if tab == t { Rectangle().fill(T.accent).frame(height: 3) } }   // планка-турник над активной вкладкой
                     .contentShape(Rectangle())
                 }.buttonStyle(.plain).accessibilityLabel(t.title).accessibilityIdentifier("tab-\(t.rawValue)")

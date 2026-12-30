@@ -198,7 +198,7 @@ struct ProgramDetailView: View {
                                 Text(w.name).font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)
                                 Text(tf("%@ мин • %@ упр.", w.minutes, w.exercises)).font(.caption).foregroundStyle(T.textSecondary)
                             }
-                            Spacer(); Image(systemName: "play.fill").foregroundStyle(T.accent)
+                            Spacer(); Image(systemName: "play.fill").foregroundStyle(T.accentText)
                         }.padding(12).background(T.surface, in: RoundedRectangle(cornerRadius: 12)).overlay(RoundedRectangle(cornerRadius: 12).stroke(cur ? T.accent : T.border, lineWidth: 1))
                     }.buttonStyle(.plain).accessibilityIdentifier("day-\(week)-\(day.number)")
                 }

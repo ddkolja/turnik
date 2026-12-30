@@ -709,7 +709,7 @@ struct SummaryScreen: View {
         return ScrollView {
             VStack(spacing: 8 * ui) {
                 #if !os(watchOS)
-                Text(tr("ГОТОВО")).font(.system(size: 11 * ui, weight: .heavy)).tracking(1.4).foregroundStyle(T.accent).accessibilityIdentifier("status")
+                Text(tr("ГОТОВО")).font(.system(size: 11 * ui, weight: .heavy)).tracking(1.4).foregroundStyle(T.accentText).accessibilityIdentifier("status")
                 #endif
                 if !m.planTitle.isEmpty { Text(m.planTitle).font(.system(size: 15 * ui, weight: .bold)).multilineTextAlignment(.center).lineLimit(2) }
                 HStack(spacing: 4 * ui) {
@@ -756,7 +756,7 @@ struct IdleScreen: View {
     var body: some View {
         VStack(spacing: 8 * ui) {
             Spacer()
-            Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 22 * ui)).foregroundStyle(T.accent)
+            Image(systemName: "figure.strengthtraining.traditional").font(.system(size: 22 * ui)).foregroundStyle(T.accentText)
             Text(m.state.status == .idle ? tr("Тренировка не начата") : m.state.status == .discarded ? tr("Выход без записи") : tr("Тренировка закрыта"))
                 .font(.system(size: 14 * ui, weight: .bold)).multilineTextAlignment(.center).accessibilityIdentifier("status")
             Text(tr("Выберите тренировку на телефоне")).font(.system(size: 11 * ui)).foregroundStyle(T.dim).multilineTextAlignment(.center)

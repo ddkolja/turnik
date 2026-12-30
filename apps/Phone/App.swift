@@ -7,7 +7,7 @@ import TurnikEngine
     @AppStorage(AppLang.key) private var lang = ""   // смена языка пересобирает весь интерфейс
     @AppStorage(AppTheme.key) private var theme = "SYSTEM"
     init() { NumberFields.replaceOnFocus(); HealthWorkouts.shared.observe() }
-    var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(AppTheme.scheme(theme)).tint(T.accent).environment(\.locale, AppLang.locale).id(lang) } }
+    var body: some Scene { WindowGroup { RootView(m: model).preferredColorScheme(AppTheme.scheme(theme)).tint(T.accentText).environment(\.locale, AppLang.locale).id(lang) } }
 }
 
 /// Нажали на поле с числом — старое число выделено, набранное его заменяет.
@@ -78,7 +78,7 @@ struct LoginView: View {
     var body: some View {
         VStack(spacing: 14) {
             Spacer()
-            Text("TURNIK").font(.system(size: 40, weight: .black, design: .rounded)).tracking(3).foregroundStyle(T.accent)
+            Text("TURNIK").font(.system(size: 40, weight: .black, design: .rounded)).tracking(3).foregroundStyle(T.accentText)
             Text(tr("Тренировки на турнике и брусьях")).font(.subheadline).foregroundStyle(T.textSecondary).padding(.bottom, 12)
             if creating { field { TextField(tr("Имя"), text: $name).textInputAutocapitalization(.words).accessibilityIdentifier("login-name") } }
             field { TextField(tr("Почта"), text: $email).textInputAutocapitalization(.never).keyboardType(.emailAddress).autocorrectionDisabled().accessibilityIdentifier("login-email") }

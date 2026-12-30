@@ -306,7 +306,7 @@ struct WorkoutCardView: View {
                 }
                 if c.hasVersion {
                     HStack {
-                        Label(tr("Твоя версия"), systemImage: "bookmark.fill").foregroundStyle(T.accent).font(.footnote)
+                        Label(tr("Твоя версия"), systemImage: "bookmark.fill").foregroundStyle(T.accentText).font(.footnote)
                         Spacer()
                         if before != nil { Button(tr("Отменить правки")) { undo() }.font(.footnote).buttonStyle(.borderless).padding(.trailing, 8).accessibilityIdentifier("card-undo") }
                         Button(tr("Вернуть оригинал")) { askReset = true }.font(.footnote).buttonStyle(.borderless).accessibilityIdentifier("card-reset")
@@ -395,7 +395,7 @@ struct WorkoutCardView: View {
                         .frame(height: 150).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("card-cover")
                 }
                 HStack(spacing: 8) {
-                    if let f = c.format, let t = ExLabels.formats[f] { badge(t.uppercased(), color: T.accent) }
+                    if let f = c.format, let t = ExLabels.formats[f] { badge(t.uppercased(), color: T.accentText) }
                     if let m = c.durationMinutes, m > 0 { badge("\(m) " + tr("МИН"), color: T.textSecondary) }
                     if let d = c.difficulty { badge(tf("Уровень %@/5", d), color: T.textSecondary) }
                     badge("\(Set(c.main.map(\.exercise.id)).count) " + tr("УПР"), color: T.textSecondary)
@@ -514,7 +514,7 @@ struct WorkoutCardView: View {
                                 HStack(alignment: .firstTextBaseline) {
                                     Text(it.name).font(.subheadline.weight(.semibold))
                                     Spacer()
-                                    Text(it.reps.map(String.init).joined(separator: " · ")).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(T.accent)
+                                    Text(it.reps.map(String.init).joined(separator: " · ")).font(.subheadline.weight(.bold).monospacedDigit()).foregroundStyle(T.accentText)
                                 }
                             }
                         }.padding(.vertical, 2)

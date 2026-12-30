@@ -36,7 +36,7 @@ struct CommunityWorkoutsView: View {
                         Text(tf("%@ мин · %@ упр. · %@", w.durationMinutes, w.exercises, w.cycles > 1 ? tf("%@ круга", w.cycles) : tr("1 круг")))
                             .font(.caption).foregroundStyle(T.textSecondary)
                         HStack(spacing: 8) {
-                            Text(w.authorName).font(.caption.weight(.semibold)).foregroundStyle(T.accent)
+                            Text(w.authorName).font(.caption.weight(.semibold)).foregroundStyle(T.accentText)
                             if w.inCatalog { Text(tr("в каталоге")).font(.caption2.weight(.bold)).foregroundStyle(T.textSecondary) }
                         }
                     }

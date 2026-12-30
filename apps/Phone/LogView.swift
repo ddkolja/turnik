@@ -39,7 +39,7 @@ struct LogView: View {
                         .accessibilityIdentifier("log-name")
                     ForEach(Array(rows.enumerated()), id: \.element.id) { i, r in rowCard(i, r) }
                     Button { picking = true } label: {
-                        Text(tr("+ Добавить упражнение")).font(.system(size: 15, weight: .heavy)).foregroundStyle(T.accent)
+                        Text(tr("+ Добавить упражнение")).font(.system(size: 15, weight: .heavy)).foregroundStyle(T.accentText)
                             .frame(maxWidth: .infinity).padding(13)
                             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(T.border, style: StrokeStyle(lineWidth: 1, dash: [5])))
                     }.accessibilityIdentifier("log-add-ex")
@@ -97,7 +97,7 @@ struct LogView: View {
                     Text(tr("Вес")).font(.system(size: 12, weight: .bold)).foregroundStyle(T.textSecondary)
                     Button { rows[i].weight = max(0, r.weight - 2.5) } label: { Text("−").frame(width: 32, height: 32).overlay(Circle().stroke(T.border)) }
                     Text(r.weight > 0 ? "\(r.weight.formatted()) \(tr("кг"))" : tr("без веса")).font(.system(size: 14, weight: .heavy)).frame(minWidth: 70)
-                        .foregroundStyle(r.weight > 0 ? T.accent : T.textSecondary)
+                        .foregroundStyle(r.weight > 0 ? T.accentText : T.textSecondary)
                     Button { rows[i].weight = min(500, r.weight + 2.5) } label: { Text("+").frame(width: 32, height: 32).overlay(Circle().stroke(T.border)) }
                 }
             }

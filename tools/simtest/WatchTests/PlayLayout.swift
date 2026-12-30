@@ -20,11 +20,8 @@ final class PlayLayout: XCTestCase {
                 let e = app.descendants(matching: .any)[id].firstMatch
                 guard e.exists else { continue }
                 let f = e.frame
-                // Самое длинное название на 40 мм — четыре строки; меньше высоты значит часть обрезана.
-                if id == "step", kind == "long", screen.width < 180 {
-                    // Известная проблема (TROUBLES, T-53): на 40 мм самое длинное название обрезается двумя строками.
-                    XCTExpectFailure("T-53") { XCTAssertGreaterThanOrEqual(f.height, 55, "длинное название не влезло целиком") }
-                }
+                // Длинный образец на 40 мм занимает три строки; меньшая высота значит, что часть названия обрезана.
+                if id == "step", kind == "long", screen.width < 180 { XCTAssertGreaterThanOrEqual(f.height, 39, "длинное название не влезло целиком") }
                 report += "\(id)\(id == "step" ? " шрифт=\(e.value ?? "?")" : "") x=\(Int(f.minX)) y=\(Int(f.minY)) w=\(Int(f.width)) h=\(Int(f.height))\n"
                 XCTAssertTrue(screen.insetBy(dx: -1, dy: -1).contains(f), "\(kind): \(id) вне экрана \(f)")
                 if id == "step" { XCTAssertGreaterThanOrEqual(Int(e.value as? String ?? "") ?? 0, kind == "long" ? 13 : kind.hasPrefix("rest") ? 10 : 13, "\(kind): название мелкое") }

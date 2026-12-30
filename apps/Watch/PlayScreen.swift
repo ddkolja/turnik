@@ -130,6 +130,8 @@ struct WatchPlayScreen: View {
     private static let dotsInset: CGFloat = 15
     /// Маленькие часы (40–41 мм): высоты меньше, шрифт названия тот же.
     private static func tight(_ height: CGFloat) -> Bool { height - dotsInset < 145 }
+    /// 40–41 мм: длинному названию нужна третья строка, в двух оно обрезалось. Вместе с узкими полями все названия каталога от 45 знаков помещаются (замер 30.12.2026).
+    private static var nameLines: Int { WKInterfaceDevice.current().screenBounds.width < 180 ? 3 : 2 }
     private static let go = Color(red: 0.19, green: 0.82, blue: 0.35)          // #30D158
     private static let goTop = Color(red: 0.55, green: 0.96, blue: 0.68)
     private static let goBottom = Color(red: 0.12, green: 0.68, blue: 0.27)
@@ -249,8 +251,8 @@ struct WatchPlayScreen: View {
             VStack(spacing: 0) {
                 roundRow.padding(.top, -8)
                 Text(name).font(.system(size: 17 * k, weight: .semibold)).tracking(-0.15)
-                    .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity).padding(.horizontal, 6 * k)
+                    .multilineTextAlignment(.center).lineLimit(Self.nameLines).minimumScaleFactor(0.7).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity).padding(.horizontal, Self.nameLines > 2 ? 1 : 6 * k)
                     .accessibilityIdentifier("step")
                     #if DEBUG
                     .accessibilityValue("\(Int(17 * k))")

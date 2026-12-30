@@ -191,7 +191,7 @@ struct WorkoutsView: View {
             } description: {
                 Text(onlyMine && !filtersActiveBeyondMine ? tr("Нажмите «+» и соберите свою.") : tr("Попробуйте убрать часть фильтров."))
             } actions: {
-                if filtersActive { Button(tr("Сбросить"), action: resetAll).buttonStyle(.borderedProminent).accessibilityIdentifier("workouts-reset") }
+                if filtersActive { Button(tr("Сбросить"), action: resetAll).buttonStyle(.borderedProminent).tint(T.accent).accessibilityIdentifier("workouts-reset") }
             }
         }
     }
@@ -226,7 +226,7 @@ struct WorkoutsView: View {
                     Text(m.planTitle.isEmpty ? tr("Тренировка идёт") : m.planTitle).font(.display(22, .bold)).textCase(.uppercase).lineLimit(2).minimumScaleFactor(0.8)
                     Text(tf("Шаг %@ из %@ · %@", pos, total, m.state.status == .paused ? tr("пауза") : tr("идёт"))).font(.system(size: 13, weight: .semibold))
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: m.state.status == .paused ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(T.accent)
+                Image(systemName: m.state.status == .paused ? "pause.fill" : "play.fill").font(.system(size: 22, weight: .bold)).foregroundStyle(T.accentText)
                     .frame(width: 56, height: 56).background(T.onAccent, in: Circle())
                     .accessibilityHidden(true)
             }
@@ -274,7 +274,7 @@ struct WorkoutsView: View {
     /// Текстовый переключатель в строке со счётом («Избранное», «Мои»): цель нажатия 44 pt.
     private func toggleText(_ t: String, _ on: Bool, id: String, _ a: @escaping () -> Void) -> some View {
         Button(action: a) {
-            Text(t).foregroundStyle(on ? T.accent : T.textSecondary).padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+            Text(t).foregroundStyle(on ? T.accentText : T.textSecondary).padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
                 .overlay(alignment: .bottom) { if on { Rectangle().fill(T.accent).frame(height: 2).padding(.horizontal, 8) } }
         }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(on ? .isSelected : [])
     }
@@ -292,7 +292,7 @@ struct WorkoutsView: View {
                             .foregroundStyle(filter.count > 0 ? T.onAccent : T.text)
                             .overlay(alignment: .topTrailing) {
                                 if filter.count > 0 {
-                                    Text("\(filter.count)").font(.system(size: 11, weight: .bold)).foregroundStyle(T.accent)
+                                    Text("\(filter.count)").font(.system(size: 11, weight: .bold)).foregroundStyle(T.accentText)
                                         .frame(minWidth: 18, minHeight: 18).background(T.onAccent, in: Circle()).overlay(Circle().stroke(T.accent, lineWidth: 1.5)).offset(x: 4, y: -4)
                                 }
                             }
@@ -314,7 +314,7 @@ struct WorkoutsView: View {
         Button(action: a) {
             Text(t).font(.subheadline.weight(.semibold)).padding(.horizontal, 14).frame(minHeight: 44)
                 .background(on ? T.accent.opacity(0.22) : T.surface, in: Capsule())
-                .overlay(Capsule().stroke(on ? T.accent : T.border, lineWidth: 1)).foregroundStyle(on ? T.accent : T.text)
+                .overlay(Capsule().stroke(on ? T.accent : T.border, lineWidth: 1)).foregroundStyle(on ? T.accentText : T.text)
         }.buttonStyle(.plain).accessibilityIdentifier(id).accessibilityAddTraits(on ? .isSelected : [])
     }
 

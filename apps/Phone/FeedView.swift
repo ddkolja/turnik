@@ -250,7 +250,7 @@ struct FeedView: View {
             if p.visibility == "PRIVATE" { Text(tr("Только я")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             if p.visibility == "FRIENDS" { Text(tr("Только друзьям")).font(.caption.weight(.bold)).foregroundStyle(T.textSecondary) }
             HStack(spacing: 18) {
-                Button { Task { await like(p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart").foregroundStyle(p.likedByMe ? T.accent : T.textSecondary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
+                Button { Task { await like(p) } } label: { Label("\(p.likesCount)", systemImage: p.likedByMe ? "heart.fill" : "heart").foregroundStyle(p.likedByMe ? T.accentText : T.textSecondary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .buttonStyle(.borderless).disabled(connection.offline).accessibilityIdentifier("post-like-\(postTag(p))")
                 Button { commenting = p } label: { Label("\(p.commentsCount)", systemImage: "bubble.left").foregroundStyle(T.textSecondary).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                     .buttonStyle(.borderless).accessibilityIdentifier("post-comments-\(postTag(p))")

@@ -57,7 +57,7 @@ struct FavoritesView: View {
 
     private func row(_ title: String, _ sub: String, _ icon: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: icon).foregroundStyle(T.accent).frame(width: 28)
+            Image(systemName: icon).foregroundStyle(T.accentText).frame(width: 28)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text)
                 Text(sub).font(.caption).foregroundStyle(T.textSecondary)
