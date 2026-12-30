@@ -69,7 +69,7 @@ struct ProgramsView: View {
     }
 
     private func load() async {
-        do { list = try await API.shared.programs(); favs = Set((try? await API.shared.favoriteIDs("programs")) ?? []); error = "" } catch { self.error = error.localizedDescription }
+        do { list = try await API.shared.programs(); favs = Set((try? await API.shared.favoriteIDs("programs")) ?? []); error = "" } catch { self.error = loadText(error) }
         loaded = true
     }
 
@@ -143,7 +143,7 @@ struct ProgramDetailView: View {
     }
 
     private func load() async {
-        do { let x = try await API.shared.program(id); d = x; week = x.joined?.currentWeek ?? week; error = "" } catch { self.error = error.localizedDescription }
+        do { let x = try await API.shared.program(id); d = x; week = x.joined?.currentWeek ?? week; error = "" } catch { self.error = loadText(error) }
     }
 
     private func hero(_ d: ProgramDetail) -> some View {
@@ -192,7 +192,7 @@ struct ProgramDetailView: View {
                     Text(tr("День отдыха и восстановления")).font(.system(size: 14)).foregroundStyle(T.textSecondary).frame(maxWidth: .infinity, alignment: .leading).padding(12)
                         .background(T.surface, in: RoundedRectangle(cornerRadius: 12))
                 } else if let w = day.workout {
-                    Button { Task { do { try await startWorkout(m, id: w.id, title: w.name) } catch { self.error = error.localizedDescription } } } label: {
+                    Button { Task { do { try await startWorkout(m, id: w.id, title: w.name) } catch { self.error = loadText(error) } } } label: {
                         HStack {
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(w.name).font(.system(size: 15, weight: .bold)).foregroundStyle(T.text)

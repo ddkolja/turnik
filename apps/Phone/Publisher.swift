@@ -92,7 +92,7 @@ final class Publisher: ObservableObject {
                     var bad = d; bad.wanted = false; save(w, bad); notes[w] = e.message
                 } catch let e as APIError where e.status == 405 {
                     notes[w] = tr("сервер ещё не обновлён")   // повторим позже
-                } catch { notes[w] = error.localizedDescription }
+                } catch { notes[w] = loadText(error) }
             }
         }
     }
@@ -184,7 +184,7 @@ struct PublishBlock: View {
             guard let jpeg = image.jpegData(compressionQuality: 0.85) else { return }
             try jpeg.write(to: url)
             p.change(workout, media: try await API.shared.upload(file: url, mime: "image/jpeg"))
-        } catch { failure = error.localizedDescription; preview = nil }
+        } catch { failure = loadText(error); preview = nil }
     }
 }
 

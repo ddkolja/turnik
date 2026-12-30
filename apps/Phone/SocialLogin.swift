@@ -56,12 +56,12 @@ struct SocialButtons: View {
                 SignInWithAppleButton(.signIn) { $0.requestedScopes = [.fullName, .email] } onCompletion: { result in
                     switch result {
                     case .failure(let e):
-                        if (e as? ASAuthorizationError)?.code != .canceled { onError(e.localizedDescription) }
+                        if (e as? ASAuthorizationError)?.code != .canceled { onError(loadText(e)) }
                     case .success(let auth):
                         guard let c = auth.credential as? ASAuthorizationAppleIDCredential, let d = c.identityToken, let t = String(data: d, encoding: .utf8) else { onError(tr("Apple не вернул токен")); return }
                         Task {
                             do { try await API.shared.loginApple(identityToken: t, givenName: c.fullName?.givenName, familyName: c.fullName?.familyName); onDone() }
-                            catch { onError(error.localizedDescription) }
+                            catch { onError(loadText(error)) }
                         }
                     }
                 }.signInWithAppleButtonStyle(scheme == .dark ? .white : .black).frame(height: 50).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("login-apple")
@@ -71,7 +71,7 @@ struct SocialButtons: View {
                     Task { @MainActor in
                         do { let f = try await telegram.run(botId: cfg.telegramBotId, origin: API.shared.base); try await API.shared.loginTelegram(json: f); onDone() }
                         catch let e as ASWebAuthenticationSessionError where e.code == .canceledLogin { }
-                        catch { onError(error.localizedDescription) }
+                        catch { onError(loadText(error)) }
                     }
                 } label: {
                     Text(tr("Войти через Telegram")).font(.system(size: 17, weight: .bold)).foregroundStyle(.white)

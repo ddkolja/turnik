@@ -204,7 +204,7 @@ struct ProfileView: View {
     }
 
     private func load() async {
-        do { p = try await API.shared.me(); if let l = p?.locale { AppLang.code = l }; if let t = p?.theme { AppTheme.code = t }; error = "" } catch { self.error = error.localizedDescription }
+        do { p = try await API.shared.me(); if let l = p?.locale { AppLang.code = l }; if let t = p?.theme { AppTheme.code = t }; error = "" } catch { self.error = loadText(error) }
         await registerWatch()
     }
 

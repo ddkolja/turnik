@@ -53,7 +53,7 @@ struct OnboardingView: View {
             }
             .navigationTitle(result == nil ? tr("Подбор программы") : tr("Ваша программа")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Закрыть")) { dismiss(); if result != nil { onDone() } }.accessibilityIdentifier("onb-close") } }
-            .task { if qs.isEmpty { do { qs = try await API.shared.onboardingQuestions() } catch { self.error = error.localizedDescription } } }
+            .task { if qs.isEmpty { do { qs = try await API.shared.onboardingQuestions() } catch { self.error = loadText(error) } } }
         }
     }
 

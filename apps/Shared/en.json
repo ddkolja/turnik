@@ -875,6 +875,7 @@
   "Нет сети, а эта тренировка ещё не сохранена на телефоне.": "No network, and this workout is not saved on the phone yet.",
   "уже засчитано: %@": "already counted: %@",
   "уже засчитано: %@ — поправь и нажми ✓": "already counted: %@ — fix it and tap ✓",
+  "Нет сети": "No network",
   "Нет сети — не сохранено": "No network, not saved",
   "Нет связи с сервером": "Can’t reach the server",
   "Тренироваться можно, но пока связи нет, тренировка хранится только на этом телефоне. Если с ним что-то случится или вы удалите приложение, она пропадёт.\nКогда сеть появится, откройте Turnik, и всё отправится.": "You can train, but until the connection is back the workout is kept only on this phone. If something happens to the phone or you delete the app, it will be lost.\nWhen you’re back online, open Turnik and everything will be sent.",

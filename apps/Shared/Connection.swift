@@ -64,3 +64,5 @@ final class Connection: ObservableObject {
 
 /// Сообщение о неудавшемся действии: без связи ничего не копится — так и говорим.
 func errorText(_ error: Error) -> String { error is URLError ? tr("Нет сети — не сохранено") : error.localizedDescription }
+/// То же для загрузки и запуска: системный текст «Could not connect…» приходит по-английски.
+func loadText(_ error: Error) -> String { error is URLError ? tr("Нет сети") : error.localizedDescription }

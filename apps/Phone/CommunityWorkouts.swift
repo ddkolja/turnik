@@ -47,6 +47,6 @@ struct CommunityWorkoutsView: View {
             }
         }
         .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Тренировки пользователей")).navigationBarTitleDisplayMode(.inline)
-        .task { do { rows = try await API.shared.communityWorkouts(); error = "" } catch { self.error = error.localizedDescription }; loaded = true }
+        .task { do { rows = try await API.shared.communityWorkouts(); error = "" } catch { self.error = loadText(error) }; loaded = true }
     }
 }

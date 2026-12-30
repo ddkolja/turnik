@@ -30,7 +30,7 @@ struct RoutineSwapSheet: View {
         .task {
             guard let id = m.planInput?.workoutId else { error = tr("У этой тренировки нет наборов"); return }
             do { card = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: id)) }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = loadText(error) }
         }
     }
 
@@ -63,6 +63,6 @@ struct RoutineSwapSheet: View {
             guard !items.isEmpty else { error = tr("В этом наборе нет упражнений"); return }
             m.act(.planEdited(.setRoutine(phase: phase, items: items)))
             dismiss()
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = loadText(error) }
     }
 }

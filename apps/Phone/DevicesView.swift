@@ -93,7 +93,7 @@ struct DevicesView: View {
     }
 
     private func reload() async {
-        do { items = try await API.shared.devices(); error = "" } catch { self.error = error.localizedDescription }
+        do { items = try await API.shared.devices(); error = "" } catch { self.error = loadText(error) }
         loaded = true
     }
 }

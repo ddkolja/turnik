@@ -600,7 +600,7 @@ struct WorkoutCardView: View {
                 UserDefaults.standard.removeObject(forKey: key)
                 if !old.isEmpty, old != c.format { setFormat(old) }
             }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = loadText(error) }
     }
 
     private func toggleFav() async {
@@ -648,7 +648,7 @@ struct WorkoutCardView: View {
                 d = try await API.shared.startPlanData(id: target.id, warmup: warm, cooldown: cool, card: c.editJSON)
             }
             try m.launch(d, title: target.title) { await start() }
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = loadText(error) }
     }
 }
 

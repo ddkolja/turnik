@@ -30,7 +30,7 @@ struct FavoritesView: View {
             switch tab {
             case .workouts:
                 ForEach(myW) { w in
-                    Button { Task { do { try await startWorkout(m, w) } catch { self.error = error.localizedDescription } } } label: {
+                    Button { Task { do { try await startWorkout(m, w) } catch { self.error = loadText(error) } } } label: {
                         row(w.nameRu, tf("%@ мин • сложность %@", w.durationMinutes, w.difficulty), "dumbbell")
                     }.listRowBackground(T.surface).accessibilityIdentifier("favrow-\(w.slug)")
                 }
@@ -75,7 +75,7 @@ struct FavoritesView: View {
             async let iw = API.shared.favoriteIDs("workouts"), ip = API.shared.favoriteIDs("programs"), ie = API.shared.favoriteIDs("exercises")
             workouts = try await w; programs = try await p; exercises = try await e
             fw = Set(try await iw); fp = Set(try await ip); fe = Set(try await ie); error = ""
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = loadText(error) }
         loaded = true
     }
 }

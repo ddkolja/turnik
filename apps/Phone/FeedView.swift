@@ -262,7 +262,7 @@ struct FeedView: View {
     }
 
     private func load() async {
-        do { posts = try await API.shared.feed(tab: tab); error = "" } catch { self.error = error.localizedDescription }
+        do { posts = try await API.shared.feed(tab: tab); error = "" } catch { self.error = loadText(error) }
         loaded = true
     }
     private func run(_ f: () async throws -> Void) async {
@@ -340,6 +340,6 @@ struct CommentsSheet: View {
     }
     @State private var removing: FeedComment?
 
-    private func load() async { do { items = try await API.shared.comments(post.id); error = "" } catch { self.error = error.localizedDescription } }
+    private func load() async { do { items = try await API.shared.comments(post.id); error = "" } catch { self.error = loadText(error) } }
     private func run(_ f: () async throws -> Void) async { do { try await f(); await load(); onChange() } catch { self.error = errorText(error) } }
 }

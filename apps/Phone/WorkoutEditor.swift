@@ -124,7 +124,7 @@ final class EditorModel: ObservableObject {
             if format == "SETS_REPS" { cycles = 1 }
             items = rest.filter { $0.phase == "WARMUP" } + main + rest.filter { $0.phase != "WARMUP" }
             original = snapshot
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = loadText(error) }
     }
 
     func add(_ e: ExerciseRow, phase: String) {
@@ -349,7 +349,7 @@ struct ExercisePicker: View {
             .toolbar { Button(tr("Закрыть")) { dismiss() } }
             .overlay { if !error.isEmpty { Text(error).foregroundStyle(.red) } }
             .sheet(isPresented: $creating) { NewExerciseView(name: query) { Task { all = (try? await API.shared.exercises()) ?? all } } }
-            .task { do { all = try await API.shared.exercises() } catch { self.error = error.localizedDescription }; place = await PlaceFilter.active() }
+            .task { do { all = try await API.shared.exercises() } catch { self.error = loadText(error) }; place = await PlaceFilter.active() }
         }
     }
 

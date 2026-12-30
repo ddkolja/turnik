@@ -91,7 +91,7 @@ struct LoginView: View {
                         else { try await API.shared.login(email: email, password: password) }
                         onDone()
                     }
-                    catch { self.error = error.localizedDescription }
+                    catch { self.error = loadText(error) }
                     busy = false
                 }
             } label: {

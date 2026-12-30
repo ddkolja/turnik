@@ -583,9 +583,12 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10)); row.tap()
         startGo(a)
         XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
-        for _ in 0..<40 where !a.buttons["reps-plus"].exists { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
+        for _ in 0..<60 where !inMainReps(a) { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
         a.buttons["next"].tap(); sleep(14)
     }
+
+    /// Основная часть «Дьявольского микса» — подтягивания; повторы в разминке в «Сделано» на паузе не попадают.
+    private func inMainReps(_ a: XCUIApplication) -> Bool { a.buttons["reps-plus"].exists && a.staticTexts["step"].label.uppercased().contains("ПОДТЯГ") }
 
     /// После переустановки: вошли — предлагают продолжить ту же тренировку с записанным подходом.
     func testLiveRestore() {
@@ -1148,7 +1151,7 @@ final class E2EPhone: XCTestCase {
             XCTAssertTrue(a.staticTexts["step"].waitForExistence(timeout: 8), "тренировка не началась")
         }
         func num(_ id: String) -> Int { Int(a.descendants(matching: .any)[id].label) ?? -1 }
-        for _ in 0..<40 where !a.buttons["reps-plus"].exists { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
+        for _ in 0..<60 where !inMainReps(a) { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
         XCTAssertTrue(a.buttons["reps-plus"].waitForExistence(timeout: 5), "не нашли упражнение на повторы")
         let before = a.staticTexts["step"].label
         a.descendants(matching: .any)["reps"].tap()

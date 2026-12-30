@@ -171,7 +171,7 @@ struct ExercisesView: View {
             async let list = API.shared.exerciseCatalog()
             async let ids = API.shared.favoriteIDs("exercises")
             all = try await list; favs = Set(try await ids); error = ""
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = loadText(error) }
         loaded = true
     }
 

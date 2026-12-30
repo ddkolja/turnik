@@ -82,7 +82,7 @@ struct GymView: View {
     }
 
     private func load() async {
-        do { places = try await API.shared.gyms(); machines = try await API.shared.gymMachines(); error = "" } catch { self.error = error.localizedDescription }
+        do { places = try await API.shared.gyms(); machines = try await API.shared.gymMachines(); error = "" } catch { self.error = loadText(error) }
         loaded = true
     }
     private func run(_ f: () async throws -> Void) async {

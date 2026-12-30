@@ -99,7 +99,7 @@ struct RoutinesHubView: View {
             }.padding(16)
         }
         .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Разминки и практики")).navigationBarTitleDisplayMode(.large)
-        .task { do { counts = try await API.shared.routineCounts() } catch { self.error = error.localizedDescription } }
+        .task { do { counts = try await API.shared.routineCounts() } catch { self.error = loadText(error) } }
     }
 }
 
@@ -151,7 +151,7 @@ struct PracticeListView: View {
             rows = try await API.shared.routines(type: practice.type)
             mine = canBuild ? try await API.shared.ownRoutines(type: practice.type) : []
             error = ""
-        } catch { self.error = error.localizedDescription }
+        } catch { self.error = loadText(error) }
         loaded = true
     }
 
@@ -229,7 +229,7 @@ struct RoutineDetailView: View {
                     }.listRowBackground(T.surface).accessibilityIdentifier("ritem-\(it.name)")
                 }
                 Button {
-                    Task { do { try await startRoutine(m, id: id, title: d.name) } catch { self.error = error.localizedDescription } }
+                    Task { do { try await startRoutine(m, id: id, title: d.name) } catch { self.error = loadText(error) } }
                 } label: {
                     Text(tr("НАЧАТЬ")).font(.system(size: 16, weight: .heavy)).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }.listRowBackground(T.accent).foregroundStyle(T.onAccent).disabled(d.items.isEmpty).accessibilityIdentifier("routine-start")
@@ -242,7 +242,7 @@ struct RoutineDetailView: View {
         }
         .scrollContentBackground(.hidden).background(T.bg).navigationTitle(d?.name ?? tr("Набор")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { FavHeart(id: id) } }
-        .task { do { d = try await API.shared.routine(id) } catch { self.error = error.localizedDescription } }
+        .task { do { d = try await API.shared.routine(id) } catch { self.error = loadText(error) } }
         .confirmationDialog(tr("Удалить набор?"), isPresented: $confirmDelete, titleVisibility: .visible) {
             Button(tr("Удалить"), role: .destructive) {
                 Task { do { try await API.shared.deleteRoutine(id: id); onDeleted(); dismiss() } catch { self.error = errorText(error) } }

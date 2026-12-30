@@ -46,7 +46,7 @@ struct WorkoutsView: View {
     private func reload() async {
         var f = filter; f.q = query; f.mine = onlyMine; f.fav = onlyFav
         do { rows = try await API.shared.searchWorkouts(f); error = "" }
-        catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        catch { if !Task.isCancelled { self.error = loadText(error) } }
         loaded = true
         favs = Set((try? await API.shared.favoriteIDs("workouts")) ?? [])
         if !filtersActive { total = rows.count }
@@ -74,7 +74,7 @@ struct WorkoutsView: View {
     }
 
     private func start(_ w: WorkoutRow) {
-        Task { do { try await startWorkout(m, w) } catch { self.error = error.localizedDescription } }
+        Task { do { try await startWorkout(m, w) } catch { self.error = loadText(error) } }
     }
 
     private var countText: String {

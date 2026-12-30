@@ -170,14 +170,14 @@ struct HistoryView: View {
     }
 
     private func load() async {
-        do { rows = try await API.shared.history(); error = "" } catch { self.error = error.localizedDescription }
+        do { rows = try await API.shared.history(); error = "" } catch { self.error = loadText(error) }
         workouts = (try? await API.shared.workouts()) ?? []
         favIDs = Set((try? await API.shared.favoriteIDs("workouts")) ?? [])
         loaded = true
     }
 
     private func diaryRow(_ w: WorkoutRow, id: String) -> some View {
-        Button { Task { do { try await startWorkout(m, w) } catch { self.error = error.localizedDescription } } } label: {
+        Button { Task { do { try await startWorkout(m, w) } catch { self.error = loadText(error) } } } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(w.nameRu).font(.system(size: 16, weight: .semibold)).foregroundStyle(T.text)
@@ -233,7 +233,7 @@ struct StatsView: View {
     }
 
     private func load() async {
-        do { p = try await API.shared.progress(); error = "" } catch { self.error = error.localizedDescription }
+        do { p = try await API.shared.progress(); error = "" } catch { self.error = loadText(error) }
         stats = (try? await API.shared.stats()) ?? stats
         rows = (try? await API.shared.history()) ?? rows
     }

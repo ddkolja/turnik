@@ -38,7 +38,7 @@ struct ComplexesView: View {
             if loaded && shown.isEmpty && error.isEmpty { Text(tr("Пока пусто.")).foregroundStyle(T.textSecondary).listRowBackground(Color.clear) }
         }
         .scrollContentBackground(.hidden).background(T.bg).navigationTitle(tr("Видео")).navigationBarTitleDisplayMode(.large)
-        .task { do { items = try await API.shared.complexes(); error = "" } catch { self.error = error.localizedDescription }; loaded = true }
+        .task { do { items = try await API.shared.complexes(); error = "" } catch { self.error = loadText(error) }; loaded = true }
     }
 }
 
