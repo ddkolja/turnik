@@ -318,3 +318,17 @@ struct SetsEditsTests {
         #expect(main.filter { $0.type == .reps }.reduce(0) { $0 + $1.reps } == 100)   // 50 повторов × 2 круга
     }
 }
+
+@Suite("По подходам: подставленное число")
+struct SetsPrefillTests {
+    @Test("небольшой объём подставляется целиком (остаток), большой набирают порциями с нуля")
+    func prefill() {
+        #expect(setsPrefill(goal: 5, done: 0) == 5)
+        #expect(setsPrefill(goal: 40, done: 0) == 40)
+        #expect(setsPrefill(goal: 40, done: 25) == 15)
+        #expect(setsPrefill(goal: 100, done: 0) == 100)
+        #expect(setsPrefill(goal: 101, done: 0) == 0)
+        #expect(setsPrefill(goal: 1000, done: 950) == 0)
+        #expect(setsPrefill(goal: 40, done: 40) == 0)
+    }
+}
