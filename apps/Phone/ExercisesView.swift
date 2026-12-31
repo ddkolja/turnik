@@ -35,6 +35,7 @@ extension Array where Element == ExerciseItem {
         ExerciseSearch.filter(self, query: q, minScore: minScore) { (name: $0.nameRu, alt: $0.altNames, desc: nil) }
     }
 }
+extension ExerciseItem { var similar: SimilarExercise { SimilarExercise(id: id, muscle: muscleGroupPrimary, type: exerciseType, difficulty: difficulty, variantGroup: variantGroup, equipment: [], name: nameRu) } }
 extension ExerciseItem { var altNames: String { [nameRuAlt, nameEn, nameEnAlt, aliases].compactMap { $0 }.joined(separator: " ") } }
 
 /// Название в результатах поиска; под ним — другое название, если нашлось по нему.

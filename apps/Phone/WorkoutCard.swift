@@ -172,7 +172,7 @@ struct WorkoutCardView: View {
                 .presentationDetents([.large])
             }
             .sheet(item: $replacing) { old in
-                ExercisePicker { ex in
+                ExercisePicker(similarTo: old.exercise.id) { ex in
                     let t = ex.exerciseType == "TIME"
                     change(.main) { c in
                         guard let i = c.main.firstIndex(where: { $0.id == old.id }) else { return }

@@ -191,7 +191,7 @@ private struct DoneLineSheet: View {
                 Button(tr("Убрать"), role: .destructive) { var r = rounds; r.remove(line.id, from: round); done(r) }.accessibilityIdentifier("done-remove-ok")
             }
             .sheet(isPresented: $picking) {
-                ExercisePickSheet(pool: pool) { e in
+                ExercisePickSheet(pool: pool, similarTo: line.id) { e in
                     picking = false
                     var r = edited; r.replace(line.id, with: e.id, name: e.nameRu, in: everywhere ? nil : round); done(r)
                 }
@@ -209,16 +209,33 @@ private struct DoneLineSheet: View {
 /// Выбор упражнения из каталога.
 struct ExercisePickSheet: View {
     let pool: [ExerciseItem]
+    var similarTo: String? = nil
     var choose: (ExerciseItem) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     private var filtered: [ExerciseItem] { Array(pool.matching(query).prefix(query.isEmpty ? pool.count : 120)) }
 
+    /// Похожие на заменяемое, пока ничего не искали — как в выборе при замене в плане.
+    private var similar: [ExerciseItem] {
+        guard query.isEmpty, let ref = pool.first(where: { $0.id == similarTo }) else { return [] }
+        return SimilarExercise.rank(pool.map(\.similar), like: ref.similar).prefix(8).compactMap { s in pool.first { $0.id == s.id } }
+    }
+
+    private func row(_ e: ExerciseItem) -> some View {
+        Button { choose(e) } label: { ExerciseNameLabel(name: e.nameRu, aliases: e.aliases, query: query) }
+            .listRowBackground(T.surface).accessibilityIdentifier("se-ex-\(e.id)")
+    }
+
     var body: some View {
         NavigationStack {
-            List(filtered) { e in
-                Button { choose(e) } label: { ExerciseNameLabel(name: e.nameRu, aliases: e.aliases, query: query) }
-                    .listRowBackground(T.surface).accessibilityIdentifier("se-ex-\(e.id)")
+            List {
+                if !similar.isEmpty {
+                    let ids = Set(similar.map(\.id))
+                    Section(tr("Похожие")) { ForEach(similar) { row($0) } }
+                    Section(tr("Все упражнения")) { ForEach(filtered.filter { !ids.contains($0.id) }) { row($0) } }
+                } else {
+                    ForEach(filtered) { row($0) }
+                }
             }
             .scrollContentBackground(.hidden).background(T.bg)
             .searchable(text: $query, prompt: tr("Найти упражнение…"))

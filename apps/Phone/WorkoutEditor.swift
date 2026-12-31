@@ -22,7 +22,7 @@ struct ExerciseRow: Decodable, Identifiable, Hashable {
     var aliases: String?
     var variantGroup: String?
     var repsOnly: Bool?   // приседания: только повторы, без секунд
-    var similar: SimilarExercise { SimilarExercise(id: id, muscle: muscleGroupPrimary, type: exerciseType, difficulty: difficulty, variantGroup: variantGroup, equipment: equipment ?? []) }
+    var similar: SimilarExercise { SimilarExercise(id: id, muscle: muscleGroupPrimary, type: exerciseType, difficulty: difficulty, variantGroup: variantGroup, equipment: equipment ?? [], name: nameRu) }
 }
 
 /// Активная площадка человека: прячет упражнения, для которых здесь нет снаряда (правило старого приложения).
