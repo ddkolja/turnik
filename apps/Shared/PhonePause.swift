@@ -114,13 +114,13 @@ struct PhonePause: View {
     }
 
     /// «По подходам» — весь объём упражнения, а не первая порция.
-    private func count(_ s: PlanStep) -> String { s.bySets && s.type == .reps && (s.targetReps ?? 0) > 0 ? tf("всего %@", s.targetReps ?? 0) : s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.totalReps)" : tr("макс") }
+    private func count(_ s: PlanStep) -> String { s.isVolume ? tf("всего %@", s.targetReps ?? 0) : s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.totalReps)" : tr("макс") }
 
     private var wholeWorkout: some View {
         let main = plan.enumerated().filter { $0.element.phase == .main }
         return panel(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
             VStack(alignment: .leading, spacing: 10) {
-                caption(main.contains { $0.element.bySets }
+                caption(main.contains { $0.element.isVolume }
                     ? tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("упражнение"), tr("упражнения"), tr("упражнений")))
                     : tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("подход"), tr("подхода"), tr("подходов"))))
                 VStack(spacing: 5) {

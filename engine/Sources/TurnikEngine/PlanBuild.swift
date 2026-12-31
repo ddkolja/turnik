@@ -96,21 +96,32 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
     // По подходам: все подходы упражнения подряд, потом следующее; круги, если они заданы, превращаются в подходы.
     let bySets = input.formatCode == "SETS_REPS"
     if bySets {
-        for ex in main {
+        for (idx, ex) in main.enumerated() {
+            let rest = idx == main.count - 1 ? 0 : (ex.restFixed == true ? orZero(ex.restSec) : or(ex.restSec, orZero(input.restBetweenExerciseSec)))
             let total = max(1, orZero(ex.sets)) * cycles
             let probe = mapStep(ex, cycle: 1, totalSets: 1, phase: .main, restSec: 0)
-            // На повторы — один шаг с общим объёмом; на время (и без планового числа) — подходы по очереди.
-            if probe.type == .reps && !probe.noPlannedReps && !probe.amrap {
+            // Большой объём — один шаг, набирают порциями; остальное — обычные подходы со своим числом.
+            let goal = probe.targetReps ?? probe.reps * total
+            let volume = probe.reps >= PlanStep.volumeFrom || (probe.targetReps != nil && goal >= PlanStep.volumeFrom && goal != probe.reps * total)
+            if volume && probe.type == .reps && !probe.noPlannedReps && !probe.amrap {
                 var st = probe
                 st.bySets = true; st.volumeSets = total
-                st.targetReps = probe.targetReps ?? probe.reps * total
+                st.targetReps = goal
                 out.append(st)
                 continue
             }
-            for sIdx in 1...total {
+            // Сумма вписана своим числом: делим на подходы, остаток — в последнем.
+            let custom = probe.type == .reps && !probe.noPlannedReps && !probe.amrap && probe.targetReps != nil && goal != probe.reps * total
+            let portion = custom && total == 1 ? goal : max(1, probe.reps)
+            let sets = custom ? (goal + portion - 1) / portion : total
+            for sIdx in 1...sets {
                 let before = out.count
-                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: 0, sideRest: sideRest)
-                for k in before..<out.count { out[k].id += total > 1 ? "-s\(sIdx)" : ""; out[k].setNo = sIdx; out[k].setsTotal = total; out[k].bySets = true }
+                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: sIdx == sets ? rest : max(orZero(ex.restSec), 30), sideRest: sideRest)
+                for k in before..<out.count where out[k].type == .reps && !probe.amrap {
+                    out[k].targetReps = nil
+                    if custom { out[k].reps = min(portion, goal - portion * (sIdx - 1)) }
+                }
+                for k in before..<out.count { out[k].id += sets > 1 ? "-s\(sIdx)" : ""; out[k].setNo = sIdx; out[k].setsTotal = sets; out[k].bySets = true }
             }
         }
     }

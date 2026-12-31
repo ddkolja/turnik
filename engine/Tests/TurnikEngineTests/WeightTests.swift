@@ -8,7 +8,7 @@ private let t0 = Date(timeIntervalSince1970: 4_100_000)
 private func ev(_ seq: Int, _ k: EventKind, _ s: Double) -> Event { Event(id: UUID(), seq: seq, at: t0.addingTimeInterval(s), kind: k) }
 private func kg(_ v: Double, _ ex: String = "press") -> EventKind { .planEdited(.setWeight(exerciseId: ex, kg: v)) }
 private let plan = buildPlan(PlanInput(main: [
-    PlanItem(id: "a", reps: 30, restSec: 60, sets: 1, exercise: ExerciseSpec(id: "press", nameRu: "Жим", exerciseType: "REPS")),
+    PlanItem(id: "a", reps: 100, restSec: 60, sets: 1, exercise: ExerciseSpec(id: "press", nameRu: "Жим", exerciseType: "REPS")),
     PlanItem(id: "b", reps: 10, restSec: 60, sets: 1, exercise: ExerciseSpec(id: "row", nameRu: "Тяга", exerciseType: "REPS")),
 ], cycles: 1, cycleRestSec: 90, format: "SETS_REPS"))
 private func run(_ e: [Event], _ now: Double) -> WorkoutState { reduce(plan: plan, events: e, now: t0.addingTimeInterval(now)) }

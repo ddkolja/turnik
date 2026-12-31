@@ -185,11 +185,11 @@ struct PlanEditorSheet: View {
     }
 
     /// Общий объём упражнения «по подходам».
-    private func volume(_ s: PlanStep) -> Int? { s.bySets && s.type == .reps ? s.targetReps : nil }
+    private func volume(_ s: PlanStep) -> Int? { s.isVolume ? s.targetReps : nil }
 
     @ViewBuilder private func row(_ s: PlanStep, _ i: Int) -> some View {
         let ex = s.exerciseId
-        let sets = s.bySets && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
+        let sets = s.isVolume ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
         HStack(spacing: 8) {
             Button { detail = ex } label: {
                 HStack {
@@ -197,7 +197,7 @@ struct PlanEditorSheet: View {
                     Spacer()
                     Text(volume(s).map { tf("всего %@", $0) } ?? (sets > 1 ? "\(sets) × " : "× ") + (s.type == .reps ? "\(s.reps)" : "\(s.duration) " + tr("с")))
                         .foregroundStyle(T.textSecondary).monospacedDigit()
-                    if !s.bySets { Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
+                    if !s.isVolume { Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
                 }
             }.buttonStyle(.plain).accessibilityIdentifier("pe-item-\(ex)")
             Button { if i > 0 { go(.move(from: ex, to: remaining[i - 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.up").frame(width: 40, height: 44).contentShape(Rectangle()) }
@@ -211,7 +211,7 @@ struct PlanEditorSheet: View {
     /// Окно правки одного упражнения: те же поля, что в списке тренировки до старта.
     @ViewBuilder private func detailSheet(_ ex: String) -> some View {
         if let s = remaining.first(where: { $0.exerciseId == ex }) {
-            let sets = s.bySets && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
+            let sets = s.isVolume ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
             ExerciseEditSheet(
                 exerciseId: ex, name: s.name, isTime: s.type == .time, perSide: s.sides == 2,
                 sets: Binding(get: { sets }, set: { go(.setSets(exerciseId: ex, phase: .main, total: $0)) }),
@@ -219,7 +219,7 @@ struct PlanEditorSheet: View {
                                set: { s.type == .reps ? go(.setReps(exerciseId: ex, phase: .main, reps: $0)) : go(.setDuration(exerciseId: ex, phase: .main, seconds: $0)) }),
                 rest: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }),
                 volume: volume(s).map { v in Binding(get: { v }, set: { go(.setVolume(exerciseId: ex, phase: .main, total: $0)) }) },
-                showsRest: !s.bySets,
+                showsRest: !s.isVolume,
                 onReplace: { picking = .replace(ex) },
                 onRemove: { remove(ex) })
             .presentationDetents([.large])

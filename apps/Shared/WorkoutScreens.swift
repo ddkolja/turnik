@@ -170,10 +170,11 @@ extension Model {
         m.canGoBack = !state.results.isEmpty && phase != .done
         if s.bySets && s.phase == .main {
             m.bySets = true
-            m.setsWork = phase == .exercise && s.type == .reps
-            m.setsRest = phase == .rest
+            m.setsWork = phase == .exercise && s.isVolume
+            m.setsRest = phase == .rest && s.isVolume   // после порции отдых без таймера: показываем, сколько прошло
+            if m.setsRest { m.value = m.setElapsed }
             let v = m.setsRest ? (next ?? s) : s
-            if let goal = v.targetReps, v.type == .reps {
+            if v.isVolume, let goal = v.targetReps {
                 let mine = state.results.filter { $0.id == v.id && !$0.skipped }
                 m.targetGoal = goal * v.sides; m.targetDone = mine.reduce(0) { $0 + $1.totalReps }
                 m.portions = mine.map(\.totalReps)
@@ -197,7 +198,7 @@ extension Model {
         }
         if phase == .rest {
             let ni = repeating ? i : i + 1
-            if plan.indices.contains(ni), plan[ni].type == .reps { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps; m.nextSides = plan[ni].sides }
+            if plan.indices.contains(ni), plan[ni].type == .reps, !plan[ni].isVolume { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps; m.nextSides = plan[ni].sides }
         }
         let from = m.resting ? i + 2 : i + 1
         if from < plan.count {
@@ -247,25 +248,13 @@ struct WorkoutView: View {
             case .running, .paused:
                 #if os(iOS)
                 if m.state.status == .running {
-                    Group {
-                        let sm = m.screenModel()
-                        if sm.setsWork || sm.setsRest {   // «По подходам» — свои экраны вместо кругового плеера
-                            PhoneSetsScreen(m: sm,
-                                            onDone: { m.act(.stepCompleted(reps: m.reps)) },
-                                            onStart: { m.act(.phaseSkipped) },
-                                            onPause: { m.act(.paused) },
-                                            onStep: { m.bumpReps($0) },
-                                            onSet: { m.setReps($0) },
-                                            onEdit: { editing = true },
-                                            onWeight: { m.bumpWeight($0) })
-                        } else {
                         PhonePlayer(m: m.screenModel(), title: title,
                                     art: art[m.screenModel().shownExerciseId],
                                     onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
                                     onPause: { m.act(.paused) },
                                     onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
                                     onRepsSet: { m.setReps($0) },
-                                    onAdjust: m.state.phase == .intro ? nil : { m.act(.timeAdjusted(seconds: $0)) },   // на заставке движок не подгоняет
+                                    onAdjust: m.state.phase == .intro || m.screenModel().setsRest ? nil : { m.act(.timeAdjusted(seconds: $0)) },   // на заставке движок не подгоняет
                                     onWeight: { m.bumpWeight($0) },
                                     onBack: { m.act(.stepBack) },
                                     onNotDone: m.state.revisitIndex.map { i in { m.act(.resultRemoved(index: i)) } },
@@ -278,8 +267,6 @@ struct WorkoutView: View {
                                     onSwapRoutine: m.planInput?.workoutId == nil ? nil : { m.act(.paused); resumeAfterSwap = true; swapping = true },
                                     variants: variants(of: m.screenModel().exerciseId),
                                     onVariant: { pickVariant($0) })
-                        }
-                    }
                     .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
                 } else { PhonePause(m: m) }
                 #else

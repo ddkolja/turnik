@@ -89,14 +89,14 @@ struct Timeline {
     /// Время текущего упражнения в секундах, если оно известно (даже когда переход по таймеру выключен).
     var allowance: Int? {
         guard phase == .exercise, plan.indices.contains(step), !plan[step].countUp,
-              !(plan[step].bySets && plan[step].type == .reps) else { return nil }
+              !plan[step].isVolume else { return nil }
         return manualAllowance ?? planSeconds(effective(step))
     }
 
     /// Уходит ли упражнение само по истечении времени.
     func movesByItself(_ s: PlanStep) -> Bool {
         if s.countUp { return false }                         // бег ждёт нажатия
-        if s.bySets && s.type == .reps { return false }        // объём набирают сколько угодно
+        if s.isVolume { return false }        // объём набирают сколько угодно
         if s.type == .time { return true }                    // «на время» — всегда
         return s.phase != .main || options.autoRest           // повторы: разминка/заминка сами, основная — по настройке
     }
@@ -166,7 +166,7 @@ struct Timeline {
     /// «По подходам»: удалили запись упражнения, с которого уже ушли, — возвращаемся добирать его объём.
     mutating func reopenVolume(_ i: Int, at t: TimeInterval) {
         guard i < step, plan.indices.contains(step), plan[step].phase == .main, phase != .intro,
-              plan[i].bySets, plan[i].phase == .main, plan[i].type == .reps, !setsClosed(i) else { return }
+              plan[i].isVolume, plan[i].phase == .main, !setsClosed(i) else { return }
         step = i; phase = .rest; phaseStart = t; duration = nil; repeating = true; idleCleared = false
     }
 
@@ -195,7 +195,7 @@ struct Timeline {
         let old = revisit
         if old != nil { ahead.removeLast() } else { learn(cur, spent: spent) }
         let repsDone = cur.type == .reps ? ((reps ?? 0) > 0 ? reps! : old?.reps ?? cur.reps) : 0
-        if cur.type == .reps, !cur.bySets, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
+        if cur.type == .reps, !cur.isVolume, !ahead.contains(where: { repsKey(plan[$0.index]) == repsKey(plan[step]) }) { remember(repsDone, at: step) }
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: repsDone, seconds: old?.seconds ?? Int(spent.rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
         results[results.count - 1].sides = cur.sides
         results[results.count - 1].weightKg = old != nil ? old!.weightKg : weights[cur.weightKey]
@@ -211,7 +211,7 @@ struct Timeline {
         // Дальше ещё есть записанное — сразу к нему, без отдыха.
         if let next = ahead.last { revisitStep(next.index, at: t); return }
         // Между сторонами отдыха по нажатию нет: только заданный для сторон, как в круговой.
-        if cur.bySets && cur.phase == .main && cur.side != .left { enterSetsRest(at: t); return }
+        if cur.isVolume && cur.phase == .main { enterSetsRest(at: t); return }
         let rest = restAfter(step, spent: spent)
         if rest > 0 && (step + 1 < plan.count || repeating) {
             phase = .rest; phaseStart = t; duration = TimeInterval(rest)
@@ -235,7 +235,7 @@ struct Timeline {
     mutating func syncSetsVolume(at t: TimeInterval) {
         guard ahead.isEmpty, plan.indices.contains(step) else { return }
         let s = plan[step]
-        guard s.bySets, s.phase == .main, s.type == .reps, let goal = s.targetReps else { return }
+        guard s.isVolume, s.phase == .main, let goal = s.targetReps else { return }
         let reached = (accum[s.id] ?? 0) >= goal
         switch phase {
         case .rest:
@@ -250,7 +250,7 @@ struct Timeline {
     /// Запомнить темп: секунды на повтор без подхода к снаряду. Замер быстрее 0,7 с на повтор — невозможный, не берём;
     /// медленнее 2,5× расчётного — обрезаем (человек отвлёкся).
     mutating func learn(_ s: PlanStep, spent: TimeInterval) {
-        guard options.adaptiveTime, !s.bySets, s.type == .reps, !s.exerciseId.isEmpty, s.totalReps > 0, !idleCleared else { return }
+        guard options.adaptiveTime, !s.isVolume, s.type == .reps, !s.exerciseId.isEmpty, s.totalReps > 0, !idleCleared else { return }
         let sample = (spent - Double(Self.leadInSeconds)) / Double(s.totalReps)
         guard sample >= 0.7 else { return }
         let cap = baseRate(s) * options.difficultyFactor * options.pace.factor * 2.5
@@ -266,7 +266,7 @@ struct Timeline {
     /// Длинный подход (100 повторов — около пяти минут) сам по себе не простой: ему даётся полтора расчётных времени.
     /// «По подходам» — всегда три минуты от последнего нажатия.
     var idleAfter: TimeInterval {
-        guard plan.indices.contains(step), phase == .exercise, plan[step].type == .reps, !plan[step].bySets else { return Self.idleLimit }
+        guard plan.indices.contains(step), phase == .exercise, plan[step].type == .reps, !plan[step].isVolume else { return Self.idleLimit }
         return max(Self.idleLimit, Double(max(planSeconds(effective(step)), manualAllowance ?? 0)) * 1.5)
     }
 
@@ -274,7 +274,7 @@ struct Timeline {
         guard !idleCleared, plan.indices.contains(step), !plan[step].countUp, elapsed > idleAfter else { return false }
         let s = plan[step]
         // По подходам — от последнего нажатия: и на подходе, и на отдыхе без таймера.
-        if s.bySets && s.phase == .main { return (phase == .exercise && !movesByItself(s)) || (phase == .rest && duration == nil) }
+        if s.isVolume && s.phase == .main { return (phase == .exercise && !movesByItself(s)) || (phase == .rest && duration == nil) }
         return phase == .exercise && !movesByItself(s) && s.type == .reps
     }
 

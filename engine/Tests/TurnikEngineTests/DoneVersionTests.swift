@@ -53,16 +53,16 @@ struct DoneVersionTests {
     }
     @Test("подходы: перевыполнил — новый объём, недобрал — прежний")
     func volume() throws {
-        let more = run("SETS_REPS", [ex("a", 10), ex("b", 10)], cycles: 5, [.phaseSkipped, .stepCompleted(reps: 30), .phaseSkipped, .stepCompleted(reps: 40)])
+        let more = run("SETS_REPS", [ex("a", 100), ex("b", 100)], cycles: 1, [.phaseSkipped, .stepCompleted(reps: 60), .phaseSkipped, .stepCompleted(reps: 80)])
         let v = try #require(doneVersion(base: more.base, state: more.state, format: "SETS_REPS"))
-        #expect(v.items.map(\.volume) == [70, 50] && v.format == nil && v.cycleRestSec == nil)
-        let less = run("SETS_REPS", [ex("a", 10)], cycles: 5, [.phaseSkipped, .stepCompleted(reps: 30)])
+        #expect(v.items.map(\.volume) == [140, 100] && v.format == nil && v.cycleRestSec == nil)
+        let less = run("SETS_REPS", [ex("a", 100)], cycles: 1, [.phaseSkipped, .stepCompleted(reps: 30)])
         #expect(doneVersion(base: less.base, state: less.state, format: "SETS_REPS") == nil)
     }
     @Test("сменил круги на подходы — вид запомнился")
     func toSets() throws {
         let r = run("CIRCUIT", [ex("a", 15), ex("b", 10)], done(15) + [.planEdited(.setBySets(true))])
         let v = try #require(doneVersion(base: r.base, state: r.state, format: "CIRCUIT"))
-        #expect(v.format == "SETS_REPS" && v.items.map(\.volume) == [30, 20])
+        #expect(v.format == "SETS_REPS" && v.items.map(\.reps) == [15, 10] && v.items.map(\.sets) == [2, 2])
     }
 }

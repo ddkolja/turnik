@@ -75,7 +75,7 @@ extension Timeline {
             let v = max(1, min(Self.maxReps, reps))
             for i in plan.indices where ahead(i, ex, ph) && plan[i].type == .reps {
                 plan[i].reps = v; overrides[i] = nil
-                if plan[i].bySets { plan[i].targetReps = v * plan[i].volumeSets }
+                if plan[i].isVolume { plan[i].targetReps = v * plan[i].volumeSets }
             }
             syncSetsVolume(at: t)
         case .setDuration(let ex, let ph, let sec):
@@ -85,14 +85,14 @@ extension Timeline {
                 enterExercise(step, at: t)
             }
         case .setSets(let ex, let ph, let total):
-            let volume = plan.indices.filter { ahead($0, ex, ph) && plan[$0].bySets && plan[$0].type == .reps && plan[$0].targetReps != nil }
+            let volume = plan.indices.filter { ahead($0, ex, ph) && plan[$0].isVolume }
             if volume.isEmpty { setSets(ex, ph, total: total) }
             for i in volume {
                 plan[i].volumeSets = max(1, min(100, total)); plan[i].targetReps = plan[i].reps * plan[i].volumeSets
             }
             syncSetsVolume(at: t)
         case .setVolume(let ex, let ph, let total):
-            for i in plan.indices where ahead(i, ex, ph) && plan[i].bySets && plan[i].type == .reps {
+            for i in plan.indices where ahead(i, ex, ph) && plan[i].isVolume {
                 plan[i].targetReps = max(1, min(Self.maxReps, total)); plan[i].noPlannedReps = false
             }
             syncSetsVolume(at: t)
@@ -246,7 +246,7 @@ extension Timeline {
             let frozen = unitStart.filter { $0 <= protectTo }.count
             let keep = max(want, max(1, frozen))                       // ниже уже сделанного не опускаем
             let tailRest = units.last!.last!.restSec
-            let midRest = st.bySets ? 0 : units.count > 1 ? max(units[0].last!.restSec, 0) : max(tailRest, 30)
+            let midRest = units.count > 1 ? max(units[0].last!.restSec, 0) : max(tailRest, 30)
             func baseId(_ s: PlanStep) -> String { s.id.replacingOccurrences(of: "(-s\\d+)+$", with: "", options: .regularExpression) }
             var next = Array(units.prefix(keep))
             while next.count < keep {
@@ -370,7 +370,11 @@ extension Timeline {
             if s.perSide == true, s.exerciseType == "REPS", let d = s.defaultReps, d % 2 == 1 { s.defaultReps = d + 1 }
             pushSplit(&out, item(s, id: "added-\(spec.id)"), cycle: last.setIndex, totalSets: last.totalSets, phase: ph, rest: last.restSec, sideRest: sideRest)
             for k in out.indices { out[k].sideRest = sideRest; out[k].id += "-\(r.upperBound)"; out[k].setNo = 1; out[k].setsTotal = 1 }
-            for k in out.indices { keepSetsMode(&out[k], like: last) }
+            for k in out.indices {
+                keepSetsMode(&out[k], like: last)
+                // Добавили небольшое после большого объёма — это обычный подход, а не порции.
+                if last.isVolume, out[k].type == .reps, out[k].reps < PlanStep.volumeFrom { out[k].targetReps = nil; out[k].volumeSets = 1; out[k].restSec = 60 }
+            }
             plan.insert(contentsOf: out, at: r.upperBound)
         }
         dropOverridesAhead()
@@ -381,7 +385,9 @@ extension Timeline {
     /// Замена и добавление не должны молча возвращать круговые правила.
     private func keepSetsMode(_ s: inout PlanStep, like old: PlanStep) {
         guard old.bySets, s.phase == .main else { return }
-        s.bySets = true; s.restSec = 0; s.volumeSets = old.volumeSets
+        s.bySets = true
+        guard old.isVolume else { return }   // обычный подход: своё число и отдых по таймеру
+        s.restSec = 0; s.volumeSets = old.volumeSets
         if s.type == .reps && !s.noPlannedReps { s.targetReps = s.reps * s.volumeSets }
     }
 
@@ -412,11 +418,22 @@ extension Timeline {
                 let mine = cur.filter { $0.exerciseId == ex }
                 guard var st = mine.first else { continue }
                 if st.type == .time {
-                    fresh += mine.enumerated().map { k, x in var y = x; y.bySets = true; if y.side != .left { y.restSec = 0 }; y.totalSets = 1; y.setIndex = 1; y.setNo = k + 1; y.setsTotal = mine.count; return y }
+                    fresh += mine.enumerated().map { k, x in var y = x; y.bySets = true; y.totalSets = 1; y.setIndex = 1; y.setNo = k + 1; y.setsTotal = mine.count; return y }
                     continue
                 }
                 let done = results.filter { !$0.skipped && $0.phase == .main && $0.name == st.name }
                 let doneReps = done.reduce(0) { $0 + $1.reps }
+                // Небольшие числа остаются подходами со своим числом: в порции уходит только большой объём.
+                if st.reps < PlanStep.volumeFrom, st.targetReps == nil {
+                    fresh += mine.enumerated().map { k, x in
+                        var y = x
+                        y.bySets = true; y.totalSets = 1; y.setIndex = 1
+                        y.setNo = done.count + k + 1; y.setsTotal = done.count + mine.count
+                        if y.restSec == 0 { y.restSec = 60 }
+                        return y
+                    }
+                    continue
+                }
                 st.bySets = true; st.restSec = 0; st.totalSets = 1; st.setIndex = 1; st.setNo = nil; st.setsTotal = nil
                 st.volumeSets = mine.count + done.count
                 st.targetReps = mine.reduce(0) { $0 + $1.reps } + doneReps
@@ -487,7 +504,7 @@ extension Timeline {
         guard phase == .exercise, plan.indices.contains(step) else { return }
         let cur = effective(step)
         if cur.phase == .main, cur.type == .reps, reps > 0 {
-            if cur.bySets {   // «пропустить» в подходах: порция засчитана, объём дальше не добирается
+            if cur.isVolume {   // «пропустить» в подходах: порция засчитана, объём дальше не добирается
                 results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: reps, seconds: Int((t - phaseStart).rounded()), round: cur.setIndex, endedAt: Int(t.rounded())))
                 results[results.count - 1].sides = cur.sides
                 results[results.count - 1].weightKg = weights[cur.weightKey]
@@ -507,7 +524,7 @@ extension Timeline {
         results.append(StepResult(id: cur.id, name: cur.name, phase: cur.phase, reps: 0, seconds: Int(spent.rounded()), skipped: true, round: cur.setIndex, endedAt: Int(t.rounded())))
         repeating = false
         if let next = ahead.last { revisitStep(next.index, at: t); return }
-        if cur.bySets && cur.phase == .main { enterSetsRest(at: t); return }
+        if cur.isVolume && cur.phase == .main { enterSetsRest(at: t); return }
         let rest = restAfter(step, spent: spent)
         if rest > 0 && step + 1 < plan.count { phase = .rest; phaseStart = t; duration = TimeInterval(rest) }
         else { enterStep(step + 1, at: t) }

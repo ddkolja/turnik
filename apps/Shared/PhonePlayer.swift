@@ -366,6 +366,7 @@ struct PhonePlayer: View {
         VStack(spacing: 6) {
             Text(tf("осталось %@ из %@", max(0, m.targetGoal - m.targetDone), m.targetGoal)).font(.headline).monospacedDigit().accessibilityIdentifier("target-left")
             ProgressView(value: Double(min(m.targetDone, m.targetGoal)), total: Double(m.targetGoal)).tint(P.accent).frame(maxWidth: 260)
+            if m.portions.count > 1 { Text(m.portions.map(String.init).joined(separator: " + ")).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(P.gray).multilineTextAlignment(.center).accessibilityIdentifier("portions") }
             if m.targetSets > 0 { Text(tf("сделано %@ за %@ %@", m.targetDone, m.targetSets, plural(m.targetSets, tr("подход"), tr("подхода"), tr("подходов")))).font(.caption).foregroundStyle(P.gray) }
         }.padding(.bottom, 8)
     }
@@ -430,12 +431,13 @@ struct PhonePlayer: View {
             ZStack(alignment: .bottom) {
                 Arc(frac: 1).stroke(Color(red: 0.11, green: 0.11, blue: 0.149), style: StrokeStyle(lineWidth: 18, lineCap: .round))
                 Arc(frac: frac).stroke(color, style: StrokeStyle(lineWidth: 18, lineCap: .round))
-                Text("\(m.value)").font(.display(compact ? 70 : 88)).padding(.bottom, 2).accessibilityIdentifier("rest-value")
+                Text("\(m.value)").font(.display(compact ? 70 : 88)).lineLimit(1).minimumScaleFactor(0.5).padding(.bottom, 2).accessibilityIdentifier(m.setsRest ? "rest-elapsed" : "rest-value")
             }.frame(width: 250, height: compact ? 130 : 150)
             Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД"))).font(.system(size: 13, weight: .bold)).tracking(2).foregroundStyle(P.gray)
             if onAdjust != nil {
                 HStack(spacing: 14) { adjustRest(tr("−15 с"), -15, id: "rest-minus"); adjustRest(tr("+15 с"), 15, id: "rest-plus") }.padding(.top, 6)
             }
+            if m.setsRest, m.targetGoal > 0 { target }
             if !m.nextName.isEmpty { nextCard.padding(.top, 8) }
             if let art, !art.imageUrls.isEmpty {
                 HStack(alignment: .top, spacing: 14) {
@@ -488,7 +490,7 @@ struct PhonePlayer: View {
 
     private var footer: some View {
         let check = !m.resting && !m.isTime
-        let blocked = m.targetGoal > 0 && m.value == 0   // в накопительном засчитывать нечего, пока число не вписано
+        let blocked = !m.resting && m.targetGoal > 0 && m.value == 0   // в накопительном засчитывать нечего, пока число не вписано
         let tint = check ? P.green : P.accent
         let big: CGFloat = m.resting ? 92 : compact ? 84 : 96
         return HStack(spacing: 0) {

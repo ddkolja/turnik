@@ -32,6 +32,17 @@ struct CardItem: Codable, Identifiable, Equatable {
 
     /// Объём, который предстоит набрать: свой или подходы × круги × повторы.
     func total(cycles: Int) -> Int { volume ?? max(sets ?? 1, 1) * max(cycles, 1) * (reps ?? 10) }
+    /// «По подходам»: большой объём набирают порциями (правило движка, `PlanStep.volumeFrom`), остальное — обычные подходы.
+    func isVolume(cycles: Int) -> Bool {
+        let r = reps ?? 10, plain = max(sets ?? 1, 1) * max(cycles, 1) * r
+        return !isTime && (r >= PlanStep.volumeFrom || (total(cycles: cycles) >= PlanStep.volumeFrom && total(cycles: cycles) != plain))
+    }
+    /// Сколько подходов и по сколько повторов — так же, как их соберёт движок.
+    func asSets(cycles: Int) -> (sets: Int, reps: Int) {
+        let r = max(1, reps ?? 10), n = max(sets ?? 1, 1) * max(cycles, 1), t = total(cycles: cycles)
+        if t == n * r { return (n, r) }
+        return n == 1 ? (1, t) : ((t + r - 1) / r, r)
+    }
     var isTime: Bool { exercise.exerciseType == "TIME" || ((durationSec ?? 0) > 0 && (reps ?? 0) == 0) }
     var line: String {
         let s = max(sets ?? 1, 1)
@@ -177,7 +188,7 @@ struct WorkoutCardView: View {
                     change(.main) { c in
                         guard let i = c.main.firstIndex(where: { $0.id == old.id }) else { return }
                         // «По подходам» объём остаётся: было 50 — и у нового 50.
-                        let volume = bySets(c) && !t && !old.isTime ? c.main[i].total(cycles: c.cycles) : nil
+                        let volume = bySets(c) && !t && c.main[i].isVolume(cycles: c.cycles) ? c.main[i].total(cycles: c.cycles) : nil
                         c.main[i].exercise = .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType)
                         c.main[i].reps = t ? nil : (ex.defaultReps ?? 10); c.main[i].durationSec = t ? (ex.defaultDurationSec ?? 30) : nil
                         c.main[i].volume = volume; c.main[i].weightKg = nil; c.main[i].amrap = nil; c.main[i].targetReps = nil
@@ -294,7 +305,7 @@ struct WorkoutCardView: View {
             heroSection(c)
             formatSection(c)
             Section {
-                if !bySets(c) {   // в «подходах» кругов и отдыха по таймеру нет
+                if !bySets(c) {   // в «подходах» кругов нет, отдых — у каждого упражнения
                 Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { v in change(.main) { $0.cycles = v } }), in: 1...100) {
                     LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
                 }.accessibilityIdentifier("card-cycles")
@@ -335,7 +346,10 @@ struct WorkoutCardView: View {
                         HStack {
                             Text(it.exercise.nameRu).foregroundStyle(T.text)
                             Spacer()
-                            if bySets(c), !it.isTime {
+                            if bySets(c), !it.isTime, !it.isVolume(cycles: c.cycles) {
+                                let n = it.asSets(cycles: c.cycles)
+                                Text(n.sets > 1 ? "\(n.sets) × \(n.reps)" : "× \(n.reps)").foregroundStyle(T.textSecondary).monospacedDigit()
+                            } else if bySets(c), !it.isTime {
                                 Text(tf("всего %@", it.total(cycles: c.cycles))).foregroundStyle(T.textSecondary).monospacedDigit()
                             } else {
                                 Text(it.line).foregroundStyle(T.textSecondary).monospacedDigit()
@@ -426,7 +440,7 @@ struct WorkoutCardView: View {
         } footer: {
             switch c.format ?? "CIRCUIT" {
             case "CIRCUIT": Text(tr("Все упражнения по очереди, затем следующий круг."))
-            case "SETS_REPS": Text(tr("Общий объём каждого упражнения любыми порциями. Без кругов и таймеров."))
+            case "SETS_REPS": Text(tr("Все подходы упражнения подряд, затем следующее. От 100 повторов — любыми порциями."))
             default: EmptyView()
             }
         }.listRowBackground(T.surface)
@@ -689,13 +703,26 @@ private struct ItemEditor: View {
 
     private func set(_ f: (inout CardItem) -> Void) { var n = item; f(&n); item = n; onSave(n) }
 
+    private var volumeMode: Bool { bySets && item.isVolume(cycles: cycles) }
+    private var plainSets: Bool { bySets && !item.isTime }
+
+    /// «По подходам»: число подходов и повторов вместо прежней суммы.
+    private func setPlain(sets n: Int, reps r: Int) {
+        set {
+            $0.reps = r; $0.targetReps = nil
+            if n % max(cycles, 1) == 0 { $0.sets = n / max(cycles, 1); $0.volume = nil } else { $0.volume = n * r }
+        }
+    }
+
     var body: some View {
         ExerciseEditSheet(
             exerciseId: item.exercise.id, name: item.exercise.nameRu, isTime: item.isTime,
-            sets: Binding(get: { item.sets ?? 1 }, set: { v in set { $0.sets = v } }),
-            value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : (item.reps ?? 10) }, set: { v in set { if $0.isTime { $0.durationSec = v } else { $0.reps = v } } }),
+            sets: Binding(get: { plainSets ? item.asSets(cycles: cycles).sets : item.sets ?? 1 },
+                          set: { v in if plainSets { setPlain(sets: v, reps: item.asSets(cycles: cycles).reps) } else { set { $0.sets = v } } }),
+            value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : plainSets ? item.asSets(cycles: cycles).reps : (item.reps ?? 10) },
+                           set: { v in if plainSets { setPlain(sets: item.asSets(cycles: cycles).sets, reps: v) } else { set { if $0.isTime { $0.durationSec = v } else { $0.reps = v } } } }),
             rest: Binding(get: { item.restSec ?? 0 }, set: { v in set { $0.restSec = v } }),
-            volume: bySets && !item.isTime ? Binding(get: { item.total(cycles: cycles) }, set: { v in set { $0.volume = v } }) : nil,
-            showsRest: !bySets, live: true, onReplace: onReplace, onRemove: onRemove)
+            volume: volumeMode ? Binding(get: { item.total(cycles: cycles) }, set: { v in set { $0.volume = v } }) : nil,
+            showsRest: !volumeMode, live: true, onReplace: onReplace, onRemove: onRemove)
     }
 }

@@ -225,7 +225,13 @@ struct WatchCard: View {
 
     private func line(_ it: Card.Item, _ c: Card) -> String {
         let s = max(it.sets ?? 1, 1)
-        if c.format == "SETS_REPS", let r = it.reps, r > 0 { return tf("всего %@", it.volume ?? s * max(c.cycles, 1) * r) }
+        if c.format == "SETS_REPS", let r = it.reps, r > 0 {
+            // Как в движке: от 100 повторов — объём порциями, меньше — подходы.
+            let n = s * max(c.cycles, 1), total = it.volume ?? n * r
+            if r >= PlanStep.volumeFrom || (total >= PlanStep.volumeFrom && total != n * r) { return tf("всего %@", total) }
+            if total != n * r { return n == 1 ? "\(total)" : "\((total + r - 1) / r)×\(r)" }
+            return n > 1 ? "\(n)×\(r)" : "\(r)"
+        }
         let v = (it.durationSec ?? 0) > 0 && (it.reps ?? 0) == 0 ? "\(it.durationSec ?? 0) \(tr("с"))" : "\(it.reps ?? 0)"
         return s > 1 ? "\(s)×\(v)" : v
     }

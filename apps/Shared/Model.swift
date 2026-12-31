@@ -584,7 +584,7 @@ final class Model: ObservableObject {
         if let r = rightReps { rightReps = max(1, r + max(0, v) - reps) }   // «−/+» меняют обе стороны
         reps = max(0, v)
         // В «подходах» это порция, а не правка плана: в журнал идёт только отметкой «сделал».
-        guard state.phase == .exercise, step?.bySets != true else { return }
+        guard state.phase == .exercise, step?.isVolume != true else { return }
         editReps(step: state.stepIndex, reps)
     }
     /// Стороны порознь: правая больше не идёт за левой.
@@ -646,7 +646,7 @@ final class Model: ObservableObject {
             #if os(iOS)
             if st.targetReps != nil, st.type == .reps { fromZero = true }   // в накопительном вписывают сделанное
             #endif
-            let volume = st.bySets && st.type == .reps   // «По подходам»: порцию вписывают с нуля, на обоих устройствах
+            let volume = st.isVolume   // «По подходам»: порцию вписывают с нуля, на обоих устройствах
             // Вернулись «назад» — на экране засчитанное число и тот вес, что был записан.
             let planned = state.revisit.map(\.reps) ?? (volume ? 0 : state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps))
             // Новое число из журнала (в том числе с другого устройства) сразу на экране.

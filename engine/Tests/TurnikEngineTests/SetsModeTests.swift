@@ -11,8 +11,18 @@ private func ev(_ seq: Int, _ k: EventKind, _ s: Double) -> Event { Event(id: UU
 private let go = ev(1, .started, 0)
 
 private func spec(_ id: String, type: String = "REPS") -> ExerciseSpec { ExerciseSpec(id: id, nameRu: id, exerciseType: type) }
-private func plan(_ items: [PlanItem], cycles: Int = 1) -> [PlanStep] {
+private func built(_ items: [PlanItem], cycles: Int = 1) -> [PlanStep] {
     buildPlan(PlanInput(main: items, cycles: cycles, cycleRestSec: 90, restBetweenExerciseSec: 60, format: "SETS_REPS"))
+}
+/// Объём порциями при любых числах: проверяются правила набора, а не порог, с которого он включается.
+private func plan(_ items: [PlanItem], cycles: Int = 1) -> [PlanStep] {
+    items.flatMap { it -> [PlanStep] in
+        guard it.exercise.exerciseType == "REPS" else { return built([it], cycles: cycles) }
+        var s = mapStep(it, cycle: 1, totalSets: 1, phase: .main, restSec: 0)
+        s.bySets = true; s.volumeSets = max(1, it.sets ?? 1) * cycles
+        s.targetReps = it.targetReps ?? s.reps * s.volumeSets
+        return [s]
+    }
 }
 private let pull = PlanItem(id: "a", reps: 50, restSec: 60, sets: 1, exercise: spec("pull"))
 private let push = PlanItem(id: "b", reps: 10, restSec: 60, sets: 3, exercise: spec("push"))
@@ -20,6 +30,51 @@ private let push = PlanItem(id: "b", reps: 10, restSec: 60, sets: 3, exercise: s
 private let intro = 10.0
 
 private func run(_ p: [PlanStep], _ events: [Event], now: Double) -> WorkoutState { reduce(plan: p, events: events, now: at(now)) }
+
+@Suite("По подходам: обычный подход и большой объём (владелец, 31.12.2026)")
+struct PlainSetsTests {
+    private func one(_ reps: Int, sets: Int = 1, target: Int? = nil) -> PlanItem {
+        PlanItem(id: "x", reps: reps, restSec: 60, sets: sets, targetReps: target, exercise: spec("x"))
+    }
+
+    @Test("5, 10, 30, 40 — подход со своим числом, порций нет")
+    func small() {
+        for r in [5, 10, 30, 40] {
+            let p = built([one(r, target: r)])
+            #expect(p.count == 1 && p[0].reps == r && p[0].targetReps == nil && p[0].bySets && !p[0].isVolume)
+        }
+    }
+
+    @Test("300 и 1000 — объём порциями")
+    func big() {
+        #expect(built([one(300, target: 300)]).map(\.targetReps) == [300])
+        #expect(built([one(10, target: 1000)]).map(\.targetReps) == [1000])
+        #expect(built([one(10, target: 1000)])[0].isVolume)
+    }
+
+    @Test("3 × 10 — три подхода подряд, потом следующее упражнение")
+    func sets() {
+        let p = built([one(10, sets: 3, target: 30), push])
+        #expect(p.map(\.exerciseId) == ["x", "x", "x", "push", "push", "push"])
+        #expect(p.map(\.setNo) == [1, 2, 3, 1, 2, 3])
+        #expect(Set(p.map(\.id)).count == 6)
+    }
+
+    @Test("вписанная сумма делится на подходы, остаток в последнем")
+    func custom() {
+        #expect(built([one(10, sets: 3, target: 35)]).map(\.reps) == [10, 10, 10, 5])
+        #expect(built([one(10, target: 35)]).map(\.reps) == [35])
+    }
+
+    @Test("одно нажатие засчитывает подход; отдых по таймеру; меньше — тоже подход")
+    func onePress() {
+        let p = built([one(40), push])
+        let s = run(p, [go, ev(2, .stepCompleted(reps: 40), 60)], now: 61)
+        #expect(s.results.map(\.reps) == [40] && s.phase == .rest && s.phaseRemaining != nil && !s.repeatsStep)
+        let less = run(p, [go, ev(2, .stepCompleted(reps: 25), 60), ev(3, .phaseSkipped, 70)], now: 71)
+        #expect(less.results.map(\.reps) == [25] && less.stepIndex == 1 && less.phase == .exercise)
+    }
+}
 
 @Suite("По подходам: объём")
 struct SetsVolumeTests {
@@ -129,13 +184,14 @@ struct FormatSwitchTests {
                             cycles: 3, cycleRestSec: 60, format: "CIRCUIT"))
     }
 
-    @Test("круговая → подходы: сделанное засчитано в объём")
+    @Test("круговая → подходы: числа прежние, сделанный подход в счёте")
     func toSets() {
         let p = circuit()
         let s = run(p, [go, ev(2, .stepCompleted(reps: 10), 40), ev(3, .paused, 45), ev(4, .planEdited(.setBySets(true)), 46), ev(5, .resumed, 47)], now: 48)
-        #expect(s.plan.filter(\.bySets).map(\.exerciseId).suffix(2) == ["pull", "push"])
+        #expect(s.plan.filter(\.bySets).map(\.exerciseId) == ["pull", "pull", "push", "push", "push"])
         #expect(s.plan[s.stepIndex].exerciseId == "pull")
-        #expect(s.plan[s.stepIndex].targetReps == 30 && s.targetDone == 10)
+        let cur = s.plan[s.stepIndex]
+        #expect(cur.targetReps == nil && cur.reps == 10 && cur.setNo == 2 && cur.setsTotal == 3)
     }
 
     @Test("подходы → круговая: остаток разложен по кругам")

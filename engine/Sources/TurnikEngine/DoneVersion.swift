@@ -51,7 +51,7 @@ private func version(of state: WorkoutState, base: [PlanStep], format: String, w
     var keyOf: [String: Key] = [:]
     for s in main {
         var list = rounds[s.setIndex] ?? []
-        let continues = list.last.map { $0.steps.last!.exerciseId == s.exerciseId && !(s.bySets && s.type == .reps) && (s.side == .right || (s.setNo ?? 1) > ($0.steps.last!.setNo ?? 1)) } ?? false
+        let continues = list.last.map { $0.steps.last!.exerciseId == s.exerciseId && !s.isVolume && (s.side == .right || (s.setNo ?? 1) > ($0.steps.last!.setNo ?? 1)) } ?? false
         if continues { list[list.count - 1].steps.append(s) }
         else { list.append((Key(ex: s.exerciseId, n: list.filter { $0.key.ex == s.exerciseId }.count), [s])) }
         keyOf[s.id] = list.last!.key
@@ -79,7 +79,7 @@ private func version(of state: WorkoutState, base: [PlanStep], format: String, w
             it.sets = s.setsTotal ?? 1; it.durationSec = s.duration
         } else if bySets, !s.bySets, let sum = total[row.key] {
             it.reps = s.reps; it.volume = sum
-        } else if s.bySets, let goal = s.targetReps {
+        } else if s.isVolume, let goal = s.targetReps {
             it.sets = s.volumeSets; it.reps = s.reps
             // Замена по ходу получила только остаток — в следующий раз объём снова полный.
             let full = known.contains(s.exerciseId) ? goal : max(goal, s.reps * s.volumeSets)

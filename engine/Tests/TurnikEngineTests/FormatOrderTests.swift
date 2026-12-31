@@ -21,16 +21,15 @@ struct FormatOrderTests {
     @Test("круговая: все упражнения, потом снова круг")
     func circuit() { #expect(names(input("CIRCUIT", cycles: 3)) == ["a", "b", "a", "b", "a", "b"]) }
 
-    @Test("по подходам: одно упражнение — один объём, порядок как в тренировке")
+    @Test("по подходам: все подходы упражнения подряд, порядок как в тренировке")
     func sets() {
-        #expect(names(input("SETS_REPS", cycles: 1, sets: 3)) == ["a", "b"])
-        #expect(buildPlan(input("SETS_REPS", cycles: 3)).map(\.targetReps) == [30, 30])
-        #expect(buildPlan(input("SETS_REPS", cycles: 3)).allSatisfy { $0.restSec == 0 })
+        #expect(names(input("SETS_REPS", cycles: 1, sets: 3)) == ["a", "a", "a", "b", "b", "b"])
+        #expect(buildPlan(input("SETS_REPS", cycles: 3)).allSatisfy { $0.reps == 10 && $0.targetReps == nil })
     }
 
     @Test("смена формата перед стартом в обе стороны")
     func switching() throws {
-        #expect(try buildPlan(switched(input("CIRCUIT", cycles: 3), to: "SETS_REPS")).map(\.targetReps) == [30, 30])
+        #expect(try buildPlan(switched(input("CIRCUIT", cycles: 3), to: "SETS_REPS")).map(\.exerciseId) == ["a", "a", "a", "b", "b", "b"])
         #expect(try names(switched(input("SETS_REPS", cycles: 1, sets: 3), to: "CIRCUIT")) == ["a", "b", "a", "b", "a", "b"])
     }
 }
