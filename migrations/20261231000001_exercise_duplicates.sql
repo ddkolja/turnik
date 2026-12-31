@@ -1,7 +1,7 @@
 -- Дубли упражнений (T-73): решения владельца от 31.12.2026.
 -- Остаётся строка того движения, которое чаще стоит в тренировках (с его описанием и настройками), под названием,
 -- выбранным владельцем; прежние названия — в aliases. Вторая строка выключается, ссылки переносятся.
-CREATE TEMP TABLE _final (slug text, name_ru text, name_en text, name_ru_alt text, name_en_alt text, aliases text, desc_from text, img_from text) ON COMMIT DROP;
+CREATE TEMP TABLE _final (slug text, name_ru text, name_en text, name_ru_alt text, name_en_alt text, aliases text, desc_from text, img_from text);
 INSERT INTO _final VALUES
   ('straight_bar_dips', 'Отжимания на прямой перекладине', 'Straight Bar Dips', NULL, NULL, 'Отжимания от турника', NULL, NULL),
   ('sch-mu-clean', 'Чистый выход силой', 'Clean Muscle-up', NULL, NULL, 'Силовой выход (без маха)', NULL, NULL),
@@ -66,7 +66,7 @@ INSERT INTO _final VALUES
   ('voc-sirena', 'Глиссандо', 'Glissando', NULL, NULL, 'Сирена', NULL, NULL),
   ('mb-explosive-incline-push-ups', 'Взрывные наклонные отжимания', 'Explosive Incline Push Ups', NULL, NULL, 'Взрывные отжимания с руками на возвышении', NULL, NULL),
   ('fx-seated-dumbbell-press', 'Жим гантелей сидя', 'Seated Dumbbell Press', NULL, NULL, '', 'db-shoulder-press', NULL);
-CREATE TEMP TABLE _merge (keep_slug text, drop_slug text) ON COMMIT DROP;
+CREATE TEMP TABLE _merge (keep_slug text, drop_slug text);
 INSERT INTO _merge VALUES
   ('straight_bar_dips', 'sch-bar-dip'),
   ('sch-mu-clean', 'strict-muscle-up'),
@@ -135,7 +135,7 @@ INSERT INTO _merge VALUES
   ('br-schet', 'br-kvadrat'),
   ('voc-sirena', 'voc-glissando'),
   ('fx-seated-dumbbell-press', 'db-shoulder-press');
-CREATE TEMP TABLE _gone (slug text) ON COMMIT DROP;
+CREATE TEMP TABLE _gone (slug text);
 INSERT INTO _gone VALUES
   ('fx-oblique-crunches'),
   ('fx-oblique-crunches-on-the-floor'),
@@ -143,7 +143,7 @@ INSERT INTO _gone VALUES
   ('fx-calf-press-on-the-leg-press-machine'),
   ('fx-standing-dumbbell-press');
 
-CREATE TEMP TABLE _m ON COMMIT DROP AS
+CREATE TEMP TABLE _m AS
 SELECT k.id AS keep_id, d.id AS drop_id FROM _merge m
 JOIN exercises k ON k.slug = m.keep_slug AND k.owner_user_id IS NULL AND k.is_active
 JOIN exercises d ON d.slug = m.drop_slug AND d.owner_user_id IS NULL AND d.is_active;
@@ -159,7 +159,7 @@ WHERE NOT EXISTS (SELECT 1 FROM exercise_equipment h WHERE h.exercise_id = m.kee
 ON CONFLICT DO NOTHING;
 
 -- Ссылки. Строкам тренировок, переехавшим на упражнение другого вида (разы ↔ время), ставится его обычное число.
-CREATE TEMP TABLE _moved ON COMMIT DROP AS SELECT we.id FROM workout_exercises we JOIN _m m ON m.drop_id = we.exercise_id;
+CREATE TEMP TABLE _moved AS SELECT we.id FROM workout_exercises we JOIN _m m ON m.drop_id = we.exercise_id;
 UPDATE workout_exercises x SET exercise_id = m.keep_id FROM _m m WHERE x.exercise_id = m.drop_id;
 UPDATE workout_exercises we SET reps = NULL, duration_sec = COALESCE(e.default_duration_sec, 30)
 FROM exercises e, _moved v WHERE we.id = v.id AND e.id = we.exercise_id AND e.exercise_type = 'TIME' AND COALESCE(we.duration_sec, 0) = 0;
@@ -205,3 +205,5 @@ UPDATE exercises e SET is_active = false FROM _m m WHERE e.id = m.drop_id;
 UPDATE exercises e SET is_active = false FROM _gone g WHERE e.slug = g.slug AND e.owner_user_id IS NULL;
 UPDATE exercises e SET name_ru = f.name_ru, name_en = f.name_en, name_ru_alt = f.name_ru_alt, name_en_alt = f.name_en_alt, aliases = f.aliases
 FROM _final f WHERE e.slug = f.slug AND e.owner_user_id IS NULL AND e.is_active;
+
+DROP TABLE _final, _merge, _gone, _m, _moved;
