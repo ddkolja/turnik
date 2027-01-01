@@ -28,13 +28,16 @@ enum SubmitBody {
         let iso = ISO8601DateFormatter(); iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         // Упражнения: только основные, подходы одного упражнения — в одну строку.
         var order: [String] = [], sets: [String: [RecordedSet]] = [:], names: [String: String] = [:]
+        let lines = setLines(state.plan)
+        var first: [String: String] = [:]   // строка → шаг, по которому ищется упражнение
         for (n, r) in state.results.enumerated() where r.phase == .main {
-            if sets[r.id] == nil { order.append(r.id); names[r.id] = r.name }
+            let line = lines[r.id] ?? r.id
+            if sets[line] == nil { order.append(line); names[line] = r.name; first[line] = r.id }
             // повторы — обе стороны вместе, секунды — фактическое время подхода без пауз
-            sets[r.id, default: []].append(RecordedSet(reps: r.totalReps, seconds: r.seconds, kg: n < weights.count ? weights[n] : 0, skipped: r.skipped))
+            sets[line, default: []].append(RecordedSet(reps: r.totalReps, seconds: r.seconds, kg: n < weights.count ? weights[n] : 0, skipped: r.skipped))
         }
         let exercises: [[String: Any]] = order.map { id in
-            let ex = session.plan.first(where: { $0.id == id })?.exerciseId
+            let ex = state.plan.first(where: { $0.id == first[id] })?.exerciseId ?? session.plan.first(where: { $0.id == first[id] })?.exerciseId
             let l = DoneLine.recorded(id: id, exerciseId: ex, name: names[id] ?? "", sets: sets[id] ?? [])
             var d: [String: Any] = ["name": l.name, "sets": (sets[id] ?? []).filter { !$0.skipped }.count, "reps": l.reps]
             if !l.seconds.isEmpty { d["seconds"] = l.seconds }
@@ -60,6 +63,7 @@ enum SubmitBody {
             body["kind"] = "practice"
             if !title.isEmpty { body["title"] = String(title.prefix(120)) }
         }
+        if format == "VOLUME" { body["kind"] = "volume"; if !title.isEmpty { body["title"] = String(title.prefix(120)) } }   // «Сумма»
         // Закончили досрочно — опыт дают за пройденную долю основной части.
         let mainTotal = session.plan.filter { $0.phase == .main }.count
         if mainTotal > 0 { body["completion"] = min(1, Double(state.results.filter { $0.phase == .main }.count) / Double(mainTotal)) }

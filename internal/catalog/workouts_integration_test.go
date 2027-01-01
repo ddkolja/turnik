@@ -243,3 +243,26 @@ func TestListExercises_CarriesVariantGroup(t *testing.T) {
 		t.Fatalf("упражнений с группой вариантов: %d", found)
 	}
 }
+
+// Лесенка и «Сумма» создаются, играются под своим форматом и находятся фильтром.
+func TestWorkoutFormat_LadderAndSum(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for _, format := range []string{"LADDER", "VOLUME"} {
+		in := validInput(t, f)
+		in.Name, in.Format, in.Cycles = format, format, 1
+		in.Items = []catalog.ItemInput{{ExerciseID: exID(t, f, "pull"), Phase: "MAIN", Sets: i32(1), Reps: i32(500), RestSec: i32(60)}}
+		d, err := f.svc.CreateWorkout(ctx, f.owner, in)
+		if err != nil {
+			t.Fatal(format, err)
+		}
+		p, err := f.svc.Plan(ctx, f.owner, d.ID)
+		if err != nil || p.Format != format || len(p.Main) != 1 || *p.Main[0].Reps != 500 {
+			t.Fatalf("%s: план %+v err %v", format, p, err)
+		}
+		rows, err := f.svc.SearchWorkouts(ctx, f.owner, catalog.WorkoutFilter{Formats: []string{format}})
+		if err != nil || len(rows) != 1 || rows[0].WorkoutType != format {
+			t.Fatalf("%s: фильтр нашёл %+v err %v", format, rows, err)
+		}
+	}
+}

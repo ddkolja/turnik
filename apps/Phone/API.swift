@@ -139,6 +139,7 @@ final class API: @unchecked Sendable {
         let d = try await workout(id: id)
         let main: [[String: Any]] = card.main.map { i in
             var r: [String: Any] = ["exerciseId": i.exercise.id, "phase": "MAIN", "sets": max(1, i.sets ?? 1), "restSec": i.restSec ?? 0]
+            if let v = i.roundNo { r["roundNo"] = v }
             if i.isTime { r["durationSec"] = max(1, i.durationSec ?? 30) } else if let v = i.reps, v > 0 { r["reps"] = v }
             return r
         }
@@ -150,10 +151,10 @@ final class API: @unchecked Sendable {
             return r
         }
         let body = try JSONSerialization.data(withJSONObject: ["name": String(d.name.prefix(90)) + tr(" (копия)"), "cycles": card.cycles, "cycleRestSec": card.cycleRestSec,
-                                                                "restBetweenExerciseSec": d.restBetweenExerciseSec, "format": card.format ?? "CIRCUIT", "items": main + rest, "basedOnId": id])
+                                                                "restBetweenExerciseSec": d.restBetweenExerciseSec, "format": card.isMax && card.shape == "CIRCUIT" ? "MAX_REPS" : card.shape, "items": main + rest, "basedOnId": id])
         return try await createWorkout(body: body)
     }
     func deleteWorkout(id: String) async throws { _ = try await call("DELETE", "v1/workouts/\(id)") }
 
-    func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body) }
+    func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body); await MainActor.run { NotificationCenter.default.post(name: Notification.Name("turnik.historyChanged"), object: nil) } }
 }

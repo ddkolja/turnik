@@ -24,6 +24,8 @@ struct PhonePlayer: View {
     var art: ExerciseItem? = nil
     var onNext: () -> Void
     var onPause: () -> Void
+    var onClose: () -> Void
+    var onList: () -> Void
     var onRepsStep: ((Int) -> Void)?
     var onRepsSet: ((Int) -> Void)?
     var onAdjust: ((Int) -> Void)?
@@ -32,6 +34,9 @@ struct PhonePlayer: View {
     var onNotDone: (() -> Void)?     // вернулись к записанному: этого не делал, убрать из записи
     var onRestart: (() -> Void)?     // вернулись к записанному: сделать этот подход заново
     var onNextReps: ((Int, Int) -> Void)?
+    var onResultReps: ((Int, Int) -> Void)?
+    @State private var lastDraft = ""
+    @State private var askLast = false
     var onEdit: (() -> Void)?
     var onSkip: (() -> Void)?
     var onInfo: (() -> Void)?
@@ -116,15 +121,13 @@ struct PhonePlayer: View {
         ZStack {
             topTimer
             HStack(spacing: 0) {
-                Button { haptic(.click); onPause() } label: { headerIcon("xmark", size: 22) }
-                    .accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
+                Button { haptic(.click); onClose() } label: { headerIcon("xmark", size: 19) }
+                    .accessibilityIdentifier("close-workout").accessibilityLabel(tr("Закрыть"))
                 Button { haptic(.click); soundSheet = true } label: { headerIcon("gearshape", size: 19) }
                     .accessibilityIdentifier("player-settings").accessibilityLabel(tr("Настройки тренировки"))
                 Spacer()
-                if let onEdit {
-                    Button { haptic(.click); onEdit() } label: { headerIcon("slider.horizontal.3", size: 19) }
-                        .accessibilityIdentifier("edit-plan").accessibilityLabel(tr("Изменить тренировку"))
-                }
+                Button { haptic(.click); onList() } label: { headerIcon("list.bullet", size: 19) }
+                    .accessibilityIdentifier("whole-list").accessibilityLabel(tr("Вся тренировка"))
                 if let onInfo, !m.exerciseId.isEmpty {
                     Button { haptic(.click); onInfo() } label: { headerIcon("questionmark.circle", size: 20) }
                         .accessibilityIdentifier("ex-info").accessibilityLabel(tr("Как делать упражнение"))
@@ -132,7 +135,7 @@ struct PhonePlayer: View {
                 Button { sound.toggle(); haptic(.click) } label: { headerIcon(sound ? "speaker.wave.2.fill" : "speaker.slash.fill", size: 19, tint: sound ? P.gray : P.accent) }
                     .accessibilityIdentifier("sound").accessibilityLabel(sound ? tr("Выключить звук") : tr("Включить звук"))
                     .simultaneousGesture(LongPressGesture(minimumDuration: 0.5).onEnded { _ in haptic(.click); soundSheet = true })
-                    .sheet(isPresented: $soundSheet) { WorkoutSettings(piano: m.vocal).presentationDetents([.large]) }
+                    .sheet(isPresented: $soundSheet) { WorkoutSettings(piano: m.vocal, onEdit: onEdit).presentationDetents([.large]) }
             }
         }.padding(.horizontal, 8).frame(height: 52)
     }
@@ -172,9 +175,9 @@ struct PhonePlayer: View {
                 .foregroundStyle(m.elapsed >= m.windowSec ? Color(red: 1, green: 0.23, blue: 0.19) : P.accent).accessibilityIdentifier("topTimer")
         } else {
             HStack(spacing: 6) {
-                if m.format != "FOR_TIME" { Image(systemName: "clock").font(.system(size: 16, weight: .bold)) }
+                Image(systemName: "clock").font(.system(size: 16, weight: .bold))
                 Text(mmss(m.elapsed)).font(.display(28, .semibold)).tracking(1)
-                    .foregroundStyle(m.format == "FOR_TIME" ? P.accent : P.text)
+                    .foregroundStyle(P.text)
             }.accessibilityElement(children: .combine).accessibilityIdentifier("topTimer")
         }
     }
@@ -197,11 +200,10 @@ struct PhonePlayer: View {
 
     /// Строка под шапкой: что значит выбранный формат.
     private var formatCaption: String? {
+        if m.allMax { return tr("На максимум: впиши, сколько сделал") }
         switch m.format {
-        case "FOR_TIME": return tr("На время: весь объём как можно быстрее")
         case "EMOM": return tr("EMOM: новый подход с началом каждой минуты")
         case "TABATA": return tr("Табата: 20 секунд работы, 10 отдыха")
-        case "MAX_REPS": return tr("На максимум: впиши, сколько сделал")
         case "AMRAP": return tf("AMRAP · окно %@ мин: максимум кругов", m.windowSec / 60)
         default: return nil
         }
@@ -228,6 +230,7 @@ struct PhonePlayer: View {
                 }.padding(.top, 6)
             } else if !m.upcoming.isEmpty { upNext }
             giant.padding(.top, 6)
+            if !m.sums.isEmpty { sumList.padding(.top, 6) }
             if m.canWeigh { PhoneWeightRow(weight: m.weight, onWeight: { onWeight?($0) }) }
             technique
             Spacer(minLength: 0)
@@ -334,7 +337,7 @@ struct PhonePlayer: View {
                     repsValue
                     if let step = onRepsStep { stepper("plus", id: "reps-plus", label: tr("Больше повторений")) { step(1) } }
                 }
-                Text((m.format == "MAX_REPS" || m.targetGoal > 0) && !m.stage ? tr("ВПИШИ, СКОЛЬКО СДЕЛАЛ") : tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
+                Text((m.toMax || m.targetGoal > 0) && !m.stage ? tr("ВПИШИ, СКОЛЬКО СДЕЛАЛ") : tr("ПОВТОРЕНИЙ")).font(.system(size: 14.4, weight: .heavy)).tracking(2).foregroundStyle(P.gray)
                 if m.eachSide {
                     HStack(spacing: 10) {
                         sideButton(tf("%@ левая", m.value), left: true, id: "side-left")
@@ -361,12 +364,33 @@ struct PhonePlayer: View {
         }.accessibilityIdentifier(id)
     }
 
+    /// «Сумма»: все упражнения с остатком. Нажал на другое — делаешь его, набранное у обоих остаётся.
+    private var sumList: some View {
+        VStack(spacing: 6) {
+            ForEach(m.sums, id: \.id) { s in
+                let on = s.id == m.sumNow, full = s.left == 0
+                Button { haptic(.click); if !on { m.onSwitch?(s.id) } } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: full ? "checkmark.circle.fill" : on ? "largecircle.fill.circle" : "circle").foregroundStyle(full ? P.green : on ? P.accent : P.gray)
+                        Text(s.name).font(.system(size: 15, weight: on ? .heavy : .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                        Spacer(minLength: 8)
+                        Text(full ? tf("сделано %@", s.done) : tf("осталось %@", s.left)).font(.system(size: 14, weight: .bold)).monospacedDigit().foregroundStyle(P.gray)
+                    }
+                    .foregroundStyle(P.text).padding(.horizontal, 14).frame(maxWidth: .infinity, minHeight: 48)
+                    .background(P.bg2, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(on ? P.accent : P.border, lineWidth: on ? 2 : 1))
+                }.buttonStyle(.plain).disabled(full || on).accessibilityIdentifier("sum-go-\(s.exerciseId)").accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }.frame(maxWidth: 420)
+    }
+
     /// Накопительный формат: сколько осталось до цели.
     private var target: some View {
         VStack(spacing: 6) {
             Text(tf("осталось %@ из %@", max(0, m.targetGoal - m.targetDone), m.targetGoal)).font(.headline).monospacedDigit().accessibilityIdentifier("target-left")
             ProgressView(value: Double(min(m.targetDone, m.targetGoal)), total: Double(m.targetGoal)).tint(P.accent).frame(maxWidth: 260)
-            if m.targetSets > 0 { Text(tf("сделано %@ за %@ %@", m.targetDone, m.targetSets, plural(m.targetSets, tr("подход"), tr("подхода"), tr("подходов")))).font(.caption).foregroundStyle(P.gray) }
+            if m.isSum {
+                if !m.portions.isEmpty { Text(portionsLine(m.portions)).font(.subheadline.weight(.bold)).monospacedDigit().foregroundStyle(P.gray).multilineTextAlignment(.center).accessibilityIdentifier("portions") }
+            } else if m.targetSets > 0 { Text(tf("сделано %@ за %@ %@", m.targetDone, m.targetSets, plural(m.targetSets, tr("подход"), tr("подхода"), tr("подходов")))).font(.caption).foregroundStyle(P.gray) }
         }.padding(.bottom, 8)
     }
 
@@ -427,16 +451,25 @@ struct PhonePlayer: View {
             Text(m.restTitle).font(.system(size: 15, weight: .heavy)).tracking(3).foregroundStyle(color)
                 .accessibilityIdentifier(m.totalRounds > 1 && !m.stage ? "rest-title" : "status")
             if !m.phaseSubtitle.isEmpty { Text(m.phaseSubtitle).font(.subheadline.weight(.semibold)).foregroundStyle(P.gray).accessibilityIdentifier("phase-subtitle") }
+            if m.setsRest {
+                // Отдых в «Сумме»: таймера нет, время идёт вверх, дальше — только нажатием.
+                Text(mmss(m.setElapsed)).font(.display(compact ? 70 : 88)).monospacedDigit().accessibilityIdentifier("rest-elapsed")
+            } else {
             ZStack(alignment: .bottom) {
                 Arc(frac: 1).stroke(Color(red: 0.11, green: 0.11, blue: 0.149), style: StrokeStyle(lineWidth: 18, lineCap: .round))
                 Arc(frac: frac).stroke(color, style: StrokeStyle(lineWidth: 18, lineCap: .round))
                 Text("\(m.value)").font(.display(compact ? 70 : 88)).padding(.bottom, 2).accessibilityIdentifier("rest-value")
             }.frame(width: 250, height: compact ? 130 : 150)
             Text(plural(m.value, tr("СЕКУНДА"), tr("СЕКУНДЫ"), tr("СЕКУНД"))).font(.system(size: 13, weight: .bold)).tracking(2).foregroundStyle(P.gray)
+            }
             if onAdjust != nil {
                 HStack(spacing: 14) { adjustRest(tr("−15 с"), -15, id: "rest-minus"); adjustRest(tr("+15 с"), 15, id: "rest-plus") }.padding(.top, 6)
             }
             if !m.nextName.isEmpty { nextCard.padding(.top, 8) }
+            if m.restTitle == tr("ОТДЫХ"), let left = m.secondsLeft {
+                Text(tf("до конца тренировки около %@ мин", max(1, (left + 30) / 60))).font(.system(size: 14, weight: .semibold)).monospacedDigit().foregroundStyle(P.gray).accessibilityIdentifier("time-left")
+            }
+            if !m.sums.isEmpty { sumList.padding(.top, 4) }
             if let art, !art.imageUrls.isEmpty {
                 HStack(alignment: .top, spacing: 14) {
                     ExerciseFrames(urls: art.imageUrls).frame(width: 150, height: 84)
@@ -458,11 +491,32 @@ struct PhonePlayer: View {
             Text(m.nextName).font(.display(30)).textCase(.uppercase).lineLimit(2).minimumScaleFactor(0.7).accessibilityIdentifier("step")
             if !m.sideLabel.isEmpty { pill(m.sideLabel, icon: nil, id: "side") }
             if m.nextWeight > 0 { Text(tf("%@ кг", m.nextWeight.formatted())).font(.system(size: 16, weight: .heavy)).foregroundStyle(P.orange).accessibilityIdentifier("next-weight") }
+            if m.setsRest, m.targetGoal > 0 { target.frame(maxWidth: .infinity) }
             if let ni = m.nextRepsIndex { nextRepsRow(ni).frame(maxWidth: .infinity) }
+            if let li = m.lastOpen { lastOpenRow(li) }
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.vertical, 14)
         .background(P.bg2, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(P.border, lineWidth: 1))
+    }
+
+    /// «На максимум»: число прошлого подхода вписывают уже на отдыхе, отдых при этом идёт.
+    private func lastOpenRow(_ index: Int) -> some View {
+        Button { lastDraft = m.lastOpenReps > 0 ? "\(m.lastOpenReps)" : ""; askLast = true } label: {
+            HStack {
+                Text(m.lastOpenReps > 0 ? tf("Сделал: %@", m.lastOpenReps) : tr("Впиши, сколько сделал")).font(.system(size: 17, weight: .heavy))
+                Spacer()
+                Image(systemName: "pencil").font(.system(size: 16, weight: .heavy))
+            }
+            .foregroundStyle(m.lastOpenReps > 0 ? P.text : P.ink).padding(.horizontal, 14).frame(minHeight: 48)
+            .background(m.lastOpenReps > 0 ? P.bg : P.accent, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain).padding(.top, 4).accessibilityIdentifier("last-open")
+        .alert(tr("Сколько сделал"), isPresented: $askLast) {
+            TextField(tr("Повторы"), text: $lastDraft).keyboardType(.numberPad)
+            Button(tr("Сохранить")) { if let v = Int(lastDraft), (1...9999).contains(v) { onResultReps?(index, v) } }
+            Button(tr("Отмена"), role: .cancel) {}
+        }
     }
 
     /// Повторы следующего упражнения на отдыхе: «− N +» (как в старом плеере).
@@ -488,7 +542,7 @@ struct PhonePlayer: View {
 
     private var footer: some View {
         let check = !m.resting && !m.isTime
-        let blocked = m.targetGoal > 0 && m.value == 0   // в накопительном засчитывать нечего, пока число не вписано
+        let blocked = !m.resting && m.targetGoal > 0 && m.value == 0   // в накопительном засчитывать нечего, пока число не вписано
         let tint = check ? P.green : P.accent
         let big: CGFloat = m.resting ? 92 : compact ? 84 : 96
         return HStack(spacing: 0) {
@@ -497,14 +551,14 @@ struct PhonePlayer: View {
                 .accessibilityIdentifier("back").accessibilityLabel(tr("Назад к сделанному"))
             Spacer(minLength: 8)
             Button { onNext() } label: {
-                Image(systemName: check ? "checkmark" : "forward.fill")
+                Image(systemName: check ? "checkmark" : m.setsRest ? "play.fill" : "forward.fill")
                     .font(.system(size: check ? 42 : 34, weight: .heavy)).foregroundStyle(P.ink)
                     .frame(width: big, height: big).background(tint, in: Circle())
                     .shadow(color: tint.opacity(0.28), radius: 12, y: 8)
             }
             .disabled(blocked).opacity(blocked ? 0.35 : 1)
             .accessibilityIdentifier("next")
-            .accessibilityLabel(check ? tr("Сделал") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше"))
+            .accessibilityLabel(check ? tr("Сделал") : m.setsRest ? tr("Начать подход") : m.resting ? tr("Пропустить ожидание") : tr("Засчитать и дальше"))
             Spacer(minLength: 8)
             if !m.resting {
                 Button { haptic(.click); onSkip?() } label: { sideButton("forward.end.fill") }
@@ -512,7 +566,7 @@ struct PhonePlayer: View {
                 Spacer(minLength: 8)
             }
             Button { haptic(.click); onPause() } label: { sideButton("pause.fill") }
-                .accessibilityIdentifier("pause-bottom").accessibilityLabel(tr("Пауза"))
+                .accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
         }.frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.top, 10).padding(.bottom, compact ? 8 : 18)
     }
 

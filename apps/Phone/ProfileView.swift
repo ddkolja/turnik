@@ -264,7 +264,7 @@ struct ProfileView: View {
             HStack(spacing: 0) {
                 stat("\(p?.workouts ?? 0)", tr("Тренировок"), "stat-workouts")
                 Divider().frame(height: 36)
-                stat("\(p?.currentStreak ?? 0)", tr("Дней подряд"), "stat-streak")
+                stat("\(p?.currentStreak ?? 0)", tr("Дней в серии"), "stat-streak")
                 Divider().frame(height: 36)
                 stat("\(p?.level ?? 1)", tr("Уровень"), "stat-level")
             }.padding(.vertical, 12).designCard(radius: 18).padding(.top, 10)

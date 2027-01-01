@@ -71,6 +71,7 @@ type Sessions interface {
 	Submit(ctx context.Context, userID uuid.UUID, in sessions.Submission) (sessions.Result, error)
 	History(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.HistoryItem, error)
 	Stats(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (sessions.Stats, error)
+	StreakDays(ctx context.Context, userID uuid.UUID, loc *time.Location, now time.Time) (int, error)
 	Records(ctx context.Context, userID uuid.UUID, limit int32) ([]sessions.Record, error)
 	WorkoutStats(ctx context.Context, userID, workoutID uuid.UUID) (sessions.WorkoutStats, error)
 	ReplaceContent(ctx context.Context, userID, id uuid.UUID, c sessions.Content) error
@@ -79,6 +80,9 @@ type Sessions interface {
 	UpdateExercise(ctx context.Context, userID, sessionID, exID uuid.UUID, p sessions.ExercisePatch) error
 	DeleteExercise(ctx context.Context, userID, sessionID, exID uuid.UUID) error
 	AddExercise(ctx context.Context, userID, sessionID uuid.UUID, ex sessions.Exercise) (uuid.UUID, error)
+	Challenges(ctx context.Context, userID uuid.UUID) ([]sessions.Challenge, error)
+	CreateChallenge(ctx context.Context, userID uuid.UUID, in sessions.ChallengeInput, now time.Time) (uuid.UUID, error)
+	DeleteChallenge(ctx context.Context, userID, id uuid.UUID) error
 }
 
 // Social — лента сообщества.
@@ -183,6 +187,8 @@ type Deps struct {
 	Uploads             *uploads.Service // загрузки пользователей (фото и видео); nil — загрузки выключены
 	SocialLimiter       *ratelimit.Limiter
 	Now                 func() time.Time
+	// Проверка готовности: отвечает ли база. nil — проверка не делается (только процесс жив).
+	Ping func(context.Context) error
 }
 
 type api struct{ Deps }
@@ -216,7 +222,23 @@ func New(d Deps) http.Handler {
 	if a.Uploads != nil {
 		r.Get("/api/uploads/{name}", a.serveUpload)
 	}
-	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+	r.Get("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if a.Ping == nil {
+			w.WriteHeader(http.StatusOK)
+			return
+		}
+		// Без ответа базы за 2 с сервер не готов: выкладка не должна считать его рабочим (STABILIZATION 2.3).
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := a.Ping(ctx); err != nil {
+			if a.Log != nil {
+				a.Log.Warn("проверка готовности: база не отвечает", "err", err)
+			}
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+	})
 	r.Route("/v1", func(r chi.Router) {
 		r.Post("/auth/login", a.login)
 		r.Post("/auth/register", a.register)
@@ -266,6 +288,9 @@ func New(d Deps) http.Handler {
 		r.With(a.authenticated).Get("/progress", a.progressAPI)
 		r.With(a.authenticated).Get("/onboarding/questions", a.onboardingQuestions)
 		r.With(a.authenticated).Post("/onboarding", a.onboardingAPI)
+		r.With(a.authenticated).Get("/challenges", a.listChallenges)
+		r.With(a.authenticated).Post("/challenges", a.createChallenge)
+		r.With(a.authenticated).Delete("/challenges/{id}", a.deleteChallenge)
 		r.With(a.authenticated).Get("/exercises", a.listExercises)
 		r.With(a.authenticated).Post("/exercises", a.createExercise)
 		r.With(a.authenticated).Get("/exercises/{id}", a.getExercise)

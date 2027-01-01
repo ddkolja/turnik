@@ -1,129 +1,10 @@
 import SwiftUI
 import TurnikEngine
 
-// «По подходам» — свои экраны, не круговой плеер: подход (сколько осталось, сделанные порции, ввод с нуля)
-// и отдых (сколько прошло, дальше только по нажатию). Ни отсчёта, ни кругов.
+// «Сумма» на часах: подход (сколько осталось, сделанные порции, подставлено число прошлого подхода)
+// и отдых (сколько прошло, дальше только по нажатию). Ни отсчёта, ни кругов. На телефоне — общий PhonePlayer.
 
-private func portionsLine(_ p: [Int]) -> String { p.map(String.init).joined(separator: " + ") }
-
-#if os(iOS)
-struct PhoneSetsScreen: View {
-    let m: WorkoutScreenModel
-    var onDone: () -> Void
-    var onStart: () -> Void
-    var onPause: () -> Void
-    var onStep: (Int) -> Void
-    var onSet: (Int) -> Void
-    var onEdit: () -> Void
-    var onWeight: (Double) -> Void = { _ in }
-
-    @State private var typing = false
-    @State private var settings = false
-    @State private var text = ""
-
-    private var left: Int { max(0, m.targetGoal - m.targetDone) }
-
-    var body: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Text(mmss(m.elapsed)).font(.system(size: 22, weight: .heavy)).monospacedDigit().accessibilityIdentifier("topTimer")
-                Spacer()
-                Button { haptic(.click); settings = true } label: {
-                    Image(systemName: "gearshape.fill").font(.system(size: 18, weight: .heavy)).frame(width: 48, height: 48).background(T.surface, in: Circle())
-                }.accessibilityIdentifier("player-settings").accessibilityLabel(tr("Настройки тренировки"))
-                    .sheet(isPresented: $settings) { WorkoutSettings().presentationDetents([.large]) }
-                Button { haptic(.click); onPause() } label: {
-                    Image(systemName: "pause.fill").font(.system(size: 18, weight: .heavy)).frame(width: 48, height: 48).background(T.surface, in: Circle())
-                }.accessibilityIdentifier("pause").accessibilityLabel(tr("Пауза"))
-            }
-            if m.setsRest { rest } else { work }
-        }
-        .padding(.horizontal, 20).padding(.vertical, 12)
-        .frame(maxWidth: 460).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(red: 0.039, green: 0.039, blue: 0.059).ignoresSafeArea())
-        .foregroundStyle(.white)
-        .alert(tr("Сколько сделал"), isPresented: $typing) {
-            TextField("0", text: $text).keyboardType(.numberPad)
-            Button(tr("Готово")) { if let v = Int(text) { onSet(min(10000, max(0, v))) } }
-            Button(tr("Отмена"), role: .cancel) {}
-        }
-    }
-
-    private func title(_ name: String) -> some View {
-        Text(name).font(.display(34)).textCase(.uppercase).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.7)
-            .accessibilityIdentifier("step")
-    }
-
-    @ViewBuilder private var volume: some View {
-        if m.targetGoal > 0 {
-            VStack(spacing: 6) {
-                Text(tf("осталось %@ из %@", left, m.targetGoal)).font(.title2.weight(.heavy)).monospacedDigit().accessibilityIdentifier("target-left")
-                ProgressView(value: Double(min(m.targetDone, m.targetGoal)), total: Double(m.targetGoal)).tint(T.accent).frame(maxWidth: 260)
-                if !m.portions.isEmpty {
-                    Text(portionsLine(m.portions)).font(.headline).monospacedDigit().foregroundStyle(T.textSecondary)
-                        .multilineTextAlignment(.center).accessibilityIdentifier("portions")
-                }
-            }
-        } else if !m.setLabel.isEmpty {
-            Text(m.setLabel).font(.headline).foregroundStyle(T.textSecondary)
-        }
-    }
-
-    @ViewBuilder private var work: some View {
-        Spacer(minLength: 0)
-        title(m.name)
-        volume
-        Spacer(minLength: 0)
-        if let n = m.recorded {
-            Text(tf("уже засчитано: %@ — поправь и нажми ✓", n)).font(.subheadline.weight(.heavy)).foregroundStyle(.green).accessibilityIdentifier("recorded")
-        }
-        HStack(spacing: 20) {
-            round("minus", id: "reps-minus", label: tr("Меньше повторений")) { onStep(-1) }
-            Button { text = m.value > 0 ? "\(m.value)" : ""; typing = true } label: {
-                Text("\(m.value)").font(.display(120)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.5).frame(maxWidth: .infinity)
-            }.accessibilityIdentifier("reps").accessibilityHint(tr("Изменить повторы"))
-            round("plus", id: "reps-plus", label: tr("Больше повторений")) { onStep(1) }
-        }
-        if m.canWeigh { PhoneWeightRow(weight: m.weight, onWeight: onWeight) }
-        Spacer(minLength: 0)
-        editButton
-        big(tr("Сделал"), icon: "checkmark", color: T.good, id: "next", action: onDone)
-            .disabled(m.value == 0).opacity(m.value == 0 ? 0.4 : 1)
-    }
-
-    @ViewBuilder private var rest: some View {
-        Spacer(minLength: 0)
-        Text(tr("ОТДЫХ")).font(.system(size: 15, weight: .heavy)).tracking(3).foregroundStyle(T.good).accessibilityIdentifier("status")
-        Text(mmss(m.setElapsed)).font(.display(110)).monospacedDigit().accessibilityIdentifier("rest-elapsed")
-        Spacer(minLength: 0)
-        Text(tr("Дальше")).font(.subheadline.weight(.bold)).foregroundStyle(T.textSecondary)
-        title(m.nextName)
-        volume
-        Spacer(minLength: 0)
-        editButton
-        big(tr("Начать подход"), icon: "play.fill", color: T.accent, id: "next", action: onStart)
-    }
-
-    private var editButton: some View {
-        Button { haptic(.click); onEdit() } label: { Label(tr("Изменить"), systemImage: "slider.horizontal.3").font(.subheadline.weight(.bold)).frame(minHeight: 44).padding(.horizontal, 14) }
-            .foregroundStyle(T.textSecondary).accessibilityIdentifier("sets-edit")
-    }
-
-    private func big(_ label: String, icon: String, color: Color, id: String, action: @escaping () -> Void) -> some View {
-        Button { haptic(.success); action() } label: {
-            HStack(spacing: 10) { Image(systemName: icon); Text(label) }
-                .font(.system(size: 20, weight: .heavy)).foregroundStyle(Color(red: 0.039, green: 0.039, blue: 0.059))
-                .frame(maxWidth: .infinity, minHeight: 72).background(color, in: RoundedRectangle(cornerRadius: 22))
-        }.accessibilityIdentifier(id)
-    }
-
-    private func round(_ icon: String, id: String, label: String, _ action: @escaping () -> Void) -> some View {
-        Button { haptic(.click); action() } label: {
-            Image(systemName: icon).font(.system(size: 22, weight: .heavy)).frame(width: 64, height: 64).background(T.surface, in: Circle())
-        }.accessibilityIdentifier(id).accessibilityLabel(label)
-    }
-}
-#endif
+func portionsLine(_ p: [Int]) -> String { p.map(String.init).joined(separator: " + ") }
 
 #if os(watchOS)
 /// Вес снаряда на часах: нажали — правим колёсиком и «− +» по полкило, подтверждает большая кнопка внизу.
@@ -170,6 +51,7 @@ struct WatchSetsScreen: View {
     @State private var crown = 0.0
     /// Правка веса снаряда: nil — не правим.
     @State private var kg: Double?
+    @State private var choosing = false
     @FocusState private var focused: Bool
 
     /// До 45 мм по высоте помещается только с меньшими названием, числом и кнопками.
@@ -189,9 +71,28 @@ struct WatchSetsScreen: View {
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { WatchVitalsPill(heartRate: m.heartRate, kcal: m.kcal, label: m.setsRest ? tr("ОТДЫХ") : tr("ВЫПОЛНЯЙТЕ")) } }
         .onChange(of: "\(m.stepNo)-\(m.setsRest)") { editing = false; kg = nil }
+        .sheet(isPresented: $choosing) {
+            List(m.sums, id: \.id) { s in
+                Button { choosing = false; haptic(.click); if s.id != m.sumNow { m.onSwitch?(s.id) } } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.name).font(.system(size: 15, weight: .semibold)).foregroundStyle(s.id == m.sumNow ? go : .white)
+                        Text(s.left == 0 ? tf("сделано %@", s.done) : tf("осталось %@", s.left)).font(.system(size: 12)).monospacedDigit().foregroundStyle(Color(white: 0.56))
+                    }
+                }.disabled(s.left == 0).accessibilityIdentifier("sum-go-\(s.exerciseId)")
+            }
+        }
     }
 
-    private func title(_ name: String) -> some View {
+    /// Упражнений несколько — название со стрелками, нажатие открывает список с остатками.
+    @ViewBuilder private func title(_ name: String) -> some View {
+        if m.sums.count > 1 {
+            Button { haptic(.click); choosing = true } label: {
+                HStack(spacing: 4) { titleText(name); Image(systemName: "chevron.up.chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Color(white: 0.56)) }
+            }.buttonStyle(.plain).accessibilityHint(tr("Перейти к другому упражнению"))
+        } else { titleText(name) }
+    }
+
+    private func titleText(_ name: String) -> some View {
         Text(name).font(.system(size: small ? 13 : 15, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("step").accessibilityValue(small ? "13" : "15")

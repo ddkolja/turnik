@@ -52,8 +52,8 @@ type PlanItem struct {
 	WeightKg    *float64 `json:"weightKg,omitempty"`
 	Amrap       *bool    `json:"amrap"`
 	TargetReps  *int32   `json:"targetReps"`
-	// Volume — общий объём упражнения «по подходам», повторов.
-	Volume   *int32       `json:"volume,omitempty"`
+	// RoundNo — номер круга, если круги тренировки состоят из разных упражнений.
+	RoundNo  *int32       `json:"roundNo,omitempty"`
 	Exercise ExerciseSpec `json:"exercise"`
 }
 
@@ -62,6 +62,8 @@ type PlanInput struct {
 	WorkoutID string `json:"workoutId"`
 	// Format — формат тренировки (CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA): от него зависят отдых и таймеры плеера.
 	Format string `json:"format"`
+	// ToMax — «на максимум»: чисел нет, каждое упражнение — сколько сможешь.
+	ToMax bool `json:"toMax"`
 	// DurationMinutes — длина тренировки; у AMRAP это окно, в которое надо уложиться.
 	DurationMinutes int32 `json:"durationMinutes"`
 	// Difficulty — сложность тренировки 1…5: от неё зависит время на подход с повторами.
@@ -94,21 +96,13 @@ func (s *Service) Plan(ctx context.Context, userID, workoutID uuid.UUID) (PlanIn
 			return err
 		}
 		out.WorkoutID = w.ID.String()
-		out.Format = w.WorkoutType
+		out.Format, out.ToMax = w.WorkoutType, w.WorkoutType == "MAX_REPS"
 		out.DurationMinutes = w.DurationMinutes
 		out.Cycles, out.CycleRestSec, out.Difficulty = w.Cycles, w.CycleRestSec, w.Difficulty
 		rest := w.RestBetweenExerciseSec
 		out.RestBetweenExerciseSec = &rest
 		for _, r := range rows {
-			item := PlanItem{
-				ID: r.ID.String(), Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec, Sets: r.Sets,
-				RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps, WeightKg: r.WeightKg,
-				Exercise: ExerciseSpec{
-					ID: r.ExerciseID.String(), NameRu: r.NameRu, NameEn: &r.NameEn, ExerciseType: &r.ExerciseType,
-					DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &r.PerSide,
-					SideMode: r.SideMode, IsWeighted: &r.IsWeighted,
-				},
-			}
+			item := planItemOf(r)
 			switch r.Phase {
 			case "WARMUP":
 				out.WarmupItems = append(out.WarmupItems, item)

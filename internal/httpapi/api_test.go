@@ -83,6 +83,19 @@ func (f *fakeSessions) Submit(_ context.Context, _ uuid.UUID, in sessions.Submis
 	return sessions.Result{Session: sqlcgen.WorkoutSession{ID: uuid.MustParse("01234567-89ab-7def-8123-000000000001")}, Created: created}, nil
 }
 
+func (f *fakeSessions) Challenges(context.Context, uuid.UUID) ([]sessions.Challenge, error) {
+	return []sessions.Challenge{}, nil
+}
+
+func (f *fakeSessions) CreateChallenge(_ context.Context, _ uuid.UUID, in sessions.ChallengeInput, _ time.Time) (uuid.UUID, error) {
+	if in.Goal < 1 {
+		return uuid.Nil, sessions.ErrInvalid
+	}
+	return uuid.New(), nil
+}
+
+func (f *fakeSessions) DeleteChallenge(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+
 func newTestServer() (http.Handler, *auth.Signer) {
 	signer := auth.NewSigner([]byte("k"))
 	return New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer}), signer
@@ -104,6 +117,20 @@ func TestHealth(t *testing.T) {
 	h, _ := newTestServer()
 	if w := do(h, "GET", "/healthz", "", nil); w.Code != 200 {
 		t.Fatalf("код %d", w.Code)
+	}
+}
+
+func TestHealthReportsDownWhenDatabaseDoesNotAnswer(t *testing.T) {
+	signer := auth.NewSigner([]byte("k"))
+	h := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer,
+		Ping: func(context.Context) error { return errors.New("нет связи с БД") }})
+	if w := do(h, "GET", "/healthz", "", nil); w.Code != 503 {
+		t.Fatalf("код %d, ждали 503 без ответа базы", w.Code)
+	}
+	ok := New(Deps{Accounts: fakeAccounts{}, Sessions: &fakeSessions{seen: map[string]bool{}}, Signer: signer,
+		Ping: func(context.Context) error { return nil }})
+	if w := do(ok, "GET", "/healthz", "", nil); w.Code != 200 {
+		t.Fatalf("код %d при работающей базе", w.Code)
 	}
 }
 
@@ -208,6 +235,10 @@ func (f *fakeSessions) History(_ context.Context, _ uuid.UUID, limit int32) ([]s
 	return []sessions.HistoryItem{{ID: uuid.MustParse(sesOK), WorkoutID: &wid, WorkoutName: &name, StartedAt: time.Now().UTC(), DurationSec: limit, Kcal: &kcal, HrAvg: &hr,
 		Exercises: []sessions.HistoryExercise{{ID: uuid.MustParse("01234567-89ab-7def-8123-0000000000d2"), Name: "Подтягивания", Sets: 2, Reps: []int32{8, 7}, Weights: []float64{0, 0}}, {Name: "Отжимания", Sets: 1, Reps: []int32{}, Skipped: true}}}}, nil
 }
+func (f *fakeSessions) StreakDays(context.Context, uuid.UUID, *time.Location, time.Time) (int, error) {
+	return 0, nil
+}
+
 func (f *fakeSessions) Stats(_ context.Context, _ uuid.UUID, loc *time.Location, _ time.Time) (sessions.Stats, error) {
 	return sessions.Stats{Workouts: 7, TotalSec: 7200, Kcal: 640, StreakDays: 2, Week: []sessions.StatsDay{{Day: loc.String(), Workouts: 1, Seconds: 600}},
 		Days: map[string]int{time.Now().In(loc).Format("2006-01-02"): 2}}, nil
@@ -224,6 +255,22 @@ type brokenSessions struct{}
 func (brokenSessions) History(context.Context, uuid.UUID, int32) ([]sessions.HistoryItem, error) {
 	return nil, errors.New("сбой")
 }
+func (brokenSessions) Challenges(context.Context, uuid.UUID) ([]sessions.Challenge, error) {
+	return nil, errors.New("db down")
+}
+
+func (brokenSessions) CreateChallenge(context.Context, uuid.UUID, sessions.ChallengeInput, time.Time) (uuid.UUID, error) {
+	return uuid.Nil, errors.New("db down")
+}
+
+func (brokenSessions) DeleteChallenge(context.Context, uuid.UUID, uuid.UUID) error {
+	return errors.New("db down")
+}
+
+func (brokenSessions) StreakDays(context.Context, uuid.UUID, *time.Location, time.Time) (int, error) {
+	return 0, errors.New("сбой")
+}
+
 func (brokenSessions) Stats(context.Context, uuid.UUID, *time.Location, time.Time) (sessions.Stats, error) {
 	return sessions.Stats{}, errors.New("сбой")
 }

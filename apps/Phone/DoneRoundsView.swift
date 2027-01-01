@@ -87,7 +87,7 @@ struct DoneRoundsView: View {
 
     private func load() async {
         if pool.isEmpty { pool = await API.shared.exerciseCatalogCached().filter { !["BREATHING", "VOCAL", "EYES"].contains($0.category) }.sorted { $0.nameRu < $1.nameRu } }
-        if let id = row.workoutId, let w = try? await API.shared.workout(id: id) { bySets = w.format == "SETS_REPS" }
+        if let id = row.workoutId, let w = try? await API.shared.workout(id: id) { bySets = ["SETS_REPS", "LADDER"].contains(w.format) }
     }
 
     private func energy(_ r: DoneRounds) -> [DoneExercise] {

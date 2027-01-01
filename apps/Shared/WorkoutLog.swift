@@ -74,6 +74,7 @@ struct WorkoutLog: View {
         case .setAdaptive(let on): return on ? tr("Адаптивное время включено") : tr("Адаптивное время выключено")
         case .setWeight(_, let kg): return tf("Вес %@ кг", kg.formatted())
         case .setSideRest(let s): return tf("Отдых между сторонами %@ с", s)
+        case .goTo: return tr("Перешёл к другому упражнению")
         case .setBySets(let on): return on ? tr("План: формат «По подходам»") : tr("План: формат по кругам")
         }
     }

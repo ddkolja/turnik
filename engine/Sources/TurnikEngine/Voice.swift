@@ -41,14 +41,16 @@ public enum Voice {
         if let side = s.side, !sideVariant { out.append("word/\(side == .left ? "levaya" : "pravaya").m4a") }
         if s.phase != .main { return out }
         // «На максимум»: числа в плане нет, человек впишет сам — говорим только название.
-        if s.type == .reps, s.amrap || s.noPlannedReps { return out }
+        if s.type == .reps, s.toMax || s.amrap || s.noPlannedReps { return out }
+        if s.isSum { return out }     // «Сумма»: сколько сделает, столько и впишет
         if s.countUp { return out }   // бег: сколько выйдет, столько и выйдет
         if s.type == .time {
             let d = max(1, s.duration), n = number(d, feminine: true)
             if !n.isEmpty { out += n + ["unit/\(form(d, "sekunda", "sekundy", "sekund")).m4a"] }
         } else {
             let r = max(1, s.reps), n = number(r)
-            if !n.isEmpty { out += n + ["unit/\(form(r, "povtor", "povtora", "povtorov")).m4a"] }
+            // Лесенка — только число: «Отжимания на брусьях, тридцать» (владелец, 31.12.2026).
+            if !n.isEmpty { out += n + (s.isLadder ? [] : ["unit/\(form(r, "povtor", "povtora", "povtorov")).m4a"]) }
             if s.perSide, s.side == nil, !n.isEmpty { out.append("unit/na-storonu.m4a") }
         }
         return out
@@ -56,10 +58,33 @@ public enum Voice {
 }
 
 extension Voice {
+    /// Планка с заданным временем: в середине голос называет, сколько секунд осталось («тридцать секунд»), без слова «половина»
+    /// (владелец, 01.01.2027). `total` — время подхода с учётом «±». Короче 30 секунд молчит.
+    public static func halfway(_ s: PlanStep, total: Int, remaining: Int) -> [String] {
+        guard s.type == .time, !s.countUp, s.phase == .main, total >= 30, remaining == total / 2 else { return [] }
+        let n = number(remaining, feminine: true)
+        return n.isEmpty ? [] : n + ["unit/\(form(remaining, "sekunda", "sekundy", "sekund")).m4a"]
+    }
+
+    /// Номер круга, который начнётся после этого отдыха; nil — круг тот же.
+    static func nextRound(_ plan: [PlanStep], after i: Int) -> Int? {
+        guard plan.indices.contains(i), plan.indices.contains(i + 1) else { return nil }
+        let a = plan[i], b = plan[i + 1]
+        return a.phase == .main && b.phase == .main && !b.bySets && !b.isSum && b.setIndex > a.setIndex ? b.setIndex : nil
+    }
+
+    /// Планка на максимум: секундомер идёт вверх, каждые 30 секунд голос называет время (владелец, 31.12.2026).
+    public static func elapsed(_ s: PlanStep, seconds: Int) -> [String] {
+        guard s.toMax, s.countUp, s.type == .time, s.phase == .main, seconds > 0, seconds % 30 == 0 else { return [] }
+        let n = number(seconds, feminine: true)
+        return n.isEmpty ? [] : n + ["unit/\(form(seconds, "sekunda", "sekundy", "sekund")).m4a"]
+    }
+
     /// Что сказать голосом в этот момент (пусто — молчать). Время, как в старом плеере:
     ///  - заставка первого шага: название в начале; заставка следующих — за 5 с до конца;
     ///  - начало упражнения: название (в приложении — через полсекунды после сигнала);
-    ///  - начало отдыха: «отдых»; за 8 с до конца отдыха (у короткого — сразу) — название следующего упражнения.
+    ///  - начало большого отдыха между кругами: «круг два»; слово «отдых» не говорится (владелец, 31.12.2026);
+    ///  - за 8 с до конца отдыха (у короткого — сразу) — название следующего упражнения.
     public static func cue(phase: StepPhase, stepIndex: Int, plan: [PlanStep], remaining: Int, entering: Bool, repeats: Bool = false) -> [String] {
         guard plan.indices.contains(stepIndex) else { return [] }
         let s = plan[stepIndex]
@@ -71,7 +96,7 @@ extension Voice {
             return entering ? files(for: s) : []
         case .rest:
             var out: [String] = []
-            if entering { out.append("otdyh.mp3") }
+            if entering, !repeats, let r = nextRound(plan, after: stepIndex) { out += ["word/krug.m4a"] + number(r) }
             let announceAt = min(8, s.restSec)
             let next = repeats ? stepIndex : stepIndex + 1   // объём ещё не закрыт — дальше то же упражнение
             if announceAt > 0, remaining == announceAt, plan.indices.contains(next) { out += files(for: plan[next]) }
@@ -93,7 +118,6 @@ public struct SpokenNames: Sendable {
     public mutating func next(workout w: String, phase: StepPhase, stepIndex: Int, plan: [PlanStep], remaining: Int,
                               entering: Bool, byHand: Bool, repeats: Bool = false, now: TimeInterval) -> (files: [String], named: Bool) {
         var say = Voice.cue(phase: phase, stepIndex: stepIndex, plan: plan, remaining: remaining, entering: entering, repeats: repeats)
-        if entering, phase == .rest, byHand { say.removeAll { $0 == "otdyh.mp3" } }
         let key = { (i: Int) in "\(w)-\(i)" }
         var named = false
         // Назвали на заставке или в конце отдыха — на старте упражнения только сигнал.

@@ -5,7 +5,7 @@ import TurnikEngine
 /// Звуковые сигналы тренировки на телефоне. Правила перенесены из PlayerClient.tsx:
 ///  - перед самым первым стартом — словами «пять … один»;
 ///  - упражнение на повторы с заложенным временем: сигнал за 10 с и в последние 5 с;
-///  - отдых и заставка основной части: сигнал в последние 3 с;
+///  - заставка основной части: сигнал в последние 3 с; отдых — один сигнал, когда кончился;
 ///  - вход в разминку/заминку — фраза; пауза и «продолжить» — фраза.
 /// Звук выключается кнопкой в верхней панели (`soundOn`). Музыка других приложений приглушается, а не прерывается.
 @MainActor
@@ -59,6 +59,7 @@ final class Cues {
 
     /// Чужую музыку приглушаем только на время сигнала или фразы.
     private func duck() {
+        guard UserDefaults.standard.object(forKey: "duckOn") as? Bool ?? true else { return }   // музыку не трогать: фраза звучит поверх
         let s = AVAudioSession.sharedInstance()
         try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
         try? s.setActive(true)
@@ -72,7 +73,7 @@ final class Cues {
 
     var enabled: Bool { UserDefaults.standard.object(forKey: "soundOn") as? Bool ?? true }
     /// Настройки звука (экран «Звук»): голос и сигналы включаются и регулируются отдельно.
-    var voiceEnabled: Bool { enabled && (UserDefaults.standard.object(forKey: "voiceOn") as? Bool ?? true) }
+    var voiceEnabled: Bool { enabled && !watchSpeaks() && (UserDefaults.standard.object(forKey: "voiceOn") as? Bool ?? true) }
     var signalsEnabled: Bool { enabled && (UserDefaults.standard.object(forKey: "signalsOn") as? Bool ?? true) }
     var voiceVolume: Float { Float(UserDefaults.standard.object(forKey: "voiceVol") as? Double ?? 1) }
     var signalVolume: Float { Float(UserDefaults.standard.object(forKey: "signalVol") as? Double ?? 1) }
@@ -109,8 +110,7 @@ final class Cues {
     /// Сказать голосом куски записей подряд (новая фраза обрывает прежнюю); `delay` — пауза перед началом.
     func speak(_ allFiles: [String], delay: Double = 0) {
         let d = UserDefaults.standard
-        let restOn = d.object(forKey: "restVoiceOn") as? Bool ?? true, namesOn = d.object(forKey: "namesOn") as? Bool ?? true
-        let files = allFiles.filter { $0 == "otdyh.mp3" ? restOn : namesOn }
+        let files = d.object(forKey: "namesOn") as? Bool ?? true ? allFiles : []
         if delay < 0.9 { stopVoice() } else { voiceTask?.cancel(); speaking?.stop() }
         guard voiceEnabled, !files.isEmpty else { return }
         onSpeak?(files)
@@ -118,7 +118,7 @@ final class Cues {
             if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1e9)) }
             for f in files {
                 if Task.isCancelled { return }
-                guard let url = Cues.voiceURL(f), let p = try? AVAudioPlayer(contentsOf: url) else { continue }
+                guard let url = VoiceFiles.url(f), let p = try? AVAudioPlayer(contentsOf: url) else { continue }
                 duck()
                 speaking = p
                 p.volume = voiceVolume
@@ -129,13 +129,10 @@ final class Cues {
     }
     private var speaking: AVAudioPlayer?
 
-    /// «name/ex.m4a» → файл в папке голоса Voice/name.
-    static func voiceURL(_ rel: String) -> URL? {
-        let ns = rel as NSString
-        let dir = ns.deletingLastPathComponent
-        return Bundle.main.url(forResource: (ns.lastPathComponent as NSString).deletingPathExtension, withExtension: ns.pathExtension,
-                               subdirectory: dir.isEmpty ? "Voice" : "Voice/\(dir)")
-    }
+    /// Что сказано в планке: общее на все модели, как и остальные фразы.
+    private static var hold = HoldVoice()
+    /// Голос включён на часах, и часы на связи: телефон молчит, сигналы остаются.
+    var watchSpeaks: () -> Bool = { false }
 
     func update(state: WorkoutState, plan: [PlanStep], workout: UUID?) {
         defer { lastStatus = state.status }
@@ -149,6 +146,8 @@ final class Cues {
         if state.status == .paused && lastStatus == .running { voiceTask?.cancel(); play("paused", interrupt: true); return }
         if state.status == .running && lastStatus == .paused { play("resumed", interrupt: true); return }
         guard state.status == .running else { return }
+        let hold = Cues.hold.next(state: state, plan: plan, workout: workout)
+        if !hold.isEmpty { speak(hold) }
         let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         let phaseKey = "\(workout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)"
         let key = "\(phaseKey)-\(remaining)"

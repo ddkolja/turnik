@@ -19,6 +19,8 @@ private func get<T: Decodable>(_ path: String, _ t: T.Type) async throws -> T { 
 func watchFormatColor(_ f: String) -> Color {
     switch f {
     case "CIRCUIT": return Color(red: 0.30, green: 0.67, blue: 0.97)
+    case "VOLUME": return Color(red: 1.0, green: 0.42, blue: 0.21)
+    case "LADDER": return Color(red: 0.31, green: 0.80, blue: 0.77)
     case "AMRAP": return Color(red: 0.72, green: 0.58, blue: 1.0)
     case "TABATA": return Color(red: 1.0, green: 0.72, blue: 0.0)
     case "EMOM": return Color(red: 0.19, green: 0.82, blue: 0.35)
@@ -28,12 +30,12 @@ func watchFormatColor(_ f: String) -> Color {
 
 func watchFormatName(_ f: String) -> String {
     switch f {
-    case "CIRCUIT": return tr("Круговая")
+    case "CIRCUIT", "FOR_TIME": return tr("Круговая")
     case "SETS_REPS": return tr("Подходы")
-    case "FOR_TIME": return tr("На время")
+    case "LADDER": return tr("Лесенка")
     case "MAX_REPS": return tr("На максимум")
     case "TABATA": return tr("Табата")
-    case "VOLUME": return tr("Объём")
+    case "VOLUME": return tr("Сумма")
     case "AMRAP", "EMOM": return f
     default: return f.isEmpty ? tr("Круговая") : f
     }

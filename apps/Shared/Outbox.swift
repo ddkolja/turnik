@@ -4,16 +4,43 @@ import Foundation
 /// и уходит на сервер, когда есть связь. Закрытие приложения, другая тренировка и обрыв сети его не теряют.
 /// Повтор безопасен: сервер идемпотентен по `clientKey`.
 enum Outbox {
+    /// Корень очереди. В тестах подменяется на временный каталог.
+    nonisolated(unsafe) static var base: URL = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    /// Учётка, чью очередь видим. В тестах подменяется; в приложении — из токена.
+    nonisolated(unsafe) static var accountOverride: String?
+
+    /// Очередь каждой учётки лежит в своём каталоге: записи одного человека не уходят с токеном другого (STABILIZATION 2.2).
+    /// Без учётки (вышли) — отдельный каталог: ничего не отправляется, пока не войдёт владелец.
     private static var dir: URL {
-        let d = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("outbox", isDirectory: true)
+        migrateOnce(root)
+        let raw = accountOverride ?? TokenStore.account ?? ""
+        let safe = raw.filter { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }
+        let d = root.appendingPathComponent(safe.isEmpty ? "_none" : safe, isDirectory: true)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d
     }
+    private static var root: URL { base.appendingPathComponent("outbox", isDirectory: true) }
+
+    nonisolated(unsafe) private static var migratedRoots = Set<String>()
+    /// Записи до разделения по учёткам не знают владельца: переносим файлы, лежавшие прямо в корне, в `legacy`. Не отправляем.
+    private static func migrateOnce(_ root: URL) {
+        guard migratedRoots.insert(root.path).inserted else { return }
+        let fm = FileManager.default
+        guard let items = try? fm.contentsOfDirectory(atPath: root.path) else { return }
+        let legacy = root.appendingPathComponent("legacy", isDirectory: true)
+        for name in items where name.hasSuffix(".json") {
+            try? fm.createDirectory(at: legacy, withIntermediateDirectories: true)
+            try? fm.moveItem(at: root.appendingPathComponent(name), to: legacy.appendingPathComponent(name))
+        }
+    }
     private static func file(_ id: UUID) -> URL { dir.appendingPathComponent("\(id.uuidString).json") }
 
-    static func put(_ id: UUID, _ body: Data, replace: Bool = false) {
+    /// Нет `true` — запись на диск не удалась: тренировку надо сохранить снова, а не считать сохранённой.
+    @discardableResult
+    static func put(_ id: UUID, _ body: Data, replace: Bool = false) -> Bool {
         let f = file(id)
-        if replace || !FileManager.default.fileExists(atPath: f.path) { try? body.write(to: f, options: .atomic) }
+        guard replace || !FileManager.default.fileExists(atPath: f.path) else { return true }
+        do { try body.write(to: f, options: .atomic); return true } catch { return false }
     }
     static var pending: [UUID] {
         ((try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []).compactMap { $0.hasSuffix(".json") ? UUID(uuidString: String($0.dropLast(5))) : nil }
@@ -29,6 +56,11 @@ enum Outbox {
     static func requeue(_ id: UUID) {
         let f = failedDir.appendingPathComponent("\(id.uuidString).json")
         if FileManager.default.fileExists(atPath: file(id).path) { try? FileManager.default.removeItem(at: f) } else { try? FileManager.default.moveItem(at: f, to: file(id)) }
+    }
+    /// После ответа сервера удаляем только ту версию, что отправили. Если за время запроса записали новую ревизию, она остаётся.
+    static func removeIfUnchanged(_ id: UUID, sent: Data) {
+        guard let now = try? Data(contentsOf: file(id)), now == sent else { return }
+        try? FileManager.default.removeItem(at: file(id))
     }
     static func remove(_ id: UUID) {
         try? FileManager.default.removeItem(at: file(id))
@@ -46,10 +78,17 @@ enum Outbox {
 
     /// Отправить одну запись. Ответ 4xx (кроме 401, 408, 429) — запись «битая», сервер её не примет никогда: уходит в `failed`.
     static func send(_ id: UUID) async -> Outcome {
-        guard let body = try? Data(contentsOf: file(id)) else { return .sent }
+        let body: Data
+        do {
+            body = try Data(contentsOf: file(id))
+        } catch {
+            // Файла нет — отправлять нечего. Ошибка чтения — запись на месте, но не прочитана: отправки не было, повторим позже.
+            guard FileManager.default.fileExists(atPath: file(id).path) else { return .sent }
+            return .retryLater(error.localizedDescription)
+        }
         do {
             try await Net.submit(body)
-            try? FileManager.default.removeItem(at: file(id))
+            removeIfUnchanged(id, sent: body)
             return .sent
         } catch let e as Net.Failure where (400..<500).contains(e.status) && ![401, 408, 429].contains(e.status) {
             let bad = dir.appendingPathComponent("failed", isDirectory: true)

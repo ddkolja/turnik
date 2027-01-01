@@ -35,7 +35,10 @@ func setup(t *testing.T) (*sessions.Service, *store.Store, uuid.UUID) {
 		t.Fatalf("пользователь: %v", err)
 	}
 	st := store.New(pool)
-	return sessions.NewService(st), st, uid
+	// Фикстуры с датами 2026–2027 годов: часы фиксируем позже них, иначе проверка «из будущего» их отвергнет.
+	svc := sessions.NewService(st)
+	svc.SetClock(func() time.Time { return time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC) })
+	return svc, st, uid
 }
 
 func t0(sec int) time.Time { return time.Date(2026, 12, 3, 10, 0, sec, 0, time.UTC) }

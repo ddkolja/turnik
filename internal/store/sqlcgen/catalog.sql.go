@@ -243,7 +243,7 @@ func (q *Queries) DeleteUserWorkoutVersion(ctx context.Context, arg DeleteUserWo
 }
 
 const dropVersionContent = `-- name: DropVersionContent :exec
-UPDATE user_workout_versions SET data = data - 'cycles' - 'items' - 'exercises' - 'cycleRestSec' - 'format', updated_at = now()
+UPDATE user_workout_versions SET data = data - 'cycles' - 'items' - 'exercises' - 'cycleRestSec' - 'format' - 'toMax', updated_at = now()
 WHERE user_id = $1 AND workout_id = $2
 `
 
@@ -706,10 +706,10 @@ func (q *Queries) InsertUserWorkout(ctx context.Context, arg InsertUserWorkoutPa
 }
 
 const insertWorkoutItems = `-- name: InsertWorkoutItems :exec
-INSERT INTO workout_exercises (workout_id, exercise_id, order_index, sets, reps, duration_sec, rest_sec, phase)
-SELECT $1::uuid, x.exercise_id, x.order_index, x.sets, x.reps, x.duration_sec, x.rest_sec, x.phase
+INSERT INTO workout_exercises (workout_id, exercise_id, order_index, sets, reps, duration_sec, rest_sec, phase, round_no)
+SELECT $1::uuid, x.exercise_id, x.order_index, x.sets, x.reps, x.duration_sec, x.rest_sec, x.phase, x.round_no
 FROM jsonb_to_recordset($2::jsonb)
-  AS x(exercise_id uuid, order_index int, sets int, reps int, duration_sec int, rest_sec int, phase text)
+  AS x(exercise_id uuid, order_index int, sets int, reps int, duration_sec int, rest_sec int, phase text, round_no int)
 `
 
 type InsertWorkoutItemsParams struct {
@@ -1885,7 +1885,7 @@ func (q *Queries) ListUserWorkoutVersions(ctx context.Context, arg ListUserWorko
 }
 
 const listWorkoutItems = `-- name: ListWorkoutItems :many
-SELECT we.id, we.exercise_id, we.order_index, we.sets, we.reps, we.duration_sec, we.rest_sec, we.phase,
+SELECT we.id, we.exercise_id, we.order_index, we.sets, we.reps, we.duration_sec, we.rest_sec, we.phase, we.round_no,
        CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, e.exercise_type
 FROM workout_exercises we
 JOIN exercises e ON e.id = we.exercise_id
@@ -1907,6 +1907,7 @@ type ListWorkoutItemsRow struct {
 	DurationSec  *int32    `json:"durationSec"`
 	RestSec      *int32    `json:"restSec"`
 	Phase        string    `json:"phase"`
+	RoundNo      *int32    `json:"roundNo"`
 	NameRu       string    `json:"nameRu"`
 	ExerciseType string    `json:"exerciseType"`
 }
@@ -1929,6 +1930,7 @@ func (q *Queries) ListWorkoutItems(ctx context.Context, arg ListWorkoutItemsPara
 			&i.DurationSec,
 			&i.RestSec,
 			&i.Phase,
+			&i.RoundNo,
 			&i.NameRu,
 			&i.ExerciseType,
 		); err != nil {
@@ -1943,7 +1945,7 @@ func (q *Queries) ListWorkoutItems(ctx context.Context, arg ListWorkoutItemsPara
 }
 
 const listWorkoutPlanRows = `-- name: ListWorkoutPlanRows :many
-SELECT we.workout_id, we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg,
+SELECT we.workout_id, we.id, we.reps, we.duration_sec, we.rest_sec, we.sets, we.rest_fixed, we.amrap, we.target_reps, we.phase, we.weight_kg, we.round_no,
        e.id AS exercise_id, CASE WHEN COALESCE(e.name_ru_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_ru_alt ELSE e.name_ru END::text AS name_ru, CASE WHEN COALESCE(e.name_en_alt, '') <> '' AND COALESCE((SELECT tp.terminology_mode FROM user_profiles tp WHERE tp.user_id = $1::uuid), 'workout') = 'fitness' THEN e.name_en_alt ELSE e.name_en END::text AS name_en, e.exercise_type, e.default_reps, e.default_duration_sec,
        e.per_side, e.side_mode, e.is_weighted, e.muscle_group_primary
 FROM workout_exercises we
@@ -1969,6 +1971,7 @@ type ListWorkoutPlanRowsRow struct {
 	TargetReps         *int32    `json:"targetReps"`
 	Phase              string    `json:"phase"`
 	WeightKg           *float64  `json:"weightKg"`
+	RoundNo            *int32    `json:"roundNo"`
 	ExerciseID         uuid.UUID `json:"exerciseId"`
 	NameRu             string    `json:"nameRu"`
 	NameEn             string    `json:"nameEn"`
@@ -2002,6 +2005,7 @@ func (q *Queries) ListWorkoutPlanRows(ctx context.Context, arg ListWorkoutPlanRo
 			&i.TargetReps,
 			&i.Phase,
 			&i.WeightKg,
+			&i.RoundNo,
 			&i.ExerciseID,
 			&i.NameRu,
 			&i.NameEn,
@@ -2044,7 +2048,7 @@ WITH agg AS (
   WHERE we.phase = 'MAIN'
   GROUP BY we.workout_id
 )
-SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, COALESCE(NULLIF(v.data->>'format', ''), w.workout_type)::text AS workout_type, w.category_id, w.owner_user_id, w.visibility,
+SELECT w.id, w.slug, w.name_ru, w.name_en, w.difficulty, w.duration_minutes, CASE WHEN w.workout_type IN ('LADDER', 'VOLUME') THEN w.workout_type ELSE COALESCE(NULLIF(v.data->>'format', ''), w.workout_type) END::text AS workout_type, w.category_id, w.owner_user_id, w.visibility,
        w.image_url, COALESCE(w.description_ru, '')::text AS description_ru,
        CASE WHEN jsonb_typeof(v.data->'cycles') = 'number' AND (v.data->>'cycles')::numeric >= 1 THEN (v.data->>'cycles')::numeric::int ELSE w.cycles END::int AS cycles,
        COALESCE(NULLIF((SELECT count(DISTINCT COALESCE(x->'exercise'->>'id', x->>'exerciseId'))

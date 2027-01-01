@@ -84,8 +84,8 @@ struct RestFreedomTests {
         #expect(s.phase == .rest); #expect(restTotal(s) == 77)
     }
 
-    @Test("правка отдыха на «+15» во время отдыха запоминается для следующего отдыха того же упражнения")
-    func adjustedRestRemembered() {
+    @Test("«+15» действует только на этот отдых: следующий снова как в тренировке")
+    func adjustedRestOnce() {
         let ex = PlanItem(id: "a", reps: 10, restSec: 30, sets: 3, restFixed: false,
                           exercise: ExerciseSpec(id: "a", nameRu: "A", exerciseType: "REPS", defaultReps: 10))
         let p = buildPlan(PlanInput(main: [ex], cycles: 1, cycleRestSec: 120))
@@ -96,7 +96,18 @@ struct RestFreedomTests {
         let second = first + [ev(4, .stepCompleted(reps: 10), 80)]
         let s = reduce(plan: p, events: second, now: at(81))
         #expect(s.phase == .rest)
-        #expect(restTotal(s) == 45)
+        #expect(restTotal(s) == 30)
+    }
+
+    @Test("сколько осталось до конца: уменьшается по ходу, у «Суммы» неизвестно")
+    func timeLeft() {
+        let ex = PlanItem(id: "a", durationSec: 40, restSec: 30, sets: 2, exercise: ExerciseSpec(id: "a", nameRu: "A", exerciseType: "TIME"))
+        let p = buildPlan(PlanInput(main: [ex], cycles: 1, cycleRestSec: 120))
+        #expect(reduce(plan: p, events: start, now: at(0)).secondsLeft == 10 + 40 + 30 + 40)   // заставка, подход, отдых, подход
+        #expect(reduce(plan: p, events: start, now: at(20)).secondsLeft == 30 + 30 + 40)
+        #expect(reduce(plan: p, events: start, now: at(60)).secondsLeft == 20 + 40)
+        let sum = buildPlan(PlanInput(main: [PlanItem(id: "s", targetReps: 100, exercise: ExerciseSpec(id: "s", nameRu: "S", exerciseType: "REPS"))], cycles: 1, cycleRestSec: 0, format: "VOLUME"))
+        #expect(reduce(plan: sum, events: start, now: at(20)).secondsLeft == nil)
     }
 
     @Test("«вернуть как была» снимает общий отдых и отдых между кругами")

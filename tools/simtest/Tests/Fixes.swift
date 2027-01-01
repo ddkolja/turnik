@@ -88,16 +88,16 @@ extension Audit {
         let w = a.switches["card-warmup-toggle"]; reveal(a, w); if w.value as? String == "1" { w.switches.firstMatch.tap(); sleep(1) }
         a.buttons["card-start"].tap()
         let left = a.staticTexts["target-left"]; _ = left.waitForExistence(timeout: 25)
-        func portion(_ n: String) { a.buttons["reps"].tap(); sleep(1); let f = a.alerts.textFields.firstMatch; f.tap(); f.typeText(n); a.alerts.buttons["Готово"].tap(); sleep(1); a.buttons["next"].tap(); sleep(2) }
+        func portion(_ n: String) { a.staticTexts["reps"].tap(); sleep(1); a.textFields["reps-input"].typeText(n); a.buttons["reps-input-done"].tap(); sleep(1); a.buttons["next"].tap(); sleep(2) }
         note("сд4 цель", left.label.contains("50"), left.label)
         portion("20"); note("сд4 после 20", left.label.contains("30"), left.label)
-        a.buttons["sets-edit"].tap()
+        a.buttons["edit-plan"].tap()
         let add = a.buttons["pe-add-current"]; note("А2 добавить на отдыхе", add.waitForExistence(timeout: 5), "кнопка на экране отдыха")
         let item = a.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'pe-item-'")).firstMatch; reveal(a, item); let name0 = item.label
         item.tap(); setNumber(a, "ee-volume", "60"); a.buttons["ee-done"].tap(); sleep(1); a.buttons["pe-done"].tap(); sleep(1)
         note("сд5 объём на отдыхе", left.label.contains("40") && left.label.contains("60"), "\(name0) → \(left.label)")
         a.buttons["next"].tap(); sleep(1); portion("20"); a.buttons["next"].tap(); sleep(1)
-        a.buttons["sets-edit"].tap(); let rep = a.buttons["pe-replace-current"]; _ = rep.waitForExistence(timeout: 5); rep.tap()
+        a.buttons["edit-plan"].tap(); let rep = a.buttons["pe-replace-current"]; _ = rep.waitForExistence(timeout: 5); rep.tap()
         let pick = picks(a).firstMatch; _ = pick.waitForExistence(timeout: 8); pick.tap(); sleep(2)
         note("сд5 замена на подходе", left.label.contains("20"), "\(a.staticTexts["step"].label): \(left.label)")
         portion("20"); a.buttons["next"].tap(); sleep(1)

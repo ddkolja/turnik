@@ -208,18 +208,20 @@ struct StatsView: View {
                 VStack(spacing: 14) {
                     TabHeader(title: tr("Прогресс"))
                     if let p {
-                        StreakCard(s: p.streak)
-                        ProgressTiles(p: p, reps: stats?.reps)
+                        // Главное: тренировки за неделю, серия, рекорды, вес, калории (владелец, 31.12.2026).
                         if let w = stats?.week, !w.isEmpty { WeekCard(days: w) }
-                        TodayRing(p: p)
-                        MonthProgressView(rows: rows)
+                        StreakCard(s: p.streak)
+                        ChallengesBlock()
+                        ProgressTiles(p: p, reps: stats?.reps)
+                        RecordsGrid(records: p.records)
                         WeightDiary(w: p.weight, onAdd: { kg in
                             do { try await API.shared.addWeight(kg); await load() } catch { self.error = errorText(error) }
                         }, onDelete: { id in
                             do { try await API.shared.deleteWeight(id); await load() } catch { self.error = errorText(error) }
                         })
+                        MonthProgressView(rows: rows)
+                        TodayRing(p: p)
                         HeatmapCard(weeks: p.heatmap)
-                        RecordsGrid(records: p.records)
                         LevelCard(l: p.level)
                     } else if error.isEmpty { ProgressView().padding(.top, 40) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }

@@ -31,6 +31,7 @@ struct PhonePause: View {
     private let tertiary = Color(red: 0.604, green: 0.604, blue: 0.647)
 
     private var plan: [PlanStep] { m.plan }
+    private var sumMode: Bool { plan.indices.contains(idx) && plan[idx].isSum && plan[idx].phase == .main }
     private var setsMode: Bool { plan.indices.contains(idx) && plan[idx].bySets && plan[idx].phase == .main }
     private var idx: Int { min(m.state.stepIndex, max(0, plan.count - 1)) }
 
@@ -44,9 +45,9 @@ struct PhonePause: View {
                     Button { haptic(.click); m.retryPulse() } label: { Label(tr("Вернуть пульс"), systemImage: "heart.text.square").font(.system(size: 14, weight: .bold)).frame(maxWidth: .infinity, minHeight: 44) }
                         .overlay(RoundedRectangle(cornerRadius: 14).stroke(border, lineWidth: 1.5)).accessibilityIdentifier("pulse-retry")
                 }
-                AutoPauseToggle(bySets: setsMode).padding(.horizontal, 4)
-                if setsMode, m.state.phase == .exercise {
-                    Button(tr("Пропустить упражнение")) { m.act(.resumed); m.act(.skipped(reps: 0)) }
+                if !sumMode { PrefToggle(title: tr("Автопауза через 3 минуты"), key: WorkoutPrefs.autoPause, id: "autopause").padding(.horizontal, 4) }   // «Сумма» длится сколько угодно
+                if setsMode || sumMode, m.state.phase == .exercise {
+                    Button(sumMode ? tr("Пропустить упражнение") : plan[idx].isLadder ? tr("Пропустить") : tr("Пропустить подход")) { m.act(.resumed); m.act(.skipped(reps: 0)) }
                         .font(.system(size: 14, weight: .bold)).frame(minHeight: 44).accessibilityIdentifier("sets-skip")
                 }
                 doneList
@@ -113,14 +114,14 @@ struct PhonePause: View {
         Text(t.uppercased()).font(.system(size: 10.9, weight: .heavy)).tracking(0.9).foregroundStyle(secondary)
     }
 
-    /// «По подходам» — весь объём упражнения, а не первая порция.
-    private func count(_ s: PlanStep) -> String { s.bySets && s.type == .reps && (s.targetReps ?? 0) > 0 ? tf("всего %@", s.targetReps ?? 0) : s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.totalReps)" : tr("макс") }
+    /// «Сумма» — всё общее число, а не первая порция.
+    private func count(_ s: PlanStep) -> String { s.openReps || (s.toMax && s.phase == .main) ? tr("макс") : s.isSum && s.type == .reps && (s.targetReps ?? 0) > 0 ? tf("всего %@", s.targetReps ?? 0) : s.type == .time ? tf("%@ с", s.duration) : s.reps > 0 ? "\(s.totalReps)" : tr("макс") }
 
     private var wholeWorkout: some View {
         let main = plan.enumerated().filter { $0.element.phase == .main }
         return panel(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16)) {
             VStack(alignment: .leading, spacing: 10) {
-                caption(main.contains { $0.element.bySets }
+                caption(main.contains { $0.element.isSum }
                     ? tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("упражнение"), tr("упражнения"), tr("упражнений")))
                     : tf("Вся тренировка · %@ %@", main.count, plural(main.count, tr("подход"), tr("подхода"), tr("подходов"))))
                 VStack(spacing: 5) {
@@ -154,7 +155,7 @@ struct PhonePause: View {
                                 FlowLayout(spacing: 6) {
                                     ForEach(Array(sets.enumerated()), id: \.element.offset) { k, item in
                                         let r = item.element
-                                        Button { if r.reps > 0 { editText = "\(r.totalReps)"; editIndex = item.offset } } label: {
+                                        Button { if r.reps > 0 || plan.contains(where: { $0.id == r.id && $0.openReps }) { editText = r.reps > 0 ? "\(r.totalReps)" : ""; editIndex = item.offset } } label: {
                                             Text(r.reps > 0 ? "\(r.totalReps)" : tf("%@ с", r.seconds)).font(.system(size: 14, weight: .black)).monospacedDigit()
                                                 .frame(minWidth: 48, minHeight: 44).padding(.horizontal, 4)
                                                 .background(chip, in: Capsule()).overlay(Capsule().stroke(border, lineWidth: 1.5))
@@ -234,6 +235,61 @@ struct PhonePause: View {
             }.accessibilityIdentifier("discard")
             Text(tr("Ничего не запишется в историю и профиль.")).font(.system(size: 11.2, weight: .medium)).foregroundStyle(secondary)
         }.foregroundStyle(Color(red: 0.941, green: 0.941, blue: 0.961))
+    }
+}
+
+/// Вся тренировка списком прямо с экрана упражнения, без паузы: что сделано, что идёт и что впереди.
+struct WholeWorkoutSheet: View {
+    @ObservedObject var m: Model
+    let onEdit: () -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    private func count(_ s: PlanStep) -> String {
+        if s.isSum, let l = sumLeft(m.state).first(where: { $0.id == s.id }) { return tf("осталось %@ из %@", l.left, l.goal) }
+        if s.phase == .main, s.toMax || s.openReps { return tr("макс") }
+        return s.type == .reps ? "\(s.isLadder ? s.targetReps ?? s.reps : s.reps * s.sides)" : tf("%@ с", s.duration)
+    }
+    /// Круг или подход, если их несколько.
+    private func mark(_ i: Int) -> String {
+        guard let r = setMark(m.plan, at: i) else { return "" }
+        return r.kind == .round ? tf("Круг %@/%@", r.number, r.total) : r.kind == .set ? tf("Подход %@/%@", r.number, r.total) : tf("%@ из %@", r.number, r.total)
+    }
+
+    var body: some View {
+        let now = m.state.stepIndex, resting = m.state.phase == .rest && !m.state.repeatsStep
+        NavigationStack {
+            ScrollViewReader { p in
+                List {
+                    ForEach([PlanStep.Phase.warmup, .main, .cooldown], id: \.self) { ph in
+                        let rows = m.plan.indices.filter { m.plan[$0].phase == ph }
+                        if !rows.isEmpty {
+                            Section(ph == .warmup ? tr("Разминка") : ph == .cooldown ? tr("Заминка") : tr("Основная часть")) {
+                                ForEach(rows, id: \.self) { i in
+                                    let s = m.plan[i], here = i == now && !resting
+                                    let done = s.isSum ? sumLeft(m.state).first { $0.id == s.id }?.left == 0 : i < now || (i == now && resting)
+                                    HStack(spacing: 10) {
+                                        Image(systemName: done ? "checkmark.circle.fill" : here ? "play.circle.fill" : "circle")
+                                            .foregroundStyle(done ? T.good : here ? T.accent : T.textSecondary)
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(s.name).fontWeight(here ? .bold : .regular)
+                                            let t = mark(i)
+                                            if !t.isEmpty { Text(t).font(.caption).foregroundStyle(T.textSecondary) }
+                                        }
+                                        Spacer(minLength: 8)
+                                        Text(count(s)).monospacedDigit().foregroundStyle(T.textSecondary)
+                                    }.opacity(done ? 0.55 : 1).id(i).accessibilityElement(children: .combine).accessibilityIdentifier("whole-\(i)")
+                                }
+                            }
+                        }
+                    }
+                }.onAppear { p.scrollTo(now, anchor: .center) }
+            }
+            .navigationTitle(tr("Вся тренировка")).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(tr("Изменить")) { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { onEdit() } }.accessibilityIdentifier("edit-plan") }
+                ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { dismiss() }.accessibilityIdentifier("whole-done") }
+            }
+        }.preferredColorScheme(.dark)
     }
 }
 #endif

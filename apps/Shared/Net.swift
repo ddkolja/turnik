@@ -55,7 +55,7 @@ enum Net {
         return d
     }
 
-    static func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body) }
+    static func submit(_ body: Data) async throws { _ = try await call("POST", "v1/sync/sessions", body: body); await MainActor.run { NotificationCenter.default.post(name: Notification.Name("turnik.historyChanged"), object: nil) } }
 
     struct Workout: Decodable, Identifiable, Hashable {
         let id: String

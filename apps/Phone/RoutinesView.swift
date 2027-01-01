@@ -78,13 +78,15 @@ func ruPlural(_ n: Int, _ one: String, _ few: String, _ many: String) -> String 
 
 struct RoutinesHubView: View {
     @ObservedObject var m: Model
+    var list: [Practice] = Practice.allCases
+    var title = tr("Разминки и практики")
     @State private var counts: [String: Int] = [:]
     @State private var error = ""
     var body: some View {
         ScrollView {
             LazyVStack(spacing: 12) {
                 if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption) }
-                ForEach(Practice.allCases) { p in
+                ForEach(list) { p in
                     NavigationLink { PracticeListView(m: m, practice: p) } label: {
                         HStack(spacing: 16) {
                             Image(systemName: p.icon).font(.system(size: 26)).foregroundStyle(T.onAccent).frame(width: 36)
@@ -98,7 +100,7 @@ struct RoutinesHubView: View {
                 }
             }.padding(16)
         }
-        .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Разминки и практики")).navigationBarTitleDisplayMode(.large)
+        .background(T.bg.ignoresSafeArea()).navigationTitle(title).navigationBarTitleDisplayMode(.large)
         .task { do { counts = try await API.shared.routineCounts() } catch { self.error = loadText(error) } }
     }
 }

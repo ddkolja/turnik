@@ -25,6 +25,7 @@ struct ExerciseItem: Decodable, Identifiable, Hashable {
     let variantGroup: String?
     let variantLabel: String?
     let perSide: Bool?
+    let equipment: [String]?
     /// По нему находится записанное голосом название.
     let legacyId: String?
 }
@@ -101,7 +102,7 @@ enum ExLabels {
         "ARMS": Color(red: 1, green: 0.62, blue: 0.95), "CORE": Color(red: 0.95, green: 0.41, blue: 0.88), "LEGS": Color(red: 0.11, green: 0.82, blue: 0.63),
         "FULL_BODY": Color(red: 1, green: 0.62, blue: 0.26), "CARDIO_GROUP": Color(red: 0.93, green: 0.33, blue: 0.32)]
     static var practices: [(String, String)] { [("BREATHING", tr("Дыхание")), ("VOCAL", tr("Вокал")), ("EYES", tr("Глаза"))] }
-    static var formats: [String: String] { ["CIRCUIT": tr("Круговая"), "SETS_REPS": tr("Подходы"), "MAX_REPS": tr("На максимум"), "FOR_TIME": tr("На время"), "AMRAP": "AMRAP", "EMOM": "EMOM", "TABATA": tr("Табата"), "VOLUME": tr("Объём")] }
+    static var formats: [String: String] { ["CIRCUIT": tr("Круговая"), "SETS_REPS": tr("Подходы"), "LADDER": tr("Лесенка"), "MAX_REPS": tr("На максимум"), "FOR_TIME": tr("Круговая"), "AMRAP": "AMRAP", "EMOM": "EMOM", "TABATA": tr("Табата"), "VOLUME": tr("Сумма")] }
     static func muscle(_ k: String) -> String { muscles.first { $0.0 == k }?.1 ?? k }
     static func isPractice(_ c: String) -> Bool { practices.contains { $0.0 == c } }
 }
@@ -117,11 +118,17 @@ struct ExercisesView: View {
     @State private var favs: Set<String> = []
     @State private var adding = false
     @State private var complexes = false
+    /// Снаряд: код; пусто — любой.
+    @State private var gear = ""
+    @State private var gearNames: [String: String] = [:]
+    @AppStorage("ex.pictures") private var pictures = false
+    @State private var opened: ExerciseItem?
 
     private func inSection(_ e: ExerciseItem, _ s: String) -> Bool { s == "train" ? !ExLabels.isPractice(e.category) : e.category == s }
     private var sectionList: [ExerciseItem] { all.filter { inSection($0, section) } }
     private var shown: [ExerciseItem] {
         let base = sectionList.filter { section != "train" || muscle == "ALL" || $0.muscleGroupPrimary == muscle }
+            .filter { section != "train" || gear.isEmpty || ($0.equipment ?? []).contains(gear) }
         return ExerciseSearch.filter(base, query: query) { (name: $0.nameRu, alt: $0.altNames, desc: $0.descriptionRu) }
     }
 
@@ -152,16 +159,23 @@ struct ExercisesView: View {
                         TextField(tr("Найти упражнение…"), text: $query).textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("ex-search")
                         if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(T.textSecondary).frame(width: 44, height: 44).contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel(tr("Очистить")) }
                     }.padding(.leading, 14).padding(.trailing, query.isEmpty ? 14 : 2).frame(minHeight: 48).designCard(radius: 14)
-                    if section == "train" { muscleChips }
+                    if section == "train" { muscleChips; gearChips }
+                    viewSwitch
 
                     if !error.isEmpty { Text(error).foregroundStyle(.red).font(.caption).accessibilityIdentifier("ex-error") }
                     if !loaded && error.isEmpty { ProgressView().padding(30) }
-                    ForEach(shown) { ex in card(ex) }
+                    if pictures { pictureGrid } else { ForEach(shown) { ex in card(ex) } }
                     if loaded && shown.isEmpty { Text(tr("Упражнений не найдено")).foregroundStyle(T.textSecondary).padding(30).accessibilityIdentifier("ex-empty") }
                 }.padding(16)
             }
             .scrollDismissesKeyboard(.interactively)
             .background(T.bg.ignoresSafeArea()).navigationBarHidden(true)
+            .sheet(item: $opened) { e in
+                NavigationStack {
+                    ScrollView { ExerciseBody(ex: e).padding(16) }.background(T.bg).navigationTitle(e.nameRu).navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Готово")) { opened = nil }.accessibilityIdentifier("ex-picture-done") } }
+                }
+            }
             .sheet(isPresented: $adding) { NewExerciseView { Task { await load() } } }
             .sheet(isPresented: $complexes) { NavigationStack { ComplexesView().toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Закрыть")) { complexes = false } } } } }
         }.task { await load() }
@@ -174,12 +188,13 @@ struct ExercisesView: View {
             all = try await list; favs = Set(try await ids); error = ""
         } catch { self.error = loadText(error) }
         loaded = true
+        if gearNames.isEmpty, let o = try? await API.shared.filterOptions() { gearNames = Dictionary(o.places.flatMap(\.items).map { ($0.slug, $0.nameRu) }, uniquingKeysWith: { a, _ in a }) }
     }
 
     /// Разделы практик — только те, в которых есть упражнения.
     private var sections: some View {
         let list = [("train", tr("Упражнения"))] + ExLabels.practices.filter { k, _ in all.contains { inSection($0, k) } }
-        return SegBar(options: list, selected: section, idPrefix: "ex-section") { section = $0; muscle = "ALL"; expanded = nil }
+        return SegBar(options: list, selected: section, idPrefix: "ex-section") { section = $0; muscle = "ALL"; gear = ""; expanded = nil }
     }
 
     private var muscleChips: some View {
@@ -193,6 +208,50 @@ struct ExercisesView: View {
                 }.buttonStyle(.plain).accessibilityIdentifier("ex-mg-\(k)").accessibilityAddTraits(on ? .isSelected : [])
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// По снаряду (владелец, 31.12.2026): турник, брусья и пол первыми, остальные по числу упражнений.
+    @ViewBuilder private var gearChips: some View {
+        let count = Dictionary(sectionList.flatMap { $0.equipment ?? [] }.map { ($0, 1) }, uniquingKeysWith: +)
+        let first = ["high_bar", "parallel_bars", "floor"]
+        let slugs = first.filter { count[$0] != nil } + count.keys.filter { !first.contains($0) }.sorted { (count[$0]!, $1) > (count[$1]!, $0) }
+        if !slugs.isEmpty, !gearNames.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach([""] + slugs.filter { gearNames[$0] != nil }, id: \.self) { s in
+                        let on = gear == s
+                        Button { gear = s } label: {
+                            Text(s.isEmpty ? tr("Любой снаряд") : gearNames[s] ?? s).font(.system(size: 13, weight: on ? .heavy : .semibold)).padding(.horizontal, 14).frame(minHeight: 44)
+                                .background(on ? T.accent : T.surface, in: Capsule()).overlay(Capsule().stroke(on ? T.accent : T.border, lineWidth: 1.5))
+                                .foregroundStyle(on ? T.onAccent : T.text)
+                        }.buttonStyle(.plain).accessibilityIdentifier("ex-gear-\(s.isEmpty ? "all" : s)").accessibilityAddTraits(on ? .isSelected : [])
+                    }
+                }
+            }
+        }
+    }
+
+    private var viewSwitch: some View {
+        SegBar(options: [(false, tr("Списком")), (true, tr("Картинками"))], selected: pictures, idPrefix: "ex-view") { pictures = $0; expanded = nil }
+    }
+
+    /// Поиск глазами: сначала упражнения с картинкой.
+    private var pictureGrid: some View {
+        let list = shown.filter { !$0.imageUrls.isEmpty } + shown.filter(\.imageUrls.isEmpty)
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 3), spacing: 14) {
+            ForEach(list) { e in
+                Button { opened = e } label: {
+                    VStack(spacing: 6) {
+                        ZStack {
+                            T.surface2
+                            Image(systemName: "dumbbell").font(.system(size: 24, weight: .semibold)).foregroundStyle(T.textSecondary)
+                            if let u = e.imageUrls.first.flatMap({ API.shared.mediaURL($0) }) { AsyncImage(url: u) { $0.resizable().scaledToFill() } placeholder: { Color.clear } }
+                        }.aspectRatio(0.8, contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: 12))
+                        Text(e.nameRu).font(.system(size: 12, weight: .semibold)).foregroundStyle(T.text).multilineTextAlignment(.center).lineLimit(3)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain).accessibilityIdentifier("ex-picture-\(e.id)")
+            }
+        }
     }
 
     private func card(_ ex: ExerciseItem) -> some View {

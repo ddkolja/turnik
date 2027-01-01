@@ -10,7 +10,7 @@ private func kg(_ v: Double, _ ex: String = "press") -> EventKind { .planEdited(
 private let plan = buildPlan(PlanInput(main: [
     PlanItem(id: "a", reps: 30, restSec: 60, sets: 1, exercise: ExerciseSpec(id: "press", nameRu: "Жим", exerciseType: "REPS")),
     PlanItem(id: "b", reps: 10, restSec: 60, sets: 1, exercise: ExerciseSpec(id: "row", nameRu: "Тяга", exerciseType: "REPS")),
-], cycles: 1, cycleRestSec: 90, format: "SETS_REPS"))
+], cycles: 1, cycleRestSec: 90, format: "VOLUME"))
 private func run(_ e: [Event], _ now: Double) -> WorkoutState { reduce(plan: plan, events: e, now: t0.addingTimeInterval(now)) }
 
 @Suite("Вес снаряда в журнале")

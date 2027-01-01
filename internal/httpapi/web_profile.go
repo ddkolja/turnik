@@ -88,6 +88,9 @@ func (a *api) renderProfile(w http.ResponseWriter, r *http.Request, code int, sa
 	}
 	ws, _ := a.Profiles.Weights(r.Context(), u.ID, 60)
 	loc := tzFromCookie(r)
+	if err := a.liveStreak(r.Context(), u.ID, &p, loc); err != nil {
+		a.Log.Error("серия в профиле (сайт)", "err", err)
+	}
 	rows := make([]weightRow, len(ws))
 	for i, e := range ws {
 		rows[i] = weightRow{ID: e.ID, When: e.MeasuredAt.In(loc).Format("02.01.2006"), Kg: strconv.FormatFloat(e.WeightKg, 'f', 1, 64)}

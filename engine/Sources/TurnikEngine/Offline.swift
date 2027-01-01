@@ -54,7 +54,7 @@ public func offlinePlan(base: Data, warmup: Data?, cooldown: Data?, card: Data? 
             if let full = known[exerciseID(item)] ?? nil { item["exercise"] = full }
             return item
         }
-        for k in ["cycles", "format", "cycleRestSec", "cycleRestExact"] { if let v = c[k] { plan[k] = v } }
+        for k in ["cycles", "format", "cycleRestSec", "cycleRestExact", "toMax"] { if let v = c[k] { plan[k] = v } }
     }
     plan["main"] = main
     let warm = object(warmup), cool = object(cooldown)

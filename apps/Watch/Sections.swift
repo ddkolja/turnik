@@ -312,7 +312,7 @@ struct WatchProgress: View {
                 ring(p).listRowBackground(Color.clear)
                 calendar(p).listRowBackground(Color.clear)
                 row(tr("Тренировок"), "\(p.workouts)")
-                row(tr("Дней подряд"), "\(p.streak.current)")
+                row(tr("Дней в серии"), "\(p.streak.current)")
                 row(tr("Время"), "\(p.hours) \(tr("ч"))")
                 row(tr("Ккал"), "\(p.kcal)")
                 row(tr("Уровень"), "\(p.level.level) · \(p.level.xpInLevel)/\(p.level.xpForNext) XP")
@@ -435,7 +435,7 @@ struct WatchProfile: View {
                     if let e = p.email, !e.isEmpty { Text(e).font(.caption2).foregroundStyle(T.dim) }
                 }
                 if let w = p.workouts { HStack { Text(tr("Тренировок")).foregroundStyle(T.dim); Spacer(); Text("\(w)").fontWeight(.bold) }.font(.footnote) }
-                if let s = p.currentStreak { HStack { Text(tr("Дней подряд")).foregroundStyle(T.dim); Spacer(); Text("\(s)").fontWeight(.bold) }.font(.footnote) }
+                if let s = p.currentStreak { HStack { Text(tr("Дней в серии")).foregroundStyle(T.dim); Spacer(); Text("\(s)").fontWeight(.bold) }.font(.footnote) }
                 HStack { Text(tr("Уровень")).foregroundStyle(T.dim); Spacer(); Text("\(p.level) · \(p.xp) XP").fontWeight(.bold).monospacedDigit() }.font(.footnote)
                 Picker(tr("Язык"), selection: Binding(get: { p.locale }, set: { v in self.p?.locale = v; Task { await patch(["locale": v]); AppLang.code = v } })) {
                     Text("Русский").tag("ru"); Text("English").tag("en")
@@ -487,10 +487,21 @@ struct WatchSound: View {
     @AppStorage("signalsOn") private var signals = true
     @AppStorage("hapticsOn") private var haptics = true
     @AppStorage("signalVol") private var vol = 1.0
+    @AppStorage("voiceVol") private var voiceVol = 1.0
+    @AppStorage(WorkoutPrefs.voiceOnWatch) private var voice = false
     @State private var status = ""
     var body: some View {
         List {
             Toggle(tr("Звук в тренировке"), isOn: $sound).tint(T.accent)
+            PrefToggle(title: tr("Голос на часах"), key: WorkoutPrefs.voiceOnWatch, id: "snd-voice-watch").disabled(!sound)
+            if voice {
+                HStack(spacing: 6) {
+                    Image(systemName: "waveform").font(.system(size: 10)).foregroundStyle(T.dim)
+                    Slider(value: $voiceVol, in: 0.1...1).tint(T.accent).disabled(!sound).accessibilityIdentifier("snd-voice-vol")
+                }
+                Button { WatchCues.shared.previewVoice() } label: { Label(tr("Проверить голос"), systemImage: "play.circle") }
+                    .disabled(!sound).accessibilityIdentifier("snd-voice-test")
+            }
             Toggle(tr("Сигналы отсчёта"), isOn: $signals).tint(T.accent).disabled(!sound)
             Toggle(tr("Вибрация"), isOn: $haptics).tint(T.accent)
             HStack(spacing: 6) {
@@ -501,7 +512,7 @@ struct WatchSound: View {
                 Label(tr("Проверить сигнал"), systemImage: "play.circle")
             }.disabled(!sound && !haptics).accessibilityIdentifier("snd-test")
             if !status.isEmpty { Text(status).font(.system(size: 9)).foregroundStyle(T.dim).accessibilityIdentifier("snd-status") }
-            Text(tr("Бип и толчок в руку в последние секунды отдыха и упражнений с временем. Голос и названия упражнений звучат только с телефона."))
+            Text(tr("Обычно голос звучит с телефона. Включишь здесь — говорят часы, а телефон молчит, пока он на связи с ними."))
                 .font(.system(size: 9)).foregroundStyle(T.faint)
         }
         .navigationTitle(tr("Звук"))

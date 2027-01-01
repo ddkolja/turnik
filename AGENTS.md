@@ -20,6 +20,8 @@
 - Swift: общие правила тренировки — в `engine/` (без UI); проект Xcode генерируется из `apps/project.yml` (`xcodegen generate`, файлы перечислены явно). Строки — `tr()/tf()` + `apps/Shared/en.json`.
 
 ## Проверки
+- После правки — только `tools/check.sh`: проверяет задетое, без симуляторов. Полный прогон интерфейса — периодически и перед сборкой, не после каждой правки (владелец, 31.12.2026).
+- Форматы тренировок: у каждого своя функция в `engine/Sources/TurnikEngine/Formats.swift`, общий договор — `FormatContractTests`. Меняешь один формат — строки остальных в договоре не меняются.
 - `cd engine && swift test`
 - `TURNIK_TEST_DATABASE_URL='postgres://nikolai@127.0.0.1:5433/turnik_next_test?sslmode=disable' go test -p 1 -tags integration ./...` (только локальная тестовая БД)
 - Интерфейс: `tools/simtest` (XCUITest на симуляторах).

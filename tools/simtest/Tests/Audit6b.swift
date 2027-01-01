@@ -34,12 +34,12 @@ extension Audit {
         let a = enter(); card(a, reset: true); reveal(a, a.buttons["card-by-sets"]); let q = a.segmentedControls.buttons["По подходам"]
         if q.exists { reveal(a, q); q.tap(); sleep(2) } else { a.buttons["card-by-sets"].tap(); sleep(2) }
         begin(a); let t = a.staticTexts["target-left"]; let s0 = a.staticTexts["step"].label, was = t.label
-        let start = a.buttons["next"], r = a.buttons["reps"]; if !r.exists { start.tap(); sleep(1) }
-        r.tap(); sleep(1); let f = a.alerts.textFields.firstMatch; f.typeText("30"); a.alerts.buttons["Готово"].tap(); sleep(1); a.buttons["next"].tap(); sleep(2)   // «Сделал» оживает только после ввода числа
-        let s1 = a.staticTexts["step"].label; note("Подходы: перешёл дальше", s1 != s0, "\(s0) (\(was)) → \(s1)")
+        let start = a.buttons["next"], r = a.staticTexts["reps"]; if !r.exists { start.tap(); sleep(1) }
+        r.tap(); sleep(1); a.textFields["reps-input"].typeText("30"); a.buttons["reps-input-done"].tap(); sleep(1); a.buttons["next"].tap(); sleep(2)
+        let s1 = a.staticTexts["step"].label; note("Подходы: перешёл дальше", s1.caseInsensitiveCompare(s0) != .orderedSame, "\(s0) (\(was)) → \(s1)")
         a.buttons["pause"].tap(); sleep(1); let d = a.buttons["done-remove-0"]; reveal(a, d); d.tap(); sleep(1); label(a, "Удалить").tap(); sleep(1)
         reveal(a, a.buttons["resume"]); a.buttons["resume"].tap(); sleep(2); dump(a, "setsdelete")
-        note("Подходы: удалил запись — вернулся", texts(a).contains(s0), "сейчас \(a.staticTexts["step"].label), осталось \(t.exists ? t.label : "—")"); quit(a); card(a, reset: true); a.buttons["card-close"].tap()
+        note("Подходы: удалил запись — вернулся", a.staticTexts["step"].label.caseInsensitiveCompare(s0) == .orderedSame, "сейчас \(a.staticTexts["step"].label), осталось \(t.exists ? t.label : "—")"); quit(a); card(a, reset: true); a.buttons["card-close"].tap()
     }
     func testB3Card() {
         continueAfterFailure = true

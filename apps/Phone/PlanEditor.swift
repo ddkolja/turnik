@@ -49,6 +49,7 @@ struct PlanEditorSheet: View {
         return out
     }
     private func go(_ e: PlanEdit) { m.act(.planEdited(e)) }
+    private var isSum: Bool { ahead.contains { $0.phase == .main && $0.isSum } }
     /// Оставшаяся основная часть идёт «по подходам».
     private var bySets: Bool { ahead.contains { $0.phase == .main && $0.bySets } }
 
@@ -84,7 +85,7 @@ struct PlanEditorSheet: View {
                                 .accessibilityIdentifier("pe-swap-next")
                         }
                         if m.state.phase == .exercise {
-                            Button(tr("Пропустить упражнение")) { m.act(.skipped(reps: m.reps)); dismiss() }.accessibilityIdentifier("pe-skip")
+                            Button(cur.isLadder ? tr("Пропустить") : cur.bySets ? tr("Пропустить подход") : tr("Пропустить упражнение")) { m.act(.skipped(reps: m.skipReps)); dismiss() }.accessibilityIdentifier("pe-skip")
                         }
                         Button(tr("Убрать из тренировки"), role: .destructive) { remove(cur.exerciseId, dismissAfter: true) }
                             .accessibilityIdentifier("pe-remove-current")
@@ -95,27 +96,21 @@ struct PlanEditorSheet: View {
                         ForEach(Array(remaining.enumerated()), id: \.element.exerciseId) { i, s in row(s, i) }
                     }
                 }
-                if ahead.contains(where: { $0.phase == .main }) {
-                    Section(tr("Формат")) {
-                        Picker(tr("Формат"), selection: Binding(get: { bySets }, set: { go(.setBySets($0)) })) {
-                            Text(tr("По кругам")).tag(false); Text(tr("По подходам")).tag(true)
-                        }.pickerStyle(.segmented).accessibilityIdentifier("pe-format")
-                        Text(tr("Сделанное остаётся в зачёте.")).font(.caption).foregroundStyle(T.textSecondary)
-                    }
-                }
-                if !bySets, plan.contains(where: { $0.phase == .main }) {
+                if !isSum, plan.contains(where: { $0.phase == .main }) {
+                    if !bySets {
                     Section(tr("Кругов в тренировке")) {
                         Stepper(value: Binding(get: { mainRounds }, set: { go(.setRounds($0)) }), in: 1...100) {
                             Text("\(mainRounds)").monospacedDigit()
                         }.accessibilityIdentifier("pe-rounds")
                         Text(tr("«+» добавляет ещё один круг, «−» убирает лишние.")).font(.caption).foregroundStyle(T.textSecondary)
                     }
+                    }
                     Section(tr("Отдых у всех")) {
                         SecondsField(title: tr("Отдых после каждого упражнения"), value: Binding(get: { globalRest }, set: { globalRest = $0; go(.globalRest($0)) }), id: "pe-global-rest")
                         RestPresets(values: [0, 15, 30, 45, 60, 90, 120], current: m.state.restAll, idPrefix: "pe-global") { globalRest = $0; go(.globalRest($0)) }
                         Text(tr("Одно значение всем упражнениям сразу. Любое число можно вбить; у отдельного упражнения ниже можно поставить своё.")).font(.caption).foregroundStyle(T.textSecondary)
                     }
-                    if let cycleRest = m.state.cycleRestNow {
+                    if !bySets, let cycleRest = m.state.cycleRestNow {
                         Section(tr("Отдых между кругами")) {
                             SecondsField(title: tr("Между кругами"), value: Binding(get: { cycleRest }, set: { go(.setCycleRest($0)) }), step: 10, id: "pe-cycle-rest")
                             RestPresets(values: [0, 30, 60, 90, 120, 180], current: cycleRest, idPrefix: "pe-cycle") { go(.setCycleRest($0)) }
@@ -184,20 +179,28 @@ struct PlanEditorSheet: View {
         } catch { saveState = errorText(error) }
     }
 
-    /// Общий объём упражнения «по подходам».
-    private func volume(_ s: PlanStep) -> Int? { s.bySets && s.type == .reps ? s.targetReps : nil }
+    /// Общее число упражнения в «Сумме».
+    private func volume(_ s: PlanStep) -> Int? { s.isSum && s.type == .reps ? s.targetReps : nil }
+
+    /// Числа впереди, если они у подходов разные; у лесенки — всегда.
+    private func rungs(_ ex: String) -> [PlanStep]? {
+        let mine = ahead.filter { $0.phase == .main && $0.exerciseId == ex && $0.side != .right }
+        guard let f = mine.first, f.bySets, f.isLadder || Set(mine.map { $0.type == .reps ? $0.reps : $0.duration }).count > 1 else { return nil }
+        return mine
+    }
 
     @ViewBuilder private func row(_ s: PlanStep, _ i: Int) -> some View {
         let ex = s.exerciseId
-        let sets = s.bySets && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
+        let sets = s.isSum && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
         HStack(spacing: 8) {
             Button { detail = ex } label: {
                 HStack {
                     Text(s.name).foregroundStyle(T.text).fontWeight(.semibold).lineLimit(2)
                     Spacer()
-                    Text(volume(s).map { tf("всего %@", $0) } ?? (sets > 1 ? "\(sets) × " : "× ") + (s.type == .reps ? "\(s.reps)" : "\(s.duration) " + tr("с")))
-                        .foregroundStyle(T.textSecondary).monospacedDigit()
-                    if !s.bySets { Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
+                    if let r = rungs(ex) { Text(r.map { $0.openReps ? tr("макс") : "\($0.type == .reps ? $0.reps : $0.duration)" }.joined(separator: ", ")).foregroundStyle(T.textSecondary).monospacedDigit().lineLimit(2) }
+                    else { Text(volume(s).map { tf("всего %@", $0) } ?? (sets > 1 ? "\(sets) × " : "× ") + (s.openReps || s.toMax ? tr("макс") : s.type == .reps ? "\(s.reps)" : "\(s.duration) " + tr("с")))
+                        .foregroundStyle(T.textSecondary).monospacedDigit() }
+                    if !s.isSum { Text("· \(s.restSec) " + tr("с")).font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
                 }
             }.buttonStyle(.plain).accessibilityIdentifier("pe-item-\(ex)")
             Button { if i > 0 { go(.move(from: ex, to: remaining[i - 1].exerciseId, phase: .main)) } } label: { Image(systemName: "arrow.up").frame(width: 40, height: 44).contentShape(Rectangle()) }
@@ -210,8 +213,10 @@ struct PlanEditorSheet: View {
 
     /// Окно правки одного упражнения: те же поля, что в списке тренировки до старта.
     @ViewBuilder private func detailSheet(_ ex: String) -> some View {
-        if let s = remaining.first(where: { $0.exerciseId == ex }) {
-            let sets = s.bySets && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
+        if let s = remaining.first(where: { $0.exerciseId == ex }), rungs(ex) != nil {
+            RungsSheet(m: m, exerciseId: ex, name: s.name, onReplace: { picking = .replace(ex) }, onRemove: { remove(ex) }).presentationDetents([.large])
+        } else if let s = remaining.first(where: { $0.exerciseId == ex }) {
+            let sets = s.isSum && s.type == .reps ? s.volumeSets : ahead.filter { $0.exerciseId == ex && $0.setIndex == s.setIndex }.map { ($0.setsTotal ?? 1) }.max() ?? 1
             ExerciseEditSheet(
                 exerciseId: ex, name: s.name, isTime: s.type == .time, perSide: s.sides == 2,
                 sets: Binding(get: { sets }, set: { go(.setSets(exerciseId: ex, phase: .main, total: $0)) }),
@@ -219,7 +224,7 @@ struct PlanEditorSheet: View {
                                set: { s.type == .reps ? go(.setReps(exerciseId: ex, phase: .main, reps: $0)) : go(.setDuration(exerciseId: ex, phase: .main, seconds: $0)) }),
                 rest: Binding(get: { s.restSec }, set: { go(.setRest(exerciseId: ex, phase: .main, seconds: $0)) }),
                 volume: volume(s).map { v in Binding(get: { v }, set: { go(.setVolume(exerciseId: ex, phase: .main, total: $0)) }) },
-                showsRest: !s.bySets,
+                showsRest: !s.isSum, toMax: s.openReps || s.toMax, showsSets: s.bySets,
                 onReplace: { picking = .replace(ex) },
                 onRemove: { remove(ex) })
             .presentationDetents([.large])

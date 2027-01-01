@@ -44,10 +44,10 @@
 <div class="heatl">Меньше <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i> Больше</div></div>
 
 <h2>Серия</h2>
-<div class="card"><div class="row"><span class="big">{{.Streak.Current}}</span><b style="margin-left:10px">{{daysWord .Streak.Current}} подряд</b></div>
-<div class="dim" style="margin-top:6px"><b>{{.Streak.Best}}</b> Лучшая серия · <b>{{.Streak.Freeze}}</b> {{freezes .Streak.Freeze}}</div>
-<div class="row" style="margin-top:10px"><span class="dim">До {{.Streak.ToDays}} дней</span><span class="dim" style="margin-left:auto">{{min .Streak.Current .Streak.ToDays}}/{{.Streak.ToDays}}</span></div>
-<div class="bar2"><i style="width:{{streakPct .Streak.Current .Streak.ToDays}}%"></i></div></div>
+<div class="card"><div class="row"><span class="big">{{.Streak.Current}}</span><b style="margin-left:10px">{{daysWord .Streak.Current}} в серии</b></div>
+<div class="dim" style="margin-top:6px">Лучшая серия: <b>{{.Streak.Best}}</b>. Один день отдыха её не рвёт, два подряд рвут.</div>
+<div class="row" style="margin-top:10px"><span class="dim">Недель подряд: <b>{{.Streak.Weeks}}</b></span><span class="dim" style="margin-left:auto">эта неделя {{.Streak.WeekDays}} из {{.Streak.WeekGoal}}</span></div>
+<div class="bar2"><i style="width:{{streakPct .Streak.WeekDays .Streak.WeekGoal}}%"></i></div></div>
 
 <h2>Личные рекорды</h2>
 {{if .Records}}<div class="rec">{{range .Records}}<div class="card"><div class="big">{{.Value}} <small class="dim">{{.Unit}}</small></div><div class="dim">{{.Label}}</div></div>{{end}}</div>

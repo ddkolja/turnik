@@ -443,7 +443,7 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(a.switches["snd-signals"].exists, "нет выключателя сигналов")
         XCTAssertTrue(a.sliders["snd-voice-vol"].exists, "нет громкости голоса")
         XCTAssertTrue(a.sliders["snd-signal-vol"].exists, "нет громкости сигналов")
-        XCTAssertTrue(a.switches["snd-names"].exists && a.switches["snd-rest"].exists, "нет «Названия и повторы»/«Голос отдых»")
+        XCTAssertTrue(a.switches["snd-names"].exists && a.switches["snd-duck"].exists, "нет «Названия и повторы»/«Голос отдых»")
         let ar = a.switches["snd-autorest"]
         for _ in 0..<5 where !ar.exists { a.swipeDown() }
         XCTAssertTrue(ar.exists && a.switches["snd-adaptive"].exists, "нет «Авто-отдых»/«Адаптивное время»")
@@ -927,15 +927,15 @@ final class E2EPhone: XCTestCase {
         }
         let st0 = a.staticTexts["status"].label
         out("PHONE main status=\(st0) step=\(a.staticTexts["step"].label)")
-        XCTAssertTrue(a.buttons["pause-bottom"].exists, "нет нижней кнопки «Пауза»")
+        XCTAssertTrue(a.buttons["pause"].exists, "нет нижней кнопки «Пауза»")
         XCTAssertTrue(a.buttons["skip"].waitForExistence(timeout: 20), "нет кнопки «Пропустить упражнение» внизу")
-        a.buttons["pause-bottom"].tap(); sleep(1)
-        out("PHONE pause-bottom -> нижняя кнопка пропала: \(!a.buttons["pause-bottom"].exists)")
-        XCTAssertFalse(a.buttons["pause-bottom"].exists, "пауза не включилась")
+        a.buttons["pause"].tap(); sleep(1)
+        out("PHONE pause -> нижняя кнопка пропала: \(!a.buttons["pause"].exists)")
+        XCTAssertFalse(a.buttons["pause"].exists, "пауза не включилась")
         let resume = a.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'ПРОДОЛЖИТЬ' OR label CONTAINS[c] 'Продолжить'")).firstMatch
         XCTAssertTrue(resume.waitForExistence(timeout: 5), "на экране паузы нет «Продолжить»")
         resume.tap(); sleep(1)
-        XCTAssertTrue(a.buttons["pause-bottom"].exists, "после «Продолжить» плеер не вернулся")
+        XCTAssertTrue(a.buttons["pause"].exists, "после «Продолжить» плеер не вернулся")
         XCTAssertTrue(st0.contains("КРУГ"), "не в основной части: \(st0)")
         func total(_ s: String) -> Int { Int(s.split(separator: "/").last.map(String.init) ?? "") ?? -1 }
         let rounds0 = total(st0)
@@ -1040,13 +1040,13 @@ final class E2EPhone: XCTestCase {
         XCTAssertTrue(tried, "в разминке не нашлось вариантов")
         for _ in 0..<20 where !a.buttons["reps-plus"].exists { let n = a.buttons["next"]; if n.waitForExistence(timeout: 2) { n.tap(); sleep(1) } }
         inside(a.staticTexts["step"], "название"); inside(a.buttons["reps"].exists ? a.buttons["reps"] : a.staticTexts["reps"], "число повторов")   // в подходах это кнопка, в кругах — подпись
-        for id in ["next", "back", "skip", "pause-bottom", "reps-minus", "reps-plus", "pause", "sound", "edit-plan"] { inside(a.buttons[id], id) }
+        for id in ["next", "back", "skip", "pause", "reps-minus", "reps-plus", "pause", "sound", "edit-plan"] { inside(a.buttons[id], id) }
         XCTAssertGreaterThanOrEqual(a.buttons["next"].frame.width, 83)
         XCTAssertLessThanOrEqual(a.staticTexts["reps"].frame.maxY, a.buttons["next"].frame.minY, "повторы перекрыты кнопками")
         out("PHONE ex frames step=\(a.staticTexts["step"].frame) reps=\(a.staticTexts["reps"].frame) next=\(a.buttons["next"].frame) screen=\(screen)")
         a.buttons["next"].tap(); sleep(1)
         inside(a.staticTexts["rest-value"], "отсчёт отдыха")
-        for id in ["rest-minus", "rest-plus", "next", "back", "pause-bottom"] { inside(a.buttons[id], id) }
+        for id in ["rest-minus", "rest-plus", "next", "back", "pause"] { inside(a.buttons[id], id) }
         out("PHONE rest frames value=\(a.staticTexts["rest-value"].frame) plus=\(a.buttons["rest-plus"].frame) next=\(a.buttons["next"].frame)")
         try? a.debugDescription.write(toFile: "/tmp/sim_tree.txt", atomically: true, encoding: .utf8)
     }
@@ -2213,18 +2213,29 @@ extension E2EPhone {
         XCTAssertFalse(a.descendants(matching: .any)["card-cycles"].exists, "в «подходах» видны круги")
         startGo(a)
         if a.buttons["Запретить"].waitForExistence(timeout: 3) { sleep(1); if a.buttons["Запретить"].exists { a.buttons["Запретить"].tap() } }
-        let left = a.staticTexts["target-left"], next = a.buttons["next"], reps = a.buttons["reps"]
+        let left = a.staticTexts["target-left"], next = a.buttons["next"], reps = a.staticTexts["reps"]
         for _ in 0..<60 where !left.exists { if next.waitForExistence(timeout: 2) { next.tap(); usleep(400_000) } }
         XCTAssertTrue(left.exists, "не дошли до основной части в «подходах»")
         let screen = a.windows.firstMatch.frame
         func inside(_ e: XCUIElement) { XCTAssertTrue(screen.contains(e.frame) && e.isHittable, "за экраном или перекрыто: \(e.identifier) \(e.frame)") }
         XCTAssertEqual(a.buttons.matching(identifier: "next").count, 1, "под экраном подходов остался круговой плеер")
-        XCTAssertEqual(reps.label, "0", "ввод не с нуля")
-        XCTAssertFalse(next.isEnabled, "✓ при нуле должна быть выключена")
+        /// Числа из «осталось N из M».
+        func volume() -> [Int] { left.label.split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) } }
+        let v0 = volume(); XCTAssertEqual(v0.count, 2, left.label)
+        XCTAssertLessThanOrEqual(v0[1], 100, "нужна тренировка с небольшим объёмом")
+        XCTAssertEqual(reps.label, "\(v0[0])", "остаток объёма не подставлен")
+        XCTAssertTrue(next.isEnabled, "✓ должна работать сразу")
+        // Всё, что есть на общем экране тренировки, есть и здесь.
+        for id in ["back", "skip", "sound", "ex-info", "edit-plan", "player-settings", "pause", "pause"] { XCTAssertTrue(a.buttons[id].exists, "нет кнопки \(id)") }
+        XCTAssertTrue(a.descendants(matching: .any)["progress"].exists, "нет полоски шагов")
         inside(next); inside(reps); inside(a.buttons["pause"]); inside(a.buttons["reps-plus"]); inside(a.buttons["reps-minus"])
         let before = left.label
         out("PHONE sets step=\(a.staticTexts["step"].label) \(before) next=\(next.frame) screen=\(screen)")
-        for _ in 0..<3 { a.buttons["reps-plus"].tap() }
+        // Число и «сделал» видны сразу, без прокрутки; рамки — в журнал.
+        inside(left); inside(reps)
+        out("PHONE sets frames reps=\(reps.frame) left=\(left.frame) minus=\(a.buttons["reps-minus"].frame)")
+        reps.tap(); let input = a.textFields["reps-input"]
+        XCTAssertTrue(input.waitForExistence(timeout: 5), "число не вписывается"); input.typeText("3"); a.buttons["reps-input-done"].tap(); sleep(1)
         XCTAssertEqual(reps.label, "3"); next.tap(); sleep(1)
         let rest = a.staticTexts["rest-elapsed"]
         XCTAssertTrue(rest.waitForExistence(timeout: 5), "после порции нет отдыха")
@@ -2236,7 +2247,7 @@ extension E2EPhone {
         XCTAssertEqual(a.staticTexts["portions"].label, "3")
         out("PHONE sets rest=\(rest.label) \(left.label) portions=\(a.staticTexts["portions"].label)")
         next.tap(); sleep(1)
-        XCTAssertEqual(reps.label, "0", "вторая порция не с нуля")
+        XCTAssertEqual(reps.label, "\(v0[0] - 3)", "вторая порция — не остаток")
         a.buttons["pause"].tap()
         let auto = a.switches["autopause"]
         XCTAssertTrue(auto.waitForExistence(timeout: 5), "на паузе нет выключателя автопаузы")

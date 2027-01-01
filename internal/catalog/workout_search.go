@@ -112,7 +112,7 @@ func (s *Service) SearchWorkouts(ctx context.Context, userID uuid.UUID, f Workou
 		if (f.Favorites && !r.Favorite) || (f.MineOnly && !r.Own) ||
 			(len(f.Categories) > 0 && !slices.Contains(f.Categories, r.CategoryID)) ||
 			(len(f.Difficulty) > 0 && !slices.Contains(f.Difficulty, r.Difficulty)) ||
-			(len(f.Formats) > 0 && !slices.Contains(f.Formats, r.WorkoutType)) ||
+			(len(f.Formats) > 0 && !matchesFormat(f.Formats, r.WorkoutType)) ||
 			!limit.fits(r.DurationMinutes, r.Difficulty, r.WorkoutType) {
 			continue
 		}
@@ -304,4 +304,9 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// matchesFormat — «на время» и «на максимум» идут по кругу, поэтому находятся и по фильтру «Круговая».
+func matchesFormat(want []string, format string) bool {
+	return slices.Contains(want, format) || (format == "FOR_TIME" || format == "MAX_REPS") && slices.Contains(want, "CIRCUIT")
 }

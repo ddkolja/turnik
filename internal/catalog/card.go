@@ -33,22 +33,24 @@ type PhaseChoice struct {
 
 // Card — карточка тренировки перед стартом: то, что человек увидит и сможет изменить, уже с учётом его прошлых выборов.
 type Card struct {
-	WorkoutID              uuid.UUID   `json:"workoutId"`
-	Name                   string      `json:"name"`
-	Cycles                 int32       `json:"cycles"`
-	CycleRestSec           int32       `json:"cycleRestSec"`
-	RestBetweenExerciseSec int32       `json:"restBetweenExerciseSec"`
-	Format                 string      `json:"format"`
-	DurationMinutes        int32       `json:"durationMinutes"`
-	Main                   []PlanItem  `json:"main"`
-	Warmup                 PhaseChoice `json:"warmup"`
-	Cooldown               PhaseChoice `json:"cooldown"`
-	HasVersion             bool        `json:"hasVersion"`
-	Own                    bool        `json:"own"`
-	Visibility             string      `json:"visibility"`
-	Description            *string     `json:"description"`
-	Difficulty             int32       `json:"difficulty"`
-	ImageURL               *string     `json:"imageUrl"`
+	WorkoutID              uuid.UUID `json:"workoutId"`
+	Name                   string    `json:"name"`
+	Cycles                 int32     `json:"cycles"`
+	CycleRestSec           int32     `json:"cycleRestSec"`
+	RestBetweenExerciseSec int32     `json:"restBetweenExerciseSec"`
+	Format                 string    `json:"format"`
+	// ToMax — «на максимум» поверх круговой или подходов: чисел нет, каждое упражнение — сколько сможешь.
+	ToMax           bool        `json:"toMax"`
+	DurationMinutes int32       `json:"durationMinutes"`
+	Main            []PlanItem  `json:"main"`
+	Warmup          PhaseChoice `json:"warmup"`
+	Cooldown        PhaseChoice `json:"cooldown"`
+	HasVersion      bool        `json:"hasVersion"`
+	Own             bool        `json:"own"`
+	Visibility      string      `json:"visibility"`
+	Description     *string     `json:"description"`
+	Difficulty      int32       `json:"difficulty"`
+	ImageURL        *string     `json:"imageUrl"`
 	// BasedOn — тренировка, из которой сделана эта (если автор её переделал и она ему видна).
 	BasedOn *BasedOn `json:"basedOn"`
 }
@@ -62,16 +64,15 @@ type BasedOn struct {
 // versionData — сохранённая версия тренировки. Формат перенесён из старого приложения без изменений:
 // kind=my — полный список упражнений с правками, kind=play — список, изменённый прямо на тренировке.
 type versionData struct {
-	Kind            string        `json:"kind"`
-	Cycles          int32         `json:"cycles"`
-	CycleRestSec    *int32        `json:"cycleRestSec"`
-	Format          string        `json:"format"`
-	WarmupID        string        `json:"warmupId"`
-	CooldownID      string        `json:"cooldownId"`
-	IncludeWarmup   *bool         `json:"includeWarmup"`
-	IncludeCooldown *bool         `json:"includeCooldown"`
-	Exercises       []versionRow  `json:"exercises"`
-	Items           []versionItem `json:"items"`
+	Kind         string        `json:"kind"`
+	Cycles       int32         `json:"cycles"`
+	CycleRestSec *int32        `json:"cycleRestSec"`
+	Format       string        `json:"format"`
+	ToMax        *bool         `json:"toMax"`
+	WarmupID     string        `json:"warmupId"`
+	CooldownID   string        `json:"cooldownId"`
+	Exercises    []versionRow  `json:"exercises"`
+	Items        []versionItem `json:"items"`
 }
 
 type versionRow struct {
@@ -86,6 +87,7 @@ type versionRow struct {
 	Amrap       *bool    `json:"amrap"`
 	TargetReps  *int32   `json:"targetReps"`
 	Volume      *int32   `json:"volume"`
+	RoundNo     *int32   `json:"roundNo"`
 	ExerciseID  string   `json:"exerciseId"`
 	Exercise    struct {
 		ID string `json:"id"`
@@ -232,18 +234,25 @@ func buildCard(w sqlcgen.Workout, userID uuid.UUID, d cardParts) Card {
 	ver := d.versions[w.ID]
 	if ver != nil {
 		if main := versionMain(ver, d.specs); len(main) > 0 {
+			inheritRounds(main, out.Main)
 			out.Main, out.HasVersion = main, true
 		}
 		if ver.Cycles > 0 {
 			out.Cycles, out.HasVersion = ver.Cycles, true
 		}
-		if knownFormat(ver.Format) {
+		if knownFormat(ver.Format) && w.WorkoutType != formatLadder && w.WorkoutType != formatSum { // у этих двух формат один: старый выбор «по кругам» к ним не относится
 			out.HasVersion = out.HasVersion || ver.Format != out.Format
 			out.Format = ver.Format
 		}
-		if ver.WarmupID != "" || ver.CooldownID != "" || ver.IncludeWarmup != nil || ver.IncludeCooldown != nil {
+		out.HasVersion = out.HasVersion || ver.ToMax != nil
+		if ver.WarmupID != "" || ver.CooldownID != "" {
 			out.HasVersion = true
 		}
+	}
+	// MAX_REPS — круговая на максимум; своё слово человека главнее.
+	out.ToMax = out.Format == "MAX_REPS"
+	if ver != nil && ver.ToMax != nil {
+		out.ToMax = *ver.ToMax
 	}
 	out.CycleRestSec = playedCycleRest(w, out.Own)
 	if ver != nil {
@@ -257,22 +266,37 @@ func buildCard(w sqlcgen.Workout, userID uuid.UUID, d cardParts) Card {
 		// Отдых после последнего упражнения круга — это отдых между кругами, он живёт в CycleRestSec.
 		out.Main[n-1].RestFixed = nil
 	}
-	if out.Format == "SETS_REPS" {
+	if out.Format == formatLadder {
 		for i := range out.Main {
-			out.Main[i].Volume = plannedVolume(out.Main[i], out.Cycles)
-			out.Main[i].TargetReps = out.Main[i].Volume
+			out.Main[i].RoundNo = nil
 		}
+		out.Cycles, out.ToMax = 1, false
+	} else if out.Format == formatSum {
+		one := int32(1)
+		for i := range out.Main {
+			sumGoal(&out.Main[i])
+			out.Main[i].RoundNo, out.Main[i].Sets = nil, &one
+		}
+		out.Cycles, out.ToMax = 1, false
+	} else if out.Format == "SETS_REPS" {
+		volume := map[string]int32{}
+		if ver != nil {
+			for _, r := range ver.Exercises {
+				if r.Volume != nil {
+					volume[r.ID] = *r.Volume
+				}
+			}
+		}
+		asSets(out.Main, volume, out.Cycles)
+		out.Cycles = 1
+	} else if n := ownRounds(out.Main); n > 0 {
+		out.Cycles = n
 	}
 	verWarm, verCool := "", ""
 	if ver != nil {
 		verWarm, verCool = ver.WarmupID, ver.CooldownID
-		if ver.IncludeWarmup != nil {
-			out.Warmup.Include = *ver.IncludeWarmup
-		}
-		if ver.IncludeCooldown != nil {
-			out.Cooldown.Include = *ver.IncludeCooldown
-		}
 	}
+	// Include не читаем: разминка и заминка включены при каждой новой тренировке, убирают их на один раз (владелец, 31.12.2026).
 	focus := mainFocus(out.Main, d.muscle)
 	fillChoice(d.pick.warmup, verWarm, focus, d.profile.DefaultWarmupID, &out.Warmup)
 	fillChoice(d.pick.cooldown, verCool, focus, d.profile.DefaultCooldownID, &out.Cooldown)
@@ -314,36 +338,74 @@ func lastRowRest(v *versionData) (int32, bool) {
 	return *last.RestSec, true
 }
 
-// plannedVolume — сколько повторов упражнения надо набрать «по подходам»; nil — упражнение на время или без числа.
-func plannedVolume(it PlanItem, cycles int32) *int32 {
-	if it.Volume != nil && *it.Volume > 0 {
-		return it.Volume
-	}
+// sumGoal — у «Суммы» одно число на упражнение: общая цель, если задана, иначе повторы на все подходы.
+func sumGoal(it *PlanItem) {
 	if it.TargetReps != nil && *it.TargetReps > 0 {
-		return it.TargetReps
+		it.Reps = it.TargetReps
+	} else if it.Reps != nil && it.Sets != nil && *it.Sets > 1 {
+		total := *it.Reps * *it.Sets
+		it.Reps = &total
 	}
-	if it.Exercise.ExerciseType != nil && *it.Exercise.ExerciseType == "TIME" {
-		return nil
+	it.TargetReps, it.Amrap = nil, nil
+}
+
+// asSets приводит основную часть к «подходам»: круги становятся подходами, вписанное раньше общее число — тоже.
+func asSets(main []PlanItem, volume map[string]int32, cycles int32) {
+	if ownRounds(main) > 0 {
+		cycles = 1 // круги уже расписаны строками
 	}
-	reps := it.Reps
-	if reps == nil || *reps == 0 {
-		reps = it.Exercise.DefaultReps
+	for i := range main {
+		sets := max(cycles, 1)
+		if main[i].Sets != nil && *main[i].Sets > 1 {
+			sets *= *main[i].Sets
+		}
+		if v := volume[main[i].ID]; v > 0 && main[i].Reps != nil && *main[i].Reps > 0 {
+			sets = (v + *main[i].Reps - 1) / *main[i].Reps
+		}
+		sets = min(sets, maxVersionCycles)
+		main[i].Sets, main[i].RoundNo = &sets, nil
 	}
-	if reps == nil || *reps == 0 {
-		return nil
+}
+
+// ownRounds — сколько кругов расписано строками (в каждом круге свои упражнения); 0 — круги повторяют весь список.
+func ownRounds(main []PlanItem) int32 {
+	seen := map[int32]bool{}
+	for _, it := range main {
+		if it.RoundNo == nil {
+			return 0
+		}
+		seen[*it.RoundNo] = true
 	}
-	sets := int32(1)
-	if it.Sets != nil && *it.Sets > 1 {
-		sets = *it.Sets
+	if len(seen) < 2 {
+		return 0
 	}
-	v := *reps * sets * max(cycles, 1)
-	return &v
+	return int32(len(seen))
+}
+
+// inheritRounds — версии, записанные до появления номера круга: он берётся из самой тренировки по месту строки.
+func inheritRounds(main, original []PlanItem) {
+	rounds := ownRounds(original)
+	if rounds == 0 {
+		return
+	}
+	for _, it := range main {
+		if it.RoundNo != nil {
+			return
+		}
+	}
+	for i := range main {
+		n := int32(i)*rounds/int32(len(main)) + 1
+		if len(main) == len(original) {
+			n = *original[i].RoundNo
+		}
+		main[i].RoundNo = &n
+	}
 }
 
 func planItemOf(r sqlcgen.ListWorkoutPlanRowsRow) PlanItem {
 	return PlanItem{
 		ID: r.ID.String(), Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec, Sets: r.Sets,
-		RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps, WeightKg: r.WeightKg,
+		RestFixed: &r.RestFixed, Amrap: &r.Amrap, TargetReps: r.TargetReps, WeightKg: r.WeightKg, RoundNo: r.RoundNo,
 		Exercise: ExerciseSpec{
 			ID: r.ExerciseID.String(), NameRu: r.NameRu, NameEn: &r.NameEn, ExerciseType: &r.ExerciseType,
 			DefaultReps: r.DefaultReps, DefaultDurationSec: r.DefaultDurationSec, PerSide: &r.PerSide,
@@ -369,7 +431,7 @@ type versionLine struct {
 	ref                           string
 	id                            string
 	sets, reps, dur, rest, target *int32
-	volume                        *int32
+	round                         *int32
 	weight                        *float64
 	amrap, fixed                  *bool
 }
@@ -379,7 +441,7 @@ func versionLines(v *versionData) []versionLine {
 	for _, r := range v.Exercises {
 		if r.Phase == "" || r.Phase == "MAIN" {
 			list = append(list, versionLine{ref: r.ref(), id: r.ID, sets: r.Sets, reps: r.Reps, dur: r.DurationSec, rest: r.RestSec,
-				target: r.TargetReps, volume: r.Volume, weight: r.WeightKg, amrap: r.Amrap, fixed: r.RestFixed})
+				target: r.TargetReps, round: r.RoundNo, weight: r.WeightKg, amrap: r.Amrap, fixed: r.RestFixed})
 		}
 	}
 	if len(list) == 0 {
@@ -404,7 +466,7 @@ func versionMain(v *versionData, by map[string]sqlcgen.ListExerciseSpecsByRefRow
 			id = fmt.Sprintf("v%d-%s", i, sp.ID)
 		}
 		out = append(out, PlanItem{
-			ID: id, Reps: l.reps, DurationSec: l.dur, RestSec: l.rest, RestFixed: l.fixed, Sets: l.sets, Amrap: l.amrap, TargetReps: l.target, Volume: l.volume, WeightKg: l.weight,
+			ID: id, Reps: l.reps, DurationSec: l.dur, RestSec: l.rest, RestFixed: l.fixed, Sets: l.sets, Amrap: l.amrap, TargetReps: l.target, RoundNo: l.round, WeightKg: l.weight,
 			Exercise: ExerciseSpec{
 				ID: sp.ID.String(), NameRu: sp.NameRu, NameEn: &sp.NameEn, ExerciseType: &sp.ExerciseType,
 				DefaultReps: sp.DefaultReps, DefaultDurationSec: sp.DefaultDurationSec, PerSide: &sp.PerSide,
@@ -456,7 +518,7 @@ type StartChoice struct {
 // planOf — план из карточки без разминки и заминки.
 func planOf(c Card) PlanInput {
 	rest := c.RestBetweenExerciseSec
-	return PlanInput{WorkoutID: c.WorkoutID.String(), Format: c.Format, DurationMinutes: c.DurationMinutes, Difficulty: c.Difficulty, Main: slices.Clone(c.Main), Cycles: c.Cycles, CycleRestSec: c.CycleRestSec, CycleRestExact: true,
+	return PlanInput{WorkoutID: c.WorkoutID.String(), Format: c.Format, ToMax: c.ToMax, DurationMinutes: c.DurationMinutes, Difficulty: c.Difficulty, Main: slices.Clone(c.Main), Cycles: c.Cycles, CycleRestSec: c.CycleRestSec, CycleRestExact: true,
 		RestBetweenExerciseSec: &rest, WarmupItems: []PlanItem{}, CooldownItems: []PlanItem{}}
 }
 
@@ -513,10 +575,16 @@ func (s *Service) StartPlan(ctx context.Context, userID, workoutID uuid.UUID, ch
 	return s.withLegacy(ctx, p)
 }
 
+// formatLadder — лесенка: у каждой ступени своё число.
+const formatLadder = "LADDER"
+
+// formatSum — «Сумма»: общее число повторов на упражнение, оно лежит в reps.
+const formatSum = "VOLUME"
+
 // knownFormat — форматы тренировки, которые умеет плеер.
 func knownFormat(f string) bool {
 	switch f {
-	case "CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA":
+	case "CIRCUIT", "SETS_REPS", formatLadder, formatSum, "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA":
 		return true
 	}
 	return false
@@ -530,7 +598,9 @@ type VersionInput struct {
 	// CycleRestSec — отдых между кругами; nil — не менялся.
 	CycleRestSec *int32 `json:"cycleRestSec"`
 	// Format — выбранный под себя; пусто — как у тренировки.
-	Format   string             `json:"format"`
+	Format string `json:"format"`
+	// ToMax — «на максимум»; nil — не менялось.
+	ToMax    *bool              `json:"toMax"`
 	Warmup   *VersionPhaseInput `json:"warmup"`
 	Cooldown *VersionPhaseInput `json:"cooldown"`
 }
@@ -547,12 +617,14 @@ type VersionItemInput struct {
 	Reps        *int32    `json:"reps"`
 	DurationSec *int32    `json:"durationSec"`
 	RestSec     *int32    `json:"restSec"`
-	// Volume — общий объём «по подходам», повторов.
+	// Volume — общее число, которое слали прежние сборки приложения; на карточке становится подходами.
 	Volume   *int32   `json:"volume"`
 	WeightKg *float64 `json:"weightKg"`
 	// TargetReps и Amrap — накопительная цель и «сколько сможешь» у упражнений, где они заданы тренировкой.
 	TargetReps *int32 `json:"targetReps"`
 	Amrap      *bool  `json:"amrap"`
+	// RoundNo — номер круга, если круги состоят из разных упражнений.
+	RoundNo *int32 `json:"roundNo"`
 }
 
 const (
@@ -574,7 +646,7 @@ func VersionPatch(in VersionInput, at time.Time) ([]byte, error) {
 		}
 		rows := make([]map[string]any, 0, len(in.Items))
 		for i, it := range in.Items {
-			if !inRange(it.Sets, maxVersionCycles) || !inRange(it.Reps, maxVersionReps) || !inRange(it.Volume, maxVersionReps) || !inRange(it.TargetReps, maxVersionReps) ||
+			if !inRange(it.Sets, maxVersionCycles) || !inRange(it.Reps, maxVersionReps) || !inRange(it.Volume, maxVersionReps) || !inRange(it.TargetReps, maxVersionReps) || !inRange(it.RoundNo, maxVersionCycles) ||
 				!inRange(it.DurationSec, maxVersionSec) || !inRange(it.RestSec, maxVersionSec) ||
 				(it.WeightKg != nil && (*it.WeightKg < 0 || *it.WeightKg > 1000)) {
 				return nil, ErrInvalid
@@ -595,6 +667,9 @@ func VersionPatch(in VersionInput, at time.Time) ([]byte, error) {
 			if it.Amrap != nil {
 				row["amrap"] = it.Amrap
 			}
+			if it.RoundNo != nil {
+				row["roundNo"] = it.RoundNo
+			}
 			rows = append(rows, row)
 		}
 		version["kind"], version["at"], version["cycles"], version["exercises"] = "my", at.UnixMilli(), in.Cycles, rows
@@ -604,6 +679,9 @@ func VersionPatch(in VersionInput, at time.Time) ([]byte, error) {
 	}
 	if in.Format != "" {
 		version["format"] = in.Format
+	}
+	if in.ToMax != nil {
+		version["toMax"] = *in.ToMax
 	}
 	for key, p := range map[string]*VersionPhaseInput{"warmup": in.Warmup, "cooldown": in.Cooldown} {
 		if p == nil {

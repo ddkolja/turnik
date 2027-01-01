@@ -42,6 +42,10 @@ type progressView struct {
 		Best    int `json:"best"`
 		Freeze  int `json:"freeze"`
 		ToDays  int `json:"toDays"`
+		// Недельная серия: недель подряд, дней на этой неделе и сколько дней нужно.
+		Weeks    int `json:"weeks"`
+		WeekDays int `json:"weekDays"`
+		WeekGoal int `json:"weekGoal"`
 	} `json:"streak"`
 	Records []recordView `json:"records"`
 	Level   struct {
@@ -84,6 +88,7 @@ func (a *api) buildProgress(ctx context.Context, uid uuid.UUID, loc *time.Locati
 	v.TodayFill = progress.Fill(v.TodayMinutes, v.GoalMinutes)
 	v.Heatmap = progress.Heatmap(st.Days, now, loc)
 	v.Streak.Current, v.Streak.Best, v.Streak.Freeze, v.Streak.ToDays = st.StreakDays, max(p.LongestStreak, st.StreakDays), p.StreakFreezeCount, 7
+	v.Streak.Weeks, v.Streak.WeekDays, v.Streak.WeekGoal = st.StreakWeeks, st.WeekDays, sessions.StreakWeekDays
 	v.Records = []recordView{}
 	for _, r := range recs {
 		v.Records = append(v.Records, recordView{Label: r.Name, Value: fmt.Sprint(r.Reps), Unit: "повт"})

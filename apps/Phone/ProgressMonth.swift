@@ -104,6 +104,8 @@ struct MonthProgressView: View {
 struct SessionResultView: View {
     @State private var current: HistoryRow
     @State private var editing = false
+    @State private var was: HistoryRow?
+    @State private var error = ""
     @Environment(\.dismiss) private var dismiss
     init(row: HistoryRow) { _current = State(initialValue: row) }
     private var row: HistoryRow { current }
@@ -129,6 +131,13 @@ struct SessionResultView: View {
                     Button { dismiss(); m.continueFinished(key) } label: { Label(tr("Продолжить тренировку"), systemImage: "play.fill").frame(maxWidth: .infinity, minHeight: 44) }
                         .buttonStyle(.borderedProminent).tint(T.accent).accessibilityIdentifier("session-continue")
                 }
+                if let w = row.workoutId, let m = Model.live {
+                    Button { Task { do { try await startWorkout(m, id: w, title: row.workoutName ?? tr("Тренировка")) } catch { self.error = loadText(error) } } } label: {
+                        Label(tr("Повторить"), systemImage: "arrow.clockwise").frame(maxWidth: .infinity, minHeight: 44)
+                    }.buttonStyle(.borderedProminent).tint(T.accent).accessibilityIdentifier("session-repeat")
+                }
+                if !error.isEmpty { Text(error).font(.footnote).foregroundStyle(.red) }
+                if let was { RunCompareBlock(now: row, was: was) }
                 if pulse.count > 1 {
                     VStack(alignment: .leading, spacing: 8) { Text(tr("Пульс")).font(.system(size: 15, weight: .bold)); PulseChart(points: pulse, height: 140) }.accessibilityIdentifier("session-pulse")
                 }
@@ -139,6 +148,7 @@ struct SessionResultView: View {
         }
         .background(T.bg.ignoresSafeArea()).navigationTitle(tr("Тренировка")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .topBarTrailing) { Button(tr("Править")) { editing = true }.accessibilityIdentifier("session-edit") } }
+        .task { was = row.previous(in: (try? await API.shared.history()) ?? []) }
         .task { if let key { Publisher.shared.known(key, visibility: row.postVisibility ?? "") } }
         .sheet(isPresented: $editing) {
             SessionEditView(row: current, onChanged: { if let key { UserDefaults.standard.set(true, forKey: "edited.\(key)") }; Task { await refresh() } }, onDeleted: { editing = false; dismiss() })

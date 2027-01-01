@@ -32,10 +32,19 @@ type Store interface {
 }
 
 // Service — приём результатов тренировок.
-type Service struct{ store Store }
+// FutureTolerance — допуск на расхождение часов устройства и сервера. Значение предварительное: уточнить по замерам.
+const FutureTolerance = 5 * time.Minute
+
+type Service struct {
+	store Store
+	now   func() time.Time
+}
 
 // NewService создаёт сервис.
-func NewService(s Store) *Service { return &Service{store: s} }
+func NewService(s Store) *Service { return &Service{store: s, now: time.Now} }
+
+// SetClock подменяет часы сервиса (тесты с фиксированными датами).
+func (s *Service) SetClock(now func() time.Time) { s.now = now }
 
 // Exercise — строка итога по упражнению.
 type Exercise struct {
@@ -106,6 +115,10 @@ func (s *Service) Submit(ctx context.Context, userID uuid.UUID, in Submission) (
 	}
 	if in.FinishedAt.Before(in.StartedAt) {
 		return Result{}, fmt.Errorf("%w: finished_at раньше started_at", ErrInvalid)
+	}
+	// Результат из будущего не принимаем: расхождение часов устройства допускаем, но не сутки (STABILIZATION T-68, п. 2).
+	if in.FinishedAt.After(s.now().Add(FutureTolerance)) {
+		return Result{}, fmt.Errorf("%w: тренировка закончилась в будущем", ErrInvalid)
 	}
 	for _, ex := range in.Exercises {
 		if len(ex.Seconds) != 0 && len(ex.Seconds) != len(ex.Reps) {

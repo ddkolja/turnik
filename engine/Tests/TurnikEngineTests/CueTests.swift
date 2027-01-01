@@ -24,9 +24,8 @@ struct CueTests {
         #expect(cueName(phase: .intro, stepIndex: 2, plan: p, remaining: 10, entering: true) == "cooldown_start")
         #expect(cueName(phase: .intro, stepIndex: 2, plan: p, remaining: 9, entering: false) == nil)
     }
-    @Test("отдых — тик в последние 3 с") func rest() {
-        #expect(cueName(phase: .rest, stepIndex: 0, plan: plan, remaining: 1, entering: false) == "tick")
-        #expect(cueName(phase: .rest, stepIndex: 0, plan: plan, remaining: 4, entering: false) == nil)
+    @Test("отдых — без отсчёта: один сигнал на старте упражнения") func rest() {
+        for n in 0...4 { #expect(cueName(phase: .rest, stepIndex: 0, plan: plan, remaining: n, entering: false) == nil) }
     }
     @Test("повторы с заложенным временем — сигнал за 10 с и в последние 5") func repsExercise() {
         for n in [10, 5, 4, 3, 2, 1] { #expect(cueName(phase: .exercise, stepIndex: 1, plan: plan, remaining: n, entering: false) == "tick") }

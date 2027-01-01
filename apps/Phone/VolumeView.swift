@@ -1,7 +1,14 @@
 import SwiftUI
+import TurnikEngine
 
-// «Сумма»: цель на всю тренировку («1000 отжиманий»). Ни кругов, ни заданного отдыха: вбиваешь подходы, остаток уменьшается,
-// число подходов и отдых между ними считаются сами. Набранное хранится на телефоне и переживает перезапуск.
+// «Сумма»: общее число на упражнение («1000 отжиманий», потом «1000 приседаний»). Ни кругов, ни заданного отдыха: вбиваешь подходы,
+// остаток уменьшается. Здесь выбирают, что набирать, разминку и заминку; сама тренировка идёт в обычном плеере и на часах.
+// `running` — только для набранного в прежних сборках: начатое там можно закончить.
+
+/// Упражнение и сколько его набрать.
+private struct SumItem: Codable, Identifiable, Equatable { var id = UUID().uuidString; var spec: ExerciseSpec; var goal: Int }
+/// Выбор прошлого раза: в следующий он уже стоит.
+private struct SumSetup: Codable { var items: [SumItem] = []; var warm: CardDraft.Phase?; var cool: CardDraft.Phase? }
 
 private struct VolumeSet: Codable, Equatable { var reps: Int; var at: Double; var restSec: Int }
 private struct VolumeDraft: Codable {
@@ -10,7 +17,9 @@ private struct VolumeDraft: Codable {
 }
 
 struct VolumeView: View {
+    @ObservedObject var m: Model
     var onClose: () -> Void
+    private static var setupKey: String { "turnik.sum.setup.\(TokenStore.account ?? "")" }
     private static let draftKey = "turnik.volume.draft"
 
     @State private var pool: [ExerciseItem] = []
@@ -21,19 +30,25 @@ struct VolumeView: View {
     @State private var startedAt = Date()
     @State private var clientKey = UUID().uuidString
     @State private var sets: [VolumeSet] = []
-    @State private var draft = ""
+    @State private var draft = ""   // сначала пусто, дальше предлагается число прошлого подхода
+    @FocusState private var typing: Bool
     @State private var picking = false
+    @State private var items: [SumItem] = []
+    @State private var warm = CardPhase(include: true, selected: nil, options: [])
+    @State private var cool = CardPhase(include: true, selected: nil, options: [])
+    @State private var starting = false
     @State private var query = ""
     @State private var saving = false
     @State private var saved = false
     @State private var error = ""
     @State private var askDrop = false
+    @State private var rest: [SumCarry] = []
 
     private var done: Int { sets.reduce(0) { $0 + $1.reps } }
     private var left: Int { max(0, goal - done) }
     private var lastAt: Date { sets.last.map { Date(timeIntervalSince1970: $0.at) } ?? startedAt }
     /// До минуты — секунды, дальше «12:05» и «33:21:01».
-    private func rest(_ s: Int) -> String { s < 60 ? tf("отдых %@ с", max(0, s)) : tf("отдых %@", mmss(s)) }
+    private func restText(_ s: Int) -> String { s < 60 ? tf("отдых %@ с", max(0, s)) : tf("отдых %@", mmss(s)) }
 
     var body: some View {
         NavigationStack {
@@ -44,7 +59,7 @@ struct VolumeView: View {
                     if started, !sets.isEmpty, !saved { ToolbarItem(placement: .topBarTrailing) { Button(tr("Удалить"), role: .destructive) { askDrop = true }.accessibilityIdentifier("vol-drop") } }
                 }
                 .confirmationDialog(tr("Удалить начатую «Сумму»?"), isPresented: $askDrop, titleVisibility: .visible) {
-                    Button(tr("Удалить"), role: .destructive) { sets = []; persist(); started = false }.accessibilityIdentifier("vol-drop-ok")
+                    Button(tr("Удалить"), role: .destructive) { sets = []; draft = ""; persist(); started = false }.accessibilityIdentifier("vol-drop-ok")
                     Button(tr("Отмена"), role: .cancel) {}
                 } message: { Text(tr("Набранные подходы пропадут и в историю не попадут.")) }
                 .sheet(isPresented: $picking) { picker }
@@ -52,42 +67,105 @@ struct VolumeView: View {
         .task { await load() }
     }
 
-    // MARK: выбор упражнения и цели
+    // MARK: что набирать
     private var setup: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                Text(tr("Цель на всю тренировку: например тысяча отжиманий. Вбиваешь каждый подход — остаток уменьшается. Сколько вышло подходов, посчитается само, отдых никто не задаёт: он идёт сам собой от подхода до подхода."))
-                    .font(.subheadline).foregroundStyle(T.textSecondary)
-                Button { picking = true } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(pickedId.isEmpty ? tr("Выбрать упражнение") : pickedName).font(.headline).foregroundStyle(T.text)
-                        Text(pickedId.isEmpty ? tr("отжимания, подтягивания, приседания…") : tr("нажми, чтобы поменять")).font(.caption).foregroundStyle(T.textSecondary)
-                    }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
-                        .background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border))
-                }.buttonStyle(.plain).accessibilityIdentifier("vol-pick")
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(tr("Цель")).font(.system(size: 12, weight: .heavy)).foregroundStyle(T.textSecondary)
-                    HStack(spacing: 10) {
-                        Button { goal = max(10, goal - 100) } label: { Text("−").font(.title2.bold()).frame(width: 46, height: 46).background(T.bg, in: RoundedRectangle(cornerRadius: 12)) }.accessibilityIdentifier("vol-minus")
-                        TextField("", text: Binding(get: { String(goal) }, set: { goal = max(1, min(100000, Int($0.filter(\.isNumber)) ?? 0)) }))
-                            .keyboardType(.numberPad).multilineTextAlignment(.center).font(.system(size: 30, weight: .heavy))
-                            .accessibilityIdentifier("vol-goal")
-                        Button { goal = min(100000, goal + 100) } label: { Text("+").font(.title2.bold()).frame(width: 46, height: 46).background(T.bg, in: RoundedRectangle(cornerRadius: 12)) }.accessibilityIdentifier("vol-plus")
+        List {
+            if !rest.isEmpty {
+                Section(tr("Осталось с прошлого раза")) {
+                    ForEach(rest) { c in
+                        HStack { Text(c.spec.nameRu).foregroundStyle(T.text); Spacer(); Text(tf("%@ из %@", c.left, c.goal)).monospacedDigit().foregroundStyle(T.textSecondary) }
+                            .accessibilityIdentifier("vol-rest-\(c.id)")
                     }
-                    Chips(options: [100, 200, 300, 500, 1000].map { (String($0), String($0)) }, isOn: { goal == Int($0) }, tap: { goal = Int($0) ?? goal }, idPrefix: "vol-goal-")
-                }.padding(14).background(T.surface, in: RoundedRectangle(cornerRadius: 14)).overlay(RoundedRectangle(cornerRadius: 14).stroke(T.border))
-                Button { start() } label: {
-                    Text(tr("Начать")).font(.headline).frame(maxWidth: .infinity).padding(.vertical, 16)
-                        .background(pickedId.isEmpty ? T.surface : T.accent, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(pickedId.isEmpty ? T.textSecondary : T.onAccent)
-                }.disabled(pickedId.isEmpty).accessibilityIdentifier("vol-start")
-            }.padding(16)
+                    .onDelete { rest.remove(atOffsets: $0); SumCarry.write(rest) }
+                    Button { Task { await start(rest.map { SumItem(spec: $0.spec, goal: $0.left) }, before: Dictionary(rest.map { ($0.id, $0.done) }, uniquingKeysWith: { a, _ in a })) } } label: {
+                        Label(tr("Продолжить с остатка"), systemImage: "play.fill")
+                    }.disabled(starting).accessibilityIdentifier("vol-continue")
+                }.listRowBackground(T.surface)
+            }
+            Section {
+                ForEach($items) { $it in
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(it.spec.nameRu).font(.headline).foregroundStyle(T.text)
+                        SecondsField(title: tr("Сколько всего"), value: $it.goal, range: 1...10000, step: 50, unit: "", live: true, id: "vol-goal")
+                        Chips(options: [100, 200, 300, 500, 1000].map { (String($0), String($0)) }, isOn: { it.goal == Int($0) }, tap: { it.goal = Int($0) ?? it.goal }, idPrefix: "vol-goal-")
+                    }.padding(.vertical, 4)
+                }
+                .onDelete { items.remove(atOffsets: $0) }
+                .onMove { items.move(fromOffsets: $0, toOffset: $1) }
+                Button { picking = true } label: { Label(tr("Добавить упражнение"), systemImage: "plus") }.accessibilityIdentifier("vol-pick")
+            } footer: {
+                Text(tr("Вбиваешь каждый подход, остаток уменьшается. Отдыхаешь сколько нужно. Упражнения можно чередовать в любой момент."))
+            }.listRowBackground(T.surface)
+            phase(tr("Разминка"), id: "warmup", $warm)
+            phase(tr("Заминка"), id: "cooldown", $cool)
         }
+        .scrollContentBackground(.hidden).scrollDismissesKeyboard(.immediately)
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 6) {
+                if !error.isEmpty { Text(error).font(.footnote).foregroundStyle(T.heart).multilineTextAlignment(.center).accessibilityIdentifier("vol-error") }
+                Button { Task { await start(items) } } label: {
+                    Text(starting ? tr("Загрузка…") : tr("Начать")).font(.title3.weight(.bold)).frame(maxWidth: .infinity).padding(.vertical, 10)
+                }.buttonStyle(.borderedProminent).tint(T.accent).disabled(items.isEmpty || starting).accessibilityIdentifier("vol-start")
+            }.padding(.horizontal, 16).padding(.vertical, 10).background(.bar)
+        }
+    }
+
+    @ViewBuilder private func phase(_ title: String, id: String, _ p: Binding<CardPhase>) -> some View {
+        if !p.wrappedValue.options.isEmpty {
+            Section(title) {
+                Toggle(tr("Включить"), isOn: p.include).tint(T.accent).accessibilityIdentifier("vol-\(id)-toggle")
+                if p.wrappedValue.include {
+                    Picker(tr("Набор"), selection: p.selected) {
+                        ForEach(p.wrappedValue.options) { o in Text("\(o.name) · " + tf("%@ мин", max(1, (o.totalSec + 30) / 60))).tag(Optional(o.id)) }
+                    }.pickerStyle(.navigationLink).accessibilityIdentifier("vol-\(id)-picker")
+                }
+            }.listRowBackground(T.surface)
+        }
+    }
+
+    private static func routines(_ type: String, _ saved: CardDraft.Phase?) async -> CardPhase {
+        async let own = API.shared.ownRoutines(type: type)
+        async let common = API.shared.routines(type: type)
+        let mine = (try? await own) ?? [], all = mine + ((try? await common) ?? []).filter { r in !mine.contains { $0.id == r.id } }
+        let options = all.map { CardOption(id: $0.id, name: $0.name, totalSec: $0.totalSec, items: $0.items, isDefault: $0.isDefault) }
+        let picked = options.first { $0.id == saved?.selected } ?? options.first(where: \.isDefault) ?? options.first
+        return CardPhase(include: true, selected: picked?.id, options: options)
+    }
+
+    /// Набор разминки или заминки; без сети — тренировка начнётся без него только с ведома человека.
+    private func routine(_ p: CardPhase) async throws -> (name: String, items: [PlanItem]) {
+        guard p.include, let id = p.selected else { return ("", []) }
+        let plan = try JSONDecoder().decode(PlanInput.self, from: try await API.shared.routinePlanData(id: id))
+        return (p.options.first { $0.id == id }?.name ?? "", plan.main)
+    }
+
+    /// `before` — сколько уже сделано в другие дни, по упражнению.
+    private func start(_ items: [SumItem], before: [String: Int] = [:]) async {
+        starting = true; error = ""; defer { starting = false }
+        hideKeyboard()
+        UserDefaults.standard.set(try? JSONEncoder().encode(SumSetup(items: self.items, warm: .init(include: warm.include, selected: warm.selected), cool: .init(include: cool.include, selected: cool.selected))), forKey: Self.setupKey)
+        do {
+            async let w = routine(warm)
+            async let c = routine(cool)
+            let (warmup, cooldown) = try await (w, c)
+            let main = items.map { i -> PlanItem in
+                var p = PlanItem(id: i.id, sets: 1, targetReps: i.goal, exercise: i.spec)
+                p.doneBefore = before[i.spec.id]
+                return p
+            }
+            let input = PlanInput(main: main, cycles: 1, cycleRestSec: 0, warmupItems: warmup.items, cooldownItems: cooldown.items, format: "VOLUME")
+            guard var o = try JSONSerialization.jsonObject(with: JSONEncoder().encode(input)) as? [String: Any] else { return }
+            o["warmupName"] = warmup.name; o["cooldownName"] = cooldown.name
+            m.wakeWatch()
+            onClose()
+            try m.launch(JSONSerialization.data(withJSONObject: o), title: items.map { "\($0.goal) \($0.spec.nameRu.lowercased())" }.joined(separator: ", ")) { await start(items, before: before) }
+        } catch { self.error = loadText(error) }
     }
 
     private var picker: some View {
         NavigationStack {
             List(filtered) { e in
-                Button { pickedId = e.id; pickedName = e.nameRu; picking = false } label: { ExerciseNameLabel(name: e.nameRu, aliases: e.aliases, query: query) }
+                Button { items.append(SumItem(spec: e.spec, goal: items.last?.goal ?? 1000)); picking = false } label: { ExerciseNameLabel(name: e.nameRu, aliases: e.aliases, query: query) }
                     .listRowBackground(T.surface).accessibilityIdentifier("vol-ex-\(e.id)")
             }
             .scrollContentBackground(.hidden).background(T.bg)
@@ -116,11 +194,14 @@ struct VolumeView: View {
                         .minimumScaleFactor(0.5).accessibilityIdentifier("vol-left")
                     Text(left > 0 ? tf("осталось из %@", goal) : tf("цель взята: %@", goal)).font(.system(size: 12, weight: .heavy)).foregroundStyle(T.textSecondary)
                     ProgressView(value: Double(min(done, goal)), total: Double(max(1, goal))).tint(T.accent).padding(.vertical, 8)
-                    Text("\(tr("сделано")) \(done) · \(tr("подходов")) \(sets.count) · \(rest(Int(now.timeIntervalSince(lastAt))))")
+                    Text("\(tr("сделано")) \(done) · \(tr("подходов")) \(sets.count) · \(restText(Int(now.timeIntervalSince(lastAt))))")
                         .font(.footnote.weight(.semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("vol-stat")
                 }.padding(.horizontal, 16).padding(.top, 8)
                 HStack(spacing: 8) {
-                    TextField(tr("сколько"), text: $draft).keyboardType(.numberPad).multilineTextAlignment(.center)
+                    TextField(tr("сколько"), text: $draft).keyboardType(.numberPad).multilineTextAlignment(.center).focused($typing)
+                        .onChange(of: typing) { _, on in   // нажали — вписывают новое число, ушли без числа — вернулось прошлое
+                            if on { draft = "" } else if draft.isEmpty { offerLast() }
+                        }
                         .font(.system(size: 26, weight: .heavy)).padding(10).background(T.surface, in: RoundedRectangle(cornerRadius: 14))
                         .onChange(of: draft) { _, v in draft = String(v.filter(\.isNumber).prefix(4)) }.accessibilityIdentifier("vol-draft")
                     Button { add() } label: {
@@ -134,7 +215,7 @@ struct VolumeView: View {
                         HStack {
                             Text("\(tr("Подход")) \(i + 1) — \(s.reps)").font(.subheadline.weight(.bold))
                             Spacer()
-                            Text(rest(s.restSec)).font(.caption).foregroundStyle(T.textSecondary)
+                            Text(restText(s.restSec)).font(.caption).foregroundStyle(T.textSecondary)
                         }.listRowBackground(T.surface)
                             .swipeActions { Button(role: .destructive) { remove(i) } label: { Label(tr("Удалить подход"), systemImage: "trash") } }
                     }
@@ -156,22 +237,30 @@ struct VolumeView: View {
 
     // MARK: действия
     private func load() async {
+        rest = SumCarry.all()
         if let d = UserDefaults.standard.data(forKey: Self.draftKey), let v = try? JSONDecoder().decode(VolumeDraft.self, from: d), !v.sets.isEmpty, v.owner == nil || v.owner == TokenStore.account {
             pickedId = v.exerciseId; pickedName = v.name; goal = v.goal; sets = v.sets
-            startedAt = Date(timeIntervalSince1970: v.startedAt); clientKey = v.clientKey; started = true
+            startedAt = Date(timeIntervalSince1970: v.startedAt); clientKey = v.clientKey; started = true; offerLast()
+        }
+        if items.isEmpty {
+            let old = UserDefaults.standard.data(forKey: Self.setupKey).flatMap { try? JSONDecoder().decode(SumSetup.self, from: $0) } ?? SumSetup()
+            items = old.items
+            async let w = Self.routines("WARMUP", old.warm)
+            async let c = Self.routines("COOLDOWN", old.cool)
+            (warm, cool) = await (w, c)
         }
         guard pool.isEmpty else { return }
         pool = ((try? await API.shared.exerciseCatalog()) ?? []).filter {
             $0.exerciseType == "REPS" && !["BREATHING", "VOCAL", "EYES"].contains($0.category)
         }.sorted { $0.nameRu < $1.nameRu }
     }
-    private func start() { startedAt = Date(); clientKey = UUID().uuidString; started = true }
     private func add() {
         guard let n = Int(draft), n > 0, !saved else { return }
         sets.append(VolumeSet(reps: n, at: Date().timeIntervalSince1970, restSec: max(0, Int(Date().timeIntervalSince(lastAt)))))
-        draft = ""; persist()
+        typing = false; offerLast(); persist()
     }
-    private func remove(_ i: Int) { guard !saved, sets.indices.contains(i) else { return }; sets.remove(at: i); persist() }
+    private func offerLast() { draft = sets.last.map { String($0.reps) } ?? "" }
+    private func remove(_ i: Int) { guard !saved, sets.indices.contains(i) else { return }; sets.remove(at: i); if !typing { offerLast() }; persist() }
     private func persist() {
         if sets.isEmpty { UserDefaults.standard.removeObject(forKey: Self.draftKey); return }
         let d = VolumeDraft(exerciseId: pickedId, name: pickedName, goal: goal, sets: sets, startedAt: startedAt.timeIntervalSince1970, clientKey: clientKey, owner: TokenStore.account)

@@ -10,9 +10,9 @@ let runUntilStop: Set<String> = [
     "fx-Trail_Running_Walking", "fx-Jogging_Treadmill", "fx-Running_Treadmill",
 ]
 
-private func orZero(_ v: Int?) -> Int { v ?? 0 }
+func orZero(_ v: Int?) -> Int { v ?? 0 }
 /// JS `a || b`: ноль — «пусто».
-private func or(_ a: Int?, _ b: Int) -> Int { (a ?? 0) != 0 ? a! : b }
+func or(_ a: Int?, _ b: Int) -> Int { (a ?? 0) != 0 ? a! : b }
 
 func runsUntilStop(_ e: ExerciseSpec) -> Bool { runUntilStop.contains(e.legacyId ?? e.id) }
 
@@ -83,8 +83,6 @@ func pushSplit(_ out: inout [PlanStep], _ ex: PlanItem, cycle c: Int, totalSets:
 /// Разминка + основная (×круги) + заминка.
 public func buildPlan(_ input: PlanInput) -> [PlanStep] {
     let cycles = max(1, input.cycles)
-    let exactCycle = input.cycleRestExact == true
-    let cycleRest = exactCycle ? max(0, input.cycleRestSec) : (input.cycleRestSec != 0 ? input.cycleRestSec : 90)
     let main = muscleUpFirst(input.main)
     let warmIds = Set(input.warmupItems.map(\.exercise.id))
     let cooldown = input.cooldownItems.filter { !warmIds.contains($0.exercise.id) }
@@ -93,48 +91,14 @@ public func buildPlan(_ input: PlanInput) -> [PlanStep] {
 
     for it in input.warmupItems { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .warmup, rest: 0) }
 
-    // По подходам: все подходы упражнения подряд, потом следующее; круги, если они заданы, превращаются в подходы.
-    let bySets = input.formatCode == "SETS_REPS"
-    if bySets {
-        for ex in main {
-            let total = max(1, orZero(ex.sets)) * cycles
-            let probe = mapStep(ex, cycle: 1, totalSets: 1, phase: .main, restSec: 0)
-            // На повторы — один шаг с общим объёмом; на время (и без планового числа) — подходы по очереди.
-            if probe.type == .reps && !probe.noPlannedReps && !probe.amrap {
-                var st = probe
-                st.bySets = true; st.volumeSets = total
-                st.targetReps = probe.targetReps ?? probe.reps * total
-                out.append(st)
-                continue
-            }
-            for sIdx in 1...total {
-                let before = out.count
-                pushSplit(&out, ex, cycle: 1, totalSets: 1, phase: .main, rest: 0, sideRest: sideRest)
-                for k in before..<out.count { out[k].id += total > 1 ? "-s\(sIdx)" : ""; out[k].setNo = sIdx; out[k].setsTotal = total; out[k].bySets = true }
-            }
-        }
-    }
-    for c in 1...cycles where !bySets {
-        for (idx, ex) in main.enumerated() {
-            let last = idx == main.count - 1
-            let fixed = ex.restFixed == true
-            let rest: Int
-            if last {
-                rest = c < cycles ? (fixed ? orZero(ex.restSec) : (exactCycle ? cycleRest : max(cycleRest, 120))) : 0
-            } else {
-                rest = fixed ? orZero(ex.restSec) : or(ex.restSec, orZero(input.restBetweenExerciseSec))
-            }
-            let setsOf = max(1, orZero(ex.sets) != 0 ? orZero(ex.sets) : 1)
-            for sIdx in 1...setsOf {
-                let lastSet = sIdx == setsOf
-                let before = out.count
-                pushSplit(&out, ex, cycle: c, totalSets: cycles, phase: .main,
-                          rest: lastSet ? rest : max(orZero(ex.restSec), 30), sideRest: sideRest)
-                for k in before..<out.count { out[k].setNo = sIdx; out[k].setsTotal = setsOf }
-            }
-        }
+    switch input.formatCode {
+    case "VOLUME": sumSteps(&out, input.main)
+    case "SETS_REPS": setSteps(&out, main, cycles: cycles, between: orZero(input.restBetweenExerciseSec), sideRest: sideRest)
+    case "LADDER": setSteps(&out, main, cycles: 1, between: orZero(input.restBetweenExerciseSec), sideRest: sideRest, ladder: true)
+    default: circuitSteps(&out, input, main, cycles: cycles, sideRest: sideRest)
     }
     for it in cooldown { pushSplit(&out, it, cycle: 1, totalSets: 1, phase: .cooldown, rest: 0) }
+    if input.isMax { for i in out.indices where out[i].phase == .main { out[i].goToMax() } }
     for i in out.indices { out[i].sideRest = sideRest }
     return out
 }
@@ -188,7 +152,7 @@ public func toWatchSteps(_ steps: [PlanStep], format: String? = nil, leftSuffix:
     let fmt = (format ?? "").uppercased()
     return steps.enumerated().map { i, s in
         let isTime = s.type == .time
-        let maxReps = fmt == "MAX_REPS" && s.phase == .main && !isTime
+        let maxReps = (s.toMax || fmt == "MAX_REPS") && s.phase == .main && !isTime
         let openEnded = maxReps || s.amrap || (!isTime && s.noPlannedReps)
         var name = s.name
         if s.side == .left { name += leftSuffix } else if s.side == .right { name += rightSuffix }
@@ -202,13 +166,16 @@ public func toWatchSteps(_ steps: [PlanStep], format: String? = nil, leftSuffix:
 
 /// «Дальше» на экране: ближайшие `limit` упражнений с числами. Две стороны одного упражнения — одной строкой:
 /// сумма и по сторонам («30 · 15/15»; по времени — «60 с · 30/30»). `overrides` — повторы, выставленные руками, по номеру шага.
-public func upcomingLabels(_ plan: [PlanStep], from: Int, overrides: [Int: Int] = [:], limit: Int = 3, weight: (Int) -> Double = { _ in 0 }, sec: String = "с", kilo: String = "кг") -> [(name: String, count: String)] {
+public func upcomingLabels(_ plan: [PlanStep], from: Int, overrides: [Int: Int] = [:], limit: Int = 3, weight: (Int) -> Double = { _ in 0 }, sec: String = "с", kilo: String = "кг", most: String = "макс") -> [(name: String, count: String)] {
     var out: [(name: String, count: String)] = []
     var j = max(0, from)
     func num(_ k: Int) -> Int { plan[k].type == .time ? plan[k].duration : (overrides[k] ?? plan[k].reps) }
     while j < plan.count, out.count < limit {
         let p = plan[j], kg = weight(j)
         let load = kg > 0 ? " · \(kg == kg.rounded() ? String(Int(kg)) : String(kg)) \(kilo)" : ""
+        if p.openReps || (p.toMax && p.phase == .main) {   // «на максимум»: числа нет; две стороны — одна строка
+            out.append((p.name, most + load)); j += p.side == .left && j + 1 < plan.count && plan[j + 1].side == .right ? 2 : 1; continue
+        }
         if p.side == .left, j + 1 < plan.count, plan[j + 1].side == .right, plan[j + 1].exerciseId == p.exerciseId {
             let a = num(j), b = num(j + 1)
             let sum = p.type == .time ? "\(a + b) \(sec)" : "\(a + b)"

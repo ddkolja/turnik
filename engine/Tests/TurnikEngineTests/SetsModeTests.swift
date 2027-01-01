@@ -2,8 +2,8 @@ import Testing
 import Foundation
 @testable import TurnikEngine
 
-// «По подходам» (владелец, 23.12.2026): общий объём на упражнение, порции как угодно, строго по порядку,
-// после каждой порции экран отдыха без таймера. Автопауза — после 3 минут без нажатия.
+// «Сумма» (владелец, 23 и 31.12.2026): общее число на упражнение, порции как угодно, добил одно — следующее,
+// после каждой порции отдых без таймера, о простое не напоминать. Обычные «Подходы» — OwnerFormatsTests.
 
 private let t0 = Date(timeIntervalSince1970: 4_000_000)
 private func at(_ s: Double) -> Date { t0.addingTimeInterval(s) }
@@ -12,7 +12,7 @@ private let go = ev(1, .started, 0)
 
 private func spec(_ id: String, type: String = "REPS") -> ExerciseSpec { ExerciseSpec(id: id, nameRu: id, exerciseType: type) }
 private func plan(_ items: [PlanItem], cycles: Int = 1) -> [PlanStep] {
-    buildPlan(PlanInput(main: items, cycles: cycles, cycleRestSec: 90, restBetweenExerciseSec: 60, format: "SETS_REPS"))
+    buildPlan(PlanInput(main: items, cycles: cycles, cycleRestSec: 90, restBetweenExerciseSec: 60, format: "VOLUME"))
 }
 private let pull = PlanItem(id: "a", reps: 50, restSec: 60, sets: 1, exercise: spec("pull"))
 private let push = PlanItem(id: "b", reps: 10, restSec: 60, sets: 3, exercise: spec("push"))
@@ -21,14 +21,14 @@ private let intro = 10.0
 
 private func run(_ p: [PlanStep], _ events: [Event], now: Double) -> WorkoutState { reduce(plan: p, events: events, now: at(now)) }
 
-@Suite("По подходам: объём")
+@Suite("Сумма: набор общего числа")
 struct SetsVolumeTests {
-    @Test("один шаг на упражнение: цель = повторы × подходы × круги")
+    @Test("один шаг на упражнение: цель = повторы × подходы")
     func oneStep() {
-        let p = plan([pull, push], cycles: 2)
+        let p = plan([pull, push])
         #expect(p.map(\.exerciseId) == ["pull", "push"])
-        #expect(p.map(\.targetReps) == [100, 60])
-        #expect(p.allSatisfy { $0.bySets && $0.restSec == 0 && $0.totalSets == 1 })
+        #expect(p.map(\.targetReps) == [50, 30])
+        #expect(p.allSatisfy { $0.isSum && $0.restSec == 0 && $0.totalSets == 1 })
     }
 
     @Test("50 = 20 + 20 + 10, потом следующее упражнение")
@@ -117,35 +117,7 @@ struct SetsVolumeTests {
         var dips = spec("dips"); dips.defaultReps = 8
         let s = run(p, [go, ev(2, .planEdited(.replace(exerciseId: "push", phase: .main, with: dips)), 20)], now: 21)
         #expect(s.plan.map(\.exerciseId) == ["pull", "dips"])
-        #expect(s.plan[1].bySets && s.plan[1].targetReps == 24)
-    }
-}
-
-@Suite("Смена формата по ходу")
-struct FormatSwitchTests {
-    private func circuit() -> [PlanStep] {
-        buildPlan(PlanInput(main: [PlanItem(id: "a", reps: 10, restSec: 30, sets: 1, exercise: spec("pull")),
-                                   PlanItem(id: "b", reps: 15, restSec: 30, sets: 1, exercise: spec("push"))],
-                            cycles: 3, cycleRestSec: 60, format: "CIRCUIT"))
-    }
-
-    @Test("круговая → подходы: сделанное засчитано в объём")
-    func toSets() {
-        let p = circuit()
-        let s = run(p, [go, ev(2, .stepCompleted(reps: 10), 40), ev(3, .paused, 45), ev(4, .planEdited(.setBySets(true)), 46), ev(5, .resumed, 47)], now: 48)
-        #expect(s.plan.filter(\.bySets).map(\.exerciseId).suffix(2) == ["pull", "push"])
-        #expect(s.plan[s.stepIndex].exerciseId == "pull")
-        #expect(s.plan[s.stepIndex].targetReps == 30 && s.targetDone == 10)
-    }
-
-    @Test("подходы → круговая: остаток разложен по кругам")
-    func toCircuit() {
-        let p = plan([pull, push])
-        let s = run(p, [go, ev(2, .stepCompleted(reps: 20), 40), ev(3, .paused, 45), ev(4, .planEdited(.setBySets(false)), 46), ev(5, .resumed, 47)], now: 48)
-        let ahead = s.plan[s.stepIndex...]
-        #expect(ahead.allSatisfy { !$0.bySets && $0.targetReps == nil })
-        #expect(ahead.filter { $0.exerciseId == "pull" }.map(\.reps).reduce(0, +) == 30)
-        #expect(ahead.filter { $0.exerciseId == "push" }.map(\.reps).reduce(0, +) == 30)
+        #expect(s.plan[1].isSum && s.plan[1].targetReps == 24)
     }
 }
 
@@ -162,12 +134,12 @@ struct IdleThreeMinutesTests {
         #expect(run([step(100)], [go], now: intro + 458).idleSuspected)
     }
 
-    @Test("по подходам 3 минуты считаются от порции, в том числе на отдыхе")
+    @Test("«Сумма» длится хоть два часа: о простое не напоминаем")
     func sets() {
         let p = plan([pull])
         let evs = [go, ev(2, .stepCompleted(reps: 20), 1000)]
-        #expect(run(p, evs, now: 1000 + 179).idleSuspected == false)
-        #expect(run(p, evs, now: 1000 + 181).idleSuspected)
+        #expect(run(p, evs, now: 1000 + 7200).idleSuspected == false)
+        #expect(run(p, evs + [ev(3, .phaseSkipped, 1100)], now: 1100 + 7200).idleSuspected == false)
     }
 
     @Test("обычный отдых по таймеру не подозрителен")
@@ -215,7 +187,7 @@ private func sided(_ id: String) -> PlanItem {
     PlanItem(id: id, durationSec: 30, restSec: 60, sets: 2, exercise: ExerciseSpec(id: id, nameRu: id, exerciseType: "TIME", perSide: true))
 }
 
-@Suite("По подходам: правки не ломают объём (аудит 24.12.2026)")
+@Suite("Сумма: правки не ломают объём (аудит 24.12.2026)")
 struct SetsEditsTests {
     @Test("объём стал меньше сделанного — сразу следующее упражнение, а не тупик «осталось 0»")
     func volumeBelowDone() {
@@ -275,34 +247,11 @@ struct SetsEditsTests {
         #expect(s.stepIndex == 2 && s.phase == .exercise)
     }
 
-    @Test("начали в «подходах» → круги: кругов столько, сколько подходов, объём цел")
-    func roundsFromSets() {
-        func rounds(_ p: [PlanStep]) -> (Int, [String: Int]) {
-            let s = run(p, [go, edit(2, .setBySets(false), 5)], now: 6)
-            let m = s.plan.filter { $0.phase == .main }
-            return (m.map(\.setIndex).max() ?? 0, Dictionary(grouping: m, by: \.exerciseId).mapValues { $0.reduce(0) { $0 + $1.reps } })
-        }
-        let a = PlanItem(id: "a", reps: 10, sets: 5, exercise: spec("pull")), b = PlanItem(id: "b", reps: 10, sets: 5, exercise: spec("push"))
-        let a2 = PlanItem(id: "a2", reps: 10, sets: 5, exercise: spec("pull")), b2 = PlanItem(id: "b2", reps: 10, sets: 5, exercise: spec("push"))
-        let twice = rounds(plan([a, b, a2, b2]))            // «Неоконченная тренировка»: блок повторяется
-        #expect(twice.0 == 5 && twice.1 == ["pull": 100, "push": 100])
-        let big = PlanItem(id: "x", reps: 10, sets: 1, targetReps: 300, exercise: spec("squat"))
-        let one = rounds(plan([big]))
-        #expect(one.0 == 10 && one.1 == ["squat": 300])
-    }
-
     @Test("замена начатого: новому упражнению достаётся остаток объёма, даже если своих повторов у него нет")
     func replaceKeepsVolume() {
         let p = plan([pull, push])
         let s = run(p, [go, ev(2, .stepCompleted(reps: 30), 100), edit(3, .replace(exerciseId: "pull", phase: .main, with: spec("row")), 110)], now: 111)
         #expect(s.plan[0].exerciseId == "row" && s.plan[0].targetReps == 20)
-    }
-
-    @Test("между сторонами в «подходах» нет отдыха с ожиданием нажатия")
-    func sidesGoThrough() {
-        let p = plan([sided("plank"), push])
-        let s = run(p, [go], now: intro + 31)
-        #expect(s.phase == .exercise && s.plan[s.stepIndex].side == .right)
     }
 
     @Test("круги → подходы → круги: кругов столько же, стороны остаются парой")
@@ -319,16 +268,71 @@ struct SetsEditsTests {
     }
 }
 
-@Suite("По подходам: подставленное число")
-struct SetsPrefillTests {
-    @Test("небольшой объём подставляется целиком (остаток), большой набирают порциями с нуля")
+@Suite("Сумма: порядок упражнений")
+struct SetsOrderTests {
+    private let row = PlanItem(id: "c", reps: 10, sets: 1, exercise: spec("row"))
+
+    @Test("стрелки меняют порядок впереди, объём у каждого свой")
+    func moveAhead() {
+        let s = run(plan([pull, push, row]), [go, edit(2, .move(from: "row", to: "push", phase: .main), 20)], now: 21)
+        #expect(s.plan.map(\.exerciseId) == ["pull", "row", "push"])
+        #expect(s.plan.map(\.targetReps) == [50, 10, 30])
+        #expect(s.stepIndex == 0)
+    }
+
+    @Test("начатое упражнение подвинули назад — сделанная порция остаётся при нём, остаток добирается позже")
+    func moveStarted() {
+        for resting in [false, true] {
+            var evs = [go, ev(2, .stepCompleted(reps: 20), 100)]
+            if !resting { evs.append(ev(3, .phaseSkipped, 110)) }
+            evs.append(edit(4, .move(from: "pull", to: "push", phase: .main), 120))
+            if resting { evs.append(ev(5, .phaseSkipped, 130)) }
+            var s = run(plan([pull, push]), evs, now: 131)
+            #expect(s.plan.map(\.exerciseId) == ["push", "pull"], "отдых: \(resting)")
+            #expect(s.stepIndex == 0 && s.phase == .exercise && s.targetDone == 0, "отдых: \(resting)")
+            evs += [ev(6, .stepCompleted(reps: 30), 200), ev(7, .phaseSkipped, 210)]
+            s = run(plan([pull, push]), evs, now: 211)
+            #expect(s.stepIndex == 1 && s.targetDone == 20, "отдых: \(resting)")
+            evs.append(ev(8, .stepCompleted(reps: 30), 300))
+            #expect(run(plan([pull, push]), evs, now: 301).phase == .done, "отдых: \(resting)")
+        }
+    }
+}
+
+@Suite("Сумма: что подставлено")
+struct SumPrefillTests {
+    @Test("сначала ноль, потом число прошлого подхода; у следующего упражнения снова ноль")
     func prefill() {
-        #expect(setsPrefill(goal: 5, done: 0) == 5)
-        #expect(setsPrefill(goal: 40, done: 0) == 40)
-        #expect(setsPrefill(goal: 40, done: 25) == 15)
-        #expect(setsPrefill(goal: 100, done: 0) == 100)
-        #expect(setsPrefill(goal: 101, done: 0) == 0)
-        #expect(setsPrefill(goal: 1000, done: 950) == 0)
-        #expect(setsPrefill(goal: 40, done: 40) == 0)
+        let p = plan([pull, push])
+        #expect(sumPrefill(run(p, [go], now: 20)) == 0)
+        var evs = [go, ev(2, .stepCompleted(reps: 20), 100), ev(3, .phaseSkipped, 110)]
+        #expect(sumPrefill(run(p, evs, now: 111)) == 20)
+        evs += [ev(4, .stepCompleted(reps: 15), 200), ev(5, .phaseSkipped, 210)]
+        #expect(sumPrefill(run(p, evs, now: 211)) == 15)
+        evs += [ev(6, .stepCompleted(reps: 15), 300), ev(7, .phaseSkipped, 310)]
+        let s = run(p, evs, now: 311)
+        #expect(s.stepIndex == 1 && sumPrefill(s) == 0)
+    }
+}
+
+@Suite("Подстановка чисел: остаток и «на максимум»")
+struct PrefillRulesTests {
+    @Test("осталось меньше прошлого подхода — предлагается остаток") func notMoreThanLeft() {
+        let evs = [go, ev(2, .stepCompleted(reps: 30), 100), ev(3, .phaseSkipped, 110)]   // подтягиваний 50
+        #expect(sumPrefill(run(plan([pull]), evs, now: 111)) == 20)
+        #expect(sumLeft(run(plan([pull]), evs, now: 111)).map(\.left) == [20])
+    }
+
+    @Test("на максимум: первый круг с нуля, во втором число первого") func maxRounds() {
+        var input = PlanInput(main: [pull, PlanItem(id: "b", reps: 10, restSec: 60, sets: 1, exercise: spec("push"))], cycles: 2, cycleRestSec: 60, restBetweenExerciseSec: 60, format: "CIRCUIT")
+        input.toMax = true
+        let p = buildPlan(input)
+        #expect(maxPrefill(run(p, [go], now: 20)) == 0)
+        let evs = [go, ev(2, .stepCompleted(reps: 12), 100), ev(3, .phaseSkipped, 110)]
+        #expect(maxPrefill(run(p, evs, now: 111)) == 0, "другое упражнение — ноль")
+        let two = evs + [ev(4, .stepCompleted(reps: 0), 200), ev(5, .phaseSkipped, 210)]
+        let s = run(p, two, now: 211)
+        #expect(s.stepIndex == 2 && maxPrefill(s) == 12)
+        #expect(s.results.last?.reps == 0, "не вписал — ноль")
     }
 }

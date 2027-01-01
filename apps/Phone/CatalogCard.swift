@@ -9,8 +9,10 @@ struct FormatStyle {
 
 func formatStyle(_ type: String) -> FormatStyle {
     switch type {
-    case "CIRCUIT": return FormatStyle(label: tr("Круговая"), color: Color(red: 0.30, green: 0.67, blue: 0.97), symbol: "arrow.triangle.2.circlepath")
-    case "FOR_TIME": return FormatStyle(label: tr("На время"), color: Color(red: 1.0, green: 0.30, blue: 0.43), symbol: "stopwatch")
+    case "CIRCUIT", "FOR_TIME": return FormatStyle(label: tr("Круговая"), color: Color(red: 0.30, green: 0.67, blue: 0.97), symbol: "arrow.triangle.2.circlepath")
+    case "VOLUME": return FormatStyle(label: tr("Сумма"), color: Color(red: 1.0, green: 0.42, blue: 0.21), symbol: "sum")
+    case "LADDER": return FormatStyle(label: tr("Лесенка"), color: Color(red: 0.31, green: 0.80, blue: 0.77), symbol: "stairs")
+    case "MAX_REPS": return FormatStyle(label: tr("На максимум"), color: Color(red: 1.0, green: 0.30, blue: 0.43), symbol: "flame.fill")
     case "AMRAP": return FormatStyle(label: "AMRAP", color: Color(red: 0.65, green: 0.37, blue: 0.92), symbol: "infinity")
     case "EMOM": return FormatStyle(label: "EMOM", color: Color(red: 0.18, green: 0.83, blue: 0.45), symbol: "timer")
     case "TABATA": return FormatStyle(label: tr("Табата"), color: Color(red: 1.0, green: 0.72, blue: 0.0), symbol: "bolt.fill")
@@ -55,7 +57,7 @@ struct CatalogRow: View {
     private var facts: String {
         var p = ["\(w.durationMinutes) \(tr("мин"))"]
         if w.mainCount > 0 { p.append("\(w.mainCount) \(tr("упр."))") }
-        if w.cycles > 1, w.workoutType != "SETS_REPS" { p.append("\(w.cycles) \(plural(w.cycles, tr("круг"), tr("круга"), tr("кругов")))") }
+        if w.cycles > 1, w.workoutType != "SETS_REPS", w.workoutType != "LADDER", w.workoutType != "VOLUME" { p.append("\(w.cycles) \(plural(w.cycles, tr("круг"), tr("круга"), tr("кругов")))") }
         return p.joined(separator: " · ")
     }
 

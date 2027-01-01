@@ -34,6 +34,8 @@ type Querier interface {
 	CountFinishedSessionsSince(ctx context.Context, userID uuid.UUID) (int32, error)
 	CountReports(ctx context.Context, postID uuid.UUID) (int32, error)
 	CountUserDevices(ctx context.Context, userID uuid.UUID) (int32, error)
+	// Только видимое человеку упражнение и не больше 20 челленджей сразу.
+	CreateChallenge(ctx context.Context, arg CreateChallengeParams) (uuid.UUID, error)
 	CreateComment(ctx context.Context, arg CreateCommentParams) (CreateCommentRow, error)
 	CreateIdentity(ctx context.Context, arg CreateIdentityParams) (UserIdentity, error)
 	CreatePost(ctx context.Context, arg CreatePostParams) (uuid.UUID, error)
@@ -43,6 +45,7 @@ type Querier interface {
 	CreateUserRoutine(ctx context.Context, arg CreateUserRoutineParams) (uuid.UUID, error)
 	CreateWorkoutPost(ctx context.Context, arg CreateWorkoutPostParams) (uuid.UUID, error)
 	DeactivateUserGyms(ctx context.Context, userID uuid.UUID) error
+	DeleteChallenge(ctx context.Context, arg DeleteChallengeParams) (int64, error)
 	DeleteComment(ctx context.Context, id uuid.UUID) error
 	DeleteLiveWorkout(ctx context.Context, arg DeleteLiveWorkoutParams) error
 	DeleteOwnMeasurement(ctx context.Context, arg DeleteOwnMeasurementParams) (int64, error)
@@ -110,6 +113,9 @@ type Querier interface {
 	LeaveUserProgram(ctx context.Context, arg LeaveUserProgramParams) error
 	LikePost(ctx context.Context, arg LikePostParams) error
 	ListAchievementDefs(ctx context.Context) ([]ListAchievementDefsRow, error)
+	// У записанного руками времени подходов нет: там секунды лежат в reps.
+	// Сделанное — все повторы (у упражнений на время — секунды) этого упражнения в тренировках с начала челленджа.
+	ListChallenges(ctx context.Context, userID uuid.UUID) ([]ListChallengesRow, error)
 	ListComments(ctx context.Context, postID uuid.UUID) ([]ListCommentsRow, error)
 	// «Тренировки пользователей»: собранные людьми и открытые для всех (PUBLIC) или выпущенные в каталог (CATALOG).
 	ListCommunityWorkouts(ctx context.Context, author *uuid.UUID) ([]ListCommunityWorkoutsRow, error)

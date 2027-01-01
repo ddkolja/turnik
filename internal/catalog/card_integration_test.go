@@ -106,16 +106,16 @@ func TestCard_VersionWithLegacyIDs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !c.HasVersion || c.Cycles != 3 {
+	if !c.HasVersion || c.Cycles != 1 {
 		t.Fatalf("версия и круги: %+v", c)
 	}
-	if c.Warmup.Include || c.Warmup.Selected == nil || *c.Warmup.Selected != chosen {
-		t.Fatalf("разминка: набор по старому id, выключена: %+v", c.Warmup)
+	if !c.Warmup.Include || c.Warmup.Selected == nil || *c.Warmup.Selected != chosen {
+		t.Fatalf("разминка: набор по старому id, выключенная раньше снова включена: %+v", c.Warmup)
 	}
 	if !c.Cooldown.Include || *c.Cooldown.Selected != cool {
 		t.Fatalf("заминка по новому uuid: %+v", c.Cooldown)
 	}
-	if len(c.Main) != 1 || c.Main[0].Exercise.NameRu != "Подтягивания" || *c.Main[0].Sets != 5 || *c.Main[0].Reps != 12 || *c.Main[0].RestSec != 20 {
+	if len(c.Main) != 1 || c.Main[0].Exercise.NameRu != "Подтягивания" || *c.Main[0].Sets != 15 || *c.Main[0].Reps != 12 || *c.Main[0].RestSec != 20 {
 		t.Fatalf("упражнения из версии с правками: %+v", c.Main)
 	}
 }
@@ -354,7 +354,7 @@ func TestSaveVersion_EditingNumberKeepsCycleRest(t *testing.T) {
 	}
 }
 
-// Объём «по подходам» вписывается числом и доходит до плана; вес, разминка и заминка тоже запоминаются.
+// «Подходы»: круги становятся подходами, общее число от прежних сборок — тоже; вес, разминка и заминка тоже запоминаются.
 func TestSaveVersion_VolumeWeightPhases(t *testing.T) {
 	f := setup(t)
 	ctx := context.Background()
@@ -369,14 +369,14 @@ func TestSaveVersion_VolumeWeightPhases(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, err := f.svc.Card(ctx, f.owner, f.system)
-	if err != nil || len(c.Main) != 2 || *c.Main[0].Volume != 300 || *c.Main[1].Volume != 40 || *c.Main[0].WeightKg != 12.5 {
+	if err != nil || len(c.Main) != 2 || c.Cycles != 1 || *c.Main[0].Sets != 30 || *c.Main[1].Sets != 4 || *c.Main[0].WeightKg != 12.5 {
 		t.Fatalf("объёмы: %+v %v", c.Main, err)
 	}
-	if c.Warmup.Selected == nil || *c.Warmup.Selected != w2 || c.Cooldown.Include {
+	if c.Warmup.Selected == nil || *c.Warmup.Selected != w2 || !c.Warmup.Include || !c.Cooldown.Include { // выключенная заминка в следующий раз снова включена
 		t.Fatalf("разминка и заминка: %+v %+v", c.Warmup, c.Cooldown)
 	}
 	p, err := f.svc.StartPlan(ctx, f.owner, f.system, catalog.StartChoice{})
-	if err != nil || p.Main[0].TargetReps == nil || *p.Main[0].TargetReps != 300 {
+	if err != nil || p.Main[0].TargetReps != nil || *p.Main[0].Sets != 30 || p.Cycles != 1 {
 		t.Fatalf("план: %+v %v", p.Main, err)
 	}
 	if err := f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 1, Items: []catalog.VersionItemInput{{ExerciseID: pull, Volume: ptr(int32(10001))}}}); !errors.Is(err, catalog.ErrInvalid) {
@@ -443,7 +443,7 @@ func TestSaveVersion_Format(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if only.Format != "SETS_REPS" || only.Cycles != 2 || len(only.Main) != 1 {
+	if only.Format != "SETS_REPS" || only.Cycles != 1 || len(only.Main) != 1 || *only.Main[0].Sets != 2 {
 		t.Fatalf("только формат: %+v", only)
 	}
 	err = f.svc.SaveVersion(ctx, f.owner, f.system, catalog.VersionInput{Cycles: 2, Items: items, Format: "ЧУЖОЙ"})
@@ -482,7 +482,149 @@ func TestVersion_ShownInListAndDroppedByOwnEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	c, err := f.svc.Card(ctx, f.owner, d.ID)
-	if err != nil || c.Cycles != 4 || c.Format == "SETS_REPS" || c.Warmup.Include {
+	if err != nil || c.Cycles != 4 || c.Format == "SETS_REPS" || !c.Warmup.Include {
 		t.Fatalf("карточка после правки самой тренировки: %+v %v", c, err)
+	}
+}
+
+// Круги из разных упражнений («Круговая Адама Равы»): номер круга доходит до карточки и плана, кругов столько, сколько расписано,
+// в том числе в версии, записанной до появления номера.
+func TestCard_OwnRounds(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	in := validInput(t, f)
+	in.Cycles, in.Format, in.Items = 2, "CIRCUIT", nil
+	for i, ex := range []string{"pull", "plank", "plank", "pull"} {
+		it := catalog.ItemInput{ExerciseID: exID(t, f, ex), Phase: "MAIN", RoundNo: ptr(int32(i/2 + 1))}
+		if ex == "pull" {
+			it.Reps = ptr(int32(5))
+		} else {
+			it.DurationSec = ptr(int32(30))
+		}
+		in.Items = append(in.Items, it)
+	}
+	d, err := f.svc.CreateWorkout(ctx, f.owner, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rounds := func(name string) catalog.Card {
+		c, err := f.svc.Card(ctx, f.owner, d.ID)
+		if err != nil || len(c.Main) != 4 || c.Cycles != 2 {
+			t.Fatalf("%s: %+v %v", name, c, err)
+		}
+		for i, it := range c.Main {
+			if it.RoundNo == nil || int(*it.RoundNo) != i/2+1 {
+				t.Fatalf("%s: строка %d: круг %v", name, i, it.RoundNo)
+			}
+		}
+		return c
+	}
+	c := rounds("своя тренировка")
+	var items []catalog.VersionItemInput
+	for _, it := range c.Main {
+		items = append(items, catalog.VersionItemInput{ExerciseID: uuid.MustParse(it.Exercise.ID), Reps: ptr(int32(40))})
+	}
+	if err := f.svc.SaveVersion(ctx, f.owner, d.ID, catalog.VersionInput{Cycles: 2, Items: items}); err != nil {
+		t.Fatal(err)
+	}
+	if c = rounds("старая версия без номера"); *c.Main[0].Reps != 40 {
+		t.Fatalf("числа версии: %+v", c.Main[0])
+	}
+}
+
+// «На максимум» — признак поверх круговой и подходов: включается, доходит до плана, числа остаются, выключается обратно.
+func TestCard_ToMax(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	in := validInput(t, f)
+	in.Format = "MAX_REPS"
+	own, err := f.svc.CreateWorkout(ctx, f.owner, in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		name   string
+		id     uuid.UUID
+		format string
+		toMax  *bool
+		want   bool
+	}{
+		{"обычная", f.system, "", nil, false},
+		{"подходы на максимум", f.system, "SETS_REPS", ptr(true), true},
+		{"другой вид признак не снимает", f.system, "CIRCUIT", nil, true},
+		{"выключили", f.system, "", ptr(false), false},
+		{"MAX_REPS — на максимум сама", own.ID, "", nil, true},
+		{"и её можно выключить", own.ID, "CIRCUIT", ptr(false), false},
+	} {
+		before, err := f.svc.Card(ctx, f.owner, step.id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if step.format != "" || step.toMax != nil {
+			if err := f.svc.SaveVersion(ctx, f.owner, step.id, catalog.VersionInput{Format: step.format, ToMax: step.toMax}); err != nil {
+				t.Fatalf("%s: %v", step.name, err)
+			}
+		}
+		c, err := f.svc.Card(ctx, f.owner, step.id)
+		if err != nil || c.ToMax != step.want || step.format != "" && c.Format != step.format {
+			t.Fatalf("%s: toMax=%v format=%s %v", step.name, c.ToMax, c.Format, err)
+		}
+		for i := range c.Main {
+			if a, b := before.Main[i].Reps, c.Main[i].Reps; (a == nil) != (b == nil) || a != nil && *a != *b {
+				t.Fatalf("%s: числа строки %d изменились", step.name, i)
+			}
+		}
+		if p, err := f.svc.StartPlan(ctx, f.owner, step.id, catalog.StartChoice{}); err != nil || p.ToMax != step.want {
+			t.Fatalf("%s: план toMax=%v %v", step.name, p.ToMax, err)
+		}
+	}
+	// Переписали саму тренировку в редакторе — прежний признак в личной версии её не закрывает.
+	in.Format = "CIRCUIT"
+	if err := f.svc.SaveVersion(ctx, f.owner, own.ID, catalog.VersionInput{ToMax: ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.UpdateWorkout(ctx, f.owner, own.ID, in); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := f.svc.Card(ctx, f.owner, own.ID); err != nil || c.ToMax {
+		t.Fatalf("после правки тренировки: toMax=%v %v", c.ToMax, err)
+	}
+}
+
+// Лесенка: своя версия хранит ступени, а старый выбор «по кругам» формат не меняет.
+func TestCard_LadderKeepsFormat(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `UPDATE workouts SET workout_type = 'LADDER' WHERE id = $1`, f.system); err != nil {
+		t.Fatal(err)
+	}
+	pull := exID(t, f, "plank").String()
+	putVersion(t, f, f.owner, f.system, `{"kind":"my","cycles":3,"format":"CIRCUIT","toMax":true,"exercises":[
+		{"id":"a","phase":"MAIN","sets":1,"reps":10,"exercise":{"id":"`+pull+`"}},{"id":"b","phase":"MAIN","sets":1,"reps":20,"exercise":{"id":"`+pull+`"}}]}`)
+	c, err := f.svc.Card(ctx, f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Format != "LADDER" || c.Cycles != 1 || c.ToMax || len(c.Main) != 2 || *c.Main[1].Reps != 20 {
+		t.Fatalf("лесенка на карточке: %+v", c)
+	}
+}
+
+// «Сумма»: у упражнения одно общее число, прежняя своя версия с подходами складывается в него.
+func TestCard_SumGoal(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	if _, err := f.pool.Exec(ctx, `UPDATE workouts SET workout_type = 'VOLUME' WHERE id = $1`, f.system); err != nil {
+		t.Fatal(err)
+	}
+	ex := exID(t, f, "plank").String()
+	putVersion(t, f, f.owner, f.system, `{"kind":"my","cycles":3,"format":"CIRCUIT","exercises":[
+		{"id":"a","phase":"MAIN","sets":1,"reps":10,"targetReps":500,"exercise":{"id":"`+ex+`"}},{"id":"b","phase":"MAIN","sets":10,"reps":15,"exercise":{"id":"`+ex+`"}}]}`)
+	c, err := f.svc.Card(ctx, f.owner, f.system)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Format != "VOLUME" || c.Cycles != 1 || len(c.Main) != 2 || *c.Main[0].Reps != 500 || *c.Main[1].Reps != 150 || *c.Main[1].Sets != 1 || c.Main[0].TargetReps != nil {
+		t.Fatalf("«Сумма» на карточке: %+v", c)
 	}
 }

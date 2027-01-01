@@ -49,7 +49,7 @@ extension Audit {
     func testF2PlanEditor() {
         continueAfterFailure = true
         let a = enter(); card(a, reset: true); pick(a, format: "Круговая"); begin(a); if a.buttons["next"].exists { a.buttons["next"].tap(); sleep(1) }
-        a.buttons["pause-bottom"].tap(); sleep(1); note("кн-pause-bottom", a.buttons["resume"].exists, ""); let j = a.buttons["workout-log-open"]; if reveal(a, j) { j.tap(); sleep(2); note("кн-журнал", a.staticTexts["Старт тренировки"].exists, String(screenText(a).suffix(120))); a.swipeDown(velocity: .fast); sleep(1) }
+        a.buttons["pause"].tap(); sleep(1); note("кн-pause", a.buttons["resume"].exists, ""); let j = a.buttons["workout-log-open"]; if reveal(a, j) { j.tap(); sleep(2); note("кн-журнал", a.staticTexts["Старт тренировки"].exists, String(screenText(a).suffix(120))); a.swipeDown(velocity: .fast); sleep(1) }
         if a.buttons["resume"].exists { a.buttons["resume"].tap(); sleep(1) }; let ed = a.buttons["edit-plan"]; reveal(a, ed); ed.tap(); sleep(2)
         preset(a, "pe-global-", "pe-global-rest"); steps(a, "pe-global-rest", "pe-global-rest"); preset(a, "pe-cycle-", "pe-cycle-rest"); steps(a, "pe-cycle-rest", "pe-cycle-rest"); dump(a, "f_pe")
         dump(a, "f_pe2"); let d = a.buttons["pe-remove-current"].exists ? a.buttons["pe-remove-current"] : by(a, "pe-del").firstMatch; if reveal(a, d) { d.tap(); sleep(1); let k = label(a, "Оставить записанное"); note("кн-Оставить записанное", k.exists ? true : nil, "вопрос=\(k.exists)"); if k.exists { k.tap(); sleep(1) } }

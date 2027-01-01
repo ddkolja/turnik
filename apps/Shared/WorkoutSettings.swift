@@ -1,16 +1,19 @@
 #if os(iOS)
 import SwiftUI
+import WatchConnectivity
 
 /// Настройки тренировки на телефоне: автопауза, таймеры, напоминания и звук. Всё действует сразу.
 /// Открывается шестерёнкой в плеере, долгим нажатием на динамик и строкой «Настройки» на паузе.
 struct WorkoutSettings: View {
     /// Набор распевок: показать громкость и темп рояля (как панель «Фортепиано» старого плеера).
     var piano = false
+    /// Идёт тренировка: упражнения, подходы, круги и отдых меняются отсюда же.
+    var onEdit: (() -> Void)?
     @AppStorage("soundOn") private var sound = true
     @AppStorage("voiceOn") private var voice = true
     @AppStorage("signalsOn") private var signals = true
     @AppStorage("namesOn") private var names = true
-    @AppStorage("restVoiceOn") private var restVoice = true
+    @AppStorage("duckOn") private var duck = true
     @AppStorage(WorkoutPrefs.sideRest) private var sideRest = 0
     @State private var sideRestWas = 0
     @AppStorage("voiceVol") private var voiceVol = 1.0
@@ -24,13 +27,11 @@ struct WorkoutSettings: View {
     var body: some View {
         NavigationStack {
             Form {
+                if let onEdit {
+                    Section { Button(tr("Изменить тренировку")) { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { onEdit() } }.accessibilityIdentifier("snd-edit-plan") }
+                }
                 Section {
-                    PrefToggle(title: tr("Разминка"), key: WorkoutPrefs.warmupOn, id: "snd-warmup")
-                    PrefToggle(title: tr("Заминка"), key: WorkoutPrefs.cooldownOn, id: "snd-cooldown")
-                } footer: { Text(tr("Выключенная убирается из идущей тренировки и не добавляется в следующие.")) }
-                Section(tr("Автопауза через 3 минуты")) {
-                    PrefToggle(title: tr("В круговой и других форматах"), key: WorkoutPrefs.autoPause, id: "snd-autopause")
-                    PrefToggle(title: tr("«По подходам»"), key: WorkoutPrefs.autoPauseSets, id: "snd-autopause-sets")
+                    PrefToggle(title: tr("Автопауза через 3 минуты"), key: WorkoutPrefs.autoPause, id: "snd-autopause")
                 }
                 Section {
                     PrefToggle(title: tr("Авто-отдых по таймеру"), key: WorkoutPrefs.autoRest, id: "snd-autorest")
@@ -54,9 +55,16 @@ struct WorkoutSettings: View {
                 Section(tr("Голос")) {
                     Toggle(tr("Голос называет упражнения"), isOn: $voice).accessibilityIdentifier("snd-voice")
                     Toggle(tr("Названия и повторы"), isOn: $names).accessibilityIdentifier("snd-names").disabled(!voice)
-                    Toggle(tr("Голос «отдых»"), isOn: $restVoice).accessibilityIdentifier("snd-rest").disabled(!voice)
                     volume($voiceVol, id: "snd-voice-vol").disabled(!voice)
                 }.disabled(!sound)
+                if WCSession.isSupported(), WCSession.default.activationState == .activated, WCSession.default.isWatchAppInstalled {
+                    Section {
+                        PrefToggle(title: tr("Голос на часах"), key: WorkoutPrefs.voiceOnWatch, id: "snd-voice-watch")
+                    } footer: { Text(tr("Говорят часы, а телефон молчит, пока он на связи с ними. Сигналы остаются на обоих.")) }
+                }
+                Section {
+                    Toggle(tr("Музыка тише во время фразы"), isOn: $duck).accessibilityIdentifier("snd-duck")
+                } footer: { Text(tr("Насколько тише, решает iPhone. Выключено: музыка играет как играла, голос звучит поверх.")) }.disabled(!sound)
                 Section(tr("Сигналы")) {
                     Toggle(tr("Сигналы таймера"), isOn: $signals).accessibilityIdentifier("snd-signals")
                     volume($signalVol, id: "snd-signal-vol").disabled(!signals)
@@ -81,7 +89,7 @@ struct WorkoutSettings: View {
                 Section {
                     NavigationLink(tr("Тишина на тренировке")) { QuietSettingsView() }.accessibilityIdentifier("snd-quiet")
                 }
-                Section { Text(tr("Звук идёт и при выключенном экране; музыка других приложений приглушается на время фразы.")).font(.footnote).foregroundStyle(.secondary) }
+                Section { Text(tr("Звук идёт и при выключенном экране; музыка других приложений не останавливается.")).font(.footnote).foregroundStyle(.secondary) }
             }
             .navigationTitle(tr("Настройки тренировки"))
             .navigationBarTitleDisplayMode(.inline)

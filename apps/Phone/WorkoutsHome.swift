@@ -1,7 +1,7 @@
 import Combine
 import SwiftUI
 
-/// Экран «Тренировки»: найти и начать. Верх — разделы одной строкой, ниже фильтры и список с плотными строками.
+/// Экран «Тренировки»: найти и начать. Верх — начатая, «Сумма» и разделы строкой, ниже избранное и форматы кнопками и весь список.
 /// Редкое (программы, комплексы, сообщество, наборы) на втором плане; создание и ввод — в меню «+».
 struct WorkoutsView: View {
     @ObservedObject var m: Model
@@ -32,6 +32,8 @@ struct WorkoutsView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var editing: EditTarget?
     @State private var showVolume = false
+    @State private var showChallenge = false
+    @State private var challengeTick = 0
     @State private var showLog = false
     @State private var removing: WorkoutRow?
     @State private var destination: Destination?
@@ -110,6 +112,8 @@ struct WorkoutsView: View {
             List {
                 titleRow.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 4, trailing: 16)).listRowSeparator(.hidden)
                 if m.minimized { VStack(spacing: 8) { continueCard; if m.staleOnLaunch { staleActions } }.listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)).listRowBackground(Color.clear).listRowSeparator(.hidden) }
+                sumCard.listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16)).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                ChallengesBlock(compact: true).id(challengeTick).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16)).listRowBackground(Color.clear).listRowSeparator(.hidden)
                 sectionsStrip.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
                 filterBar.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)).listRowSeparator(.hidden)
                 countRow.listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 8)).listRowSeparator(.hidden)
@@ -160,12 +164,13 @@ struct WorkoutsView: View {
                 case .programs: ProgramsView(m: m)
                 case .complexes: ComplexesView()
                 case .community: CommunityWorkoutsView(m: m)
-                case .routines: RoutinesHubView(m: m)
+                case .routines: RoutinesHubView(m: m, list: [.warmup, .cooldown], title: tr("Разминки и заминки"))
                 }
             }
             .onReceive(Self.changed) { _ in debounced() }
             .sheet(isPresented: $showFilters) { WorkoutFiltersSheet(state: $filter, found: rows.count) { debounced(0) } }
-            .fullScreenCover(isPresented: $showVolume) { VolumeView { showVolume = false } }
+            .fullScreenCover(isPresented: $showVolume) { VolumeView(m: m) { showVolume = false } }
+            .sheet(isPresented: $showChallenge) { NewChallengeView { challengeTick += 1 } }
             .fullScreenCover(isPresented: $showLog) { LogView { showLog = false } }
             .sheet(item: $editing) { t in WorkoutEditor(workoutId: t.id) { Task { await reload() } } }
             .confirmationDialog(tr("Удалить тренировку?"), isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
@@ -206,12 +211,29 @@ struct WorkoutsView: View {
             Menu {
                 Button { editing = EditTarget(id: nil) } label: { Label(tr("Своя тренировка"), systemImage: "plus") }.accessibilityIdentifier("workout-new")
                 Button { showLog = true } label: { Label(tr("Внести результат"), systemImage: "square.and.pencil") }.accessibilityIdentifier("workout-log")
-                Button { showVolume = true } label: { Label(tr("Сумма: цель на подходы"), systemImage: "sum") }.accessibilityIdentifier("workout-volume")
+                Button { showVolume = true } label: { Label(tr("Сумма: набрать общее число"), systemImage: "sum") }.accessibilityIdentifier("workout-volume")
+                Button { showChallenge = true } label: { Label(tr("Челлендж: цель на много дней"), systemImage: "flag.checkered") }.accessibilityIdentifier("workout-challenge")
             } label: {
                 Image(systemName: "plus").font(.system(size: 20, weight: .bold)).foregroundStyle(T.onAccent)
                     .frame(width: 48, height: 48).background(T.accent, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }.accessibilityLabel(tr("Добавить")).accessibilityIdentifier("workout-add")
         }.frame(minHeight: 56)
+    }
+
+    /// «Сумма» — сразу на виду (владелец, 31.12.2026).
+    private var sumCard: some View {
+        let left = SumCarry.all()
+        return Button { showVolume = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "sum").font(.system(size: 20, weight: .bold)).foregroundStyle(T.accentText).frame(width: 28)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Сумма")).font(.system(size: 17, weight: .bold)).foregroundStyle(T.text)
+                    Text(left.isEmpty ? tr("Набрать общее число: например, 1000 отжиманий") : tf("Осталось: %@", SumCarry.line(left)))
+                        .font(.system(size: 13)).foregroundStyle(T.textSecondary).lineLimit(2).multilineTextAlignment(.leading)
+                }.frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(T.textSecondary)
+            }.padding(.horizontal, 14).padding(.vertical, 12).background(T.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        }.buttonStyle(.plain).accessibilityIdentifier("workouts-sum")
     }
 
     // MARK: Продолжить свёрнутую тренировку
@@ -266,7 +288,6 @@ struct WorkoutsView: View {
             Text(countText).textCase(.uppercase).accessibilityIdentifier("workouts-count")
             Spacer(minLength: 8)
             if filtersActive { Button(tr("Сбросить"), action: resetAll).padding(.horizontal, 6).frame(minHeight: 44).accessibilityIdentifier("workouts-reset-top") }
-            toggleText(tr("Избранное"), onlyFav, id: "cat-fav") { onlyFav.toggle() }
             toggleText(tr("Мои"), onlyMine, id: "filter-mine") { onlyMine.toggle() }
         }.font(.system(size: 13, weight: .bold)).tracking(0.4).foregroundStyle(T.textSecondary).frame(minHeight: 44)
     }
@@ -297,18 +318,22 @@ struct WorkoutsView: View {
                                 }
                             }
                     }.buttonStyle(.plain).accessibilityLabel(filter.count > 0 ? "\(tr("Фильтры")) · \(filter.count)" : tr("Фильтры")).accessibilityIdentifier("filters-open")
-                    catChip(tr("Все"), filter.categories.isEmpty, id: "cat-all") { filter.categories = []; onlyFav = false; onlyMine = false; debounced(0) }
-                    ForEach(cats) { c in
-                        catChip(c.nameRu, filter.categories.contains(c.id), id: "cat-\(c.id)") {
-                            if filter.categories.contains(c.id) { filter.categories.remove(c.id) } else { filter.categories.insert(c.id) }
+                    catChip(tr("Все"), filter.formats.isEmpty && filter.categories.isEmpty && !onlyFav && !onlyMine, id: "cat-all") { filter.formats = []; filter.categories = []; onlyFav = false; onlyMine = false; debounced(0) }
+                    catChip(tr("Избранное"), onlyFav, id: "cat-fav") { onlyFav.toggle() }
+                    // Форматы кнопками (владелец, 31.12.2026); категории — в окне фильтров.
+                    ForEach(Self.formats, id: \.self) { f in
+                        catChip(formatStyle(f).label, filter.formats.contains(f), id: "format-\(f)") {
+                            if filter.formats.contains(f) { filter.formats.remove(f) } else { filter.formats.insert(f) }
                             debounced(0)
                         }
                     }
                 }.padding(.horizontal, 16)
             }
-            if filter.difficulty.count + filter.equipment.count + filter.formats.count + filter.exercises.count > 0 || filter.sort != nil || filter.duration != nil { activeTags }
+            if filter.difficulty.count + filter.equipment.count + filter.categories.count + filter.exercises.count > 0 || filter.sort != nil || filter.duration != nil { activeTags }
         }
     }
+
+    static let formats = ["CIRCUIT", "SETS_REPS", "LADDER", "VOLUME", "MAX_REPS", "AMRAP", "EMOM", "TABATA"]
 
     private func catChip(_ t: String, _ on: Bool, id: String, _ a: @escaping () -> Void) -> some View {
         Button(action: a) {
@@ -324,7 +349,7 @@ struct WorkoutsView: View {
             HStack(spacing: 8) {
                 if let s = WorkoutOrder.sorts.first(where: { $0.0 == filter.sort }) { tag(tr(s.1)) { filter.sort = nil; debounced(0) } }
                 if let d = WorkoutOrder.durations.first(where: { $0.0 == filter.duration }) { tag(tr(d.1)) { filter.duration = nil; debounced(0) } }
-                ForEach(Array(filter.formats).sorted(), id: \.self) { f in tag(formatStyle(f).label) { filter.formats.remove(f); debounced(0) } }
+                ForEach(Array(filter.categories).sorted(), id: \.self) { c in tag(cats.first { $0.id == c }?.nameRu ?? tr("Категория")) { filter.categories.remove(c); debounced(0) } }
                 ForEach(Array(filter.difficulty).sorted(), id: \.self) { d in tag("\(tr("сложность")) \(d)") { filter.difficulty.remove(d); debounced(0) } }
                 ForEach(Array(filter.equipment).sorted(), id: \.self) { e in tag(gear[e] ?? tr("Снаряжение")) { filter.equipment.remove(e); debounced(0) } }
                 ForEach(filter.exercises, id: \.self) { id in

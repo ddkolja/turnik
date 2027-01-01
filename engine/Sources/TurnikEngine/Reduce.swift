@@ -51,7 +51,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
             if tl.restartRevisit(at: clock(e.at)) { state.completedSteps = max(0, state.completedSteps - 1) }
         case (.resultEdited(let i, let reps), .running), (.resultEdited(let i, let reps), .paused):
             tl.editResult(i, reps: reps)
-            tl.syncSetsVolume(at: clock(e.at))
+            tl.syncSum(at: clock(e.at))
         case (.sideRepsSet(let i, let l, let r), .running), (.sideRepsSet(let i, let l, let r), .paused):
             tl.setSides(i, left: l, right: r)
         case (.resultRemoved(let i), .running), (.resultRemoved(let i), .paused):
@@ -61,7 +61,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
                 state.completedSteps = max(0, state.completedSteps - 1)
                 if let from { tl.reopenVolume(from, at: clock(e.at)) }
             }
-            tl.syncSetsVolume(at: clock(e.at))
+            tl.syncSum(at: clock(e.at))
         case (.plannedRepsSet(let i, let reps), .running), (.plannedRepsSet(let i, let reps), .paused):
             tl.setPlannedReps(step: i, reps: reps)
         case (.planEdited(.setWeight(let ex, let kg)), .running), (.planEdited(.setWeight(let ex, let kg)), .paused):
@@ -109,6 +109,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         state.phaseRemaining = tl.remaining(at: active(now))
         state.phaseElapsed = tl.phase == .done ? 0 : max(0, active(now) - tl.phaseStart)
         state.phaseAllowance = tl.allowance
+        state.secondsLeft = tl.secondsLeft(at: active(now))
         state.idleSuspected = tl.idleSuspected(elapsed: state.phaseElapsed)
         // План кончился: время стоит на конце последнего шага, а не бежит, пока приложение спало.
         if tl.phase == .done, let s = startedAt {
@@ -121,6 +122,7 @@ public func reduce(plan: [PlanStep], events: [Event], now: Date, options: RunOpt
         state.phaseRemaining = tl.remaining(at: t)
         state.phaseElapsed = max(0, t - tl.phaseStart)
         state.phaseAllowance = tl.allowance
+        state.secondsLeft = tl.secondsLeft(at: t)
         state.idleSuspected = tl.idleSuspected(elapsed: state.phaseElapsed)
     default:
         state.phase = .none; state.phaseRemaining = nil

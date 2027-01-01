@@ -22,6 +22,8 @@ struct PhoneSummary: View {
     @ObservedObject var m: Model
     @State private var fav = false
     @State private var favLoaded = false
+    @State private var carried = false
+    @State private var compare: (now: HistoryRow, was: HistoryRow)?
 
     /// Дата и время на языке приложения (а не системы).
     private var dateText: String {
@@ -32,14 +34,14 @@ struct PhoneSummary: View {
     private var format: String { m.planInput?.formatCode ?? "" }
 
     /// Одинаковые упражнения схлопнуты в строку «3 подхода · 36 повторов · 20 кг» (иначе после четырёх кругов получается простыня).
-    private struct Done: Identifiable { let id = UUID(); let name: String; var sets = 0; var reps = 0; var sec = 0; var weight = 0.0 }
+    private struct Done: Identifiable { let id = UUID(); let name: String; var sets = 0; var reps = 0; var sec = 0; var weight = 0.0; var each: [Int] = [] }
     private var done: [Done] {
         var out: [Done] = []
         for (i, r) in m.state.results.enumerated() where r.phase == .main && !r.skipped {
             let w = m.resultWeights.indices.contains(i) ? m.resultWeights[i] : 0
             if let k = out.firstIndex(where: { $0.name == r.name }) {
-                out[k].sets += 1; out[k].reps += r.totalReps; out[k].sec += r.seconds; if w > 0 { out[k].weight = w }
-            } else { out.append(Done(name: r.name, sets: 1, reps: r.totalReps, sec: r.seconds, weight: w)) }
+                out[k].each.append(r.totalReps); out[k].sets += 1; out[k].reps += r.totalReps; out[k].sec += r.seconds; if w > 0 { out[k].weight = w }
+            } else { out.append(Done(name: r.name, sets: 1, reps: r.totalReps, sec: r.seconds, weight: w, each: [r.totalReps])) }
         }
         return out
     }
@@ -48,6 +50,8 @@ struct PhoneSummary: View {
         var p: [String] = []
         if d.sets > 1 { p.append(tf("%@ подх.", d.sets)) }
         p.append(d.reps > 0 ? tf("%@ повт.", d.reps) : tf("%@ с", d.sec))
+        // «Сумма» и подходы: сколько было в каждом (владелец, 31.12.2026).
+        if d.sets > 1, d.reps > 0, ["VOLUME", "SETS_REPS", "LADDER"].contains(format) { p.append(portionsLine(d.each)) }
         if d.weight > 0 { p.append(tf("%@ кг", d.weight.formatted(.number.precision(.fractionLength(0...1))))) }
         return p.joined(separator: " · ")
     }
@@ -76,7 +80,7 @@ struct PhoneSummary: View {
                     }.padding(.top, 8)
 
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                        stat(mmss(Int(sm.duration)), format == "FOR_TIME" ? tr("результат") : tr("время"), "clock", S.accent, id: "summary-duration")
+                        stat(mmss(Int(sm.duration)), tr("время"), "clock", S.accent, id: "summary-duration")
                         stat("\(done.count)", tr("упражнений"), "dumbbell", S.good, id: "summary-count")
                         stat(m.kcal > 0 ? "\(m.kcal)" : "—", tr("ккал"), "flame", S.warn, id: "summary-kcal")
                         if let v = m.session.vitals, v.hrAvg > 0 {
@@ -115,6 +119,8 @@ struct PhoneSummary: View {
                         }.padding(14).frame(maxWidth: .infinity, alignment: .leading)
                             .background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous)).accessibilityIdentifier("summary-list")
                     }
+                    if let c = compare { RunCompareBlock(now: c.now, was: c.was).environment(\.colorScheme, .dark) }
+                    if !none { carryBlock }
                     saveStatus(none)
                     if !none, let w = m.session.currentWorkout {
                         PublishBlock(workout: w).padding(14).background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -139,6 +145,18 @@ struct PhoneSummary: View {
             }.padding(.horizontal, 18).padding(.top, 8).padding(.bottom, 10)
         }
         .background(S.bg.ignoresSafeArea()).foregroundStyle(S.text)
+        // Продолжали отложенную «Сумму»: её остаток обновляется сам, набранная до конца уходит из списка.
+        .task {
+            guard !done.isEmpty, m.planInput?.main.contains(where: { ($0.doneBefore ?? 0) > 0 }) == true else { return }
+            let r = SumCarry.result(m)
+            SumCarry.save(r); carried = r.contains { $0.left > 0 }
+        }
+        // Сравнение строится, когда запись уже на сервере: там же лежит и прошлый раз.
+        .task(id: m.submitState == .saved) {
+            guard m.submitState == .saved, let w = m.session.currentWorkout?.uuidString.lowercased(), let all = try? await API.shared.history(),
+                  let now = all.first(where: { $0.clientKey?.lowercased() == w }), let was = now.previous(in: all) else { return }
+            compare = (now, was)
+        }
         // Оценить приложение просим один раз, после десятой тренировки, когда итог уже виден.
         .task {
             let d = UserDefaults.standard
@@ -156,6 +174,24 @@ struct PhoneSummary: View {
             guard let id = m.planInput?.workoutId, !favLoaded else { return }
             favLoaded = true
             fav = ((try? await API.shared.favoriteIDs("workouts")) ?? []).contains(id)
+        }
+    }
+
+    /// «Сумма» не набрана: сделанное записано, остаток можно оставить на другой день.
+    @ViewBuilder private var carryBlock: some View {
+        let left = SumCarry.result(m).filter { $0.left > 0 }
+        if !left.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(tr("Осталось")).font(.subheadline.weight(.bold)).foregroundStyle(S.dim)
+                ForEach(left) { c in
+                    HStack { Text(c.spec.nameRu).font(.body.weight(.semibold)); Spacer(minLength: 12); Text(tf("%@ из %@", c.left, c.goal)).monospacedDigit().foregroundStyle(S.dim) }
+                }
+                if carried { Label(tr("Остаток ждёт в «Сумме»"), systemImage: "checkmark").font(.subheadline.weight(.semibold)).foregroundStyle(S.good).accessibilityIdentifier("sum-carried") }
+                else {
+                    Button { haptic(.success); SumCarry.save(SumCarry.result(m)); carried = true } label: { Text(tr("Продолжить в другой день")).frame(maxWidth: .infinity, minHeight: 34) }
+                        .buttonStyle(.bordered).tint(S.accent).accessibilityIdentifier("sum-carry")
+                }
+            }.padding(14).frame(maxWidth: .infinity, alignment: .leading).background(S.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         }
     }
 

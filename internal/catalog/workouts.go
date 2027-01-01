@@ -30,6 +30,8 @@ type ItemInput struct {
 	Reps        *int32    `json:"reps"`
 	DurationSec *int32    `json:"durationSec"`
 	RestSec     *int32    `json:"restSec"`
+	// RoundNo — номер круга, если круги состоят из разных упражнений.
+	RoundNo *int32 `json:"roundNo,omitempty"`
 }
 
 // WorkoutInput — создание и правка своей тренировки.
@@ -57,6 +59,7 @@ type ItemView struct {
 	Reps         *int32    `json:"reps"`
 	DurationSec  *int32    `json:"durationSec"`
 	RestSec      *int32    `json:"restSec"`
+	RoundNo      *int32    `json:"roundNo,omitempty"`
 }
 
 // WorkoutDetail — тренировка целиком. Own — её можно править и удалять.
@@ -81,7 +84,7 @@ func validate(in *WorkoutInput) error {
 		return invalid("название — от 1 до 100 символов")
 	}
 	switch in.Format {
-	case "", "CIRCUIT", "SETS_REPS", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA":
+	case "", "CIRCUIT", "SETS_REPS", formatLadder, formatSum, "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA":
 	default:
 		return invalid("неизвестный тип тренировки")
 	}
@@ -116,6 +119,9 @@ func validate(in *WorkoutInput) error {
 		}
 		if it.DurationSec != nil && !between(*it.DurationSec, 1, 3600) {
 			return invalid("строка %d: время — от 1 до 3600 секунд", i+1)
+		}
+		if it.RoundNo != nil && !between(*it.RoundNo, 1, maxVersionCycles) {
+			return invalid("строка %d: круг — от 1 до %d", i+1, maxVersionCycles)
 		}
 		if it.RestSec != nil && *it.RestSec > 3600 {
 			return invalid("строка %d: отдых — до 3600 секунд", i+1)
@@ -168,11 +174,12 @@ func (s *Service) writeItems(ctx context.Context, q *sqlcgen.Queries, userID, wo
 		DurationSec *int32    `json:"duration_sec"`
 		RestSec     *int32    `json:"rest_sec"`
 		Phase       string    `json:"phase"`
+		RoundNo     *int32    `json:"round_no"`
 	}
 	ids, rows := make([]uuid.UUID, len(in.Items)), make([]row, len(in.Items))
 	for i, it := range in.Items {
 		ids[i] = it.ExerciseID
-		rows[i] = row{ExerciseID: it.ExerciseID, OrderIndex: i, Sets: it.Sets, Reps: it.Reps, DurationSec: it.DurationSec, RestSec: it.RestSec, Phase: it.Phase}
+		rows[i] = row{ExerciseID: it.ExerciseID, OrderIndex: i, Sets: it.Sets, Reps: it.Reps, DurationSec: it.DurationSec, RestSec: it.RestSec, Phase: it.Phase, RoundNo: it.RoundNo}
 	}
 	usable, err := q.ListUsableExercises(ctx, sqlcgen.ListUsableExercisesParams{Ids: ids, Me: userID})
 	if err != nil {
@@ -306,7 +313,7 @@ func (s *Service) Workout(ctx context.Context, userID, id uuid.UUID) (WorkoutDet
 			RestBetweenExerciseSec: w.RestBetweenExerciseSec, Own: w.OwnerUserID != nil && *w.OwnerUserID == userID, Visibility: w.Visibility, Items: []ItemView{}}
 		for _, r := range rows {
 			d.Items = append(d.Items, ItemView{ID: r.ID, ExerciseID: r.ExerciseID, NameRu: r.NameRu, ExerciseType: r.ExerciseType,
-				Phase: r.Phase, Sets: r.Sets, Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec})
+				Phase: r.Phase, Sets: r.Sets, Reps: r.Reps, DurationSec: r.DurationSec, RestSec: r.RestSec, RoundNo: r.RoundNo})
 		}
 		return nil
 	})

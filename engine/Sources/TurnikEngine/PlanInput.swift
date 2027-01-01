@@ -35,6 +35,10 @@ public struct PlanItem: Codable, Sendable, Equatable {
     public var targetReps: Int?
     /// Вес отягощения, заданный в плане тренировки, кг.
     public var weightKg: Double?
+    /// Номер круга, если круги состоят из разных упражнений.
+    public var roundNo: Int?
+    /// «Сумма», начатая в другой день: сколько уже было сделано (в `targetReps` — остаток).
+    public var doneBefore: Int?
     public var exercise: ExerciseSpec
 
     public init(id: String, reps: Int? = nil, durationSec: Int? = nil, restSec: Int? = nil, sets: Int? = nil,
@@ -58,8 +62,18 @@ public struct PlanInput: Codable, Sendable, Equatable {
     public var sideRestSec: Int?
     public var warmupItems: [PlanItem] = []
     public var cooldownItems: [PlanItem] = []
-    /// Формат тренировки с сервера: CIRCUIT, SETS_REPS, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS.
+    /// Формат тренировки с сервера: CIRCUIT, SETS_REPS, LADDER, FOR_TIME, AMRAP, EMOM, TABATA, MAX_REPS; VOLUME — «Сумма».
     public var format: String?
+    /// «На максимум» поверх круговой или подходов: чисел нет, каждое упражнение — сколько сможешь. nil — как у формата.
+    public var toMax: Bool?
+    /// Идёт ли тренировка на максимум. MAX_REPS из каталога — это круговая на максимум.
+    public var isMax: Bool {
+        switch formatCode {
+        case "", "CIRCUIT", "SETS_REPS", "FOR_TIME": return toMax ?? false
+        case "MAX_REPS": return toMax ?? true
+        default: return false
+        }
+    }
     /// Длина тренировки в минутах; у AMRAP — окно.
     public var durationMinutes: Int?
     /// Сложность тренировки 1…5: от неё зависит время на подход с повторами.

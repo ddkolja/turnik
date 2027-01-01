@@ -22,6 +22,7 @@
 		44CE788538FFE2B1AB7D5471 /* Audit.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1A7EAB3092AD6CD25737301 /* Audit.swift */; };
 		4A92E12B90EB8D7FE1D2F3D2 /* Audit2.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7ECC1ABF8B18A82FC827DF1 /* Audit2.swift */; };
 		5D5ED0DCA28C5F371E4721D9 /* Audit6c.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92A8777CEB9DCEDD3C743BF7 /* Audit6c.swift */; };
+		5EF52B6986000654327778D7 /* MaxSwitch.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE02DBB8A1CDF61A96C0CDF /* MaxSwitch.swift */; };
 		747B477A4A55A0184EA026B3 /* AuditWatch2.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACC64409C60EA3F3D017050C /* AuditWatch2.swift */; };
 		7793AF9735DDB3FA46B8362B /* WatchDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC88D66188AFFBFE2DEA920D /* WatchDesign.swift */; };
 		7BB3257E058B58B8BDED9906 /* HealthWeight.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEFE3BB071575C1CE2EFCFE8 /* HealthWeight.swift */; };
@@ -81,6 +82,7 @@
 		B7ECC1ABF8B18A82FC827DF1 /* Audit2.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audit2.swift; sourceTree = "<group>"; };
 		BC88D66188AFFBFE2DEA920D /* WatchDesign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchDesign.swift; sourceTree = "<group>"; };
 		C102264CFC6AB406563FCD23 /* T01Auth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = T01Auth.swift; sourceTree = "<group>"; };
+		CCE02DBB8A1CDF61A96C0CDF /* MaxSwitch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaxSwitch.swift; sourceTree = "<group>"; };
 		CEFE3BB071575C1CE2EFCFE8 /* HealthWeight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWeight.swift; sourceTree = "<group>"; };
 		D1A7EAB3092AD6CD25737301 /* Audit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audit.swift; sourceTree = "<group>"; };
 		D601A0C5D47D4B433EB00B08 /* Audit6d.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Audit6d.swift; sourceTree = "<group>"; };
@@ -138,6 +140,7 @@
 				CEFE3BB071575C1CE2EFCFE8 /* HealthWeight.swift */,
 				34C9F0A2FA0462209DC2853A /* Login.swift */,
 				4EFFB81CC7092B9B89FBAF13 /* Login2.swift */,
+				CCE02DBB8A1CDF61A96C0CDF /* MaxSwitch.swift */,
 				AB397D6A7BBE5950A35EE32C /* PhoneHealth.swift */,
 				D66EDCC455BA676FD23FD878 /* PlayerExit.swift */,
 				33E78523BFE59598CB2D3AD1 /* Scenario.swift */,
@@ -290,6 +293,7 @@
 				7BB3257E058B58B8BDED9906 /* HealthWeight.swift in Sources */,
 				F9DB122AC408818272B687B4 /* Login.swift in Sources */,
 				26CF04E4C0C2DF73B658EFFC /* Login2.swift in Sources */,
+				5EF52B6986000654327778D7 /* MaxSwitch.swift in Sources */,
 				B1CFBEE8B7586B8133C5E3C8 /* PhoneHealth.swift in Sources */,
 				060C66DA2482BE3FB11CABBA /* PlayerExit.swift in Sources */,
 				4251C9AF4E892AA424CDB160 /* Scenario.swift in Sources */,

@@ -109,7 +109,8 @@ private let placeTitles: [String: String] = ["GYM": "Зал", "OUTDOOR": "Ули
 /// Форматы и их цвета — те же, что у метки в углу карточки в старом приложении.
 private let formatTitles: [(String, String, Color)] = [
     ("CIRCUIT", "Круговая", Color(red: 0.30, green: 0.67, blue: 0.97)), ("SETS_REPS", "Подходы", Color(red: 0.53, green: 0.56, blue: 0.59)),
-    ("FOR_TIME", "На время", Color(red: 1.0, green: 0.30, blue: 0.43)), ("AMRAP", "AMRAP", Color(red: 0.65, green: 0.37, blue: 0.92)),
+    ("MAX_REPS", "На максимум", Color(red: 1.0, green: 0.30, blue: 0.43)),
+    ("VOLUME", "Сумма", Color(red: 1.0, green: 0.42, blue: 0.21)), ("LADDER", "Лесенка", Color(red: 0.31, green: 0.80, blue: 0.77)), ("AMRAP", "AMRAP", Color(red: 0.65, green: 0.37, blue: 0.92)),
     ("EMOM", "EMOM", Color(red: 0.18, green: 0.83, blue: 0.45)), ("TABATA", "Табата", Color(red: 1.0, green: 0.72, blue: 0.0)),
 ]
 

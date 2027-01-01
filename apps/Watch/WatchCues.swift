@@ -3,8 +3,8 @@ import AVFoundation
 import WatchKit
 import TurnikEngine
 
-/// Сигналы тренировки на часах. Голоса на часах нет — только бипы отсчёта (те же `tick.wav` и `go.wav`, что играет
-/// телефон): последние секунды отдыха, заставки и упражнений с заложенным временем.
+/// Звук тренировки на часах: сигналы (те же `tick.wav` и `go.wav`, что у телефона) и голос, если его перенесли
+/// с телефона на часы (`voiceOnWatch`). Правила фраз общие с телефоном — в движке (`Voice`, `SpokenNames`).
 /// Выключаются и регулируются тем же экраном «Звук», что и на телефоне (`soundOn`, `signalsOn`, `signalVol`).
 @MainActor
 final class WatchCues {
@@ -18,8 +18,12 @@ final class WatchCues {
         guard !audioReady else { return }
         audioReady = true
         let s = AVAudioSession.sharedInstance()
-        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
+        try? s.setCategory(.playback, mode: .default, options: [.mixWithOthers])
         try? s.setActive(true)
+    }
+    /// Музыка на часах тише только на время фразы.
+    private func duck(_ on: Bool) {
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .default, options: on ? [.mixWithOthers, .duckOthers] : [.mixWithOthers])
     }
     private var lastKey = ""
     private var lastPhaseKey = ""
@@ -41,7 +45,12 @@ final class WatchCues {
         defer { lastStatus = state.status }
         // Последнее упражнение кончилось по таймеру.
         if state.status == .finished, lastStatus == .running, state.finishedByPlan, !state.byHand { play("go") }
+        if state.status == .finished, lastStatus == .running || lastStatus == .paused { say(sound: finishSound(finishedByPlan: state.finishedByPlan)) }
+        if state.status == .paused, lastStatus == .running { say(sound: "paused"); return }
+        if state.status == .running, lastStatus == .paused { say(sound: "resumed"); return }
         guard state.status == .running else { return }
+        let held = hold.next(state: state, plan: plan, workout: workout)
+        if !held.isEmpty { speak(held) }
         let remaining = Int((state.phaseRemaining ?? 0).rounded(.up))
         #if DEBUG
         UserDefaults.standard.set("run i=\(state.stepIndex) p=\(state.phase) r=\(remaining) pr=\(String(describing: state.phaseRemaining))", forKey: "cueProbe")
@@ -58,13 +67,56 @@ final class WatchCues {
             else if state.phase == .rest, !state.byHand { restStarted() }        // сам отметил «сделал» — без сигнала
             else if state.phase == .intro, !state.byHand, stepIndexMoved { play("go") }
         }
+        let (words, named) = names.next(workout: workout?.uuidString ?? "", phase: state.phase, stepIndex: state.stepIndex, plan: plan,
+                                        remaining: remaining, entering: entering, byHand: state.byHand,
+                                        repeats: state.repeatsStep, now: Date().timeIntervalSince1970)
+        if voiceEnabled, !words.isEmpty { speak(words, delay: state.phase == .exercise ? 0.5 : 0); return }   // говорит — бип не накладываем
         guard state.phaseRemaining != nil,
               let name = cueName(phase: state.phase, stepIndex: state.stepIndex, plan: plan, remaining: remaining, entering: entering)
         else { return }
-        // Сигналы — только бипы; слова «разминка», «отдых», названия упражнений на часах не звучат.
-        guard name == "tick" || name == "go" else { return }
-        play(name)
+        // Слова «пять … один», «разминка», «заминка» — только когда голос на часах.
+        if name == "tick" || name == "go" { play(name) } else if !named { say(sound: name) }
     }
+
+    // MARK: Голос
+
+    private var names = SpokenNames()
+    private var hold = HoldVoice()
+    private var voiceTask: Task<Void, Never>?
+    private var speaking: AVAudioPlayer?
+    private var voiceEnabled: Bool { enabled && WorkoutPrefs.bool(WorkoutPrefs.voiceOnWatch) }
+
+    /// Записанная фраза из папки сигналов: «пауза», «продолжить», счёт перед стартом.
+    private func say(sound name: String) {
+        guard name != "tick", name != "go", name != "end",
+              let u = Bundle.main.url(forResource: name, withExtension: "m4a") ?? Bundle.main.url(forResource: name, withExtension: "mp3") else { return }
+        speak(urls: [u], note: name)
+    }
+    private func speak(_ files: [String], delay: Double = 0) { speak(urls: files.compactMap(VoiceFiles.url), note: files.joined(separator: " "), delay: delay) }
+
+    /// Голос один: новая фраза обрывает прежнюю.
+    private func speak(urls: [URL], note: String, delay: Double = 0) {
+        guard voiceEnabled, !urls.isEmpty else { return }
+        voiceTask?.cancel(); speaking?.stop()
+        activateAudio()
+        onPlay?(note)
+        voiceTask = Task { @MainActor in
+            if delay > 0 { try? await Task.sleep(nanoseconds: UInt64(delay * 1e9)) }
+            duck(true)
+            defer { if !Task.isCancelled { duck(false) } }   // оборвала новая фраза — музыку вернёт она
+            for u in urls {
+                if Task.isCancelled { return }
+                guard let p = try? AVAudioPlayer(contentsOf: u) else { continue }
+                speaking = p
+                p.volume = Float(d.object(forKey: "voiceVol") as? Double ?? 1)
+                p.play()
+                while p.isPlaying { if Task.isCancelled { p.stop(); return }; try? await Task.sleep(nanoseconds: 40_000_000) }
+            }
+        }
+    }
+
+    /// Проверка голоса с экрана «Звук».
+    func previewVoice() { say(sound: "resumed") }
 
     /// Проверка сигнала с экрана «Звук»: играем бип, не дожидаясь тренировки.
     @discardableResult

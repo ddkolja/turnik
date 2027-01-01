@@ -262,7 +262,7 @@ func TestStats_PracticeDoesNotExtendStreak(t *testing.T) {
 	svc, _, uid := setup(t)
 	ctx := context.Background()
 	now := time.Date(2026, 12, 3, 20, 0, 0, 0, time.UTC)
-	if _, err := svc.Submit(ctx, uid, onDay("w", now.AddDate(0, 0, -2), 600, 50, []int32{8}, nil)); err != nil {
+	if _, err := svc.Submit(ctx, uid, onDay("w", now.AddDate(0, 0, -3), 600, 50, []int32{8}, nil)); err != nil {
 		t.Fatal(err)
 	}
 	for i, key := range []string{"p-today", "p-yesterday"} {
@@ -277,7 +277,7 @@ func TestStats_PracticeDoesNotExtendStreak(t *testing.T) {
 		t.Fatal(err)
 	}
 	if st.StreakDays != 0 {
-		t.Fatalf("серия: %d, ждали 0 — вчера и сегодня только практики, тренировка позавчера", st.StreakDays)
+		t.Fatalf("серия: %d, ждали 0 — вчера и сегодня только практики, тренировка три дня назад", st.StreakDays)
 	}
 	if st.Days["2026-12-03"] != 1 || st.Days["2026-12-02"] != 1 {
 		t.Fatalf("практики пропали из календаря: %v", st.Days)

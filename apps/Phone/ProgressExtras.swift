@@ -5,7 +5,7 @@ import Charts
 // Данные — GET /v1/progress; сервер уже посчитал всё (выравнивание карты по понедельникам, схлопывание повторов веса).
 
 struct ProgressData: Decodable {
-    struct Streak: Decodable { let current: Int; let best: Int; let freeze: Int; let toDays: Int }
+    struct Streak: Decodable { let current: Int; let best: Int; let weeks: Int?; let weekDays: Int?; let weekGoal: Int? }
     struct Record: Decodable, Hashable { let label: String; let value: String; let unit: String }
     struct Level: Decodable { let level: Int; let xpInLevel: Int; let xpForNext: Int }
     struct WeightPoint: Decodable, Identifiable, Hashable { let id: String; let kg: Double; let date: String }
@@ -96,7 +96,9 @@ struct WeekCard: View {
         return panel {
             VStack(spacing: 14) {
                 HStack {
-                    blockTitle(tr("Эта неделя"))
+                    let n = days.reduce(0) { $0 + $1.workouts }
+                    blockTitle(tr("За неделю"))
+                    Text(tf("%@ %@", n, plural(n, tr("тренировка"), tr("тренировки"), tr("тренировок"))) + " ·").font(.system(size: 13, weight: .bold)).fixedSize().accessibilityIdentifier("week-count")
                     Text(durationText(days.reduce(0) { $0 + $1.seconds })).font(.system(size: 13, weight: .bold)).fixedSize()
                         .opacity(days.contains { $0.seconds > 0 } ? 1 : 0)
                 }
@@ -212,13 +214,20 @@ struct StreakCard: View {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text("\(s.current)").font(.display(56)).accessibilityIdentifier("streak-current")
-                            Text(tf("%@ подряд", plural(s.current, tr("день"), tr("дня"), tr("дней")))).font(.display(24, .semibold)).foregroundStyle(T.textSecondary).lineLimit(2).minimumScaleFactor(0.7)
+                            Text(tf("%@ в серии", plural(s.current, tr("день"), tr("дня"), tr("дней")))).font(.display(24, .semibold)).foregroundStyle(T.textSecondary).lineLimit(2).minimumScaleFactor(0.7)
                         }
-                        Text(tf("%@ Лучшая серия · %@ %@", s.best, s.freeze, plural(s.freeze, tr("заморозка"), tr("заморозки"), tr("заморозок")))).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("streak-best")
+                        Text(tf("Лучшая серия: %@. Один день отдыха её не рвёт, два подряд рвут.", s.best)).font(.system(size: 13, weight: .semibold)).foregroundStyle(T.textSecondary).accessibilityIdentifier("streak-best")
                     }
                 }
-                HStack { Text(tf("До %@ дней", s.toDays)); Spacer(); Text("\(min(s.current, s.toDays))/\(s.toDays)") }.font(.system(size: 12)).foregroundStyle(T.textSecondary)
-                ProgressView(value: Double(min(s.current, s.toDays)), total: Double(max(1, s.toDays))).tint(T.accent)
+                // Неделя идёт в недельную серию, если занимались шесть дней (владелец, 01.01.2027).
+                if let weeks = s.weeks, let days = s.weekDays, let goal = s.weekGoal {
+                    HStack {
+                        Text(tf("Недель подряд: %@", weeks)).font(.system(size: 15, weight: .bold)).foregroundStyle(T.text).accessibilityIdentifier("streak-weeks")
+                        Spacer()
+                        Text(tf("эта неделя: %@ из %@ дней", min(days, goal), goal)).accessibilityIdentifier("streak-week-days")
+                    }.font(.system(size: 13)).foregroundStyle(T.textSecondary)
+                    ProgressView(value: Double(min(days, goal)), total: Double(max(1, goal))).tint(T.accent)
+                }
             }
         }
     }

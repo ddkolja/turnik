@@ -25,7 +25,7 @@ var (
 	muscleOrder    = []string{"CHEST", "BACK", "SHOULDERS", "ARMS", "CORE", "LEGS", "FULL_BODY", "CARDIO_GROUP"}
 	practiceOrder  = []string{"BREATHING", "VOCAL", "EYES"}
 	practiceLabels = map[string]string{"BREATHING": "Дыхание", "VOCAL": "Вокал", "EYES": "Глаза"}
-	formatLabels   = map[string]string{"CIRCUIT": "Круговая", "SETS_REPS": "Подходы", "MAX_REPS": "На максимум", "FOR_TIME": "На время", "AMRAP": "AMRAP", "EMOM": "EMOM", "TABATA": "Табата", "VOLUME": "Объём"}
+	formatLabels   = map[string]string{"CIRCUIT": "Круговая", "SETS_REPS": "Подходы", "LADDER": "Лесенка", "MAX_REPS": "На максимум", "FOR_TIME": "Круговая", "AMRAP": "AMRAP", "EMOM": "EMOM", "TABATA": "Табата", "VOLUME": "Сумма"}
 	catOpts        = []opt{{"STRENGTH", "Силовое"}, {"CARDIO", "Кардио"}, {"FLEXIBILITY", "Гибкость"}, {"BALANCE", "Баланс"}, {"WARMUP", "Разминка"}, {"COOLDOWN", "Заминка"}}
 )
 

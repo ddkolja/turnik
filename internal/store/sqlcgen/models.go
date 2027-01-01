@@ -159,6 +159,16 @@ type ExerciseEquipment struct {
 	EquipmentID uuid.UUID `json:"equipmentId"`
 }
 
+type ExerciseGoal struct {
+	ID         uuid.UUID          `json:"id"`
+	UserID     uuid.UUID          `json:"userId"`
+	ExerciseID uuid.UUID          `json:"exerciseId"`
+	Goal       int32              `json:"goal"`
+	StartedAt  pgtype.Timestamptz `json:"startedAt"`
+	EndsOn     pgtype.Date        `json:"endsOn"`
+	CreatedAt  pgtype.Timestamptz `json:"createdAt"`
+}
+
 type ExerciseProgression struct {
 	FromExerciseID uuid.UUID `json:"fromExerciseId"`
 	ToExerciseID   uuid.UUID `json:"toExerciseId"`

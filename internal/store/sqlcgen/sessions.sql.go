@@ -30,6 +30,54 @@ func (q *Queries) AddXP(ctx context.Context, arg AddXPParams) error {
 	return err
 }
 
+const createChallenge = `-- name: CreateChallenge :one
+INSERT INTO exercise_goals (user_id, exercise_id, goal, started_at, ends_on)
+SELECT $1::uuid, e.id, $2::int, $3::timestamptz, $4::date
+FROM exercises e
+WHERE e.id = $5 AND e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = $1::uuid)
+  AND (SELECT count(*) FROM exercise_goals u WHERE u.user_id = $1::uuid) < 20
+RETURNING id
+`
+
+type CreateChallengeParams struct {
+	UserID     uuid.UUID          `json:"userId"`
+	Goal       int32              `json:"goal"`
+	StartedAt  pgtype.Timestamptz `json:"startedAt"`
+	EndsOn     pgtype.Date        `json:"endsOn"`
+	ExerciseID uuid.UUID          `json:"exerciseId"`
+}
+
+// Только видимое человеку упражнение и не больше 20 челленджей сразу.
+func (q *Queries) CreateChallenge(ctx context.Context, arg CreateChallengeParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, createChallenge,
+		arg.UserID,
+		arg.Goal,
+		arg.StartedAt,
+		arg.EndsOn,
+		arg.ExerciseID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteChallenge = `-- name: DeleteChallenge :execrows
+DELETE FROM exercise_goals WHERE id = $1 AND user_id = $2
+`
+
+type DeleteChallengeParams struct {
+	ID     uuid.UUID `json:"id"`
+	UserID uuid.UUID `json:"userId"`
+}
+
+func (q *Queries) DeleteChallenge(ctx context.Context, arg DeleteChallengeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteChallenge, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteLiveWorkout = `-- name: DeleteLiveWorkout :exec
 DELETE FROM live_workouts WHERE user_id = $1 AND workout = $2
 `
@@ -447,6 +495,60 @@ func (q *Queries) LastSessionsOfWorkout(ctx context.Context, arg LastSessionsOfW
 	for rows.Next() {
 		var i LastSessionsOfWorkoutRow
 		if err := rows.Scan(&i.ID, &i.StartedAt, &i.DurationSec); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listChallenges = `-- name: ListChallenges :many
+SELECT c.id, c.exercise_id, e.name_ru AS name, (e.exercise_type = 'TIME')::boolean AS is_time, c.goal, c.started_at, c.ends_on,
+       coalesce((SELECT sum(CASE WHEN e.exercise_type = 'TIME' THEN coalesce(nullif((SELECT sum(t) FROM unnest(x.seconds) t), 0), x.duration_sec, (SELECT sum(r) FROM unnest(x.reps) r), 0)
+                                 ELSE (SELECT coalesce(sum(r), 0) FROM unnest(x.reps) r) END)
+                 FROM workout_sessions s JOIN session_exercises x ON x.session_id = s.id
+                 WHERE s.user_id = c.user_id AND s.status = 'finished' AND s.started_at >= c.started_at
+                   AND NOT x.skipped AND x.exercise_id = c.exercise_id), 0)::bigint AS done
+FROM exercise_goals c JOIN exercises e ON e.id = c.exercise_id
+WHERE c.user_id = $1
+ORDER BY c.created_at
+`
+
+type ListChallengesRow struct {
+	ID         uuid.UUID          `json:"id"`
+	ExerciseID uuid.UUID          `json:"exerciseId"`
+	Name       string             `json:"name"`
+	IsTime     bool               `json:"isTime"`
+	Goal       int32              `json:"goal"`
+	StartedAt  pgtype.Timestamptz `json:"startedAt"`
+	EndsOn     pgtype.Date        `json:"endsOn"`
+	Done       int64              `json:"done"`
+}
+
+// У записанного руками времени подходов нет: там секунды лежат в reps.
+// Сделанное — все повторы (у упражнений на время — секунды) этого упражнения в тренировках с начала челленджа.
+func (q *Queries) ListChallenges(ctx context.Context, userID uuid.UUID) ([]ListChallengesRow, error) {
+	rows, err := q.db.Query(ctx, listChallenges, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListChallengesRow
+	for rows.Next() {
+		var i ListChallengesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ExerciseID,
+			&i.Name,
+			&i.IsTime,
+			&i.Goal,
+			&i.StartedAt,
+			&i.EndsOn,
+			&i.Done,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

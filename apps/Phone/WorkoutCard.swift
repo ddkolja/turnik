@@ -17,24 +17,29 @@ struct CardPhase: Decodable {
 
 /// Упражнение основной части на карточке; правится на месте, как на странице тренировки в старом приложении.
 struct CardItem: Codable, Identifiable, Equatable {
-    struct Ex: Codable, Equatable { let id: String; let nameRu: String; let nameEn: String?; let exerciseType: String? }
+    struct Ex: Codable, Equatable { let id: String; let nameRu: String; let nameEn: String?; let exerciseType: String?; var defaultReps: Int? = nil }
     var id: String
     var exercise: Ex
     var sets: Int?
     var reps: Int?
     var durationSec: Int?
     var restSec: Int?
-    /// Общий объём «по подходам», повторов.
-    var volume: Int?
     var weightKg: Double?
     var amrap: Bool?
     var targetReps: Int?
+    /// Номер круга, если круги состоят из разных упражнений.
+    var roundNo: Int?
 
-    /// Объём, который предстоит набрать: свой или подходы × круги × повторы.
-    func total(cycles: Int) -> Int { volume ?? max(sets ?? 1, 1) * max(cycles, 1) * (reps ?? 10) }
+    /// Сколько повторов выйдет всего.
+    func total(cycles: Int) -> Int { max(sets ?? 1, 1) * max(cycles, 1) * (reps ?? 10) }
     var isTime: Bool { exercise.exerciseType == "TIME" || ((durationSec ?? 0) > 0 && (reps ?? 0) == 0) }
-    var line: String {
+    /// Строка сама по себе «сколько сможешь»: числа в плане нет.
+    var isOpen: Bool { !isTime && (amrap == true || (reps ?? 0) == 0) }
+    var line: String { line(toMax: false) }
+    func line(toMax: Bool) -> String {
         let s = max(sets ?? 1, 1)
+        if !toMax, let t = targetReps, t > 0 { return tf("всего %@", t) }
+        if toMax || isOpen { return s > 1 ? "\(s) × \(tr("макс"))" : tr("макс") }
         let v = isTime ? "\(durationSec ?? 0) \(tr("с"))" : "\(reps ?? 0)"
         return s > 1 ? "\(s) × \(v)" : (isTime ? v : "× \(v)")
     }
@@ -44,20 +49,23 @@ struct CardItem: Codable, Identifiable, Equatable {
 enum CardLine: Identifiable {
     case one(CardItem), ladder([CardItem], open: Bool)
     var id: String { switch self { case .one(let i): i.id; case .ladder(let r, _): "ladder-\(r[0].id)" } }
-    var ids: Set<String> { switch self { case .one(let i): [i.id]; case .ladder(let r, _): Set(r.map(\.id)) } }
+    var items: [CardItem] { switch self { case .one(let i): [i]; case .ladder(let r, _): r } }
+    var ids: Set<String> { Set(items.map(\.id)) }
 
-    static func list(_ main: [CardItem], open: Set<String>, flat: Bool) -> [CardLine] {
+    static func list(_ main: [CardItem], open: Set<String>, flat: Bool, format: String? = nil) -> [CardLine] {
+        // Формат «Лесенка»: упражнение со всеми ступенями — одна строка, и переставляется она целиком.
+        if format == "LADDER" { return consecutiveRuns(main) { $0.exercise.id }.map { .ladder($0, open: false) } }
         if flat { return main.map { .one($0) } }
-        return consecutiveRuns(main) { $0.exercise.id }.flatMap { r -> [CardLine] in
+        return consecutiveRuns(main) { "\($0.exercise.id)-\($0.roundNo ?? 0)" }.flatMap { r -> [CardLine] in
             guard r.count > 1 else { return [.one(r[0])] }
             let isOpen = open.contains(r[0].id)
             return [.ladder(r, open: isOpen)] + (isOpen ? r.map { .one($0) } : [])
         }
     }
     /// «2, 3, 4, 3, 2»; несколько подходов — «5 × 10».
-    static func steps(_ r: [CardItem]) -> String {
+    static func steps(_ r: [CardItem], toMax: Bool = false) -> String {
         r.map { i in
-            let n = max(i.sets ?? 1, 1), v = i.isTime ? "\(i.durationSec ?? 0) \(tr("с"))" : (i.reps ?? 0) > 0 ? "\(i.reps!)" : tr("макс")
+            let n = max(i.sets ?? 1, 1), v = toMax || i.isOpen ? tr("макс") : i.isTime ? "\(i.durationSec ?? 0) \(tr("с"))" : "\(i.reps ?? 0)"
             return n > 1 ? "\(n) × \(v)" : v
         }.joined(separator: ", ")
     }
@@ -104,6 +112,7 @@ struct CardData: Decodable {
     var difficulty: Int?
     var imageUrl: String?
     var format: String?
+    var toMax: Bool?
     var durationMinutes: Int?
     struct BasedOn: Decodable { let id: String; let name: String }
     var basedOn: BasedOn?
@@ -128,6 +137,8 @@ struct WorkoutCardView: View {
     private enum SaveNote: Equatable { case none, saving, saved, waiting, failed(String) }
     @State private var editing: CardItem?
     @State private var replacing: CardItem?
+    private struct LadderTarget: Identifiable { let items: [CardItem]; var id: String { items[0].id } }
+    @State private var ladder: LadderTarget?
     @State private var adding = false
     @State private var reorder = false
     @State private var openLadders: Set<String> = []
@@ -166,21 +177,21 @@ struct WorkoutCardView: View {
                 }
             }
             .sheet(item: $editing) { it in
-                ItemEditor(item: it, bySets: card.map(bySets) ?? false, cycles: card?.cycles ?? 1, onSave: { upd in
+                ItemEditor(item: it, toMax: card?.isMax ?? false, showsSets: card.map(bySets) ?? false, isSum: card?.format == "VOLUME", onSave: { upd in
                     change(.main) { c in if let i = c.main.firstIndex(where: { $0.id == upd.id }) { c.main[i] = upd } }
-                }, onReplace: { replacing = it }, onRemove: { change(.main) { c in c.main.removeAll { $0.id == it.id } } })
+                }, onReplace: { replacing = it }, onRemove: { change(.main) { c in c.main.removeAll { $0.id == it.id }; c.settle() } })
                 .presentationDetents([.large])
             }
+            .sheet(item: $ladder) { ladderSheet($0) }
             .sheet(item: $replacing) { old in
                 ExercisePicker(similarTo: old.exercise.id) { ex in
                     let t = ex.exerciseType == "TIME"
                     change(.main) { c in
+                        if c.format == "LADDER" { c.replaceLadder(old.id, with: ex); return }
                         guard let i = c.main.firstIndex(where: { $0.id == old.id }) else { return }
-                        // «По подходам» объём остаётся: было 50 — и у нового 50.
-                        let volume = bySets(c) && !t && !old.isTime ? c.main[i].total(cycles: c.cycles) : nil
                         c.main[i].exercise = .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType)
-                        c.main[i].reps = t ? nil : (ex.defaultReps ?? 10); c.main[i].durationSec = t ? (ex.defaultDurationSec ?? 30) : nil
-                        c.main[i].volume = volume; c.main[i].weightKg = nil; c.main[i].amrap = nil; c.main[i].targetReps = nil
+                        c.main[i].reps = t ? nil : c.format == "VOLUME" ? c.main[i].reps ?? 100 : (ex.defaultReps ?? 10); c.main[i].durationSec = t ? (ex.defaultDurationSec ?? 30) : nil
+                        c.main[i].weightKg = nil; c.main[i].amrap = nil; c.main[i].targetReps = nil
                     }
                 }
             }
@@ -188,8 +199,9 @@ struct WorkoutCardView: View {
                 ExercisePicker { ex in
                     let t = ex.exerciseType == "TIME"
                     let it = CardItem(id: "n-\(UUID().uuidString)", exercise: .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType),
-                                      sets: ex.defaultSets ?? 1, reps: t ? nil : (ex.defaultReps ?? 10), durationSec: t ? (ex.defaultDurationSec ?? 30) : nil, restSec: 60)
-                    change(.main) { $0.main.append(it) }
+                                      sets: card.map(bySets) == true ? ex.defaultSets ?? 1 : 1, reps: t ? nil : card?.format == "VOLUME" ? 100 : (ex.defaultReps ?? 10), durationSec: t ? (ex.defaultDurationSec ?? 30) : nil, restSec: 60)
+                    change(.main) { c in var it = it; it.roundNo = c.main.last?.roundNo; c.main.append(it) }
+                    if card?.format == "LADDER" { DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { ladder = LadderTarget(items: [it]) } }
                 }
             }
         }
@@ -221,6 +233,11 @@ struct WorkoutCardView: View {
         return r.allSatisfy { $0 == f } ? f : nil
     }
 
+    /// Выбранный набор запоминается, а убирают разминку и заминку только на этот раз (владелец, 31.12.2026).
+    private func setPhase(_ v: CardPhase, _ key: WritableKeyPath<CardData, CardPhase>, _ part: Part) {
+        if v.selected != card?[keyPath: key].selected { change(part) { $0[keyPath: key] = v } } else { card?[keyPath: key] = v }
+    }
+
     private func setAllRest(_ v: Int) { change(.main) { c in for i in c.main.indices { c.main[i].restSec = v } } }
 
     // MARK: сохранение — каждая правка сразу
@@ -235,9 +252,9 @@ struct WorkoutCardView: View {
             switch p {
             case .main: draft.main = c.main; draft.cycles = c.cycles
             case .cycleRest: draft.cycleRestSec = c.cycleRestSec
-            case .format: draft.format = c.format
-            case .warmup: draft.warmup = .init(include: c.warmup.include, selected: c.warmup.selected)
-            case .cooldown: draft.cooldown = .init(include: c.cooldown.include, selected: c.cooldown.selected)
+            case .format: draft.format = c.format; draft.toMax = c.toMax
+            case .warmup: draft.warmup = .init(include: true, selected: c.warmup.selected)
+            case .cooldown: draft.cooldown = .init(include: true, selected: c.cooldown.selected)
             }
         }
         CardDrafts.write(target.id, draft)
@@ -294,15 +311,17 @@ struct WorkoutCardView: View {
             heroSection(c)
             formatSection(c)
             Section {
-                if !bySets(c) {   // в «подходах» кругов и отдыха по таймеру нет
-                Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { v in change(.main) { $0.cycles = v } }), in: 1...100) {
+                if !oneRun(c), !bySets(c) {
+                Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { v in change(.main) { $0.setCycles(v) } }), in: 1...100) {
                     LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
                 }.accessibilityIdentifier("card-cycles")
+                }
+                if c.format != "VOLUME" {
                 SecondsField(title: commonRest(c) == nil ? tr("Отдых у всех (сейчас разный)") : tr("Отдых у всех"),
                              value: Binding(get: { card.flatMap(commonRest) ?? 0 }, set: { setAllRest($0) }), live: true, id: "card-rest")
-                if c.cycles > 1 {
-                    SecondsField(title: tr("Отдых между кругами"), value: Binding(get: { card?.cycleRestSec ?? c.cycleRestSec }, set: { v in change(.cycleRest) { $0.cycleRestSec = v } }), live: true, id: "card-cycle-rest")
                 }
+                if !oneRun(c), !bySets(c), c.cycles > 1 {
+                    SecondsField(title: tr("Отдых между кругами"), value: Binding(get: { card?.cycleRestSec ?? c.cycleRestSec }, set: { v in change(.cycleRest) { $0.cycleRestSec = v } }), live: true, id: "card-cycle-rest")
                 }
                 if c.hasVersion {
                     HStack {
@@ -313,42 +332,42 @@ struct WorkoutCardView: View {
                     }
                 }
             }.listRowBackground(T.surface)
-            phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { v in change(.warmup) { $0.warmup = v } }))
+            phaseSection(tr("Разминка"), id: "warmup", binding: Binding(get: { card?.warmup ?? c.warmup }, set: { v in setPhase(v, \.warmup, .warmup) }))
             Section {
-                let lines = CardLine.list(c.main, open: openLadders, flat: reorder)
+                let lines = CardLine.list(c.main, open: openLadders, flat: reorder, format: c.format)
                 ForEach(lines) { l in
                     switch l {
                     case .ladder(let r, let open):
-                    Button { withAnimation { if open { openLadders.remove(r[0].id) } else { openLadders.insert(r[0].id) } } } label: {
+                    Button { if c.format == "LADDER" { ladder = LadderTarget(items: r); return }; withAnimation { if open { openLadders.remove(r[0].id) } else { openLadders.insert(r[0].id) } } } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(r[0].exercise.nameRu).foregroundStyle(T.text)
                                 Spacer()
-                                if !r.contains(where: { $0.isTime || ($0.reps ?? 0) == 0 }) { Text(tf("всего %@", r.reduce(0) { $0 + $1.total(cycles: c.cycles) })).foregroundStyle(T.textSecondary).monospacedDigit() }
-                                Image(systemName: open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(T.textSecondary)
+                                if !c.isMax, !r.contains(where: { $0.isTime || $0.isOpen }) { Text(tf("всего %@", r.reduce(0) { $0 + $1.total(cycles: c.cycles) })).foregroundStyle(T.textSecondary).monospacedDigit() }
+                                Image(systemName: c.format == "LADDER" ? "chevron.right" : open ? "chevron.up" : "chevron.down").font(.caption).foregroundStyle(T.textSecondary)
                             }
-                            Text(CardLine.steps(r)).font(.subheadline).foregroundStyle(T.textSecondary).monospacedDigit()
+                            Text(CardLine.steps(r, toMax: c.isMax)).font(.subheadline).foregroundStyle(T.textSecondary).monospacedDigit()
                         }
                     }.accessibilityIdentifier("card-ladder-\(r[0].exercise.id)")
                     case .one(let it):
                     Button { editing = it } label: {
-                        HStack {
-                            Text(it.exercise.nameRu).foregroundStyle(T.text)
-                            Spacer()
-                            if bySets(c), !it.isTime {
-                                Text(tf("всего %@", it.total(cycles: c.cycles))).foregroundStyle(T.textSecondary).monospacedDigit()
-                            } else {
-                                Text(it.line).foregroundStyle(T.textSecondary).monospacedDigit()
-                                if !bySets(c), it.id != c.main.last?.id { Text("· \(it.restSec ?? 0) \(tr("с"))").font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let r = c.roundStart(it) { Text(tf("Круг %@", r)).font(.caption.weight(.heavy)).foregroundStyle(T.accentText).accessibilityIdentifier("card-round-\(r)") }
+                            HStack {
+                                Text(it.exercise.nameRu).foregroundStyle(T.text)
+                                Spacer()
+                                Text(c.format == "VOLUME" && !it.isTime ? tf("всего %@", it.reps ?? 0) : it.line(toMax: c.isMax)).foregroundStyle(T.textSecondary).monospacedDigit()
+                                // После последнего упражнения круга — отдых между кругами, он выше.
+                                if c.format != "VOLUME", bySets(c) || !c.endsRound(it) { Text("· \(it.restSec ?? 0) \(tr("с"))").font(.caption).foregroundStyle(T.textSecondary).monospacedDigit() }
                             }
                         }
                     }.accessibilityIdentifier("card-item-\(it.exercise.id)")
                     }
                 }
-                .onDelete { idx in let gone = idx.reduce(into: Set<String>()) { $0.formUnion(lines[$1].ids) }; change(.main) { $0.main.removeAll { gone.contains($0.id) } } }
+                .onDelete { idx in let gone = idx.reduce(into: Set<String>()) { $0.formUnion(lines[$1].ids) }; change(.main) { c in c.main.removeAll { gone.contains($0.id) }; c.settle() } }
                 // Перестановка — по отдельным строкам: лесенки раскрываются кнопкой «Порядок».
-                .onMove(perform: lines.count == c.main.count && !lines.contains { if case .ladder = $0 { true } else { false } }
-                        ? { from, to in change(.main) { $0.main.move(fromOffsets: from, toOffset: to) } } : nil)
+                .onMove(perform: c.format == "LADDER" ? { from, to in change(.main) { var l = lines; l.move(fromOffsets: from, toOffset: to); $0.main = l.flatMap(\.items) } } : lines.count == c.main.count && !lines.contains { if case .ladder = $0 { true } else { false } }
+                        ? { from, to in change(.main) { $0.main.move(fromOffsets: from, toOffset: to); $0.settle() } } : nil)
                 Button { adding = true } label: { Label(tr("Добавить упражнение"), systemImage: "plus") }.accessibilityIdentifier("card-add")
             } header: {
                 HStack {
@@ -360,7 +379,7 @@ struct WorkoutCardView: View {
                     }
                 }
             }.listRowBackground(T.surface)
-            phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { v in change(.cooldown) { $0.cooldown = v } }))
+            phaseSection(tr("Заминка"), id: "cooldown", binding: Binding(get: { card?.cooldown ?? c.cooldown }, set: { v in setPhase(v, \.cooldown, .cooldown) }))
             if c.own == true { visibilitySection(c) }
             }
         }
@@ -395,7 +414,8 @@ struct WorkoutCardView: View {
                         .frame(height: 150).frame(maxWidth: .infinity).clipShape(RoundedRectangle(cornerRadius: 12)).accessibilityIdentifier("card-cover")
                 }
                 HStack(spacing: 8) {
-                    if let f = c.format, let t = ExLabels.formats[f] { badge(t.uppercased(), color: T.accentText) }
+                    if let t = ExLabels.formats[c.shape] { badge(t.uppercased(), color: T.accentText) }
+                    if c.isMax { badge(tr("На максимум").uppercased(), color: T.accentText) }
                     if let m = c.durationMinutes, m > 0 { badge("\(m) " + tr("МИН"), color: T.textSecondary) }
                     if let d = c.difficulty { badge(tf("Уровень %@/5", d), color: T.textSecondary) }
                     badge("\(Set(c.main.map(\.exercise.id)).count) " + tr("УПР"), color: T.textSecondary)
@@ -410,38 +430,39 @@ struct WorkoutCardView: View {
         }
     }
 
-    private func bySets(_ c: CardData) -> Bool { c.format == "SETS_REPS" }
-
-    /// Вид — под себя: по кругам или по подходам; помнится для этой тренировки на всех устройствах.
-    private func formatSection(_ c: CardData) -> some View {
-        Section {
-            Picker("", selection: Binding(get: { bySets(card ?? c) }, set: { setFormat($0 ? "SETS_REPS" : "CIRCUIT") })) {
-                Text(tr("По кругам")).tag(false); Text(tr("По подходам")).tag(true)
-            }.pickerStyle(.segmented).accessibilityIdentifier("card-by-sets")
-            if !bySets(c) {
-                Picker(tr("Формат"), selection: Binding(get: { card?.format ?? c.format ?? "CIRCUIT" }, set: { setFormat($0) })) {
-                    ForEach(["CIRCUIT", "MAX_REPS", "FOR_TIME", "AMRAP", "EMOM", "TABATA"], id: \.self) { Text(ExLabels.formats[$0] ?? $0).tag($0) }
-                }.accessibilityIdentifier("card-format")
-            }
-        } footer: {
-            switch c.format ?? "CIRCUIT" {
-            case "CIRCUIT": Text(tr("Все упражнения по очереди, затем следующий круг."))
-            case "SETS_REPS": Text(tr("Общий объём каждого упражнения любыми порциями. Без кругов и таймеров."))
-            default: EmptyView()
-            }
-        }.listRowBackground(T.surface)
+    private func ladderSheet(_ t: LadderTarget) -> some View {
+        let first = t.items[0], ids = t.items.map(\.id)
+        let others = (card?.main.count ?? 0) - t.items.count   // сервер хранит до 60 строк
+        return LadderSheet(name: first.exercise.nameRu, isTime: first.isTime, start: t.items.map { $0.isTime ? $0.durationSec ?? 30 : $0.reps ?? 10 },
+                           startRest: first.restSec ?? 60, limit: 60 - others,
+                           onSave: { n, rest in change(.main) { $0.setLadder(ids, reps: n, rest: rest) } },
+                           onReplace: { replacing = card?.main.first { ids.contains($0.id) } },
+                           onRemove: { change(.main) { $0.main.removeAll { ids.contains($0.id) } } })
     }
 
-    private func setFormat(_ v: String) {
-        guard let c = card, (c.format ?? "CIRCUIT") != v else { return }
-        // Из подходов в круги: кругов столько, сколько было подходов, по одному подходу в круге.
-        let most = c.main.compactMap(\.sets).max() ?? 1
-        if bySets(c), most > 1 {
-            change(.format, .main) { c in
-                c.format = v; c.cycles = min(100, max(c.cycles, most))
-                for i in c.main.indices { c.main[i].sets = 1 }
+    /// Лесенка и «Сумма» проходятся один раз, кругов у них нет.
+    private func oneRun(_ c: CardData) -> Bool { c.format == "LADDER" || c.format == "VOLUME" }
+    private func bySets(_ c: CardData) -> Bool { c.format == "SETS_REPS" }
+
+    /// Формат стоит как задуман (владелец, 31.12.2026); здесь только «на максимум» и пояснение.
+    private func formatSection(_ c: CardData) -> some View {
+        Section {
+            if c.canMax {
+                Toggle(tr("На максимум"), isOn: Binding(get: { (card ?? c).isMax }, set: { v in change(.format, .main) { $0.setMax(v) } }))
+                    .tint(T.accent).accessibilityIdentifier("card-to-max")
             }
-        } else { change(.format) { $0.format = v } }
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                switch c.shape {
+                case "CIRCUIT": Text(tr("Все упражнения по очереди, затем следующий круг."))
+                case "SETS_REPS": Text(tr("Все подходы одного упражнения с отдыхом, затем следующее."))
+                case "LADDER": Text(tr("Вся лесенка первого упражнения, потом вся лесенка следующего. Сделал меньше — после отдыха добираешь остаток."))
+                case "VOLUME": Text(tr("Вбиваешь каждый подход, остаток уменьшается. Отдыхаешь сколько нужно. Упражнения можно чередовать в любой момент."))
+                default: EmptyView()
+                }
+                if c.isMax { Text(tr("Чисел нет: делаешь сколько сможешь и вписываешь после подхода. Планка идёт секундомером, пока не остановишь.")) }
+            }
+        }.listRowBackground(T.surface)
     }
 
     private func badge(_ t: String, color: Color) -> some View {
@@ -555,9 +576,7 @@ struct WorkoutCardView: View {
     @ViewBuilder private func phaseSection(_ title: String, id: String, binding: Binding<CardPhase>) -> some View {
         let p = binding.wrappedValue
         Section(title) {
-            if !WorkoutPrefs.bool(id == "warmup" ? WorkoutPrefs.warmupOn : WorkoutPrefs.cooldownOn) {
-                Text(tr("Выключено в настройках тренировки")).foregroundStyle(T.textSecondary).accessibilityIdentifier("card-\(id)-off")
-            } else if p.options.isEmpty {
+            if p.options.isEmpty {
                 Text(tr("Нет наборов")).foregroundStyle(T.textSecondary)
             } else {
                 Toggle(tr("Включить"), isOn: binding.include).tint(T.accent).accessibilityIdentifier("card-\(id)-toggle")
@@ -594,12 +613,6 @@ struct WorkoutCardView: View {
             var c = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: target.id))
             if let left = CardDrafts.read(target.id) { draft = left; left.apply(to: &c) }
             card = c
-            // До сборки 39 вид хранился только на телефоне.
-            let key = "format.\(target.id)"
-            if let old = UserDefaults.standard.string(forKey: key) {
-                UserDefaults.standard.removeObject(forKey: key)
-                if !old.isEmpty, old != c.format { setFormat(old) }
-            }
         } catch { self.error = loadText(error) }
     }
 
@@ -635,8 +648,8 @@ struct WorkoutCardView: View {
         guard let c = card else { return }
         starting = true; defer { starting = false }
         m.wakeWatch()
-        func pick(_ p: CardPhase, _ on: String) -> String { (!p.include || p.selected == nil) ? "none" : WorkoutPrefs.routine(p.selected!, on) }
-        let warm = pick(c.warmup, WorkoutPrefs.warmupOn), cool = pick(c.cooldown, WorkoutPrefs.cooldownOn)
+        func pick(_ p: CardPhase) -> String { p.include ? p.selected ?? "none" : "none" }
+        let warm = pick(c.warmup), cool = pick(c.cooldown)
         do {
             saving?.cancel()
             if CardDrafts.read(target.id) != nil { saveNote = .saving; await saveNow() }
@@ -653,6 +666,70 @@ struct WorkoutCardView: View {
 }
 
 extension CardData {
+    /// Порядок упражнений: MAX_REPS из каталога — это круговая, «на максимум» — признак поверх неё.
+    var shape: String { format == nil || format == "MAX_REPS" || format == "FOR_TIME" ? "CIRCUIT" : format! }
+    var canMax: Bool { shape == "CIRCUIT" || shape == "SETS_REPS" }
+    var isMax: Bool { canMax && (toMax ?? (format == "MAX_REPS")) }
+
+    /// Ступени лесенки на месте этих строк: упражнение и вес прежние, отдых у всех один.
+    mutating func setLadder(_ ids: [String], reps: [Int], rest: Int) {
+        guard let at = main.firstIndex(where: { ids.contains($0.id) }), !reps.isEmpty else { return }
+        let first = main[at]
+        main.removeAll { ids.contains($0.id) }
+        main.insert(contentsOf: reps.enumerated().map { n, r in
+            var x = first
+            if n > 0 { x.id = "n-\(UUID().uuidString)" }
+            x.sets = 1; if x.isTime { x.durationSec = r } else { x.reps = r }; x.restSec = rest; x.amrap = nil; x.targetReps = nil
+            return x
+        }, at: at)
+    }
+
+    /// Другое упражнение на тех же ступенях. Повторы сменились на секунды — ступени строят заново.
+    mutating func replaceLadder(_ id: String, with ex: ExerciseRow) {
+        guard let run = consecutiveRuns(main, by: { $0.exercise.id }).first(where: { $0.contains { $0.id == id } }) else { return }
+        let t = ex.exerciseType == "TIME", ids = Set(run.map(\.id))
+        for i in main.indices where ids.contains(main[i].id) {
+            let n = main[i].isTime ? main[i].durationSec : main[i].reps
+            main[i].exercise = .init(id: ex.id, nameRu: ex.nameRu, nameEn: nil, exerciseType: ex.exerciseType)
+            main[i].reps = t ? nil : n; main[i].durationSec = t ? n : nil
+            main[i].weightKg = nil; main[i].amrap = nil; main[i].targetReps = nil
+        }
+    }
+
+    /// Числа остаются в строках: выключил — всё как было. Если чисел не было ни у одной, ставятся обычные для упражнения.
+    mutating func setMax(_ on: Bool) {
+        format = shape; toMax = on
+        guard !on else { return }
+        let reps = main.indices.filter { !main[$0].isTime && main[$0].targetReps == nil }
+        guard !reps.isEmpty, reps.allSatisfy({ main[$0].isOpen }) else { return }
+        for i in reps { main[i].amrap = nil; main[i].reps = max(1, main[i].exercise.defaultReps ?? 10) }
+    }
+
+    /// Номер круга, если с этой строки он начинается (только у кругов из разных упражнений).
+    func roundStart(_ it: CardItem) -> Int? {
+        guard format != "SETS_REPS", let r = it.roundNo, main.first(where: { $0.roundNo == r })?.id == it.id else { return nil }
+        return r
+    }
+    func endsRound(_ it: CardItem) -> Bool { it.id == main.last?.id || (it.roundNo != nil && main.last { $0.roundNo == it.roundNo }?.id == it.id) }
+
+    /// После перестановки и удаления строк круги пересчитываются.
+    mutating func settle() {
+        guard main.contains(where: { $0.roundNo != nil }) else { return }
+        let r = settleRounds(main.map(\.roundNo))
+        for i in main.indices { main[i].roundNo = r[i] }
+        cycles = r.compactMap { $0 }.max() ?? 1
+    }
+
+    /// Кругов больше — повторяется последний, меньше — последние убираются.
+    mutating func setCycles(_ v: Int) {
+        guard let last = main.compactMap(\.roundNo).max() else { cycles = v; return }
+        let tail = main.filter { $0.roundNo == last }
+        if v > last {
+            for r in (last + 1)...v { main += tail.map { var x = $0; x.id = "n-\(UUID().uuidString)"; x.roundNo = r; return x } }
+            cycles = v
+        } else { main.removeAll { $0.roundNo! > v }; settle(); if v == 1 { cycles = 1 } }
+    }
+
     /// Круги, вид, отдых и основная часть с правками — тем же видом, что в плане.
     var editJSON: Data? {
         let sets = format == "SETS_REPS"
@@ -662,13 +739,14 @@ extension CardData {
             if let v = it.exercise.exerciseType { ex["exerciseType"] = v }
             // Отдых после последнего упражнения круга — это отдых между кругами.
             var d: [String: Any] = ["id": it.id, "exercise": ex, "sets": it.sets ?? 1, "restSec": it.restSec ?? 0, "restFixed": n < main.count - 1]
+            if let v = it.roundNo, !sets { d["roundNo"] = v }
             if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else if let r = it.reps { d["reps"] = r }
-            if sets, !it.isTime { d["targetReps"] = it.total(cycles: cycles) } else if let v = it.targetReps { d["targetReps"] = v }
+            if let v = it.targetReps { d["targetReps"] = v }
             if let v = it.weightKg { d["weightKg"] = v }
             if let v = it.amrap { d["amrap"] = v }
             return d
         }
-        return try? JSONSerialization.data(withJSONObject: ["cycles": cycles, "main": items, "format": format ?? "CIRCUIT", "cycleRestSec": cycleRestSec, "cycleRestExact": true])
+        return try? JSONSerialization.data(withJSONObject: ["cycles": cycles, "main": items, "format": shape, "toMax": isMax, "cycleRestSec": cycleRestSec, "cycleRestExact": true])
     }
 }
 
@@ -677,12 +755,13 @@ extension Notification.Name {
     static let turnikVersionSaved = Notification.Name("turnik.versionSaved")
 }
 
-/// Правка одного упражнения: подходы, повторы или секунды, отдых; «по подходам» — одно число «всего».
+/// Правка одного упражнения: подходы, повторы или секунды, отдых.
 /// Каждое изменение сохраняется сразу, закрыть окно можно как угодно.
 private struct ItemEditor: View {
     @State var item: CardItem
-    let bySets: Bool
-    let cycles: Int
+    var toMax = false
+    var showsSets = true
+    var isSum = false
     let onSave: (CardItem) -> Void
     var onReplace: (() -> Void)?
     var onRemove: (() -> Void)?
@@ -693,9 +772,9 @@ private struct ItemEditor: View {
         ExerciseEditSheet(
             exerciseId: item.exercise.id, name: item.exercise.nameRu, isTime: item.isTime,
             sets: Binding(get: { item.sets ?? 1 }, set: { v in set { $0.sets = v } }),
-            value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : (item.reps ?? 10) }, set: { v in set { if $0.isTime { $0.durationSec = v } else { $0.reps = v } } }),
+            value: Binding(get: { item.isTime ? (item.durationSec ?? 30) : (item.reps ?? 10) }, set: { v in set { if $0.isTime { $0.durationSec = v } else { $0.reps = v; $0.amrap = nil } } }),
             rest: Binding(get: { item.restSec ?? 0 }, set: { v in set { $0.restSec = v } }),
-            volume: bySets && !item.isTime ? Binding(get: { item.total(cycles: cycles) }, set: { v in set { $0.volume = v } }) : nil,
-            showsRest: !bySets, live: true, onReplace: onReplace, onRemove: onRemove)
+            volume: isSum && !item.isTime ? Binding(get: { item.reps ?? 0 }, set: { v in set { $0.reps = v; $0.sets = 1; $0.amrap = nil } }) : nil,
+            showsRest: !isSum, toMax: toMax, live: true, showsSets: showsSets, onReplace: onReplace, onRemove: onRemove)
     }
 }

@@ -217,6 +217,10 @@ final class Model: ObservableObject {
         wire()
         restoreVitals()
         #if os(iOS)
+        Cues.shared.watchSpeaks = { [weak self] in
+            guard let self, WorkoutPrefs.bool(WorkoutPrefs.voiceOnWatch) else { return false }
+            return self.link.watch?.reachable == true || self.watchRunningWorkout
+        }
         Cues.shared.onSpeak = { [weak self] (f: [String]) in Task { @MainActor in self?.voiceNote = f.joined(separator: " ") } }
         #endif
         #if os(watchOS)
@@ -566,6 +570,15 @@ final class Model: ObservableObject {
     }
 
     func bumpReps(_ d: Int) { setReps(reps + d) }
+    /// Повторы для «пропустить»: подставленное число — ещё не сделанное, засчитываем только вписанное человеком.
+    var skipReps: Int { (step?.bySets == true || step?.targetReps != nil || step?.openReps == true) && state.revisit == nil && reps == lastPlanned ? 0 : reps }
+
+    /// «Сумма»: перейти к другому упражнению. Уже вписанный подход сначала засчитывается, чтобы он не пропал.
+    func switchSum(_ id: String) {
+        guard id != step?.id || state.phase == .rest else { return }
+        if state.phase == .exercise, state.revisit == nil, reps > 0, reps != lastPlanned { act(.stepCompleted(reps: reps)) }
+        act(.planEdited(.goTo(stepId: id)))
+    }
 
     // MARK: правка плана на экране «НАЧАЛО» (и на телефоне, и на часах)
     private var step: PlanStep? { plan.indices.contains(state.stepIndex) ? plan[state.stepIndex] : nil }
@@ -583,8 +596,8 @@ final class Model: ObservableObject {
         guard v != reps else { return }
         if let r = rightReps { rightReps = max(1, r + max(0, v) - reps) }   // «−/+» меняют обе стороны
         reps = max(0, v)
-        // В «подходах» это порция, а не правка плана: в журнал идёт только отметкой «сделал».
-        guard state.phase == .exercise, step?.bySets != true else { return }
+        // Порция общего числа — не правка плана: в журнал идёт только отметкой «сделал».
+        guard state.phase == .exercise, step?.targetReps == nil || step?.isLadder == true else { return }
         editReps(step: state.stepIndex, reps)
     }
     /// Стороны порознь: правая больше не идёт за левой.
@@ -641,14 +654,11 @@ final class Model: ObservableObject {
         let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.phase)-\(state.revisitIndex ?? -1)"
         if state.stepIndex < state.plan.count {
             let st = state.plan[state.stepIndex]
-            // «На максимум»: числа повторов нет, счётчик с нуля, человек вписывает сам.
-            var fromZero = planInput?.formatCode == "MAX_REPS" && st.phase == .main && st.type == .reps
-            #if os(iOS)
-            if st.targetReps != nil, st.type == .reps { fromZero = true }   // в накопительном вписывают сделанное
-            #endif
-            let volume = st.bySets && st.type == .reps   // «По подходам»: порцию вписывают с нуля, на обоих устройствах
+            // «На максимум»: сначала ноль, дальше число прошлого подхода; человек вписывает своё.
+            let fromZero = st.openReps
+            let volume = st.targetReps != nil && !st.isLadder && st.type == .reps   // общее число: сначала ноль, потом число прошлого подхода
             // Вернулись «назад» — на экране засчитанное число и тот вес, что был записан.
-            let planned = state.revisit.map(\.reps) ?? (volume ? 0 : state.repsOverrides[state.stepIndex] ?? (fromZero ? 0 : st.reps))
+            let planned = state.revisit.map(\.reps) ?? (volume ? sumPrefill(state) : fromZero ? maxPrefill(state) : state.repsOverrides[state.stepIndex] ?? st.reps)
             // Новое число из журнала (в том числе с другого устройства) сразу на экране.
             if key != phaseKey {
                 // Прошлый круг сделан по-разному на стороны — в этом та же разница.
@@ -797,8 +807,10 @@ final class Model: ObservableObject {
     /// 3 минуты без нажатия: сигнал и пауза сами, один раз на подход. Выключается в настройках (`AutoPause`).
     private func autoPauseIfIdle() {
         guard state.status == .running, state.idleSuspected else { return }
-        let bySets = state.plan.indices.contains(state.stepIndex) && state.plan[state.stepIndex].bySets && state.plan[state.stepIndex].phase == .main
-        guard WorkoutPrefs.autoPauseOn(bySets: bySets) else { return }
+        guard WorkoutPrefs.bool(WorkoutPrefs.autoPause) else { return }
+        #if os(iOS)
+        if watchRunningWorkout { return }   // тренировку ведут часы: паузу ставят они, телефон её повторяет
+        #endif
         let key = "\(session.currentWorkout?.uuidString ?? "")-\(state.stepIndex)-\(state.plan.count)-\(state.results.count)-\(state.phase)"
         guard idleHandled != key else { return }
         idleHandled = key
@@ -820,7 +832,7 @@ final class Model: ObservableObject {
            !UserDefaults.standard.bool(forKey: Self.sentKey(w, state.reopened)), !UserDefaults.standard.bool(forKey: "dropped.\(w)"), !submitting.contains(w),
            !Outbox.isPending(w) || Outbox.revision(w) < state.reopened,
            let body = SubmitBody.make(session: session, state: state, workoutId: planInput?.workoutId, weights: resultWeights, phaseNames: phaseNames, kcal: kcal, title: planTitle, format: planInput?.formatCode ?? "") {
-            Outbox.put(w, body, replace: state.reopened > 0)
+            if !Outbox.put(w, body, replace: state.reopened > 0) { submitNote = tr("Не удалось сохранить на телефоне") }
             unsent = Outbox.unsentCount
         }
         #if os(iOS)

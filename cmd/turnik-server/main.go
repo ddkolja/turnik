@@ -88,6 +88,7 @@ func run(log *slog.Logger) error {
 			AppOrigin: cfg.AppOrigin,
 			MediaDir:  cfg.MediaDir,
 			Uploads:   uploads.New(cfg.UploadDir),
+			Ping:      pool.Ping,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
 	}

@@ -21,6 +21,10 @@ public struct PlanStep: Sendable, Equatable {
     public var countUp = false
     public var amrap = false
     public var noPlannedReps = false
+    /// Вся тренировка «на максимум». Плановые число и время остаются в шаге: по ним тренировка вернётся к обычной.
+    public var toMax = false
+    /// Подход «сколько сможешь»: число вписывают после него, само упражнение не уходит.
+    public var openReps: Bool { phase == .main && type == .reps && (toMax || amrap) }
     /// Упражнение со снарядом: вес показываем и правим только у таких.
     public var weighted = false
     /// Вес из плана тренировки, кг (0 — не задан).
@@ -37,8 +41,14 @@ public struct PlanStep: Sendable, Equatable {
     public var planSec: Int?
     /// Накопительная цель: подходы повторяются, пока сумма повторов не достигнет цели.
     public var targetReps: Int?
-    /// Шаг режима «По подходам»: отдых без таймера, объём набирается порциями.
+    /// Формат «Подходы»: все подходы упражнения подряд, отдых обычный.
     public var bySets = false
+    /// Лесенка: у ступени своё число. Сделал меньше — после отдыха добираешь остаток, потом следующая ступень.
+    public var isLadder = false
+    /// «Сумма»: общее число набирается порциями, отдых без таймера.
+    public var isSum = false
+    /// Круги тренировки состоят из своих упражнений (у строк плана есть номер круга).
+    public var ownRounds = false
     /// Из скольких подходов складывается объём (цель = повторы × это число).
     public var volumeSets = 1
     /// Отдых между сторонами этой тренировки, секунд: нужен, когда по ходу занятия шаги собираются заново.
@@ -68,7 +78,7 @@ extension PlanStep {
 }
 
 public struct RoundMark: Sendable, Equatable {
-    public enum Kind: Sendable, Equatable { case round, set }
+    public enum Kind: Sendable, Equatable { case round, set, rung }
     public let kind: Kind, number: Int, total: Int
     public init(kind: Kind, number: Int, total: Int) { self.kind = kind; self.number = number; self.total = total }
 }
@@ -139,6 +149,8 @@ public enum PlanEdit: Sendable, Equatable, Codable {
     /// Вес снаряда, кг: действует на следующие подходы упражнения; у подхода, к которому вернулись «назад», — только на него.
     /// `exerciseId` — ключ упражнения (`PlanStep.weightKey`).
     case setWeight(exerciseId: String, kg: Double)
+    /// «Сумма»: перейти к другому упражнению, не закончив это (`PlanStep.id`). Набранное у обоих остаётся.
+    case goTo(stepId: String)
 }
 
 /// Отпечаток плана: устройство с другим планом не вправе решать, что тренировка пройдена.
@@ -290,6 +302,8 @@ public struct WorkoutState: Sendable, Equatable {
     public internal(set) var idleSuspected = false
     /// Сколько идёт текущая фаза, без пауз: фактическое время подхода.
     public internal(set) var phaseElapsed: TimeInterval = 0
+    /// Сколько примерно осталось до конца тренировки, секунд; nil — неизвестно («Сумма»).
+    public internal(set) var secondsLeft: Int?
     /// После отдыха снова тот же шаг (объём ещё не набран).
     public internal(set) var repeatsStep = false
     /// Сумма повторов по накопительной цели текущего шага.

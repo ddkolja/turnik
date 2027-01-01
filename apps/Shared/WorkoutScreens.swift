@@ -41,7 +41,15 @@ struct WorkoutScreenModel {
     var shownExerciseId = ""     // чьи кадры и описание на экране: на отдыхе — следующее
     var targetGoal = 0, targetDone = 0   // накопительная цель
     var bySets = false
-    var setsWork = false, setsRest = false   // «По подходам»: свои экраны подхода и отдыха
+    var setsWork = false, setsRest = false   // «Сумма»: порция общего числа и отдых без таймера
+    /// «Сумма» из нескольких упражнений: все с остатком, выбранное и переход к другому.
+    var sums: [SumLeft] = []
+    var sumNow = ""
+    var onSwitch: ((String) -> Void)?
+    var isSum = false, toMax = false         // «Сумма»; подход «сколько сможешь»
+    var allMax = false                       // вся тренировка «на максимум»
+    var lastOpen: Int?                       // на отдыхе: только что сделанный подход «на максимум», его число можно вписать сейчас
+    var lastOpenReps = 0
     var portions: [Int] = []     // сделанные порции упражнения на экране
     var eachSide = false         // повторы на каждую сторону одним шагом: крупно показываем сумму
     var rightValue = 0           // правая сторона (левая — `value`)
@@ -63,6 +71,7 @@ struct WorkoutScreenModel {
     var vocal = false            // набор распевок: в настройках звука есть рояль
     var vocalNote = ""           // распевка с роялем: «стартовая нота D3 · легато (плавно)»
     var nextReps = 0             // на одну сторону
+    var secondsLeft: Int?        // примерно до конца тренировки
     var nextSides = 1            // 2 — повторы следующего на обе стороны: показываем сумму
     var upcoming: [(name: String, count: String)] = []   // что дальше (телефон: список справа от названия)
     // Правка ДО старта упражнения (экран «НАЧАЛО»): вес, подходы, повторы или время.
@@ -97,7 +106,7 @@ extension Model {
         m.name = s.name
         m.isTime = m.resting || s.type == .time
         // что дальше: на отдыхе — повтор того же шага (накопительная цель) или следующий по плану; на заставке — этот шаг
-        let repeating = state.repeatsStep || (phase != .rest && s.targetReps != nil && (s.targetReps ?? 0) > state.targetDone)
+        let repeating = state.repeatsStep || (phase != .rest && !s.isLadder && s.targetReps != nil && (s.targetReps ?? 0) > state.targetDone)
         let next: PlanStep? = phase == .intro ? s : (repeating ? s : (i + 1 < plan.count ? plan[i + 1] : nil))
         m.nextName = m.resting ? (next?.name ?? tr("Финиш")) : (i + 1 < plan.count ? plan[i + 1].name : "")
         if m.resting { m.value = remaining }
@@ -124,15 +133,16 @@ extension Model {
         m.doneCount = state.completedSteps; m.leftCount = max(0, plan.count - i)
         let shown = m.resting ? (next ?? s) : s
         m.shownExerciseId = shown.exerciseId
-        if let r = shown.roundMark {
-            m.roundIsSet = r.kind == .set
+        let shownIndex = m.resting && phase != .intro && !repeating && i + 1 < plan.count ? i + 1 : i
+        if let r = setMark(plan, at: shownIndex) {
+            m.roundIsSet = r.kind != .round
             #if os(watchOS)
             m.roundText = "\(r.number)/\(r.total)"   // на часах только дробь, без слова
             #else
-            m.roundText = r.kind == .set ? tf("Подход %@/%@", r.number, r.total) : tf("Круг %@/%@", r.number, r.total)
+            m.roundText = r.kind == .rung ? tf("%@ из %@", r.number, r.total) : r.kind == .set ? tf("Подход %@/%@", r.number, r.total) : tf("Круг %@/%@", r.number, r.total)
             #endif
         }
-        if let goal = s.targetReps, goal > 0, !m.resting, s.type == .reps {
+        if let goal = s.targetReps, goal > 0, !m.resting, s.type == .reps, !s.isLadder {
             m.targetGoal = goal; m.targetDone = state.targetDone
             m.targetSets = state.results.prefix(state.revisitIndex ?? state.results.count).filter { $0.id == s.id && !$0.skipped }.count
         }
@@ -153,7 +163,8 @@ extension Model {
             if total > 0 { m.segmentFill = min(1, max(0, 1 - r / total)) }
         } else if m.resting { m.segmentFill = phase == .intro ? 0 : 1 }
         if let side = shown.side { m.sideLabel = side == .left ? tr("ЛЕВАЯ") : tr("ПРАВАЯ") }
-        if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = tf("подход %@ из %@", n, t) }
+        if let r = setMark(plan, at: shownIndex), r.kind != .round { m.setLabel = r.kind == .rung ? tf("%@ из %@", r.number, r.total) : tf("подход %@ из %@", r.number, r.total) }
+        else if let n = shown.setNo, let t = shown.setsTotal, t > 1 { m.setLabel = tf("подход %@ из %@", n, t) }
         m.weight = weightKg; m.canWeigh = s.phase == .main && !m.resting && s.weighted
         m.canAdjust = phase == .intro
         m.plannedReps = s.reps; m.plannedTime = s.duration; m.plannedSets = s.totalSets
@@ -168,8 +179,17 @@ extension Model {
             _ = idx
         }
         m.canGoBack = !state.results.isEmpty && phase != .done
-        if s.bySets && s.phase == .main {
-            m.bySets = true
+        m.bySets = s.bySets && s.phase == .main
+        m.toMax = s.openReps
+        m.allMax = planInput?.isMax == true
+        if phase == .rest, s.openReps, let r = state.results.last, r.id == s.id, !r.skipped { m.lastOpen = state.results.count - 1; m.lastOpenReps = r.reps }
+        if s.isSum && s.phase == .main {
+            m.isSum = true
+            let all = sumLeft(state)
+            if all.count > 1, phase == .exercise || phase == .rest, state.revisit == nil {
+                m.sums = all; m.sumNow = (m.setsRest || phase == .rest ? next ?? s : s).id
+                m.onSwitch = { [weak self] id in self?.switchSum(id) }
+            }
             m.setsWork = phase == .exercise && s.type == .reps
             m.setsRest = phase == .rest
             let v = m.setsRest ? (next ?? s) : s
@@ -178,6 +198,8 @@ extension Model {
                 m.targetGoal = goal * v.sides; m.targetDone = mine.reduce(0) { $0 + $1.totalReps }
                 m.portions = mine.map(\.totalReps)
             } else if m.setsRest { m.targetGoal = 0; m.targetDone = 0 }
+            // Полоска шага — доля набранного объёма, а не время.
+            if s.type == .reps, let goal = s.targetReps, goal > 0 { m.segmentFill = min(1, Double(state.targetDone) / Double(goal)) }
         }
         if m.resting {
             let ni = phase == .intro || repeating ? i : i + 1
@@ -186,7 +208,8 @@ extension Model {
                 let p = plan[ni]
                 m.prepIsTime = p.type == .time
                 m.prepSides = p.sides
-                if p.type == .time {
+                if p.openReps || p.toMax {   // на максимум: готовить нечего, числа нет
+                } else if p.type == .time {
                     m.prepValue = p.duration
                     m.onPrep = { [weak self] v in self?.act(.planEdited(.setDuration(exerciseId: p.exerciseId, phase: p.phase, seconds: max(5, v)))) }
                 } else {
@@ -195,14 +218,19 @@ extension Model {
                 }
             }
         }
-        if phase == .rest {
+        if phase == .rest, !m.setsRest {   // в «Сумме» впереди остаток, а не повторы шага
             let ni = repeating ? i : i + 1
-            if plan.indices.contains(ni), plan[ni].type == .reps { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps; m.nextSides = plan[ni].sides }
+            if plan.indices.contains(ni), plan[ni].type == .reps, !plan[ni].openReps { m.nextRepsIndex = ni; m.nextReps = state.repsOverrides[ni] ?? plan[ni].reps; m.nextSides = plan[ni].sides }
         }
-        let from = m.resting ? i + 2 : i + 1
-        if from < plan.count {
-            m.upcoming = upcomingLabels(plan, from: from, overrides: state.repsOverrides, weight: { [weak self] in self?.weight(at: $0) ?? 0 }, sec: tr("с"), kilo: tr("кг"))
+        // На заставке и при доборе показан этот же шаг, на отдыхе — следующий; «дальше» идёт за показанным.
+        let from = shownIndex + 1
+        // Круги разные: на большом отдыхе видно весь следующий круг (владелец, 31.12.2026).
+        let newRound = phase == .rest && !repeating && s.ownRounds && plan.indices.contains(i + 1) && plan[i + 1].phase == .main && plan[i + 1].setIndex > s.setIndex
+        let ahead = newRound ? max(1, plan[(i + 1)...].prefix { $0.phase == .main && $0.setIndex == plan[i + 1].setIndex }.count - 1) : 3
+        if from < plan.count, m.sums.isEmpty {   // в «Сумме» вместо «дальше» — список упражнений с остатком
+            m.upcoming = upcomingLabels(plan, from: from, overrides: state.repsOverrides, limit: ahead, weight: { [weak self] in self?.weight(at: $0) ?? 0 }, sec: tr("с"), kilo: tr("кг"), most: tr("макс"))
         }
+        m.secondsLeft = state.secondsLeft
         m.watch = watchStatus
         return m
     }
@@ -220,6 +248,8 @@ struct WorkoutView: View {
     @State private var resumeAfterSwap = false
     @State private var resumeAfterInfo = false
     @State private var askSkipCooldown = false
+    @State private var askClose = false
+    @State private var wholeList = false
     /// Варианты на те же мышцы. Хваты (grip-*) тут не показываем: кнопки под названием легко задеть и подменить
     /// упражнение посреди подхода — хват меняется осознанно, в окне правки.
     private func variants(of id: String) -> [(id: String, label: String)] {
@@ -247,40 +277,40 @@ struct WorkoutView: View {
             case .running, .paused:
                 #if os(iOS)
                 if m.state.status == .running {
-                    Group {
-                        let sm = m.screenModel()
-                        if sm.setsWork || sm.setsRest {   // «По подходам» — свои экраны вместо кругового плеера
-                            PhoneSetsScreen(m: sm,
-                                            onDone: { m.act(.stepCompleted(reps: m.reps)) },
-                                            onStart: { m.act(.phaseSkipped) },
-                                            onPause: { m.act(.paused) },
-                                            onStep: { m.bumpReps($0) },
-                                            onSet: { m.setReps($0) },
-                                            onEdit: { editing = true },
-                                            onWeight: { m.bumpWeight($0) })
-                        } else {
                         PhonePlayer(m: m.screenModel(), title: title,
                                     art: art[m.screenModel().shownExerciseId],
                                     onNext: { m.act(m.state.phase == .exercise ? .stepCompleted(reps: m.reps) : .phaseSkipped) },
                                     onPause: { m.act(.paused) },
+                                    onClose: { askClose = true },
+                                    onList: { wholeList = true },
                                     onRepsStep: m.state.phase == .exercise && m.screenModel().isTime == false ? { m.bumpReps($0) } : nil,
                                     onRepsSet: { m.setReps($0) },
-                                    onAdjust: m.state.phase == .intro ? nil : { m.act(.timeAdjusted(seconds: $0)) },   // на заставке движок не подгоняет
+                                    onAdjust: m.state.phase == .intro || m.screenModel().setsRest ? nil : { m.act(.timeAdjusted(seconds: $0)) },   // на заставке движок не подгоняет, у отдыха в «Сумме» таймера нет
                                     onWeight: { m.bumpWeight($0) },
                                     onBack: { m.act(.stepBack) },
                                     onNotDone: m.state.revisitIndex.map { i in { m.act(.resultRemoved(index: i)) } },
                                     onRestart: m.state.revisit != nil ? { m.act(.restarted) } : nil,
                                     onNextReps: { i, r in m.act(.plannedRepsSet(step: i, reps: r)) },
+                                    onResultReps: { i, r in m.act(.resultEdited(index: i, reps: r)) },
                                     onEdit: { editing = true },
-                                    onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.reps)) } : nil,
+                                    onSkip: m.state.phase == .exercise ? { m.act(.skipped(reps: m.skipReps)) } : nil,
                                     onInfo: { showInfo() },
                                     onSkipCooldown: { askSkipCooldown = true },
                                     onSwapRoutine: m.planInput?.workoutId == nil ? nil : { m.act(.paused); resumeAfterSwap = true; swapping = true },
                                     variants: variants(of: m.screenModel().exerciseId),
                                     onVariant: { pickVariant($0) })
-                        }
-                    }
                     .sheet(isPresented: $editing) { PlanEditorSheet(m: m).presentationDetents([.large]) }
+                    .sheet(isPresented: $wholeList) { WholeWorkoutSheet(m: m, onEdit: { editing = true }).presentationDetents([.large]) }
+                    // Закрыть с экрана тренировки: записать сделанное или уйти без записи (владелец, 31.12.2026).
+                    .confirmationDialog(tr("Закончить тренировку?"), isPresented: $askClose, titleVisibility: .visible) {
+                        Button(tr("Сохранить и закончить")) { m.act(.finished) }.accessibilityIdentifier("close-save")
+                        Button(tr("Выйти без сохранения"), role: .destructive) { m.act(.discarded) }.accessibilityIdentifier("close-discard")
+                        Button(tr("Отмена"), role: .cancel) {}
+                    } message: {
+                        Text(m.watchRunningWorkout
+                             ? tr("Тренировка идёт на часах: завершать её нужно на часах, иначе запись в «Здоровье» останется незакрытой. Здесь можно свернуть тренировку.")
+                             : tr("Сделанное попадёт в историю. Без сохранения не запишется ничего."))
+                    }
                 } else { PhonePause(m: m) }
                 #else
                 pausedScreen
@@ -633,7 +663,7 @@ struct SummaryScreen: View {
                         .rotationEffect(.degrees(-90)).shadow(color: Self.blue.opacity(0.55), radius: 3)
                 }
                 VStack(spacing: 3) {
-                    Text(m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время")).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
+                    Text(tr("время")).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
                     Text(mmss(Int(sm.duration))).font(.system(size: 21, weight: .semibold)).tracking(-0.8).monospacedDigit().foregroundStyle(Self.blue)
                         .shadow(color: Self.blue.opacity(0.5), radius: 6).accessibilityIdentifier("summary-duration")
                     Text("\(sm.main.count) " + plural(sm.main.count, tr("упражнение"), tr("упражнения"), tr("упражнений"))).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56))
@@ -713,7 +743,7 @@ struct SummaryScreen: View {
                 #endif
                 if !m.planTitle.isEmpty { Text(m.planTitle).font(.system(size: 15 * ui, weight: .bold)).multilineTextAlignment(.center).lineLimit(2) }
                 HStack(spacing: 4 * ui) {
-                    Metric(value: mmss(Int(sm.duration)), label: m.planInput?.formatCode == "FOR_TIME" ? tr("результат") : tr("время"), size: 18, id: detailDurationId)
+                    Metric(value: mmss(Int(sm.duration)), label: tr("время"), size: 18, id: detailDurationId)
                     Metric(value: "\(sm.main.count)", label: plural(sm.main.count, tr("упражнение"), tr("упражнения"), tr("упражнений")), color: T.good, size: 18)
                     Metric(value: m.kcal > 0 ? "\(m.kcal)" : "—", label: tr("ккал"), color: T.time, size: 18)
                 }.card()
@@ -787,22 +817,6 @@ struct DebugFooter: View {
 }
 #endif
 
-/// Выключатель автопаузы для текущего формата: на паузе телефона и часов.
-struct AutoPauseToggle: View {
-    let bySets: Bool
-    @State private var on = false
-    var body: some View {
-        Toggle(tr("Автопауза через 3 минуты"), isOn: Binding(get: { on }, set: { v in
-            on = v
-            let key = bySets ? WorkoutPrefs.autoPauseSets : WorkoutPrefs.autoPause
-            UserDefaults.standard.set(v, forKey: key)
-            WorkoutPrefs.changed(key)
-        }))
-        .tint(T.accent).accessibilityIdentifier("autopause")
-        .onAppear { on = WorkoutPrefs.autoPauseOn(bySets: bySets) }
-    }
-}
-
 /// Выключатель настройки тренировки: значение общее для телефона и часов, действует сразу.
 struct PrefToggle: View {
     let title: String
@@ -826,11 +840,12 @@ struct WatchWorkoutSettings: View {
     let bySets: Bool
     var body: some View {
         List {
-            AutoPauseToggle(bySets: bySets)
+            PrefToggle(title: tr("Автопауза через 3 минуты"), key: WorkoutPrefs.autoPause, id: "autopause")
             if !bySets {
                 PrefToggle(title: tr("Авто-отдых по таймеру"), key: WorkoutPrefs.autoRest, id: "set-autorest")
                 PrefToggle(title: tr("Адаптивное время"), key: WorkoutPrefs.adaptive, id: "set-adaptive")
             }
+            PrefToggle(title: tr("Голос на часах"), key: WorkoutPrefs.voiceOnWatch, id: "set-voice-watch")
             PrefToggle(title: tr("Напоминать о паузе"), key: WorkoutPrefs.nudge, id: "set-nudge")
         }
         .navigationTitle(tr("Настройки"))

@@ -82,11 +82,11 @@ struct WatchCard: View {
     @State private var starting = false
 
     struct Card: Decodable {
-        struct Item: Decodable, Identifiable { struct Ex: Decodable { let nameRu: String }; let id: String; let exercise: Ex; let sets: Int?; let reps: Int?; let durationSec: Int?; let volume: Int? }
+        struct Item: Decodable, Identifiable { struct Ex: Decodable { let nameRu: String }; let id: String; let exercise: Ex; let sets: Int?; let reps: Int?; let durationSec: Int?; let amrap: Bool? }
         struct Phase: Decodable { let include: Bool; let selected: String?; let options: [Opt] }
         struct Opt: Decodable { let id: String; let name: String; let isDefault: Bool? }
         let cycles: Int; let main: [Item]; let warmup: Phase; let cooldown: Phase
-        let format: String?; let durationMinutes: Int?; let difficulty: Int?; let description: String?
+        let format: String?; let toMax: Bool?; let durationMinutes: Int?; let difficulty: Int?; let description: String?
     }
 
     private static let ember = Color(red: 1.0, green: 0.42, blue: 0.21)
@@ -121,7 +121,7 @@ struct WatchCard: View {
                 Text(workout.nameRu).font(.system(size: 17, weight: .semibold)).tracking(-0.15).multilineTextAlignment(.center)
                     .lineLimit(2).minimumScaleFactor(0.8).padding(.top, 2).padding(.horizontal, 8)
                 HStack(spacing: 0) {
-                    if c.format != "SETS_REPS" {
+                    if !["SETS_REPS", "LADDER", "VOLUME"].contains(c.format ?? "") {
                         stat("\(rounds)", plural(rounds, tr("круг"), tr("круга"), tr("кругов")))
                         Rectangle().fill(Color(white: 0.165)).frame(width: 1, height: 20)
                     }
@@ -177,7 +177,7 @@ struct WatchCard: View {
                 }
                 HStack(alignment: .firstTextBaseline) {
                     let rounds = max(c.cycles, 1)
-                    Text(c.format == "SETS_REPS" ? tr("по подходам").uppercased() : "\(rounds) \(plural(rounds, tr("круг"), tr("круга"), tr("кругов")))".uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
+                    Text(["LADDER", "VOLUME"].contains(c.format ?? "") ? watchFormatName(c.format!).uppercased() : c.format == "SETS_REPS" ? tr("по подходам").uppercased() : "\(rounds) \(plural(rounds, tr("круг"), tr("круга"), tr("кругов")))".uppercased()).font(.system(size: 9, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56))
                     Spacer()
                     Text("~\(c.durationMinutes ?? workout.durationMinutes) \(tr("мин"))").font(.system(size: 16, weight: .semibold)).monospacedDigit().foregroundStyle(Self.green)
                 }.padding(.horizontal, 6).padding(.bottom, 8)
@@ -190,8 +190,8 @@ struct WatchCard: View {
     @ViewBuilder private var optionsPage: some View {
         if let c = card {
             List {
-                if !c.warmup.options.isEmpty, WorkoutPrefs.bool(WorkoutPrefs.warmupOn) { Toggle(tr("Разминка"), isOn: remembered($warm, "warmup")).tint(T.accent).accessibilityIdentifier("watch-warm") }
-                if !c.cooldown.options.isEmpty, WorkoutPrefs.bool(WorkoutPrefs.cooldownOn) { Toggle(tr("Заминка"), isOn: remembered($cool, "cooldown")).tint(T.accent).accessibilityIdentifier("watch-cool") }
+                if !c.warmup.options.isEmpty { Toggle(tr("Разминка"), isOn: $warm).tint(T.accent).accessibilityIdentifier("watch-warm") }
+                if !c.cooldown.options.isEmpty { Toggle(tr("Заминка"), isOn: $cool).tint(T.accent).accessibilityIdentifier("watch-cool") }
                 Button {
                     let on = !fav
                     fav = on   // сразу отзывается, как на телефоне; ответ сервера уточнит
@@ -205,28 +205,21 @@ struct WatchCard: View {
         }
     }
 
-    /// Выключенная разминка остаётся выключенной и завтра, и на телефоне.
-    private func remembered(_ b: Binding<Bool>, _ phase: String) -> Binding<Bool> {
-        Binding(get: { b.wrappedValue }, set: { on in
-            b.wrappedValue = on
-            let id = workout.id
-            Task { _ = try? await Net.call("PUT", "v1/workouts/\(id)/version", body: JSONSerialization.data(withJSONObject: [phase: ["include": on]])) }
-        })
-    }
-
-    /// Лесенка — одна строка: первая и последняя ступени, а для «подходов» — общий объём.
+    /// Лесенка — одна строка: «10, 20, 30».
     private func line(_ run: [Card.Item], _ c: Card) -> String {
         guard run.count > 1 else { return line(run[0], c) }
-        if c.format == "SETS_REPS", run.allSatisfy({ ($0.reps ?? 0) > 0 }) {
-            return tf("всего %@", run.reduce(0) { $0 + ($1.volume ?? max($1.sets ?? 1, 1) * max(c.cycles, 1) * ($1.reps ?? 0)) })
+        if c.format == "LADDER" {   // «10–50–10», на часах вся лесенка не помещается
+            let n = run.map { ($0.reps ?? 0) > 0 ? $0.reps! : $0.durationSec ?? 0 }
+            if let l = Ladder(n) { return l.back ? "\(l.from)–\(l.to)–\(l.from)" : "\(l.from)–\(l.to)" }
         }
-        return "× \(run.count)"
+        let steps = run.map { ($0.reps ?? 0) > 0 && $0.amrap != true && c.toMax != true ? "\($0.reps!)" : tr("макс") }
+        return c.format == "SETS_REPS" && run.count <= 5 ? steps.joined(separator: ", ") : "× \(run.count)"
     }
 
     private func line(_ it: Card.Item, _ c: Card) -> String {
         let s = max(it.sets ?? 1, 1)
-        if c.format == "SETS_REPS", let r = it.reps, r > 0 { return tf("всего %@", it.volume ?? s * max(c.cycles, 1) * r) }
-        let v = (it.durationSec ?? 0) > 0 && (it.reps ?? 0) == 0 ? "\(it.durationSec ?? 0) \(tr("с"))" : "\(it.reps ?? 0)"
+        let time = (it.durationSec ?? 0) > 0 && (it.reps ?? 0) == 0
+        let v = c.toMax == true || (!time && (it.amrap == true || (it.reps ?? 0) == 0)) ? tr("макс") : (it.durationSec ?? 0) > 0 && (it.reps ?? 0) == 0 ? "\(it.durationSec ?? 0) \(tr("с"))" : "\(it.reps ?? 0)"
         return s > 1 ? "\(s)×\(v)" : v
     }
 
@@ -234,7 +227,7 @@ struct WatchCard: View {
         starting = true; defer { starting = false }
         // Включить можно и то, что на телефоне выключено: набор — выбранный раньше или обычный.
         func pick(_ on: Bool, _ p: Card.Phase) -> String { on ? p.selected ?? (p.options.first { $0.isDefault == true } ?? p.options.first)?.id ?? "none" : "none" }
-        let w = WorkoutPrefs.routine(pick(warm, c.warmup), WorkoutPrefs.warmupOn), k = WorkoutPrefs.routine(pick(cool, c.cooldown), WorkoutPrefs.cooldownOn)
+        let w = pick(warm, c.warmup), k = pick(cool, c.cooldown)
         do {
             let d = try await Net.startPlan(id: workout.id, warmup: w, cooldown: k)
             try m.launch(d, title: workout.nameRu) { await start(c) }

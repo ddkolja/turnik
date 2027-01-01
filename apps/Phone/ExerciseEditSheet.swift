@@ -11,11 +11,15 @@ struct ExerciseEditSheet: View {
     @Binding var sets: Int
     @Binding var value: Int          // повторы или секунды
     @Binding var rest: Int
-    /// «По подходам»: общий объём одним числом вместо подходов и повторов.
+    /// «Сумма»: общее число вместо подходов и повторов.
     var volume: Binding<Int>?
     var showsRest = true
+    /// «На максимум»: числа нет.
+    var toMax = false
     /// До старта число сохраняется с каждой цифрой; по ходу занятия — когда дописано.
     var live = false
+    /// В круге упражнение делается один раз: подходов там нет.
+    var showsSets = true
     var onReplace: (() -> Void)?
     var onRemove: (() -> Void)?
     var onDone: (() -> Void)?
@@ -38,8 +42,9 @@ struct ExerciseEditSheet: View {
                             }
                         }
                     } else {
-                        Stepper(value: $sets, in: 1...100) { LabeledContent(tr("Подходы"), value: "\(sets)") }.accessibilityIdentifier("ee-sets")
-                        if isTime { SecondsField(title: tr("Время"), value: $value, range: 5...3600, live: live, id: "ee-value") }
+                        if showsSets || sets > 1 { Stepper(value: $sets, in: 1...100) { LabeledContent(tr("Подходы"), value: "\(sets)") }.accessibilityIdentifier("ee-sets") }
+                        if toMax { LabeledContent(isTime ? tr("Время") : tr("Повторы"), value: tr("макс")).accessibilityIdentifier("ee-max") }
+                        else if isTime { SecondsField(title: tr("Время"), value: $value, range: 5...3600, live: live, id: "ee-value") }
                         else { SecondsField(title: perSide ? tr("Повторы на сторону") : tr("Повторы"), value: $value, range: 1...10000, step: 1, unit: "", live: live, id: "ee-value") }
                     }
                     if showsRest {

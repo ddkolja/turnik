@@ -10,25 +10,20 @@ extension Notification.Name {
 /// Настройки тренировки. Действуют сразу, в том числе на идущую тренировку.
 /// Телефон и часы держат одни значения: кто менял позже, того и берём.
 enum WorkoutPrefs {
-    static let autoPause = "autoPause", autoPauseSets = "autoPauseSets", autoRest = "autoRest"
+    static let autoPause = "autoPause", autoRest = "autoRest"
     static let adaptive = "adaptiveTime", sideRest = "sideRestSec", nudge = "pauseNudge"
-    static let warmupOn = "warmupOn", cooldownOn = "cooldownOn"
+    /// Голос звучит с часов вместо телефона.
+    static let voiceOnWatch = "voiceOnWatch"
     private static let atKey = "autoPauseAt"
-    private static var defaults: [String: Any] { [autoPause: true, autoPauseSets: false, autoRest: false, adaptive: true, sideRest: 0, nudge: true, warmupOn: true, cooldownOn: true] }
+    private static var defaults: [String: Any] { [autoPause: true, autoRest: false, adaptive: true, sideRest: 0, nudge: true, voiceOnWatch: false] }
 
     static func bool(_ key: String) -> Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? defaults[key] as? Bool ?? false }
-
-    /// Автопауза (после 3 минут без нажатия): в «подходах» по умолчанию выключена, в остальных форматах включена (владелец, 23.12.2026).
-    static func autoPauseOn(bySets: Bool) -> Bool { bool(bySets ? autoPauseSets : autoPause) }
-
-    /// Какой набор брать на старте: выключенная в настройках разминка или заминка не берётся, что бы ни было на карточке.
-    static func routine(_ id: String, _ key: String) -> String { bool(key) ? id : "none" }
 
     /// Всё для второго устройства. Отдых между сторонами — только если его задавали.
     static var context: [String: Any] {
         let d = UserDefaults.standard
         var c: [String: Any] = ["at": d.double(forKey: atKey)]
-        for k in [autoPause, autoPauseSets, autoRest, adaptive, nudge, warmupOn, cooldownOn] { c[k] = bool(k) }
+        for k in [autoPause, autoRest, adaptive, nudge, voiceOnWatch] { c[k] = bool(k) }
         if let s = d.object(forKey: sideRest) as? Int { c[sideRest] = s }
         return c
     }
@@ -61,9 +56,6 @@ enum WorkoutPrefs {
     /// Правка журнала для настройки, влияющей на ход таймеров; у остальных настроек её нет.
     static func edit(_ key: String) -> PlanEdit? {
         switch key {
-        // Выключили посреди тренировки — убирается сразу; включённое вернётся со следующей.
-        case warmupOn: bool(warmupOn) ? nil : .removePhase(.warmup)
-        case cooldownOn: bool(cooldownOn) ? nil : .removePhase(.cooldown)
         case autoRest: .setAutoRest(bool(autoRest))
         case adaptive: .setAdaptive(bool(adaptive))
         case sideRest: (UserDefaults.standard.object(forKey: sideRest) as? Int).map { .setSideRest($0) }

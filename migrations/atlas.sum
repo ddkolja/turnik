@@ -1,4 +1,4 @@
-h1:rK7WfrdKf921I4S17BuFihWPlelChnC8e+UXL+M5u3w=
+h1:w2ix/4fmiagnCgbIpDzqa66dWccR4cMf9nPgnLT45PQ=
 20261202000001_accounts.sql h1:+RQyyAZaK024s6fMoGo4HOJP4R5p/AzNN2hhhBEEB7w=
 20261203000002_sessions.sql h1:GxX4NWMoqTT9C0IixOw2bf2oNb7hXimoG5rudip1Mzc=
 20261203000003_catalog_profile.sql h1:5WvLiNbwB2RIIPIfyFZU1VSUebQ1AVgSd/nL3w3p97w=
@@ -31,3 +31,6 @@ h1:rK7WfrdKf921I4S17BuFihWPlelChnC8e+UXL+M5u3w=
 20261226000004_calf_names.sql h1:TD7+OMkGJlId7BQaAb98eh3BLmXte+RMApHjTWDZQds=
 20261231000001_exercise_duplicates.sql h1:svHJiOLy0VsygVAMY2hlKaLq1bCljWq/sD+a8VP15cc=
 20261231000002_exercise_descriptions.sql h1:WH07v8ViF53d5tSL1AujKg+WU8xIJnozON+TRLs1Q3s=
+20261231000003_ladder_format.sql h1:a8um6s2mngzYpfJxezqe5Vo0KjGayRDP1Plm+dMfvbg=
+20261231000004_sum_workouts.sql h1:HCkff3+ryXbzlVHHjn8D4JH52BOYfMQ2MxzIel9r+y4=
+20270101000001_exercise_goals.sql h1:bAKB16rP3/oPY9/GQa4UoZAeSTLinlTO/gZynap4o8Q=

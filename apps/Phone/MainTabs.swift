@@ -1,15 +1,16 @@
 import SwiftUI
 
-// Структура приложения — как в старом: шесть вкладок внизу (BottomNav):
-// Тренировки · Упражнения · Дневник · Лента · Прогресс · Профиль.
+// Вкладки внизу: Тренировки · Упражнения · Практики · Дневник · Лента · Прогресс · Профиль.
+// Практики — отдельным разделом внизу (владелец, 31.12.2026).
 
 enum MainTab: String, CaseIterable, Identifiable {
-    case workouts, exercises, diary, feed, progress, profile
+    case workouts, exercises, practices, diary, feed, progress, profile
     var id: String { rawValue }
     var title: String {
         switch self {
         case .workouts: tr("Тренировки")
         case .exercises: tr("Упражнения")
+        case .practices: tr("Практики")
         case .diary: tr("Дневник")
         case .feed: tr("Лента")
         case .progress: tr("Прогресс")
@@ -20,6 +21,7 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .workouts: "dumbbell"
         case .exercises: "square.grid.2x2"
+        case .practices: "wind"
         case .diary: "checkmark"
         case .feed: "bubble.left"
         case .progress: "waveform.path.ecg"
@@ -44,6 +46,7 @@ struct MainTabs: View {
                 switch tab {
                 case .workouts: WorkoutsView(m: m, onLogout: onLogout)
                 case .exercises: ExercisesView()
+                case .practices: NavigationStack { RoutinesHubView(m: m, list: Practice.allCases.filter { $0 != .warmup && $0 != .cooldown }, title: tr("Практики")) }
                 case .diary: HistoryView(m: m)
                 case .feed: FeedView()
                 case .progress: StatsView()

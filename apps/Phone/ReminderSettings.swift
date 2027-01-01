@@ -22,7 +22,7 @@ struct ReminderSettings: View {
                     }
                 }
             if on { DatePicker(tr("Время"), selection: time, displayedComponents: .hourAndMinute).accessibilityIdentifier("reminder-time") }
-            Text(denied ? tr("Уведомления запрещены в настройках телефона.") : tr("Если не тренировались два дня подряд, в то время, когда вы обычно занимаетесь (пока истории мало — в выбранное)."))
+            Text(denied ? tr("Уведомления запрещены в настройках телефона.") : tr("После двух дней без тренировки, в то время, когда вы обычно занимаетесь. Занимаетесь реже или прошлая тренировка была намного длиннее обычной — напомним позже."))
                 .font(.footnote).foregroundStyle(T.textSecondary)
         }
     }

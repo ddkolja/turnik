@@ -1,11 +1,14 @@
 package httpapi
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+
+	"github.com/google/uuid"
 
 	"github.com/ddkolja/turnik/internal/profile"
 )
@@ -23,10 +26,24 @@ func (a *api) profileFail(w http.ResponseWriter, what string, err error) {
 	}
 }
 
+// liveStreak ставит в профиль серию, посчитанную по тренировкам: число в базе перенесено из старого приложения и не обновляется.
+func (a *api) liveStreak(ctx context.Context, uid uuid.UUID, p *profile.Profile, loc *time.Location) error {
+	days, err := a.Sessions.StreakDays(ctx, uid, loc, a.Now())
+	if err != nil {
+		return err
+	}
+	p.CurrentStreak, p.LongestStreak = days, max(p.LongestStreak, days)
+	return nil
+}
+
 func (a *api) getMe(w http.ResponseWriter, r *http.Request) {
 	p, err := a.Profiles.Get(r.Context(), r.Context().Value(principalKey).(principal).User.ID)
 	if err != nil {
 		a.profileFail(w, "профиль", err)
+		return
+	}
+	if err := a.liveStreak(r.Context(), r.Context().Value(principalKey).(principal).User.ID, &p, time.UTC); err != nil {
+		a.profileFail(w, "серия в профиле", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, p)
@@ -40,6 +57,10 @@ func (a *api) patchMe(w http.ResponseWriter, r *http.Request) {
 	p, err := a.Profiles.Update(r.Context(), r.Context().Value(principalKey).(principal).User.ID, in, a.Now())
 	if err != nil {
 		a.profileFail(w, "правка профиля", err)
+		return
+	}
+	if err := a.liveStreak(r.Context(), r.Context().Value(principalKey).(principal).User.ID, &p, time.UTC); err != nil {
+		a.profileFail(w, "серия в профиле", err)
 		return
 	}
 	writeJSON(w, http.StatusOK, p)

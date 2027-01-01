@@ -45,7 +45,7 @@ import Foundation
     /// Каждый файл, который может назвать голос, лежит в приложении.
     @Test func everyNumberIsRecorded() {
         let voice = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../../apps/Phone/Voice").standardized
-        var need: Set<String> = ["otdyh.mp3", "word/levaya.m4a", "word/pravaya.m4a"]
+        var need: Set<String> = ["word/krug.m4a", "word/levaya.m4a", "word/pravaya.m4a"]
         for n in 1..<2000 {
             for s in [step(.reps, reps: n, perSide: true), step(.time, dur: n)] { need.formUnion(Voice.files(for: s).dropFirst()) }
         }
@@ -94,13 +94,17 @@ import Foundation
         #expect(Voice.cue(phase: .exercise, stepIndex: 1, plan: p, remaining: 20, entering: false).isEmpty)
     }
 
-    @Test func restSaysRestThenAnnouncesNextEightSecondsBeforeEnd() {
+    @Test func restAnnouncesNextEightSecondsBeforeEnd() {
         let p = plan3()
-        #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: p, remaining: 30, entering: true) == ["otdyh.mp3"])
+        #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: p, remaining: 30, entering: true).isEmpty)
         #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: p, remaining: 8, entering: false).first == "name/b.m4a")
         #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: p, remaining: 9, entering: false).isEmpty)
-        // короткий отдых 5 с: «отдых» и сразу название следующего
-        #expect(Voice.cue(phase: .rest, stepIndex: 1, plan: p, remaining: 5, entering: true) == ["otdyh.mp3", "name/c.m4a", "num/3.m4a", "unit/povtora.m4a"])
+        // короткий отдых 5 с: сразу название следующего
+        #expect(Voice.cue(phase: .rest, stepIndex: 1, plan: p, remaining: 5, entering: true) == ["name/c.m4a", "num/3.m4a", "unit/povtora.m4a"])
+        // большой отдых: номер следующего круга в начале, один раз
+        var a = p[0], b = p[1]; a.setIndex = 1; b.setIndex = 2
+        #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: [a, b], remaining: 90, entering: true) == ["word/krug.m4a", "num/2.m4a"])
+        #expect(Voice.cue(phase: .rest, stepIndex: 0, plan: [a, b], remaining: 60, entering: false).isEmpty)
         // после последнего шага называть нечего
         #expect(Voice.cue(phase: .rest, stepIndex: 2, plan: p, remaining: 8, entering: false).isEmpty)
     }

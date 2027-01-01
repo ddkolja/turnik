@@ -413,10 +413,10 @@ struct WatchPlayScreen: View {
         GeometryReader { g in
             let k = min(1.25, g.size.width / 198 * 1.14)
             let tight = Self.tight(g.size.height)
-            // Главное на отдыхе — что делать дальше и сколько (владелец); кольцу с секундами остаётся остальное.
-            let ring = min(52, max(34, g.size.height - Self.dotsInset - (tight ? 99 : 116)))
+            // Остатку отдыха — вся высота, которую не заняли следующее упражнение и кнопки.
+            let big = min(64, max(32, g.size.height - Self.dotsInset - (tight ? 98 : 112)))
             VStack(spacing: 0) {
-                restRing(size: ring).padding(.top, tight ? 0 : 2)
+                restLeft(height: big).padding(.top, tight ? 0 : 2)
                 VStack(spacing: 1) {
                     Text(m.nextWeight > 0 ? tr("Дальше") + " · " + tf("%@ кг", m.nextWeight.formatted()) : tr("Дальше"))
                         .font(.system(size: 9, weight: .medium)).foregroundStyle(Color(white: 0.56)).accessibilityIdentifier("set")
@@ -441,27 +441,22 @@ struct WatchPlayScreen: View {
         .toolbar { ToolbarItem(placement: .topBarLeading) { vitalsPill } }
     }
 
-    /// Кольцо отдыха: сколько осталось из заложенного.
-    private func restRing(size: CGFloat) -> some View {
+    /// Крупно — сколько осталось отдыхать (владелец, 31.12.2026); кольцо рядом показывает долю от заложенного.
+    private func restLeft(height: CGFloat) -> some View {
         let total = max(m.restTotal, m.value, 1)
         let left = min(1, max(0, Double(m.value) / Double(total)))
-        return ZStack {
-            Circle().stroke(Color(red: 0.06, green: 0.15, blue: 0.10), lineWidth: 5)
-            Circle().trim(from: 0, to: left)
-                .stroke(LinearGradient(colors: [Self.goTop, Self.go], startPoint: .topLeading, endPoint: .bottomTrailing), style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .shadow(color: dimmed ? .clear : Self.go.opacity(0.5), radius: 3)
-            VStack(spacing: 1) {
-                if size >= 48 { Text(m.restTitle).font(.system(size: 7, weight: .semibold)).tracking(1).foregroundStyle(Color(white: 0.56)) }
-                Text("\(m.value)").font(.system(size: size < 48 ? 14 : 17, weight: .semibold)).tracking(-0.6).monospacedDigit()
-                    .foregroundStyle(Self.restGreen).shadow(color: dimmed ? .clear : Self.restGreen.opacity(0.5), radius: 6)
-                    .lineLimit(1).minimumScaleFactor(0.6).accessibilityIdentifier("rest-value")
-                if m.restTotal > 0, size >= 48 {
-                    Text(tf("из %@", m.restTotal)).font(.system(size: 8, weight: .medium)).foregroundStyle(Color(white: 0.56)).monospacedDigit()
-                }
-            }
+        let ring: CGFloat = 18
+        return HStack(spacing: 6) {
+            Color.clear.frame(width: ring, height: ring)   // число остаётся по центру
+            Text("\(m.value)").font(.system(size: height * 0.95, weight: .semibold)).tracking(-1).monospacedDigit()
+                .foregroundStyle(dimmed ? Color.white : Self.restGreen).shadow(color: dimmed ? .clear : Self.restGreen.opacity(0.5), radius: 6)
+                .lineLimit(1).minimumScaleFactor(0.6).frame(height: height)
+                .accessibilityLabel(m.restTitle).accessibilityValue("\(m.value)").accessibilityIdentifier("rest-value")
+            ZStack {
+                Circle().stroke(Color(red: 0.06, green: 0.15, blue: 0.10), lineWidth: 4)
+                Circle().trim(from: 0, to: left).stroke(Self.go, style: StrokeStyle(lineWidth: 4, lineCap: .round)).rotationEffect(.degrees(-90))
+            }.frame(width: ring, height: ring).accessibilityHidden(true)
         }
-        .frame(width: size, height: size)
     }
 
     /// Что приготовить к следующему упражнению: повторы (или секунды). Колёсико — только после нажатия на число.
@@ -472,7 +467,7 @@ struct WatchPlayScreen: View {
             HStack(spacing: 0) {
                 miniKnob("minus", id: "prep-minus", label: m.prepIsTime ? tr("Меньше времени") : tr("Меньше повторений")) { editing ? nudge(-step) : edit(m.prepValue - step) }
                 Spacer(minLength: 0)
-                repsNumber(m.prepValue, sides: sides, step: step, font: .system(size: tight ? 26 : 28, weight: .semibold),
+                repsNumber(m.prepValue, sides: sides, step: step, font: .system(size: 24, weight: .semibold),
                            color: dimmed ? Color.white : Self.ember, id: "prep-value")
                 if sides == 2 {
                     Text("\(draft ?? m.prepValue)/\(draft ?? m.prepValue)").font(.system(size: 9, weight: .medium)).monospacedDigit()
@@ -481,7 +476,7 @@ struct WatchPlayScreen: View {
                 Spacer(minLength: 0)
                 miniKnob("plus", id: "prep-plus", label: m.prepIsTime ? tr("Больше времени") : tr("Больше повторений")) { editing ? nudge(step) : edit(m.prepValue + step) }
             }
-            .padding(.horizontal, 3).frame(width: 150, height: tight ? 35 : 38)
+            .padding(.horizontal, 3).frame(width: 150, height: 34)
             .background(LinearGradient(colors: [Color(white: 0.09), Color(white: 0.055)], startPoint: .top, endPoint: .bottom), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(0.06), lineWidth: 1))
         }

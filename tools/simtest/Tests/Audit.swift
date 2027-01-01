@@ -226,10 +226,10 @@ final class Audit: XCTestCase {
         let left = a.staticTexts["target-left"]
         guard left.waitForExistence(timeout: 5) else { dump(a, "sets"); note("Б1-порции", false, "нет строки «осталось»: \(screenText(a))"); quit(a); return }
         let l0 = left.label, step0 = a.staticTexts["step"].label
-        note("А2-изменить на подходе", a.buttons["sets-edit"].exists, "кнопка «Изменить» на экране подхода")
-        for _ in 0..<5 { a.buttons["reps-plus"].tap() }; a.buttons["next"].tap(); sleep(2)
+        note("А2-изменить на подходе", a.buttons["edit-plan"].exists, "кнопка «Изменить» на экране подхода")
+        for _ in 0..<5 { a.buttons["reps-minus"].tap() }; a.buttons["next"].tap(); sleep(2)
         note("Б1-порции", left.label != l0, "\(l0) → \(left.label), сделано \(a.staticTexts["portions"].label)")
-        note("А2-изменить на отдыхе в подходах", a.buttons["sets-edit"].exists, "кнопка «Изменить» на отдыхе")
+        note("А2-изменить на отдыхе в подходах", a.buttons["edit-plan"].exists, "кнопка «Изменить» на отдыхе")
         let l1 = left.label; a.terminate(); a = app(); a.launch(); sleep(5); dump(a, "after_kill")
         note("Б3-убили приложение", left.exists && left.label == l1, "было «\(l1)», после запуска: \(left.exists ? left.label : String(screenText(a).prefix(200)))")
         if a.buttons["continue-workout"].exists { a.buttons["continue-workout"].tap(); sleep(2) }

@@ -8,7 +8,7 @@ targets:
   Turnik:
     type: application
     platform: iOS
-    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/DoneRoundsView.swift, Phone/UnsentView.swift, Phone/WorkoutCard.swift, Phone/CardDraft.swift, Phone/WorkoutFilters.swift, Phone/CatalogCard.swift, Phone/WorkoutsHome.swift, Phone/DevicesView.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/Publisher.swift, Phone/RoutineSwap.swift, Phone/StepNotes.swift, Phone/QuietMode.swift, Phone/ReminderSettings.swift, Phone/StepsView.swift, Phone/ExerciseEditSheet.swift, Phone/OfflinePrefetch.swift, Phone/LiveSync.swift, Phone/ActivitySync.swift, Phone/HealthWorkouts.swift, Phone/VocalPiano.swift, Phone/MuscleMap.swift, Phone/DesignKit.swift, Phone/MuscleMapData.swift, Phone/Sounds, {path: Phone/Piano, type: folder}, Phone/Assets.xcassets, {path: Phone/Voice, type: folder}, Shared]
+    sources: [Phone/App.swift, Phone/API.swift, Phone/WorkoutEditor.swift, Phone/HistoryStats.swift, Phone/SocialLogin.swift, Phone/ProfileView.swift, Phone/MainTabs.swift, Phone/ExercisesView.swift, Phone/ProgramsView.swift, Phone/FavoritesView.swift, Phone/ComplexesView.swift, Phone/RoutinesView.swift, Phone/RoutineBuilder.swift, Phone/PlanEditor.swift, Phone/CommunityWorkouts.swift, Phone/ProgressMonth.swift, Phone/RunCompareBlock.swift, Phone/ChallengeView.swift, Phone/ProgressExtras.swift, Phone/OnboardingView.swift, Phone/GymView.swift, Phone/VolumeView.swift, Phone/LogView.swift, Phone/SessionEditView.swift, Phone/DoneRoundsView.swift, Phone/UnsentView.swift, Phone/WorkoutCard.swift, Phone/LadderSheet.swift, Phone/CardDraft.swift, Phone/WorkoutFilters.swift, Phone/CatalogCard.swift, Phone/WorkoutsHome.swift, Phone/DevicesView.swift, Phone/FeedView.swift, Phone/Health.swift, Phone/Publisher.swift, Phone/RoutineSwap.swift, Phone/StepNotes.swift, Phone/QuietMode.swift, Phone/ReminderSettings.swift, Phone/StepsView.swift, Phone/ExerciseEditSheet.swift, Phone/OfflinePrefetch.swift, Phone/LiveSync.swift, Phone/ActivitySync.swift, Phone/HealthWorkouts.swift, Phone/VocalPiano.swift, Phone/MuscleMap.swift, Phone/DesignKit.swift, Phone/MuscleMapData.swift, Phone/Sounds, {path: Phone/Piano, type: folder}, Phone/Assets.xcassets, {path: Phone/Voice, type: folder}, Shared]
     entitlements:
       path: Phone/Turnik.entitlements
       properties: {com.apple.developer.healthkit: true, com.apple.developer.healthkit.background-delivery: true, com.apple.developer.applesignin: [Default], com.apple.security.application-groups: [group.net.dieza.turnik]}
@@ -63,7 +63,7 @@ targets:
   TurnikWatch:
     type: application
     platform: watchOS
-    sources: [Watch/App.swift, Watch/Library.swift, Watch/PlayScreen.swift, Watch/Sections.swift, Watch/Catalog.swift, Watch/Steps.swift, Watch/Health.swift, Watch/WatchCues.swift, Phone/Sounds/tick.wav, Phone/Sounds/go.wav, Watch/Assets.xcassets, Shared]
+    sources: [Watch/App.swift, Watch/Library.swift, Watch/PlayScreen.swift, Watch/Sections.swift, Watch/Catalog.swift, Watch/Steps.swift, Watch/Health.swift, Watch/WatchCues.swift, Phone/Sounds, {path: Phone/Voice, type: folder}, Watch/Assets.xcassets, Shared]
     entitlements:
       path: Watch/TurnikWatch.entitlements
       properties: {com.apple.developer.healthkit: true, com.apple.security.application-groups: [group.net.dieza.turnik]}
@@ -172,8 +172,27 @@ targets:
           MARKETING_VERSION: "2.0.1"
           CURRENT_PROJECT_VERSION: 47
           PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik.widgets
+  TurnikTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: Turnik
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: net.dieza.turnik2.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: minimal
+        CODE_SIGN_IDENTITY: "-"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Turnik.app/Turnik"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   Turnik:
     build: {targets: {Turnik: all}}
   TurnikWatch:
     build: {targets: {TurnikWatch: all}}
+  TurnikTests:
+    build: {targets: {TurnikTests: test}}
+    test:
+      targets: [TurnikTests]

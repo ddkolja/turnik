@@ -8,6 +8,7 @@ struct CardDraft: Codable, Equatable {
     var main: [CardItem]?
     var cycleRestSec: Int?
     var format: String?
+    var toMax: Bool?
     var warmup: Phase?
     var cooldown: Phase?
 
@@ -21,18 +22,19 @@ struct CardDraft: Codable, Equatable {
             f["items"] = main.map { it in
                 var d: [String: Any] = ["exerciseId": it.exercise.id, "sets": it.sets ?? 1, "restSec": it.restSec ?? 0]
                 if it.isTime { d["durationSec"] = it.durationSec ?? 30 } else if let r = it.reps { d["reps"] = r }
-                if let v = it.volume { d["volume"] = v }
                 if let v = it.weightKg { d["weightKg"] = v }
                 if let v = it.amrap { d["amrap"] = v }
-                if let v = it.targetReps, it.volume == nil { d["targetReps"] = v }
+                if let v = it.roundNo { d["roundNo"] = v }
+                if let v = it.targetReps { d["targetReps"] = v }
                 return d
             }
         }
         if let cycleRestSec { f["cycleRestSec"] = cycleRestSec }
         if let format { f["format"] = format }
+        if let toMax { f["toMax"] = toMax }
         for (k, p) in [("warmup", warmup), ("cooldown", cooldown)] {
             guard let p else { continue }
-            var d: [String: Any] = ["include": p.include]
+            var d: [String: Any] = ["include": true]
             if let s = p.selected { d["routineId"] = s }
             f[k] = d
         }
@@ -43,8 +45,9 @@ struct CardDraft: Codable, Equatable {
         if let main { c.main = main; c.cycles = cycles ?? c.cycles }
         if let cycleRestSec { c.cycleRestSec = cycleRestSec }
         if let format { c.format = format }
-        if let w = warmup { c.warmup.include = w.include; c.warmup.selected = w.selected ?? c.warmup.selected }
-        if let w = cooldown { c.cooldown.include = w.include; c.cooldown.selected = w.selected ?? c.cooldown.selected }
+        if let toMax { c.toMax = toMax }
+        if let w = warmup { c.warmup.selected = w.selected ?? c.warmup.selected }
+        if let w = cooldown { c.cooldown.selected = w.selected ?? c.cooldown.selected }
         c.hasVersion = true
     }
 }
@@ -92,9 +95,9 @@ enum CardDrafts {
         let c: CardData
         if let card { c = card } else { c = try JSONDecoder().decode(CardData.self, from: try await API.shared.cardData(id: id)) }
         let new = try await API.shared.copyWorkout(id: id, card: c)
-        write(new, CardDraft(cycles: c.cycles, main: c.main, cycleRestSec: c.cycleRestSec, format: c.format,
-                             warmup: .init(include: c.warmup.include, selected: c.warmup.selected),
-                             cooldown: .init(include: c.cooldown.include, selected: c.cooldown.selected)))
+        write(new, CardDraft(cycles: c.cycles, main: c.main, cycleRestSec: c.cycleRestSec, format: c.shape, toMax: c.isMax,
+                             warmup: .init(include: true, selected: c.warmup.selected),
+                             cooldown: .init(include: true, selected: c.cooldown.selected)))
         _ = await send(new)
         return new
     }

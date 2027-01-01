@@ -156,3 +156,28 @@ INSERT INTO user_progress (user_id, xp, level)
 VALUES (sqlc.arg(user_id), sqlc.arg(xp)::int, sqlc.arg(xp)::int / sqlc.arg(per_level)::int + 1)
 ON CONFLICT (user_id) DO UPDATE
 SET xp = user_progress.xp + sqlc.arg(xp)::int, level = (user_progress.xp + sqlc.arg(xp)::int) / sqlc.arg(per_level)::int + 1;
+
+-- name: ListChallenges :many
+-- У записанного руками времени подходов нет: там секунды лежат в reps.
+-- Сделанное — все повторы (у упражнений на время — секунды) этого упражнения в тренировках с начала челленджа.
+SELECT c.id, c.exercise_id, e.name_ru AS name, (e.exercise_type = 'TIME')::boolean AS is_time, c.goal, c.started_at, c.ends_on,
+       coalesce((SELECT sum(CASE WHEN e.exercise_type = 'TIME' THEN coalesce(nullif((SELECT sum(t) FROM unnest(x.seconds) t), 0), x.duration_sec, (SELECT sum(r) FROM unnest(x.reps) r), 0)
+                                 ELSE (SELECT coalesce(sum(r), 0) FROM unnest(x.reps) r) END)
+                 FROM workout_sessions s JOIN session_exercises x ON x.session_id = s.id
+                 WHERE s.user_id = c.user_id AND s.status = 'finished' AND s.started_at >= c.started_at
+                   AND NOT x.skipped AND x.exercise_id = c.exercise_id), 0)::bigint AS done
+FROM exercise_goals c JOIN exercises e ON e.id = c.exercise_id
+WHERE c.user_id = $1
+ORDER BY c.created_at;
+
+-- name: CreateChallenge :one
+-- Только видимое человеку упражнение и не больше 20 челленджей сразу.
+INSERT INTO exercise_goals (user_id, exercise_id, goal, started_at, ends_on)
+SELECT sqlc.arg(user_id)::uuid, e.id, sqlc.arg(goal)::int, sqlc.arg(started_at)::timestamptz, sqlc.narg(ends_on)::date
+FROM exercises e
+WHERE e.id = sqlc.arg(exercise_id) AND e.is_active AND (e.owner_user_id IS NULL OR e.owner_user_id = sqlc.arg(user_id)::uuid)
+  AND (SELECT count(*) FROM exercise_goals u WHERE u.user_id = sqlc.arg(user_id)::uuid) < 20
+RETURNING id;
+
+-- name: DeleteChallenge :execrows
+DELETE FROM exercise_goals WHERE id = $1 AND user_id = $2;
