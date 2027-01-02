@@ -15,10 +15,17 @@ var synonyms = []struct {
 }{
 	{[]string{"турник", "перекладин"}, "перекладина"}, {[]string{"брус"}, "брусья"}, {[]string{"резинк", "эспандер", "жгут"}, "резинка"},
 	{[]string{"гантел"}, "гантели"}, {[]string{"штанг"}, "штанга"}, {[]string{"бревн"}, "бревно"}, {[]string{"кольц"}, "кольца"},
+	{[]string{"бурпи", "бурпе", "берпи", "берпе"}, "берпи"},
 }
+
+// phraseSynonyms — разговорные обороты, которые приводятся к названию упражнения до разбора слов («отжимания от пола» = «отжимания»).
+var phraseSynonyms = [][2]string{{"отжимания от пола", "отжимания"}, {"от пола", "отжимания"}}
 
 func searchWords(v string) []string {
 	v = strings.ReplaceAll(strings.ToLower(v), "ё", "е")
+	for _, ps := range phraseSynonyms {
+		v = strings.ReplaceAll(v, ps[0], ps[1])
+	}
 	words := strings.FieldsFunc(v, func(r rune) bool {
 		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r >= 'а' && r <= 'я')
 	})
@@ -154,6 +161,8 @@ func SearchScore(q, name, alt, desc string) int {
 	switch {
 	case all:
 		return 70
+	case alt != "" && strings.Contains(strings.Join(searchWords(alt), " "), qLine):
+		return 60
 	case alt != "" && allWordsHit(alt, q):
 		return 50
 	case allWordsTypos(nw, qw): // с опечаткой, но все слова на месте — выше, чем одно угаданное слово из нескольких

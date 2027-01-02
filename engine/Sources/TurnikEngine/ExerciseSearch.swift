@@ -5,7 +5,8 @@ import Foundation
 public enum ExerciseSearch {
     private static func synonym(_ w: String) -> String {
         for (prefixes, canon) in [(["турник", "перекладин"], "перекладина"), (["брус"], "брусья"), (["резинк", "эспандер", "жгут"], "резинка"),
-                                  (["гантел"], "гантели"), (["штанг"], "штанга"), (["бревн"], "бревно"), (["кольц"], "кольца")]
+                                  (["гантел"], "гантели"), (["штанг"], "штанга"), (["бревн"], "бревно"), (["кольц"], "кольца"),
+                                  (["бурпи", "бурпе", "берпи", "берпе"], "берпи")]
         where prefixes.contains(where: { w.hasPrefix($0) }) { return canon }
         return w
     }
@@ -19,8 +20,12 @@ public enum ExerciseSearch {
     private final class Words { let words: [String]; init(_ w: [String]) { words = w } }
     nonisolated(unsafe) private static let cache: NSCache<NSString, Words> = { let c = NSCache<NSString, Words>(); c.countLimit = 8000; return c }()   // NSCache сам потокобезопасен
 
+    /// Разговорные обороты, которые приводятся к названию до разбора слов (как в `internal/catalog/search.go`).
+    private static let phraseSynonyms = [("отжимания от пола", "отжимания"), ("от пола", "отжимания")]
+
     private static func split(_ v: String) -> [String] {
-        let lowered = v.lowercased().replacingOccurrences(of: "ё", with: "е")
+        var lowered = v.lowercased().replacingOccurrences(of: "ё", with: "е")
+        for (phrase, canon) in phraseSynonyms { lowered = lowered.replacingOccurrences(of: phrase, with: canon) }
         var out: [String] = [], cur = ""
         for ch in lowered {
             if ch.isLetter && (ch.isASCII || ("а"..."я").contains(ch)) || ch.isNumber && ch.isASCII { cur.append(ch) }
@@ -82,6 +87,7 @@ public enum ExerciseSearch {
         if nameLine.hasPrefix(qLine) { return 90 }
         if nameLine.contains(qLine) { return 80 }
         if qw.allSatisfy({ hit(nw, $0) }) { return 70 }
+        if let alt, words(alt).joined(separator: " ").contains(qLine) { return 60 }
         if let alt, allMatch(alt, q) { return 50 }
         // С опечаткой, но все слова на месте — выше, чем одно угаданное слово из нескольких.
         if allMatchTypos(nw, qw) { return 45 }
