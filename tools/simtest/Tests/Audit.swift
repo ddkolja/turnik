@@ -43,7 +43,7 @@ final class Audit: XCTestCase {
     func find(_ a: XCUIApplication, _ q: String) {
         if a.buttons["workouts-reset-top"].exists { a.buttons["workouts-reset-top"].tap(); sleep(1) }
         let s = a.searchFields.firstMatch; _ = s.waitForExistence(timeout: 25); sleep(1)
-        for _ in 0..<3 where !a.keyboards.firstMatch.exists { s.tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 3) }
+        for _ in 0..<4 where !a.keyboards.firstMatch.exists { s.coordinate(withNormalizedOffset: .init(dx: 0.5, dy: 0.5)).tap(); _ = a.keyboards.firstMatch.waitForExistence(timeout: 2) }
         s.typeText(q + "\n"); sleep(1)
     }
     /// Открыть карточку и вернуть её к оригиналу, чтобы проверка начиналась с чистого места.
