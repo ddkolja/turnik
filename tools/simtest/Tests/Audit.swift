@@ -219,7 +219,11 @@ final class Audit: XCTestCase {
         a.buttons["card-close"].tap()
     }
     // Б1: порции в «подходах», остаток, правка на подходе и отдыхе, убитое приложение
-    func test08Sets() {
+    /// Переключателя «По кругам | По подходам» на карточке больше нет: формат тренировки задан и не меняется (ответ владельца).
+    func test08Sets() throws {
+        throw XCTSkip("переключателя «По подходам» на карточке нет (ответ владельца: формат не переключается)")
+    }
+    func test08SetsOld() {
         var a = enter(); card(a, reset: true)
         bySets(a)
         begin(a)

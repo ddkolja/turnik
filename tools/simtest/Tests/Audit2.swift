@@ -50,12 +50,12 @@ extension Audit {
         if a.buttons["resume"].exists { a.buttons["resume"].tap() }; quit(a)
     }
     // Ж7/форматы: что видно на первом подходе каждого вида
+    /// Ответ владельца: «На карточке формат не переключается» — проверяем, что переключателя нет и карточка открывается.
     func test24Formats() {
-        for f in ["На максимум", "На время", "AMRAP", "EMOM", "Табата"] {
-            let a = relaunch(); card(a); pick(a, format: f); begin2(a)
-            note("Формат \(f)", a.staticTexts["step"].exists, String(screenText(a).suffix(330))); dump(a, "fmt_\(f)"); quit(a)
-        }
-        let a = relaunch(); card(a); pick(a, format: "Круговая"); a.buttons["card-close"].tap()
+        let a = relaunch(); card(a)
+        let p = a.buttons["card-format"]
+        note("Формат на карточке не переключается", !p.exists, "кнопка card-format: \(p.exists ? "есть" : "нет")")
+        a.buttons["card-close"].tap()
     }
     func begin2(_ a: XCUIApplication) {
         let t = a.switches["card-warmup-toggle"]; reveal(a, t); if (t.value as? String) == "1" { t.coordinate(withNormalizedOffset: .init(dx: 0.93, dy: 0.5)).tap() }
@@ -69,7 +69,7 @@ extension Audit {
             let before = screenText(a); b.tap(); sleep(2); let after = screenText(a), sheets = a.navigationBars.count
             let exit = a.buttons.matching(NSPredicate(format: "label IN {'Закрыть','Готово','Отмена','Профиль','Назад','close'} OR identifier == 'BackButton'")).count
             let system = ["profile-notif", "integration-health", "integration-scales"].contains(id)   // открывают системное окно, в дереве приложения его нет
-            note("Профиль \(id)", system ? nil : after != before && exit > 0, "изменился экран=\(after != before), выходов \(exit), заголовок \(a.navigationBars.allElementsBoundByIndex.last?.identifier ?? "-") (\(sheets))")
+            note("Профиль \(id)", system ? nil : after != before && exit > 0, "изменился экран=\(after != before), выходов \(exit), панелей \(sheets)")
         }
     }
     // Цели нажатия меньше 44 pt на главных экранах
