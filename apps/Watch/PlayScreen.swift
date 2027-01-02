@@ -240,6 +240,7 @@ struct WatchPlayScreen: View {
         .foregroundStyle(.white)
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { if m.stage { stageLabel } else { vitalsPill } } }
+        .reminderVolumeToolbar()
     }
 
     private var repsBody: some View {
@@ -270,6 +271,7 @@ struct WatchPlayScreen: View {
         .foregroundStyle(.white)
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { vitalsPill } }
+        .reminderVolumeToolbar()
     }
 
     /// Пульс и калории друг за другом — одной плашкой в строке с часами.
@@ -439,6 +441,7 @@ struct WatchPlayScreen: View {
         .foregroundStyle(.white)
         .containerBackground(Color.black, for: .navigation)
         .toolbar { ToolbarItem(placement: .topBarLeading) { vitalsPill } }
+        .reminderVolumeToolbar()
     }
 
     /// Крупно — сколько осталось отдыхать (владелец, 31.12.2026); кольцо рядом показывает долю от заложенного.
@@ -731,5 +734,50 @@ struct WatchPlayPages<Play: View>: View {
             } else { Color.clear.frame(height: 9) }
         }
         .padding(.horizontal, 14).toolbar { label(m.stage ? (m.inCooldown ? tr("Заминка") : tr("Разминка")) : tr("Техника"), color: m.stage ? tint : Color(white: 0.56)) }
+    }
+}
+
+// MARK: Громкость напоминаний прямо во время тренировки
+
+/// Кнопка динамика справа наверху: громкость сигналов и голоса этих часов, не выходя из тренировки.
+/// Ключи те же, что на экране «Звук» часов: у телефона и часов настройки свои (отдельные устройства).
+private struct ReminderVolumeButton: View {
+    @State private var open = false
+    @AppStorage("signalsOn") private var signals = true
+    @AppStorage("signalVol") private var signalVol = 1.0
+    @AppStorage("voiceVol") private var voiceVol = 1.0
+    @AppStorage(WorkoutPrefs.voiceOnWatch) private var voiceOnWatch = false
+    var body: some View {
+        Button { open = true } label: { Image(systemName: "speaker.wave.2.fill").font(.system(size: 12, weight: .semibold)) }
+            .accessibilityLabel(tr("Громкость напоминаний"))
+            .accessibilityIdentifier("reminder-volume")
+            .sheet(isPresented: $open) {
+                NavigationStack {
+                    Form {
+                        Section {
+                            Toggle(tr("Сигналы отсчёта"), isOn: $signals).tint(T.accent).accessibilityIdentifier("rv-signals-on")
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(tr("Громкость сигналов")).font(.caption2).foregroundStyle(T.dim)
+                                Slider(value: $signalVol, in: 0.1...1).tint(T.accent).disabled(!signals).accessibilityIdentifier("rv-signal-vol")
+                            }
+                        }
+                        if voiceOnWatch {
+                            Section {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(tr("Громкость голоса")).font(.caption2).foregroundStyle(T.dim)
+                                    Slider(value: $voiceVol, in: 0.1...1).tint(T.accent).accessibilityIdentifier("rv-voice-vol")
+                                }
+                            } footer: { Text(tr("Голос говорит на этих часах.")) }
+                        }
+                    }
+                    .navigationTitle(tr("Громкость"))
+                }
+            }
+    }
+}
+
+private extension View {
+    func reminderVolumeToolbar() -> some View {
+        toolbar { ToolbarItem(placement: .topBarTrailing) { ReminderVolumeButton() } }
     }
 }
