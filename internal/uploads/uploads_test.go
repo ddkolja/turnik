@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 func needFFmpeg(t *testing.T) {
@@ -146,4 +147,29 @@ func TestRemoveDeletesOnlyOurNames(t *testing.T) {
 	if _, err := os.Stat(outside); err != nil {
 		t.Fatal("файл вне каталога удалён")
 	}
+}
+
+// Очередь обработок: при занятых местах новая обработка ждёт и отменяется вместе с запросом (STABILIZATION 4.3).
+func TestAcquireWaitsAndHonoursCancel(t *testing.T) {
+	jobsOnce.Do(func() { jobs = make(chan struct{}, MaxJobs) })
+	for i := 0; i < MaxJobs; i++ {
+		jobs <- struct{}{}
+	}
+	defer func() {
+		for i := 0; i < MaxJobs; i++ {
+			<-jobs
+		}
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := acquire(ctx); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("при занятых местах ждали отмену по контексту, получили %v", err)
+	}
+	<-jobs // освобождаем одно место: следующая обработка должна пройти
+	release, err := acquire(context.Background())
+	if err != nil {
+		t.Fatalf("свободное место не принято: %v", err)
+	}
+	release()
+	jobs <- struct{}{} // вернуть заполнение, чтобы defer освободил всё ровно
 }

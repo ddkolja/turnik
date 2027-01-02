@@ -18,6 +18,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -31,6 +32,27 @@ const (
 	thumbSide   = 400
 	defVideoSec = 300 // пять минут — дальше это уже не пост
 )
+
+// Ограничение обработки (STABILIZATION 4.3): не больше MaxJobs внешних процессов одновременно,
+// каждая обработка не дольше своего срока. Остальные ждут места или отменяются вместе с запросом.
+var (
+	MaxJobs      = 2
+	PhotoTimeout = 60 * time.Second
+	VideoTimeout = 10 * time.Minute
+	jobsOnce     sync.Once
+	jobs         chan struct{}
+)
+
+// acquire занимает место в очереди обработок; release возвращает его.
+func acquire(ctx context.Context) (release func(), err error) {
+	jobsOnce.Do(func() { jobs = make(chan struct{}, MaxJobs) })
+	select {
+	case jobs <- struct{}{}:
+		return func() { <-jobs }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("обработка не начата: %w", ctx.Err())
+	}
+}
 
 type Result struct {
 	Kind        string `json:"kind"` // PHOTO | VIDEO
@@ -126,6 +148,13 @@ func probeSize(ctx context.Context, path string) (w, h int, err error) {
 
 // Photo: ужать, повернуть по EXIF, сохранить JPEG и превью.
 func (s *Service) Photo(ctx context.Context, src io.Reader) (*Result, error) {
+	release, err := acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(ctx, PhotoTimeout)
+	defer cancel()
 	base, err := newBase()
 	if err != nil {
 		return nil, err
@@ -164,6 +193,13 @@ func (s *Service) Photo(ctx context.Context, src io.Reader) (*Result, error) {
 
 // Video: перекодировать в 720p H.264 (faststart), обложка первым кадром, длинные не берём.
 func (s *Service) Video(ctx context.Context, src io.Reader) (*Result, error) {
+	release, err := acquire(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(ctx, VideoTimeout)
+	defer cancel()
 	base, err := newBase()
 	if err != nil {
 		return nil, err
