@@ -38,7 +38,7 @@ extension Audit {
     // Свернул, открыл вторую, вернулся
     func test23OneAtATime() {
         let a = enter(); card(a); begin(a); let s0 = a.staticTexts["step"].label
-        a.buttons["pause"].tap(); let m = a.buttons["minimize"]; _ = m.waitForExistence(timeout: 5); reveal(a, m); m.tap()
+        a.buttons["pause"].tap(); sleep(2); dump(a, "t23_paused"); let m = a.buttons["minimize"]; _ = m.waitForExistence(timeout: 5); reveal(a, m); m.tap()
         let c = a.buttons["continue-workout"]; let ok = c.waitForExistence(timeout: 8)
         note("З2-свернуть", ok, "карточка «Продолжить» в списке"); 
         a.buttons["tab-profile"].tap(); sleep(1); a.buttons["tab-workouts"].tap(); note("З2-профиль и обратно", c.waitForExistence(timeout: 5), "«Продолжить» на месте после профиля")
