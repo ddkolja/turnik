@@ -44,7 +44,7 @@ final class WatchCues {
     func update(state: WorkoutState, plan: [PlanStep], workout: UUID?) {
         defer { lastStatus = state.status }
         // Последнее упражнение кончилось по таймеру.
-        if state.status == .finished, lastStatus == .running, state.finishedByPlan, !state.byHand { play("go") }
+        // Конец всех упражнений — один финальный сигнал (ответ владельца: два сигнала, а не четыре; «go» перед ним убран).
         if state.status == .finished, lastStatus == .running || lastStatus == .paused { say(sound: finishSound(finishedByPlan: state.finishedByPlan)) }
         if state.status == .paused, lastStatus == .running { say(sound: "paused"); return }
         if state.status == .running, lastStatus == .paused { say(sound: "resumed"); return }

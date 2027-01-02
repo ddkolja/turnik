@@ -308,14 +308,17 @@ struct WorkoutCardView: View {
                     .pickerStyle(.segmented).accessibilityIdentifier("card-tab")
             }.listRowBackground(Color.clear)
             if tab == 1 { statsSections } else {
+            // Круги — сверху: ответ владельца, число кругов видно первым делом при изменении тренировки.
+            if !oneRun(c), !bySets(c) {
+                Section {
+                    Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { v in change(.main) { $0.setCycles(v) } }), in: 1...100) {
+                        LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
+                    }.accessibilityIdentifier("card-cycles")
+                }.listRowBackground(T.surface)
+            }
             heroSection(c)
             formatSection(c)
             Section {
-                if !oneRun(c), !bySets(c) {
-                Stepper(value: Binding(get: { card?.cycles ?? c.cycles }, set: { v in change(.main) { $0.setCycles(v) } }), in: 1...100) {
-                    LabeledContent(tr("Круги"), value: "\(card?.cycles ?? c.cycles)")
-                }.accessibilityIdentifier("card-cycles")
-                }
                 if c.format != "VOLUME" {
                 SecondsField(title: commonRest(c) == nil ? tr("Отдых у всех (сейчас разный)") : tr("Отдых у всех"),
                              value: Binding(get: { card.flatMap(commonRest) ?? 0 }, set: { setAllRest($0) }), live: true, id: "card-rest")

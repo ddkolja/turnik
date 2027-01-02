@@ -132,7 +132,7 @@ struct WatchWorkoutSteps: View {
         VStack(spacing: 4) {
             Image(systemName: "figure.walk").font(.system(size: 16)).foregroundStyle(Color(red: 0.19, green: 0.82, blue: 0.35))
             Text("\(s.workoutSteps)").font(.system(size: 40, weight: .semibold)).monospacedDigit().accessibilityIdentifier("workout-steps")
-            Text(tr("шагов на тренировке")).font(.system(size: 11)).foregroundStyle(Color(white: 0.56))
+            Text(tr("шаги")).font(.system(size: 11)).foregroundStyle(Color(white: 0.56))
             Text(tf("за день: %@ из %@", "\(s.today)", "\(s.goal)")).font(.system(size: 11)).foregroundStyle(Color(white: 0.56)).padding(.top, 4)
         }
     }
